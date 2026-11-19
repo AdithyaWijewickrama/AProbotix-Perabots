@@ -219,6 +219,9 @@ the simulation result in section 1.
 
 Every file is generated from `hardware/cad/guardianbot_geometry.py`, the same numbers the Webots model uses.
 
+**No 3-D printer yet?** Build the plastic + vero-board test prototype first: `docs/GuardianBot_v4.2_prototype_guide.md`
+(cutting templates, vero layouts and wiring list in `hardware/prototype/`).
+
 - **Laser cut** (`hardware/acrylic/`): `deck_base_3mm.dxf` and `deck_top_3mm.dxf`. `sheet_layout.dxf` also has the vero-fallback mid deck.
   - **v4.1 changes:** the top deck has 2 new M3 holes for the S3 carrier, and its cable slot is 2 mm further forward.
   - The base deck's side-ToF post holes are fixed. In v4.0 they were 7 mm too far out, and two of them cut through the edge.
