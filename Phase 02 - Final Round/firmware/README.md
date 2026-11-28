@@ -7,6 +7,7 @@ v4.2 changes only the brain (`esp32s3_brain`): the camera tilt servo and the fas
 | `mega_body/` | **Arduino Mega 2560** (real-time body): `mega_body.ino`, `pins.h` (pin map = the PCB deck), `protocol.h` (link frames) |
 | `esp32s3_brain/` | **ESP32-S3 N16R8 + OV7670** = brain + eye (competition firmware, no Wi-Fi). Core 1 runs the mission (Sections 1–3); core 0 runs the camera task (160 × 120 frame → 48 × 32 grid, or 96 × 64 for the Section 3 board look). `config.h` holds geometry, speeds and servo angles; `cam_ov7670.h` the camera pins and driver; `colour.h` the colour classes; `protocol.h` is an identical copy |
 | `esp32s3_testbench/` | **Test-bench firmware** for the same S3: a Wi-Fi access point with a web page for sensors, manual drive, camera view, calibration and CSV logging. Calibration is saved in flash (namespace `gb`) and loaded by the brain. `web/index.html` is the page; `tools/make_page_h.py` turns it into `web_page.h` |
+| `selftest/` | **Bench tests before the S3 arrives** (guide: `docs/GuardianBot_v4.2_sensor_test_guide.md`): `mega_selftest` (Serial-Monitor menu, one test per part, PASS/FAIL), `mega_fake_brain` (a second Mega plays the brain over the real link protocol), `esp8266_link_test` (checks the level-shifter circuit), `ov7670_mega_test` + `ov7670_grab.py` / `ov7670_live.py` (camera alive-check, picture, live view on a spare Mega, 3.3 V-safe wiring), `n20_motor_test` + `n20_tester_gui.py` (N20 motor tester with a live tkinter GUI: RPM, sweep, step, torque, best pair). `pins.h` / `protocol.h` there are identical copies |
 | `hostcheck/` | `check.sh`: compiles all three sketches on a PC and checks that the shared headers are identical with stub Arduino headers (`g++ -Wall -Wextra`) |
 | (see also) | `simulation/wokwi/`: the Mega firmware in the Wokwi circuit simulator with every sensor, plus a simavr co-simulation test |
 | `sil/` | `build_sil.sh`: builds the brain as a PC program. `simulation/controllers/mega_sil` plays the Mega and the camera in Webots, so the exact brain firmware is tested against the simulated arena |
@@ -16,6 +17,10 @@ Older firmware is recorded in `versions/`: v4.0 (ESP32-CAM brain) in `versions/v
 `protocol.h`, `cam_ov7670.h` and `colour.h` are copied into each sketch folder (the Arduino IDE can't include from `../`). Edit them in `esp32s3_brain/` and copy them; `hostcheck/check.sh` fails if the copies differ.
 
 ## Boards and libraries
+
+**VS Code:** every sketch folder has a `platformio.ini` (board, libraries, monitor speed). Open
+`GuardianBot.code-workspace` in the Phase 02 folder with the **PlatformIO IDE** extension; setup steps are in
+`docs/GuardianBot_v4.2_sensor_test_guide.md`, section 0. The settings below are for the Arduino IDE.
 
 - **Mega:** board "Arduino Mega or Mega 2560". Libraries from the Library Manager: **VL53L0X** by Pololu and **SSD1306Ascii** by Bill Greiman. `Servo` and `Wire` are built in.
 - **ESP32-S3 (both sketches):**

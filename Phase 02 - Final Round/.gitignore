@@ -23,3 +23,7 @@ firmware/sil/brain_sil
 simulation/controllers/mega_sil/sil_log.txt
 simulation/controllers/mega_sil/sil_prefs.bin
 simulation/controllers/testbench_sim/cal.json
+
+# PlatformIO / VS Code build files
+.pio/
+firmware/**/.vscode/
