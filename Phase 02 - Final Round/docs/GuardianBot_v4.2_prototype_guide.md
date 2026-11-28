@@ -1,9 +1,9 @@
-# GuardianBot v4.2 – prototype guide (vero boards + plastic sheet, no 3-D printer)
+# GuardianBot v4.2 – prototype guide (perfboard deck + plastic sheet, no 3-D printer)
 
 This guide builds a **test prototype** of v4.2 from things you can cut by hand:
 
 - 3 mm plastic sheet for the decks and brackets;
-- two small vero boards (stripboard) instead of the PCB deck;
+- a 9 × 15 cm perfboard instead of the PCB deck, with the Mega plugged onto it upside-down, the same way as on the PCB;
 - Dupont leads instead of JST connectors.
 
 The circuit, the pins and the firmware are the same as the final robot. The final build is in
@@ -26,16 +26,20 @@ All paths are inside `Phase 02 - Final Round/`.
 | Cutting templates (print 1:1) | `hardware/prototype/cutting_templates.pdf` | 7 A4 pages: decks + every bracket |
 | Template previews | `hardware/prototype/templates_p1.png` … `p7.png` | quick look, **don't print these** (not to scale) |
 | Template generator | `hardware/prototype/make_templates.py` | re-run if you change a number in the geometry |
-| Prototype mid deck (laser-cut file) | `hardware/prototype/deck_mid_proto.dxf` | only if you can get it laser-cut |
+| Prototype mid deck (laser-cut file) | `hardware/prototype/deck_mid_perf.dxf` | only if you can get it laser-cut |
 | Base / top deck (laser-cut files) | `hardware/acrylic/deck_base_3mm.dxf`, `deck_top_3mm.dxf` | same outlines as template pages 2 and 4 |
-| Vero board layouts | `hardware/prototype/vero_layout.pdf` (page 1 enlarged, page 2 1:1), `vero_layout.png` | boards A and B: cuts, links, parts |
-| Vero layout generator + checker | `hardware/prototype/vero_layout.py` | checks every net (no shorts, no opens) before drawing |
+| **Perfboard deck layout** | `hardware/prototype/perf_layout.pdf` (enlarged top + bottom, then 1:1 top + bottom), `perf_layout_top.png`, `perf_layout_bottom.png` | parts side and wire side |
+| **Perfboard wire list** | `hardware/prototype/perf_netlist.md` | every wire as hole → hole, with tick boxes |
+| **Perfboard plugs / module wiring** | `hardware/prototype/perf_wiring.md` | which module goes on which header |
+| Perfboard generator + checker | `hardware/prototype/perf_layout.py` | checks every Mega pin against `pins.h`, clearances and nets |
+| (old option) vero boards A + B | `hardware/prototype/vero_layout.pdf`, `vero_layout.py` | not needed with the perfboard |
 | **Wiring list** | `hardware/prototype/wiring_table.md` | every Dupont lead, module by module |
 | Mega pin map | `firmware/mega_body/pins.h` | the source of truth for the Mega pins |
 | Mega firmware | `firmware/mega_body/mega_body.ino` | body: motors, encoders, sensors, servos, OLED |
 | ESP32-S3 brain (competition) | `firmware/esp32s3_brain/` (`config.h` = geometry + tuning) | **flash this before every run** |
 | ESP32-S3 test bench (Wi-Fi page) | `firmware/esp32s3_testbench/` | testing and calibration only (section 7) |
 | Firmware notes, boards, libraries | `firmware/README.md` | |
+| **Sensor test guide** (Mega self-test, ESP8266 link test, fake brain) | `docs/GuardianBot_v4.2_sensor_test_guide.md`, sketches in `firmware/selftest/` | test every part before and after soldering |
 | Robot geometry (simulation + CAD) | `hardware/cad/guardianbot_geometry.py` | every position in metres |
 | Python brain (simulation) | `simulation/controllers/main_controller/main_controller.py` | same sensor table as `config.h` |
 | Simulated test bench | `simulation/worlds/testbench.wbt` | the same web page at http://localhost:8080 |
@@ -61,22 +65,22 @@ All paths are inside `Phase 02 - Final Round/`.
    - Put a fuse (5 A) and a switch in the battery + lead.
 4. **USB back-feed.**
    - When the Mega or the S3 is on USB **and** the battery is on, the USB 5 V and the buck 5 V meet.
-   - The PCB has a diode for this; on the prototype, **don't connect USB while the battery switch is on** unless the Mega's 5V pin is unplugged from board B.
+   - Neither the PCB nor the prototype has a diode against this. **Don't connect a normal USB cable while the battery switch is on.** For the Serial Monitor with the battery on, use a **data-only** USB cable (red wire cut, see the sensor test guide, Phase B).
    - Easiest rule: flash with the battery off, test with USB unplugged.
 5. **3.3 V vs 5 V.**
-   - The ESP32-S3 is a 3.3 V part. Only the link through board B (2N7000 + divider) may connect it to the Mega.
+   - The ESP32-S3 is a 3.3 V part. Only the link circuit on the perfboard (2N7000 + divider) may connect it to the Mega.
    - Never wire a Mega pin straight to an S3 pin.
 6. **I2C with 8 ToF + gyro + OLED.**
-   - Keep the SDA / SCL leads short (under 20 cm each from board A).
+   - Keep the SDA / SCL leads short (under 20 cm each from the perfboard).
    - Twist SDA with a GND lead and SCL with another GND lead.
    - The pull-ups come from the modules themselves (most GY-VL53L0XV2 and gyro / OLED boards have 10 k on SDA and SCL; 10 boards in parallel is about 1 k, still fine). If the bus is flaky with everything connected, shorten the leads first.
 7. **The OV7670 ribbon.**
    - 18 wires, 10–15 cm maximum, with one GND wire between data groups if you can.
    - The 4.7 k pull-ups on SIOD / SIOC are needed (the camera ID read fails without them).
    - Leave a loose loop at the tilt servo: the camera moves 29°.
-8. **Vero boards.**
+8. **The perfboard.**
    - Every track cut must cut the copper all the way across. Check each one with the multimeter's beep, then check that neighbouring strips don't touch (solder bridges).
-   - `vero_layout.py` already checked the layout itself; your soldering is what needs checking.
+   - `perf_layout.py` already checked the layout against the firmware pins; your soldering is what needs checking.
 9. **LiPo.**
    - Charge only with a balance charger. Don't run below 3.6 V per cell; the OLED shows the voltage.
    - Velcro strap on the base so it can't slide into the wheels.
@@ -92,8 +96,11 @@ All paths are inside `Phase 02 - Final Round/`.
 | Part | Qty | Notes |
 |---|---|---|
 | VL53L0X ToF modules (GY-VL53L0XV2) | 8 | buy 9–10: one spare |
-| Stripboard (vero), 0.1″ | 1 sheet, ≥ 100 × 80 mm | cut into A (12 strips × 33 holes) and B (12 × 18) |
-| Male pin headers, 40-pin strips | 4 | snap to length |
+| Perfboard 9 × 15 cm, 2.54 mm pads (no strips) | 1 | cut to the outline in `perf_layout.pdf` |
+| Long-pin male headers (pins ≈ 20 mm) | 2 × 40 | the Mega plugs onto these |
+| Straight male pin headers, 40-pin strips | 4 | every plug on the board |
+| M3 × 11 mm spacers | 4 | hold the upside-down Mega |
+| Thin single-core wire 24–26 AWG, 2–3 colours | 5 m | the 157 wires under the board |
 | Dupont leads F-F, M-F (20 cm) | 40 + 40 | plus a crimp kit if you have one |
 | Resistors 1/4 W | 20 k ×1, 10 k ×3, 3.3 k ×1, 1.8 k ×1, 1 k ×1, 330 Ω ×2, 4.7 k ×2 | 4.7 k = OV7670 SIOD / SIOC pull-ups |
 | 2N7000 MOSFET | 1 | link level shifter |
@@ -120,11 +127,12 @@ All paths are inside `Phase 02 - Final Round/`.
 Template pages:
 
 - p.2 base deck;
-- p.3 prototype mid deck (Mega right-side-up, 3 mm back from centre; vero A in front of it, B behind it between the gripper servos);
+- p.3 plastic mid deck under the perfboard (the perfboard sits on it on 3–5 mm of nuts; the gripper servos stand in the perfboard's rear notches);
 - p.4 top deck;
 - p.5 camera mast + tilt arm + camera plate;
 - p.6 ToF posts, back ToF hanger, front TCS bracket, caster spacer;
-- p.7 HC-SR04 hangers, rear pocket, gripper arms.
+- p.7 HC-SR04 hangers, rear pocket, gripper arms;
+- p.8 the old vero-board mid deck (not needed).
 
 **Deck spacing.**
 - Use M3 threaded rod at the 4 'rod' holes, with a nut above and below each deck.
@@ -139,35 +147,35 @@ Template pages:
 
 ## 5. Staged bring-up – build a stage, pass its checks, then go on
 
-Wire from `hardware/prototype/wiring_table.md`. Solder the vero boards from `vero_layout.pdf` (page 2 is 1:1, so
-you can lay the board on it).
+Build the perfboard from `perf_layout.pdf` and `perf_netlist.md` (steps at the top of `perf_wiring.md`), and plug
+the modules in as `perf_wiring.md` says. The ESP32-S3 ↔ OV7670 wiring is in `wiring_table.md`.
 
-### Stage 0 – vero boards on the bench (nothing plugged in)
+### Stage 0 – perfboard on the bench (Mega NOT plugged on, nothing else plugged in)
 
 | Check | Pass |
 |---|---|
-| Every track cut | beep test: no continuity across the cut |
-| Neighbouring strips | no continuity between any two strips you didn't link (check all 11 gaps on each board) |
-| Board A: VBAT – GND, +5V5 – GND, +5V – GND | > 1 kΩ (no short) |
-| Board A divider: VBAT strip → A0 pin | 20 k + 10 k: A0 pin to GND ≈ 10 k, VBAT to A0 ≈ 20 k |
-| Board B: +5V – GND, +3V3 – GND | > 1 kΩ |
+| Every wire in `perf_netlist.md` | beep test end to end, tick it off |
+| VBAT – GND, +5V – GND, +5V5 – GND, +3V3 – GND | > 1 kΩ (no short) |
+| VBAT – +5V, +5V – +5V5 | no continuity |
+| Divider: BAT pin 1 → Mega A0 pin | ≈ 20 k; A0 pin → GND ≈ 10 k |
+| Neighbouring header pins | no solder bridges (beep each pair on the ToF and QTR headers) |
 
 ### Stage 1 – power only
 
-1. Battery → fuse → switch → board A **BAT** header. Bucks on **BK5in / BK6in**, outputs not yet plugged in.
+1. Battery → fuse → switch → **BAT** header. Bucks on **BK5in / BK6in**, outputs not yet plugged in.
 2. Switch on. Turn the trimmers to 5.00 V (buck 5) and 5.50 V (buck 6). Switch off and plug the outputs into **BK5out / BK6out**.
 3. Switch on with nothing else connected.
 
 | Check | Pass |
 |---|---|
-| Board A +5V strip | 4.95 – 5.05 V |
-| Board A +5V5 (servo) strip | 5.40 – 5.60 V |
-| Board B +5V (via the toB → fromA lead) | same as A +5V |
+| +5V (e.g. any ToF header pin 1) | 4.95 – 5.05 V |
+| +5V5 (SV_L pin 2) | 5.40 – 5.60 V |
+| +3V3 (LINK pin 5) | 0 V for now (it comes from the S3) |
 | Bucks after 1 min | cool to the touch |
 
 ### Stage 2 – Mega and its sensors (no motors, no servos yet)
 
-1. Mega on the mid deck. Mega 5V ← board B **MEGA** header; GND to GND.
+1. Plug the Mega onto the perfboard (upside-down, on its 4 spacers); it gets 5 V and GND through its own pins.
 2. Flash `firmware/mega_body` **with the battery off** (USB only). Then unplug USB and switch the battery on.
 3. Add the sensors one group at a time, checking the OLED and the test bench (stage 4) or the Mega serial log after each group:
    - I2C: gyro, OLED, then the ToF one by one;
@@ -182,7 +190,7 @@ you can lay the board on it).
 
 ### Stage 3 – motors and encoders
 
-1. DRV8833 under the mid deck: VM from board A **DRV**, inputs D4–D8.
+1. DRV8833 under the mid deck: VIN from **DRV_P**, logic from **DRV_C** (D4–D8).
 2. Motors to the DRV8833 outputs. Encoders to D2 / D3 (left) and D18 / D19 (right).
 3. Robot on a box, wheels in the air.
 
@@ -194,7 +202,7 @@ you can lay the board on it).
 
 ### Stage 4 – ESP32-S3 and the link (no camera yet)
 
-1. S3 on the top deck. 5V from board B **S3pwr**; link leads GPIO41 (RX) / GPIO42 (TX) / 3V3 / GND to board B.
+1. S3 on the top deck. 5V from **S3PWR**; link leads GND / GPIO41 (RX) / GPIO42 (TX) / 3V3 to **LINK** pins 2–5.
 2. Flash `firmware/esp32s3_testbench` (battery off). Then battery on, USB off.
 
 | Check | Pass |
@@ -228,7 +236,7 @@ Type the `ENC_CPR` value into `firmware/mega_body/mega_body.ino` too, and re-fla
 
 ### Stage 7 – gripper servos and camera tilt
 
-1. Gripper servos on board A **SV_L / SV_R**. SG90 tilt servo on **TILT** (signal = S3 GPIO21).
+1. Gripper servos on **SV_L / SV_R**. SG90 tilt servo on **TILT**; **T21** → S3 GPIO21.
 2. Flash `firmware/esp32s3_brain` (battery off).
 3. Power up: the brain holds the servo at the maze view. Fit the tilt arm on the spline so the camera looks 29° down and the tail is about 1 mm above the **low** stop pin.
 
@@ -309,8 +317,10 @@ It is for testing only: Wi-Fi is not allowed in a run (**rule 4.2**). **Always r
 
 **Start it**
 
-1. Flash `firmware/esp32s3_testbench` to the S3 (Arduino IDE, board "ESP32S3 Dev Module", PSRAM "OPI PSRAM";
-   see `firmware/README.md`). The Mega keeps `mega_body`.
+1. Upload `firmware/esp32s3_testbench` to the S3. In VS Code: open `GuardianBot.code-workspace`, pick
+   **env:esp32s3_testbench**, → Upload (the board, PSRAM and partition settings are in its `platformio.ini`; setup in
+   the sensor test guide, section 0). In the Arduino IDE: board "ESP32S3 Dev Module", PSRAM "OPI PSRAM";
+   see `firmware/README.md`. The Mega keeps `mega_body`.
 2. Power the robot. The OLED shows `TEST FIRMWARE WIFI ON`.
 3. On a phone or laptop, join the Wi-Fi network **GuardianBot-test**, password **`aprobotix26`**.
 4. Open **http://192.168.4.1**.

@@ -8,11 +8,12 @@ scale bar on page 1, glue the paper on the plastic with a glue stick, cut, drill
 Pages
   1  how to use + scale check + parts list
   2  base deck  (from ../acrylic/deck_base_3mm.dxf)  + placement marks
-  3  mid deck   (prototype version: the Mega right-side-up, vero boards A and B; also deck_mid_proto.dxf)
+  3  mid deck   (perfboard version, under the perfboard deck of perf_layout.py; also deck_mid_perf.dxf)
   4  top deck   (from ../acrylic/deck_top_3mm.dxf)   + placement marks
   5  camera mast (SG90 tilt) + tilt arm + camera plate  (sections of the v4.2 CAD, exact)
   6  ToF posts, back ToF hanger, front TCS bracket, caster spacer
   7  HC-SR04 hangers, rear pocket, gripper arms
+  8  (old option) mid deck for the two vero boards A and B (deck_mid_proto.dxf)
 
 Decks: top view, robot FORWARD = page UP, robot LEFT = page LEFT. Origin (+) = robot centre (wheel axle).
 Every number comes from ../cad/guardianbot_geometry.py and ../cad/make_printed_parts.py (same as the simulation).
@@ -209,7 +210,7 @@ def page_base(pdf):
 def page_mid(pdf):
     sys.path.insert(0, os.path.join(HERE, "..", "cad", "deck_v4"))
     import deck_design as DD
-    fig, ax = new_page("3  MID deck - PROTOTYPE version (no PCB): Mega + vero boards A and B",
+    fig, ax = new_page("8  (old option) MID deck for two VERO boards A and B - use page 3 instead",
                        "Replaces deck_mid_3mm_vero_fallback.dxf for the prototype.  Same outline, servo hubs and rods; "
                        "Mega moved 3 mm back so board A fits.")
     P = deck_to_page(105, 160)
@@ -263,7 +264,7 @@ def page_mid(pdf):
     return fig
 
 
-def write_mid_dxf(R, holes, slots):
+def write_mid_dxf(R, holes, slots, name="deck_mid_proto.dxf"):
     doc = ezdxf.new("R2010")
     doc.units = ezdxf.units.MM
     msp = doc.modelspace()
@@ -273,7 +274,56 @@ def write_mid_dxf(R, holes, slots):
     for x, y, sx, sy in slots:
         msp.add_lwpolyline([(x - sx / 2, y - sy / 2), (x + sx / 2, y - sy / 2), (x + sx / 2, y + sy / 2),
                             (x - sx / 2, y + sy / 2)], close=True)
-    doc.saveas(os.path.join(HERE, "deck_mid_proto.dxf"))
+    doc.saveas(os.path.join(HERE, name))
+
+
+def page_mid_perf(pdf):
+    sys.path.insert(0, os.path.join(HERE, "..", "cad", "deck_v4"))
+    import deck_design as DD
+    import perf_layout as PL
+    fig, ax = new_page("3  MID deck - PERFBOARD version (plastic, under the 9 x 15 cm perfboard)",
+                       "Perfboard (perf_layout.pdf) on 3-5 mm nuts on this deck; Mega upside-down on the perfboard; "
+                       "wires down through the slots.")
+    P = deck_to_page(105, 160)
+    R = DD.R_DECK
+    holes = [(hx, hy, DD.HUB_D, "servo shaft") for hx, hy in DD.HUBS]
+    holes += [(x, y, M3, "rod") for x, y in DD.STANDOFFS]
+    slots = [(62.0, 0.0, 6.0, 24.0), (0.0, 66.0, 20.0, 4.0), (0.0, -66.0, 20.0, 4.0), (-58.0, 0.0, 8.0, 20.0)]
+    ax.add_patch(Circle(P(0, 0), R, fill=False, ec=CUT, lw=0.6))
+    for x, y, d, t in holes:
+        hole(ax, *P(x, y), d)
+        if t:
+            label(ax, *P(x - 4.5, y), t, fs=3.8, color=MARK, ha="center")
+    for x, y, sx, sy in slots:
+        box_mark(ax, P, x, y, sx, sy, "", ls="-", color=CUT)
+    centre_mark(ax, P, R)
+    ol = PL.outline()
+    ax.plot(*zip(*[P(x, y) for x, y in ol.exterior.coords]), color=MARK, lw=0.6, ls="-.")
+    label(ax, *P(10, 0), "perfboard outline\n(cut the 9 x 15 cm board to this;\nholes + cut-outs: perf_layout.pdf)",
+          fs=5, color=MARK, ha="center", va="center")
+    box_mark(ax, P, 0, 0, 2 * PL.MEGA_X, 2 * PL.MEGA_Y, "", ls=":")
+    label(ax, *P(-12, 0), "Mega above, upside-down", fs=4.5, color=MARK, ha="center")
+    L, W = G.SERVO_BODY[0] * MM, G.SERVO_BODY[1] * MM
+    for s in (1, -1):
+        scx = G.HINGE_X * MM + L / 2 - 7.0
+        box_mark(ax, P, scx, s * G.HINGE_Y * MM, L, W, "M0170", ls="-.", fs=4)
+    for nm, (x, y), (sx, sy) in (("buck 5.0 V", (36.0, 22.0), (43.0, 21.0)), ("buck 5.5 V", (36.0, -22.0), (43.0, 21.0)),
+                                 ("MPU / GY-50\n(flat)", (-10.0, -14.0), (16.0, 22.0)),
+                                 ("DRV8833", (-10.0, 14.0), (12.7, 20.3))):
+        box_mark(ax, P, x, y, sx, sy, nm + "\n(under)", ls=":", fs=3.8)
+    notes = [
+        "Dash-dot = sits on top of this deck; dotted = stuck UNDER this deck (foam tape): bucks, gyro, DRV8833.",
+        "The perfboard is held by the 4 rods that pass through it (front pair and rear pair, 3.2 mm holes drilled in",
+        "the perfboard), on 3-5 mm of nuts so the wires under it are not squashed. Not higher: the Dupont plugs must",
+        "clear the top deck. The gripper servos stand on this deck in the perfboard's two rear notches.",
+        "Slots: front = QTR, front ToF, front TCS, bucks; sides = side ToF, encoders; rear = back sensors.",
+        "Also written as deck_mid_perf.dxf (same folder).",
+    ]
+    for i, t in enumerate(notes):
+        label(ax, 10, 64 - i * 4.2, t, fs=6)
+    pdf.savefig(fig)
+    write_mid_dxf(R, holes, slots, "deck_mid_perf.dxf")
+    return fig
 
 
 def page_top(pdf):
@@ -707,8 +757,8 @@ def page_cover(pdf):
         ("5. Blue marks show where parts go - transfer them with a marker before you peel the paper off.", False),
         ("6. Sand edges. Dry-fit everything before gluing. Measure sensor heights from the FLOOR, not from the deck.", False),
         ("Pages", True),
-        ("2 base deck   3 mid deck (prototype)   4 top deck   5 camera mast + tilt arm   6 ToF posts / TCS bracket", False),
-        ("7 HC-SR04 hangers / pocket / gripper arms.   Vero boards: vero_layout.pdf.  Wiring: wiring_table.md", False),
+        ("2 base deck   3 mid deck (perfboard)   4 top deck   5 camera mast + tilt arm   6 ToF posts / TCS bracket", False),
+        ("7 HC-SR04 hangers / pocket / gripper arms   8 old vero-board mid deck.  Perfboard: perf_layout.pdf", False),
         ("After building, measure every sensor position and update config.h - see docs/GuardianBot_v4.2_prototype_guide.md", False),
     ]
     y = 185
@@ -733,7 +783,7 @@ def page_cover(pdf):
 
 def main():
     out = os.path.join(HERE, "cutting_templates.pdf")
-    pages = [page_cover, page_base, page_mid, page_top, page_camera, page_small, page_hanger_pocket]
+    pages = [page_cover, page_base, page_mid_perf, page_top, page_camera, page_small, page_hanger_pocket, page_mid]
     with PdfPages(out) as pdf:
         for i, fn in enumerate(pages, 1):
             fig = fn(pdf)
