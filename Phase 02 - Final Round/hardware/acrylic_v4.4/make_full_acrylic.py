@@ -149,7 +149,8 @@ UP_TABS = [(-3.9, -0.9), (0.9, 3.9)]       # lateral spans of the two upright ta
 GUS_L = 12.0                               # gusset length behind the upright
 GUS_TAB = (8.0, 14.0)                      # gusset tab, u span
 TCS_X0 = 69.0                              # front TCS3200 wall: x 69..72 (board on the front face), lens z 28
-TCS_LENS_Z = 28.0
+TCS_LENS_Z = 34.0                          # v4.4b: was 28 - a 33.5 mm GY-31 board centred at 28 reached below the base top
+TCS_BOARD = 33.5
 TCS_HALF_W = 18.0
 TCS_TABS = [(-15.0, -9.0), (9.0, 15.0)]
 TCS_GUS_Y = (15.0, 18.0)
@@ -416,6 +417,7 @@ MAST_X0_HI = MAST_X0 - 1.5                                 # above z 30: 1.5 mm 
 MAST_X1 = PX + SG_W / 2 + 3
 MAST_TOP = max(Z_TOP + (SG_TAB_LEN - SG_L) / 2, max(c[1] for c in PINS) + PIN_R) + 1.5
 RIB_H = MAST_TOP - 4
+RIB_TOP = 36.0                              # v4.4b: rib ends under the lower stop-pin screw (z 39.5 - 1.75)
 FOOT = (-31.0, -7.0, -18.0, 18.0)          # foot plate x0, x1, y0, y1 (mast frame x, deck y)
 Y_TAB = SG_Y0 + SG_TAB_Z                    # 1.9: the plate is y -1.1 .. 1.9
 
@@ -438,8 +440,8 @@ def mast_plate():
 def mast_rib():
     # rib in the deck's y-z plane, centred on the plate (y 0.4); halving slot from the top down to half height
     yc = Y_TAB - 1.5
-    body = rect(yc - 8, 0, yc + 8, RIB_H)
-    body = body.difference(rect(yc - SLOT / 2, RIB_H / 2, yc + SLOT / 2, RIB_H + 1))
+    body = rect(yc - 8, 0, yc + 8, RIB_TOP)
+    body = body.difference(rect(yc - SLOT / 2, RIB_H / 2, yc + SLOT / 2, RIB_TOP + 1))
     p = Part("RIB", body, 1, "mast rib (cross-halving with the mast plate, stands on the deck)")
     return affinity_part(p, -yc, 0)
 
@@ -629,6 +631,11 @@ def deck_checks(base, top, mid):
     check(TRAY_X[1] + 0.0 <= 100 and TRAY_Y[1] <= 100, "tray inside the 200 x 200 footprint")
     hz = TOP_TOP + TRAY_LIFT + T + BAT[2]
     check(hz < 200 and TOP_TOP + MAST_TOP < 200, "height: battery top %.1f mm, mast top %.1f mm (< 200)" % (hz, TOP_TOP + MAST_TOP))
+    # v4.4b: front TCS3200 board clears the base, rib clears the lower stop-pin screw
+    check(TCS_LENS_Z - TCS_BOARD / 2 >= BASE_TOP + 0.5, "front TCS3200 board bottom %.1f above the base top %.1f"
+          % (TCS_LENS_Z - TCS_BOARD / 2, BASE_TOP))
+    pin_low = min(c[1] for c in PINS if c[0] - PIN_R < MAST_X0 + T) - PIN_R
+    check(RIB_TOP <= pin_low - 1.0, "mast rib top %.1f under the lower stop pin (%.1f)" % (RIB_TOP, pin_low))
     # mid deck vs back ToF board
     board = rect(-66.0, 30 - TOF_W / 2, -63.5, 30 + TOF_W / 2)
     check(not mid.solid().intersects(board), "mid deck: notch clears the back ToF board (board bottom %.1f, mid top %.1f)"

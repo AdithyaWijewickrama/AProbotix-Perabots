@@ -1260,7 +1260,11 @@ int inspectBoard(int occOut[10]) {
   logf_("[S3] inspection: %d occupied positions", n);
   return n;
 }
+// v4.5: the front TCS3200 is gone. lookColour() no longer drives up to the piece: it returns 0 ("unknown") and the
+// caller falls back to the colour that the clues still miss (the same rule the simulation uses).
+static const bool HAVE_FRONT_TCS = false;
 int lookColour(int pos) {
+  if (!HAVE_FRONT_TCS) { logf_("[S3] position %d colour unknown (no front colour sensor) - using the clues", pos); return 0; }
   P2 c = POS_CELL[pos];
   go({c.x + 0.20f, c.y});
   turnTo(PI_F, 0.01f);
@@ -1527,13 +1531,13 @@ void runPhase3(bool restart) {
 
 // ============================================================ white balance (CAL button)
 void whiteBalance() {
-  out.out |= OUT_TCS_FLOOR | OUT_TCS_FRONT;
+  out.out |= OUT_TCS_FLOOR;                    // v4.5: floor sensor only (whiteX is kept but unused)
   float f[3] = {0, 0, 0}, x[3] = {0, 0, 0}; int n = 0;
   for (int i = 0; i < 100 && n < 20; i++) {
     step();
     if (tele.flags & FLAG_TCS_NEW) { for (int k = 0; k < 3; k++) { f[k] += tele.tcsFloor[k]; x[k] += tele.tcsFront[k]; } n++; }
   }
-  if (n) for (int k = 0; k < 3; k++) { whiteF[k] = fmaxf(1, f[k] / n); whiteX[k] = fmaxf(1, x[k] / n); }
+  if (n) for (int k = 0; k < 3; k++) { whiteF[k] = fmaxf(1, f[k] / n); if (HAVE_FRONT_TCS) whiteX[k] = fmaxf(1, x[k] / n); }
   // camera: average the lower middle of the picture (the white paper on the floor in front of the robot)
   float cr = 0, cg = 0, cb = 0; int cn = 0;
   for (int v = CAM_H / 2; v < CAM_H; v++)

@@ -14,6 +14,8 @@ OK    top: 13 items under / on the top deck checked for overlaps
 OK    battery inner side y 26.5 clears the camera plate (y <= 21.0) by 5.5 mm
 OK    tray inside the 200 x 200 footprint
 OK    height: battery top 161.0 mm, mast top 164.8 mm (< 200)
+OK    front TCS3200 board bottom 17.2 above the base top 16.5
+OK    mast rib top 36.0 under the lower stop pin (37.7)
 OK    mid deck: notch clears the back ToF board (board bottom 72.0, mid top 74.0)
 OK    camera plate: arm slot web 3.80 mm
 OK    P40: thinnest web >= 1.5 mm
@@ -40,16 +42,16 @@ OK    sheet: placed CAM
 OK    sheet: placed MAST
 OK    sheet: placed USH
 OK    sheet: placed USH
-OK    sheet: placed FS
 OK    sheet: placed TCSW
+OK    sheet: placed FS
 OK    sheet: placed FOOT
+OK    sheet: placed ARM
+OK    sheet: placed ARM
+OK    sheet: placed P60
+OK    sheet: placed P60
+OK    sheet: placed P60
+OK    sheet: placed P60
 OK    sheet: placed RIB
-OK    sheet: placed ARM
-OK    sheet: placed ARM
-OK    sheet: placed P60
-OK    sheet: placed P60
-OK    sheet: placed P60
-OK    sheet: placed P60
 OK    sheet: placed BTH
 OK    sheet: placed FE
 OK    sheet: placed FE

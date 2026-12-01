@@ -2,7 +2,7 @@ id: v4.4
 name: GuardianBot v4.4 - all-acrylic body, 3S pack, claw, final wiring
 tag: none yet (branch feature/v4.2)
 date: 2026-12-01
-status: latest - electronics bench-tested (every part reported working, 1 Dec 2026); wiring drawn for soldering; body cut file ready; not assembled yet
+status: superseded by v4.5 (VNH5019 drive) - electronics bench-tested (every part reported working, 1 Dec 2026); wiring drawn for soldering; body cut file ready; not assembled yet
 summary: v4.2 plus the v4.3 claw (geared two-jaw grip SG90 and a 15 mm rod lift SG90, all 3 mm acrylic) and the v4.4 body, which has no 3-D printing (every part on one 600 x 400 mm acrylic sheet, Pololu N20 brackets, 3S pack on a top-deck tray). A third buck (7.4 V) feeds the DRV8833, so it never sees the 12.6 V pack. The final wiring is drawn from the firmware pin files. There are 5 schematic sheets. The 9 x 15 cm perfboard deck has 154 routed wires in 5 soldering steps, and the 5 x 7 cm ESP32-S3 carrier has 30 wires in 3 steps.
 body:
   shape: round 150 mm, three 3 mm acrylic decks + 9 x 15 cm single-dot perfboard mid deck, rear pocket with the lift claw, acrylic camera mast with the SG90 tilt servo, 3S pack on a raised tray
@@ -32,6 +32,8 @@ files:
   - docs/GuardianBot_v4.3_claw_guide.md, hardware/cad/claw_*.py, hardware/acrylic/claw_parts_3mm.dxf
   - firmware/selftest/esp32s3_selftest (Phase S)
 gallery:
+  - {title: "v4.4 3-D model - whole robot (claw lifted, holding a piece)", file: hardware/acrylic_v4.4/3d/render_iso.png}
+  - {title: "v4.4 3-D model - rear", file: hardware/acrylic_v4.4/3d/render_iso_rear.png}
   - {title: "Schematic 1 - power: 3S, fuse, switch, three bucks, battery sense", file: hardware/electronics_v4.4/schematic_1_power.png}
   - {title: "Schematic 2 - Arduino Mega, every used pin", file: hardware/electronics_v4.4/schematic_2_mega.png}
   - {title: "Schematic 3 - every module on the Mega", file: hardware/electronics_v4.4/schematic_3_modules.png}
@@ -48,6 +50,8 @@ gallery:
   - {title: "v4.3 claw, lifted and closed", file: docs/images/claw_v43_iso_up_closed.png}
   - {title: "v4.4 acrylic sheet", file: hardware/acrylic_v4.4/sheet_preview.png}
 downloads:
+  - {name: "3-D model (GLB, opens in Windows 3D Viewer)", link: hardware/acrylic_v4.4/3d/GuardianBot_v4.4.glb}
+  - {name: "3-D model (STEP assembly, zip)", link: hardware/acrylic_v4.4/3d/GuardianBot_v4.4_assembly_STEP.zip}
   - {name: "Schematics PDF (5 sheets)", link: hardware/electronics_v4.4/GuardianBot_v4.4_schematics.pdf}
   - {name: "Perfboard deck PDF (incl. 1:1 pages)", link: hardware/electronics_v4.4/GuardianBot_v4.4_perfboard_deck.pdf}
   - {name: "Deck wire list (154 wires)", link: hardware/electronics_v4.4/deck_v44_wires.md}
@@ -57,6 +61,10 @@ downloads:
   - {name: "Acrylic cut file + assembly", link: hardware/acrylic_v4.4/README.md}
   - {name: "Claw guide (v4.3)", link: docs/GuardianBot_v4.3_claw_guide.md}
 tests:
+  - name: 3-D assembly interference check (make_robot_3d.py)
+    result: 196 parts; 1 open clash - the 5 x 7 cm ESP32-S3 carrier overlaps the camera mast by ~10 mm (team decision, hardware/acrylic_v4.4/3d/README.md); TCS wall, mast rib, tray columns and buck positions fixed (v4.4b)
+    status: info
+    link: hardware/acrylic_v4.4/3d/interference.txt
   - name: Bench test of every electronics part (sensor test guide, Phases A-C and S)
     result: team reports every part tested and working (1 Dec 2026); measured numbers still to be written into the results sheet
     status: pass

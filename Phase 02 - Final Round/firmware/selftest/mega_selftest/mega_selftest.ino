@@ -1,5 +1,5 @@
 // =============================================================================
-// GuardianBot v4.2 - Arduino Mega SELF-TEST (one part at a time, from the Serial Monitor)
+// GuardianBot v4.5 - Arduino Mega SELF-TEST (one part at a time, from the Serial Monitor)
 //
 // Same pins as the real firmware (pins.h is an identical copy of firmware/mega_body/pins.h).
 // Serial Monitor: 115200 baud, line ending "Newline". Type a test number + Enter; any key + Enter stops a test.
@@ -49,10 +49,12 @@ bool i2cPresent(uint8_t a) { Wire.beginTransmission(a); return Wire.endTransmiss
 void i2cWrite(uint8_t addr, uint8_t reg, uint8_t v) {
   Wire.beginTransmission(addr); Wire.write(reg); Wire.write(v); Wire.endTransmission();
 }
-void motor(int pwm, uint8_t in1, uint8_t in2) {
-  if (pwm > 0) { analogWrite(in1, pwm); digitalWrite(in2, LOW); }
-  else if (pwm < 0) { digitalWrite(in1, LOW); analogWrite(in2, -pwm); }
-  else { digitalWrite(in1, HIGH); digitalWrite(in2, HIGH); }
+// VNH5019 (v4.5): INA 1 / INB 0 = forward, 0 / 1 = reverse, 0 / 0 = brake. PWM by analogWrite (490 / 980 Hz is
+// fine for a bench test; the real firmware uses 19.6 kHz).
+void motor(int pwm, uint8_t pwmPin, uint8_t ina, uint8_t inb) {
+  digitalWrite(ina, pwm > 0 ? HIGH : LOW);
+  digitalWrite(inb, pwm < 0 ? HIGH : LOW);
+  analogWrite(pwmPin, abs(pwm));
 }
 
 // ---------------------------------------------------------------- 1. I2C scan
@@ -182,20 +184,18 @@ uint16_t sonarMm(uint8_t trig, uint8_t echo) {
   return w ? (uint16_t)(w / 5.83f) : 0;
 }
 void testSonar() {
-  Serial.println(F("\n[5] HC-SR04 front (TRIG D39, ECHO D10) and back (TRIG D40, ECHO D11). 0 = no echo."));
-  Serial.println(F("    Put a box 200 mm in front of each. Any key = stop."));
-  pinMode(PIN_US_F_TRIG, OUTPUT); pinMode(PIN_US_B_TRIG, OUTPUT);
-  pinMode(PIN_US_F_ECHO, INPUT); pinMode(PIN_US_B_ECHO, INPUT);
-  uint16_t okF = 0, okB = 0, n = 0;
+  Serial.println(F("\n[5] HC-SR04 front (TRIG D39, ECHO D10). 0 = no echo. (v4.5: no back sonar)"));
+  Serial.println(F("    Put a box 200 mm in front of it. Any key = stop."));
+  pinMode(PIN_US_F_TRIG, OUTPUT);
+  pinMode(PIN_US_F_ECHO, INPUT);
+  uint16_t okF = 0, n = 0;
   while (!stopRequested()) {
-    uint16_t f = sonarMm(PIN_US_F_TRIG, PIN_US_F_ECHO); delay(30);
-    uint16_t b = sonarMm(PIN_US_B_TRIG, PIN_US_B_ECHO); delay(30);
-    n++; okF += f > 0; okB += b > 0;
-    Serial.print(F("  front ")); Serial.print(f); Serial.print(F(" mm   back ")); Serial.print(b); Serial.println(F(" mm"));
+    uint16_t f = sonarMm(PIN_US_F_TRIG, PIN_US_F_ECHO); delay(60);
+    n++; okF += f > 0;
+    Serial.print(F("  front ")); Serial.print(f); Serial.println(F(" mm"));
     delay(150);
   }
   pf(F("  front sonar gave echoes"), okF > n / 2);
-  pf(F("  back sonar gave echoes"), okB > n / 2);
 }
 
 // ---------------------------------------------------------------- 6. QTR-8RC
@@ -254,30 +254,28 @@ void tcsRead(uint16_t *fl, uint16_t *fr) {
   for (uint8_t p = 0; p < 4; p++) {
     digitalWrite(PIN_TCS_S2, S2[p]); digitalWrite(PIN_TCS_S3, S3[p]); delay(2);
     fl[p] = countEdges(_BV(3), 6);     // floor OUT = D50 = PB3
-    fr[p] = countEdges(_BV(2), 6);     // front OUT = D51 = PB2
+    fr[p] = 0;                         // v4.5: no front sensor
   }
 }
 void testTCS() {
-  Serial.println(F("\n[7] TCS3200 floor (OUT D50, LED D43) and front (OUT D51, LED D44); S2 D41, S3 D42."));
-  Serial.println(F("    Counts per 6 ms. Hold white, red, green and blue paper 8 mm from each lens. Any key = stop."));
+  Serial.println(F("\n[7] TCS3200 floor (OUT D50, LED D43); S2 D41, S3 D42. (v4.5: no front sensor)"));
+  Serial.println(F("    Counts per 6 ms. Hold white, red, green and blue paper 8 mm from the lens. Any key = stop."));
   pinMode(PIN_TCS_S2, OUTPUT); pinMode(PIN_TCS_S3, OUTPUT);
-  pinMode(PIN_TCS_FLOOR_OUT, INPUT); pinMode(PIN_TCS_FRONT_OUT, INPUT);
-  pinMode(PIN_TCS_FLOOR_LED, OUTPUT); pinMode(PIN_TCS_FRONT_LED, OUTPUT);
-  digitalWrite(PIN_TCS_FLOOR_LED, HIGH); digitalWrite(PIN_TCS_FRONT_LED, HIGH);
-  uint16_t fl[4], fr[4], mxF = 0, mxR = 0;
+  pinMode(PIN_TCS_FLOOR_OUT, INPUT);
+  pinMode(PIN_TCS_FLOOR_LED, OUTPUT);
+  digitalWrite(PIN_TCS_FLOOR_LED, HIGH);
+  uint16_t fl[4], fr[4], mxF = 0;
   while (!stopRequested()) {
     tcsRead(fl, fr);
-    mxF = max(mxF, fl[3]); mxR = max(mxR, fr[3]);
-    char b[96];
-    snprintf(b, sizeof(b), "  floor R%4u G%4u B%4u C%4u %s  |  front R%4u G%4u B%4u C%4u %s",
-             fl[0], fl[1], fl[2], fl[3], fl[0] > fl[1] && fl[0] > fl[2] ? "red?  " : fl[1] > fl[0] && fl[1] > fl[2] ? "green?" : "      ",
-             fr[0], fr[1], fr[2], fr[3], fr[0] > fr[1] && fr[0] > fr[2] ? "red?" : fr[1] > fr[0] && fr[1] > fr[2] ? "green?" : "");
+    mxF = max(mxF, fl[3]);
+    char b[64];
+    snprintf(b, sizeof(b), "  floor R%4u G%4u B%4u C%4u %s",
+             fl[0], fl[1], fl[2], fl[3], fl[0] > fl[1] && fl[0] > fl[2] ? "red?  " : fl[1] > fl[0] && fl[1] > fl[2] ? "green?" : "");
     Serial.println(b);
     delay(250);
   }
-  digitalWrite(PIN_TCS_FLOOR_LED, LOW); digitalWrite(PIN_TCS_FRONT_LED, LOW);
+  digitalWrite(PIN_TCS_FLOOR_LED, LOW);
   pf(F("  floor sensor counts (clear > 50 on white)"), mxF > 50);
-  pf(F("  front sensor counts (clear > 50 on white)"), mxR > 50);
   Serial.println(F("  Also check by eye: red paper -> R biggest, green -> G biggest, blue -> B biggest."));
 }
 
@@ -313,28 +311,32 @@ void testEncoders() {
 
 // ---------------------------------------------------------------- 9. motors
 void testMotors() {
-  Serial.println(F("\n[9] Motors through the DRV8833 (SLP D4, AIN D5/D6 left, BIN D7/D8 right)."));
+  Serial.println(F("\n[9] Motors through 2 x VNH5019: left PWM D5 INA D7 INB D8, right PWM D6 INA D4 INB D40."));
+  Serial.println(F("    VNH VIN = 3S through the fuse, VDD = 5 V, GND joined to the Mega. CS -> A3 / A4."));
   waitKey(F("    WHEELS IN THE AIR, battery ON. Press a key to start (each wheel: 2 s forward, 2 s back)."));
-  pinMode(PIN_AIN1, OUTPUT); pinMode(PIN_AIN2, OUTPUT); pinMode(PIN_BIN1, OUTPUT); pinMode(PIN_BIN2, OUTPUT);
-  pinMode(PIN_DRV_SLEEP, OUTPUT); digitalWrite(PIN_DRV_SLEEP, HIGH);
-  struct { const __FlashStringHelper *name; uint8_t a, b; bool left; } m[2] = {
-    {F("left"), PIN_AIN1, PIN_AIN2, true}, {F("right"), PIN_BIN1, PIN_BIN2, false}};
+  pinMode(PIN_ML_PWM, OUTPUT); pinMode(PIN_MR_PWM, OUTPUT);
+  pinMode(PIN_ML_INA, OUTPUT); pinMode(PIN_ML_INB, OUTPUT); pinMode(PIN_MR_INA, OUTPUT); pinMode(PIN_MR_INB, OUTPUT);
+  struct { const __FlashStringHelper *name; uint8_t p, a, b, cs; bool left; } m[2] = {
+    {F("left"), PIN_ML_PWM, PIN_ML_INA, PIN_ML_INB, PIN_ML_CS, true},
+    {F("right"), PIN_MR_PWM, PIN_MR_INA, PIN_MR_INB, PIN_MR_CS, false}};
   bool okAll = true;
   for (uint8_t k = 0; k < 2; k++) {
     for (int dir = 1; dir >= -1; dir -= 2) {
       int32_t l0, r0, l1, r1; encRead(l0, r0);
-      for (int p = 0; p <= 120; p += 10) { motor(dir * p, m[k].a, m[k].b); delay(20); }
-      delay(1700);
-      motor(0, m[k].a, m[k].b); delay(300);
+      for (int p = 0; p <= 120; p += 10) { motor(dir * p, m[k].p, m[k].a, m[k].b); delay(20); }
+      delay(1500);
+      int mA = (int)(analogRead(m[k].cs) * 34.9f);          // 0.14 V per A (rough at N20 currents)
+      delay(200);
+      motor(0, m[k].p, m[k].a, m[k].b); delay(300);
       encRead(l1, r1);
       int32_t d = m[k].left ? (l1 - l0) : (r1 - r0);
       bool ok = (dir > 0) ? d > 200 : d < -200;
       okAll &= ok;
       Serial.print(F("  ")); Serial.print(m[k].name); Serial.print(dir > 0 ? F(" forward: ") : F(" backward: "));
-      Serial.print(d); Serial.print(F(" counts")); Serial.println(ok ? F("  ok") : F("  WRONG"));
+      Serial.print(d); Serial.print(F(" counts, CS ~")); Serial.print(mA); Serial.print(F(" mA"));
+      Serial.println(ok ? F("  ok") : F("  WRONG"));
     }
   }
-  digitalWrite(PIN_DRV_SLEEP, LOW);
   pf(F("  both wheels turn both ways and their encoders agree"), okAll);
   if (!okAll) Serial.println(F("  -> wheel turns backwards: swap its 2 motor wires. Counts 0: check encoder wires / 5 V."));
 }
@@ -395,7 +397,7 @@ void testBattery() {
   for (int i = 0; i < 32; i++) { s += analogRead(PIN_VBAT); delay(2); }
   float v = s / 32.0f * 5.0f * 3.0f / 1023.0f;
   Serial.print(F("  battery reads ")); Serial.print(v, 2); Serial.println(F(" V  (compare with your multimeter)"));
-  pf(F("  between 6.0 and 8.6 V"), v > 6.0f && v < 8.6f);
+  pf(F("  between 9.0 and 12.8 V (3S)"), v > 9.0f && v < 12.8f);
   Serial.println(F("  If the meter differs by more than 0.1 V, note it: the Mega's 5 V may be a little off."));
 }
 
@@ -417,7 +419,7 @@ void testLink() {
 void menu() {
   Serial.println(F("\n===== GuardianBot v4.2 Mega self-test ====="));
   Serial.println(F(" 1 I2C scan        2 ToF (VL53L0X)   3 gyro          4 OLED"));
-  Serial.println(F(" 5 sonars          6 QTR-8RC         7 colour (TCS)  8 encoders (by hand)"));
+  Serial.println(F(" 5 sonar (front)   6 QTR-8RC         7 colour (TCS)  8 encoders (by hand)"));
   Serial.println(F(" 9 motors          10 servos         11 keypad       12 LEDs + buzzer"));
   Serial.println(F(" 13 battery        14 link echo (ESP8266 test)"));
   Serial.println(F("Type a number + Enter:"));
@@ -425,7 +427,9 @@ void menu() {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_DRV_SLEEP, OUTPUT); digitalWrite(PIN_DRV_SLEEP, LOW);     // motors off unless test 9
+  pinMode(PIN_ML_INA, OUTPUT); pinMode(PIN_ML_INB, OUTPUT); pinMode(PIN_MR_INA, OUTPUT); pinMode(PIN_MR_INB, OUTPUT);
+  pinMode(PIN_ML_PWM, OUTPUT); pinMode(PIN_MR_PWM, OUTPUT);
+  motor(0, PIN_ML_PWM, PIN_ML_INA, PIN_ML_INB); motor(0, PIN_MR_PWM, PIN_MR_INA, PIN_MR_INB);   // motors off unless test 9
   for (uint8_t i = 0; i < 8; i++) { pinMode(PIN_XSHUT[i], OUTPUT); digitalWrite(PIN_XSHUT[i], LOW); }
   Wire.begin();
   Wire.setClock(100000);                      // slow + safe for long bench wires

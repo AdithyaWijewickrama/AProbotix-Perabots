@@ -17,6 +17,7 @@ The circuit and firmware are unchanged, apart from **one extra buck converter** 
 | `sheet_preview.png` | what the sheet looks like (not to scale) |
 | `parts/<ID>_x<qty>.dxf` | each part on its own, for re-cutting a broken part |
 | `checks.txt` | automatic checks: overlaps on the decks, thinnest web ≥ 1.5 mm, sheet fit, 20 cm limit (0 FAIL) |
+| `3d/` | **3-D model of the whole robot**: `GuardianBot_v4.4.glb` (Windows 3D Viewer), STEP zip (FreeCAD / Fusion), renders, interference list. Made by `make_robot_3d.py` |
 | `make_full_acrylic.py`, `make_check_pdf.py` | generators (`pip install ezdxf shapely matplotlib`, then `python make_full_acrylic.py`) |
 
 Frame used everywhere: origin = robot centre on the wheel axle, **+x = forward, +y = robot's left**, z = height above the floor.
@@ -55,7 +56,7 @@ Spares included: 1 × P40, P60, G40, G60, TCSG, CS, ARM and CAM.
 | CLAW | 1 set | the v4.3 claw, unchanged (`claw_parts_3mm.dxf`, bottom-left of the sheet); build it with `docs/GuardianBot_v4.3_claw_guide.md` | |
 | P40 + G40 | 4 (+1) | side ToF upright + gusset, sensor centre **40 mm** above the floor | base, at lf / lr / rf / rr |
 | P60 + G60 | 3 (+1) | front / ±45° ToF upright + gusset, sensor centre **60 mm** | base, at front / fl / fr |
-| TCSW + TCSG | 1 + 2 (+1) | front TCS3200 wall (lens window 12 mm, M3 at ±12) + 2 gussets; lens **28 mm** above the floor | base, x 69–72 |
+| TCSW + TCSG | 1 + 2 (+1) | front TCS3200 wall (lens window 12 mm, M3 at ±12) + 2 gussets; lens **34 mm** above the floor (v4.4b) | base, x 69–72 |
 | USH | 2 | HC-SR04 hanger, front and back; cans **13 mm** below the top deck (z 93) | top deck, underside |
 | BTH | 1 | back ToF hanger; board on its **rear** face, sensor 15 mm under the deck (z 91) | top deck at (−62, 30) |
 | MAST + FOOT + RIB | 1 + 1 + 1 | camera mast (SG90 window, 2 stop-pin holes), its foot and its rear rib | top deck, foot holes (44, ±10) |
@@ -77,7 +78,7 @@ Spares included: 1 × P40, P60, G40, G60, TCSG, CS, ARM and CAM.
 | Battery-tray underside | 24 above the top deck's top surface (clears the ESP32-S3 on its carrier) |
 | Highest point | camera mast 165 mm, battery top 161 mm: under the 200 mm limit |
 
-The ToF uprights and the TCS wall are cut 1 mm shorter, so those sensors stay at the repo heights (40 / 60 / 28 mm).
+The ToF uprights are cut 1 mm shorter, so they stay at the repo heights (40 / 60 mm). The front TCS lens is at 34 mm (v4.4b).
 Everything on the top deck (sonars, back ToF, camera) is 1 mm higher than in the repo, inside the ±2 mm tolerance.
 If you want to be exact, set `CAM_Z = 0.141f` in the brain's `config.h`.
 
@@ -160,3 +161,18 @@ A full 3S pack is **12.6 V**. The DRV8833's absolute maximum is **10.8 V**, so i
 | Firmware (optional, 1 line) | `VBAT_LOW_MV = 6800` in `mega_body.ino` is the 2S warning level. For 3S it should be `10200`, otherwise the low-battery warning never comes. Nothing else changes |
 
 Charge the 3S only with a balance charger.
+
+---
+
+## 7. v4.4b changes (from the 3-D model, 1 Dec 2026)
+
+The full 3-D model is in `3d/` (`GuardianBot_v4.4.glb`, STEP zip, renders). Building it found these:
+
+- **TCSW:** lens window now **34 mm** above the floor (was 28), so the 33.5 mm GY-31 board clears the base top.
+  - Already cut the old one? File the 12 mm window up into a 12 × 18 mm slot and drill 2 × M3 6 mm higher.
+- **RIB:** now **36 mm** tall (was 51.8), so the lower stop-pin screw passes above it. Already cut? Saw it down to 36 mm.
+- **Tray columns:** use 4 × **M3 × 24 F-F hex standoffs** with **countersunk** M3 screws from the tray top (countersink the 4 holes). Nuts on top of the tray would hold the pack off the tray.
+- **Bucks:**
+  - 7.4 V motor buck: on the base at (38, 0), long side along y, on 2 × 10 mm standoffs.
+  - 5 V buck: under the mid deck at x 26–47, y −4–39, clear of the claw lift bridge.
+- **Open:** the 5 × 7 cm ESP32-S3 carrier overlaps the camera mast by about 10 mm. See `3d/README.md` for the two options.

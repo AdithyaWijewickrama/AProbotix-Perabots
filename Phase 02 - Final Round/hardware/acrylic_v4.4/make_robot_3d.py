@@ -1,0 +1,435 @@
+"""
+make_robot_3d.py - GuardianBot v4.4 full 3-D assembly (CadQuery).
+
+Every acrylic part comes from make_full_acrylic.py (the same outlines as the cut file), extruded 3 mm and put in its
+place. The claw is the repo's own v4.3 model (hardware/cad/make_claw_parts.posed_parts, lifted and closed on a piece).
+Bought parts (motors, wheels, brackets, boards, sensors, servos, battery, rods) are simple bodies with their real
+outside dimensions. Robot frame, mm: origin on the floor under the axle centre, +x forward, +y left, +z up.
+
+Outputs (folder of this script, sub-folder 3d/):
+  GuardianBot_v4.4_assembly.step   colour STEP assembly, every part named (open in FreeCAD / Fusion / Onshape)
+  GuardianBot_v4.4.glb             the same for the web viewer / Windows 3D Viewer / Blender
+  render_*.png                     iso, front, side, top views
+  interference.txt                 every pair of solids that overlaps by more than 1 mm^3
+Run:  python make_robot_3d.py      (pip install cadquery trimesh shapely ezdxf matplotlib)
+"""
+import math
+import os
+import sys
+
+import cadquery as cq
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+from OCP.gp import gp_Trsf
+
+
+def xform(shape, A, B, N, O):
+    """Rigid transform: local x -> A, y -> B, z -> N, origin -> O (A, B, N orthonormal, right-handed)."""
+    t = gp_Trsf()
+    t.SetValues(A[0], B[0], N[0], O[0], A[1], B[1], N[1], O[1], A[2], B[2], N[2], O[2])
+    return cq.Shape.cast(BRepBuilderAPI_Transform(shape.wrapped, t, True).Shape())
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ.setdefault("REPO_HW", os.path.join(HERE, ".."))
+sys.path.insert(0, HERE)
+import make_full_acrylic as M  # noqa: E402
+
+sys.path.insert(0, os.path.join(os.environ["REPO_HW"], "cad"))
+import make_claw_parts as CP  # noqa: E402
+import claw_geometry as CG  # noqa: E402
+
+OUT = os.path.join(HERE, "3d")
+T = M.T
+BT, MU, TU = M.BASE_TOP, M.MID_UNDER, M.TOP_UNDER          # 16.5, 71.0, 106.0
+TT = TU + T                                                # top-deck top surface 109
+TRAY_Z = TT + M.TRAY_LIFT                                  # 133 (tray underside)
+CLAW_DZ = BT - 15.5                                        # the claw model has the base top at 15.5
+
+PARTS = []        # (name, cq.Workplane / Shape, "#rrggbb", group)
+
+ACRYLIC = "#cfe8ff"      # clear acrylic (tinted so it shows)
+ACRYLIC_D = "#9cc9ef"
+
+
+def add(name, shape, colour, group):
+    PARTS.append((name, shape, colour, group))
+
+
+# ------------------------------------------------------------------ 2-D part -> 3-D plate
+def plate(part, A, B, O, holes=True):
+    """Extrude a make_full_acrylic Part (2-D, drawn x/y) 3 mm and map drawn (x, y, w) -> O + x*A + y*B + w*(A x B)."""
+    g = part.body
+    if holes:
+        for x, y, d in part.holes:
+            g = g.difference(M.circ(x, y, d))
+    geoms = list(g.geoms) if hasattr(g, "geoms") else [g]
+    solids = []
+    for gg in geoms:
+        def wire(ring):
+            pts = list(ring.coords)[:-1]
+            return cq.Wire.makePolygon([cq.Vector(x, y, 0) for x, y in pts], close=True)
+        face = cq.Face.makeFromWires(wire(gg.exterior), [wire(r) for r in gg.interiors])
+        solids.append(cq.Solid.extrudeLinear(face, cq.Vector(0, 0, T)))
+    shp = solids[0] if len(solids) == 1 else cq.Compound.makeCompound(solids)
+    N = (A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0])
+    return cq.Workplane("XY").add(xform(shp, A, B, N, O))
+
+
+def box(x0, x1, y0, y1, z0, z1):
+    return cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0, centered=False).translate((x0, y0, z0))
+
+
+def cyl_z(x, y, r, z0, z1):
+    return cq.Workplane("XY").circle(r).extrude(z1 - z0).translate((x, y, z0))
+
+
+def cyl_y(x, z, r, y0, y1):
+    return cq.Workplane("XZ").circle(r).extrude(-(y1 - y0)).translate((x, y0, z))
+
+
+def framed_box(O, A, B, a0, a1, b0, b1, w0, w1):
+    """Box in a local frame (A, B, N = A x B) at origin O."""
+    N = (A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0])
+    return cq.Workplane("XY").add(xform(box(a0, a1, b0, b1, w0, w1).val(), A, B, N, O))
+
+
+def hexnut(x, y, z0, t=2.4):
+    return cq.Workplane("XY").polygon(6, 5.5 / 0.866).extrude(t).translate((x, y, z0))
+
+
+# =================================================================== acrylic
+def acrylic():
+    Z = (0, 0, 1)
+    add("deck_base", plate(M.base_deck(), (1, 0, 0), (0, 1, 0), (0, 0, BT - T)), ACRYLIC_D, "acrylic")
+    add("deck_mid", plate(M.mid_deck(), (1, 0, 0), (0, 1, 0), (0, 0, MU)), ACRYLIC_D, "acrylic")
+    add("deck_top", plate(M.top_deck(), (1, 0, 0), (0, 1, 0), (0, 0, TU)), ACRYLIC_D, "acrylic")
+    up = {40.0: M.tof_upright(40.0, "P40", 1), 60.0: M.tof_upright(60.0, "P60", 1)}
+    for name, (x, y, z, a) in M.TOF.items():
+        p, h = up[z]
+        H = (math.cos(a), math.sin(a), 0)
+        L = (-math.sin(a), math.cos(a), 0)
+        O = (x - M.UP_U[1] * H[0], y - M.UP_U[1] * H[1], BT)
+        add("tof_upright_" + name, plate(p, L, Z, O), ACRYLIC, "acrylic")
+        g = M.tof_gusset(h, "G", 1)
+        O2 = (x - M.UP_U[1] * H[0] - 1.5 * L[0], y - M.UP_U[1] * H[1] - 1.5 * L[1], BT)
+        add("tof_gusset_" + name, plate(g, (-H[0], -H[1], 0), Z, O2), ACRYLIC, "acrylic")
+        # sensor board on the upright's front face (u 0 .. 2.5)
+        add("VL53L0X_" + name, framed_box((x - 2.5 * H[0], y - 2.5 * H[1], BT), L, Z, -M.TOF_W / 2, M.TOF_W / 2,
+                                          h - M.TOF_H, h, 0, 1.6), "#6a3d9a", "sensors")
+        add("VL53L0X_chip_" + name, framed_box((x - 0.9 * H[0], y - 0.9 * H[1], BT), L, Z, -2.5, 2.5, h - 8.5, h - 3.5, 0, 0.9),
+            "#111111", "sensors")
+    add("tcs_front_wall", plate(M.tcs_wall(), (0, 1, 0), Z, (M.TCS_X0, 0, BT)), ACRYLIC, "acrylic")
+    for s in (1, -1):
+        y0 = M.TCS_GUS_Y[0] if s > 0 else -M.TCS_GUS_Y[1]
+        add("tcs_front_gusset_%s" % ("L" if s > 0 else "R"), plate(M.tcs_gusset(), (-1, 0, 0), Z, (M.TCS_X0, y0, BT)),
+            ACRYLIC, "acrylic")
+    for name, (x, y, a) in M.US.items():
+        H = (math.cos(a), math.sin(a), 0)
+        L = (-math.sin(a), math.cos(a), 0)
+        R = math.hypot(x, y)
+        O = ((R - M.US_PLATE_U[1]) * H[0], (R - M.US_PLATE_U[1]) * H[1], TU)
+        add("sonar_hanger_" + name, plate(M.us_hanger(), L, Z, O), ACRYLIC, "acrylic")
+        # HC-SR04: PCB behind the plate, cans out through the holes
+        ob = ((R - M.US_PLATE_U[1] - 1.6) * H[0], (R - M.US_PLATE_U[1] - 1.6) * H[1], TU)
+        add("HC-SR04_" + name, framed_box(ob, L, Z, -22.5, 22.5, -M.US_DROP - 10, -M.US_DROP + 10, 0, 1.6), "#1f4fa0", "sensors")
+        for k in (-1, 1):
+            c = (ob[0] + 1.6 * H[0] + k * 13 * L[0], ob[1] + 1.6 * H[1] + k * 13 * L[1], TU - M.US_DROP)
+            can = cq.Workplane("XY").circle(8.0).extrude(12.0).val()
+            ang = math.degrees(a)
+            can = can.rotate(cq.Vector(0, 0, 0), cq.Vector(0, 1, 0), 90).rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), ang)
+            add("HC-SR04_can_%s_%d" % (name, k), cq.Workplane("XY").add(can.translate(cq.Vector(*c))), "#bbbbbb", "sensors")
+    # back ToF hanger + board on its rear face
+    add("back_tof_hanger", plate(M.back_tof_hanger(), (0, -1, 0), Z, (M.BT_X[1], 30.0, TU)), ACRYLIC, "acrylic")
+    add("VL53L0X_back", box(-66.0, -64.4, 30 - M.TOF_W / 2, 30 + M.TOF_W / 2, TU - M.BT_BOARD_TOP - M.TOF_H, TU - M.BT_BOARD_TOP),
+        "#6a3d9a", "sensors")
+    # camera mast, foot, rib, tilt arm, camera plate
+    add("mast_plate", plate(M.mast_plate(), (1, 0, 0), Z, (M.CAM_X, M.Y_TAB, TT)), ACRYLIC, "acrylic")
+    add("mast_foot", plate(M.mast_foot(), (1, 0, 0), (0, 1, 0), (M.CAM_X, 0, TT)), ACRYLIC, "acrylic")
+    add("mast_rib", plate(M.mast_rib(), (0, 1, 0), Z, (M.CAM_X + M.MAST_X0, M.Y_TAB - 1.5, TT)), ACRYLIC, "acrylic")
+    add("tilt_arm", plate(M.tilt_arm(), (1, 0, 0), Z, (M.CAM_X, M.Y_HORN + T, TT)), ACRYLIC, "acrylic")
+    th = M.CAM_PITCH
+    V = (math.sin(th), 0, math.cos(th))
+    xm, zm = M.plate_frame_pt(-3.0, 0.0)
+    add("camera_plate", plate(M.camera_plate(), (0, 1, 0), V, (M.CAM_X + xm, 0, TT + zm)), ACRYLIC, "acrylic")
+    xf, zf = M.plate_frame_pt(0.0, 0.0)
+    of = (M.CAM_X + xf, 0, TT + zf)
+    add("OV7670_board", framed_box(of, (0, 1, 0), V, -17, 17, -17, 17, 0, 1.6), "#1a1a1a", "electronics")
+    add("OV7670_lens", framed_box(of, (0, 1, 0), V, -7, 7, -7, 7, 1.6, 17.6), "#333333", "electronics")
+    # SG90 tilt servo (case in the mast window, tabs on the plate's +y face, shaft along +y)
+    zc = (M.Z_TOP + M.Z_BOT) / 2
+    add("SG90_tilt", box(M.CAM_X + M.PX - M.SG_W / 2, M.CAM_X + M.PX + M.SG_W / 2, M.SG_Y0, M.SG_Y0 + 22.7,
+                         TT + M.Z_BOT, TT + M.Z_TOP), "#1f77b4", "servos")
+    add("SG90_tilt_tabs", box(M.CAM_X + M.PX - M.SG_W / 2, M.CAM_X + M.PX + M.SG_W / 2, M.Y_TAB, M.Y_TAB + 2.5,
+                              TT + zc - 16.1, TT + zc + 16.1), "#1f77b4", "servos")
+    add("SG90_tilt_horn", cyl_y(M.CAM_X + M.PX, TT + M.PZ, 3.5, M.SG_Y0 + 22.7, M.Y_HORN), "#eeeeee", "servos")
+    for i, (cx, cz) in enumerate(M.PINS):
+        add("stop_pin_%d" % i, cyl_y(M.CAM_X + cx, TT + cz, M.PIN_R, M.Y_TAB - T - 2.5, M.Y_TAB + 16), "#888888", "hardware")
+    # battery tray + fences + pack
+    add("battery_tray", plate(M.battery_tray(), (1, 0, 0), (0, 1, 0), (0, 0, TRAY_Z)), ACRYLIC, "acrylic")
+    bx0, bx1 = M.BAT_X0, M.BAT_X0 + M.BAT[0]
+    by0, by1 = M.BAT_Y0, M.BAT_Y0 + M.BAT[1]
+    for i, xs in enumerate((bx0 - T - 0.5, bx1 + 0.5)):
+        add("tray_end_fence_%d" % i, plate(M.tray_end_fence(), (0, 1, 0), Z, (xs, by0 - 0.5, TRAY_Z + T)), ACRYLIC, "acrylic")
+    add("tray_side_fence", plate(M.tray_side_fence(), (1, 0, 0), Z, (0, by1 + 0.5 + T, TRAY_Z + T)), ACRYLIC, "acrylic")
+    add("LiPo_3S_110x35x25", box(bx0, bx1, by0, by1, TRAY_Z + T, TRAY_Z + T + M.BAT[2]), "#203a8f", "power")
+    # v4.4b: 4 x M3 x 24 female-female hex standoffs on the top deck; M3 countersunk screws from the tray top (flush,
+    # so the pack lies flat). At (+-40, 50) the deck rod's end screws into the standoff; at (-40, 30) / (38, 30) an M3
+    # screw comes up from under the top deck.
+    for i, (x, y) in enumerate(M.TRAY_COLS):
+        add("tray_standoff_%d" % i, cq.Workplane("XY").polygon(6, 5.5 / 0.866).extrude(TRAY_Z - TT).translate((x, y, TT))
+            .cut(cyl_z(x, y, 1.6, TT - 1, TRAY_Z + 1)), "#c8a040", "hardware")
+        add("tray_csk_screw_%d" % i, cq.Workplane("XY").circle(1.5).extrude(6).translate((x, y, TRAY_Z + T - 6))
+            .union(cq.Workplane("XY").circle(1.5).workplane(offset=1.7).circle(2.75).loft().translate((x, y, TRAY_Z + T - 1.7))),
+            "#777777", "hardware")
+        if i >= 2:
+            add("tray_deck_screw_%d" % i, cyl_z(x, y, 1.5, TU - 2, TT + 6), "#777777", "hardware")
+
+
+# =================================================================== drive, base underside, power
+def drive():
+    for s in (1, -1):
+        side = "L" if s > 0 else "R"
+        y_face = s * M.GEARBOX_FACE_Y
+        # N20: gearbox 9 mm + motor 15 mm + encoder 5 mm, 12 wide (x) x 10 high (z), shaft 5 mm above the base
+        zc = BT + M.SHAFT_ABOVE_BASE
+        g0, g1 = sorted((y_face, y_face - s * 9.0))
+        add("N20_gearbox_" + side, box(-6, 6, g0, g1, BT, BT + 10), "#c0c0c0", "drive")
+        m0, m1 = sorted((y_face - s * 9.0, y_face - s * 24.0))
+        add("N20_motor_" + side, box(-6, 6, m0, m1, BT, BT + 10).edges("|Y").fillet(2.5), "#d4d4d4", "drive")
+        e0, e1 = sorted((y_face - s * 24.0, y_face - s * 29.5))
+        add("N20_encoder_" + side, box(-7, 7, e0, e1, BT, BT + 13), "#2a7a2a", "drive")
+        add("N20_shaft_" + side, cyl_y(0, zc, 1.5, *sorted((y_face, y_face + s * 10.0))), "#888888", "drive")
+        # Pololu bracket around the gearbox (holes 18 mm apart, at the U-slots)
+        b0, b1 = sorted((y_face - s * 0.5, y_face - s * 9.5))
+        brk = box(-7, 7, b0, b1, BT, BT + 11).cut(box(-6.05, 6.05, b0 - 1, b1 + 1, BT - 1, BT + 10.05))
+        brk = brk.union(box(-11.5, -7, b0, b1, BT, BT + 2.5)).union(box(7, 11.5, b0, b1, BT, BT + 2.5))
+        for x in (-9.0, 9.0):
+            brk = brk.cut(cyl_z(x, (b0 + b1) / 2, 1.1, BT - 1, BT + 4))
+        add("bracket_" + side, brk, "#222222", "drive")
+        for x in (-9.0, 9.0):
+            add("bracket_screw_%s_%+d" % (side, int(x)), cyl_z(x, (b0 + b1) / 2, 1.0, BT - T - 1.5, BT + 2.5), "#777777", "hardware")
+        # 43 x 18 wheel, inner face 2 mm outside the notch edge
+        w0, w1 = sorted((s * (M.TRACK_HALF - M.WHEEL_W / 2), s * (M.TRACK_HALF + M.WHEEL_W / 2)))
+        tyre = cyl_y(0, zc, M.WHEEL_R, w0, w1).cut(cyl_y(0, zc, M.WHEEL_R - 4, w0 - 1, w1 + 1))
+        add("wheel_tyre_" + side, tyre, "#1a1a1a", "drive")
+        add("wheel_hub_" + side, cyl_y(0, zc, M.WHEEL_R - 4, w0 + 1, w1 - 1), "#f0f0f0", "drive")
+    # ball caster under the front (ball touches the floor; spacers fill to the base underside)
+    add("caster_ball", cq.Workplane("XY").sphere(6.35).translate((60, 0, 6.35)), "#b0b0b0", "drive")
+    # 13.5 mm from the floor to the base underside: caster housing (shown 9..10.5) + one 3 mm CS spacer
+    add("caster_housing", box(53, 67, -12, 12, 9.0, BT - T).cut(cq.Workplane("XY").sphere(6.6).translate((60, 0, 6.35))),
+        "#333333", "drive")                                   # 13.5 mm floor -> base underside; CS spacers if yours is lower
+    # QTR-8RC under the base, floor TCS3200 under the base, washers
+    add("QTR-8RC", box(45 - 6.35, 45 + 6.35, -37.5, 37.5, 5.0, 6.6), "#1a1a1a", "sensors")
+    for k in range(8):
+        add("QTR_sensor_%d" % k, box(45 - 2, 45 + 2, -33.3 + k * 9.525 - 1.5, -33.3 + k * 9.525 + 1.5, 3.8, 5.0), "#444444", "sensors")
+    add("TCS3200_floor", box(12 - 16.75, 12 + 16.75, 30 - 16.75, 30 + 16.75, 9.4, 11.0), "#1f4fa0", "sensors")
+    add("TCS3200_floor_lens", cyl_z(12, 30, 3.0, 7.9, 9.4), "#222222", "sensors")
+    add("TCS3200_front", box(M.TCS_X0 + T, M.TCS_X0 + T + 1.6, -16.75, 16.75, M.TCS_LENS_Z - 16.75, M.TCS_LENS_Z + 16.75), "#1f4fa0", "sensors")
+    add("TCS3200_front_lens", box(M.TCS_X0 + T + 1.6, M.TCS_X0 + T + 6, -3, 3, M.TCS_LENS_Z - 3, M.TCS_LENS_Z + 3), "#222222", "sensors")
+    # 7.4 V motor buck (LM2596 #2) in the old 2S bay on the base
+    add("LM2596_7V4_motor_buck", box(38 - 10.5, 38 + 10.5, -21.5, 21.5, BT + 10, BT + 24), "#2050c0", "power")
+    for i, y in enumerate((-15.0, 15.0)):
+        add("buck7_standoff_%d" % i, cq.Workplane("XY").polygon(6, 5.5 / 0.866).extrude(10).translate((38 + (3 if i else -3), y, BT)),
+            "#eeeeee", "hardware")
+
+
+# =================================================================== decks: rods, perfboard, Mega, top deck electronics
+def decks():
+    for i, (x, y) in enumerate(((60, 30), (60, -30), (-30, 55), (-30, -55))):
+        add("rod_base_mid_%d" % i, cyl_z(x, y, 1.5, BT - T - 3, MU + T + 3), "#999999", "hardware")
+        on_perf = abs(x) <= 45 and math.hypot(x, y) <= 70
+        for zz in (BT - T - 2.4, BT, MU - 2.4, MU + T + (1.6 if on_perf else 0)):
+            add("nut_bm_%d_%d" % (i, int(zz * 10)), hexnut(x, y, zz), "#999999", "hardware")
+    for i, (x, y) in enumerate(((40, 50), (40, -50), (-40, 50), (-40, -50))):
+        top = TT + 6 if y > 0 else TT + 3                 # +y rods screw 6 mm into the tray standoffs
+        add("rod_mid_top_%d" % i, cyl_z(x, y, 1.5, MU - 3, top), "#999999", "hardware")
+        for zz in ((MU - 2.4, MU + T + 1.6, TU - 2.4) if y > 0 else (MU - 2.4, MU + T + 1.6, TU - 2.4, TT)):
+            add("nut_mt_%d_%d" % (i, int(zz * 10)), hexnut(x, y, zz), "#999999", "hardware")
+    # perfboard (9 x 15 cm cut to r 70, |x| <= 45) on the mid deck, Mega upside-down 11 mm above it
+    perf = cyl_z(0, 0, 70.0, MU + T, MU + T + 1.6).intersect(box(-45, 45, -75, 75, MU, MU + 10))
+    for x, y in ((60, 30), (60, -30), (-30, 55), (-30, -55), (40, 50), (40, -50), (-40, 50), (-40, -50)):
+        perf = perf.cut(cyl_z(x, y, 1.6, MU, MU + 10))               # rod holes drilled 3.2 mm (perf_wiring.md)
+    add("perfboard_deck", perf, "#c8a050", "electronics")
+    zp = MU + T + 1.6
+    add("Arduino_Mega_upside_down", box(-26.67, 26.67, -50.8, 50.8, zp + 11.0, zp + 12.6), "#00607a", "electronics")
+    add("Mega_headers", box(-24, 24, -48, 48, zp, zp + 11.0).cut(box(-20, 20, -44, 44, zp - 1, zp + 12)), "#111111", "electronics")
+    add("Mega_USB_B", box(-14, -2, 46, 62, zp + 12.6 - 11, zp + 12.6 - 0.1), "#cccccc", "electronics")
+    # bucks under the mid deck (5.0 V logic, 5.5 V servos), DRV8833 + gyro on the perfboard
+    add("LM2596_5V0", box(26, 47, -4, 39, MU - 14, MU), "#2050c0", "power")   # v4.4b: moved clear of the claw lift bridge
+    add("HW-319_5V5", box(36 - 11, 36 + 11, -22 - 8.5, -22 + 8.5, MU - 6, MU), "#2050c0", "power")
+    add("DRV8833", box(48 - 6.35, 48 + 6.35, 36 - 10.15, 36 + 10.15, zp, zp + 3), "#7a1fa0", "electronics")
+    add("GY-50_gyro", box(49 - 8, 49 + 8, -22 - 11, -22 + 11, zp, zp + 3), "#1f4fa0", "electronics")
+    # top deck: ESP32-S3 on its 5 x 7 cm carrier, OLED, keypad, LEDs
+    add("S3_carrier_5x7", box(5.5 - 25, 5.5 + 25, -35, 35, TT + 6, TT + 7.6), "#c8a050", "electronics")
+    for i, y in enumerate((-32.5, 32.5)):
+        add("S3_carrier_spacer_%d" % i, cyl_z(5.5, y, 2.5, TT, TT + 6), "#eeeeee", "hardware")
+    add("S3_headers", box(5.5 - 14, 5.5 + 14, -28, 28, TT + 7.6, TT + 16.1).cut(box(5.5 - 11, 5.5 + 11, -29, 29, TT + 7, TT + 17)),
+        "#111111", "electronics")
+    add("ESP32-S3-DevKitC-1", box(5.5 - 12.75, 5.5 + 12.75, -31.5, 31.5, TT + 16.1, TT + 17.7), "#1a1a1a", "electronics")
+    add("ESP32-S3_module", box(5.5 - 9, 5.5 + 9, -31.5, -6, TT + 17.7, TT + 20.9), "#b8b8b8", "electronics")
+    add("OLED_128x32", box(-49, -11, 6, 18, TT + 1, TT + 2.6), "#1a1a1a", "electronics")
+    add("OLED_screen", box(-44, -16, 8, 16, TT + 2.6, TT + 3.6), "#2a5aff", "electronics")
+    add("keypad_1x4", box(-60, -40, -42, -2, TT, TT + 1), "#2a2a2a", "electronics")
+    for k in range(4):
+        add("key_%d" % (k + 1), cyl_z(-50, -37 + 10 * k, 4, TT + 1, TT + 1.6), "#3a7bd5", "electronics")
+    add("LED_blue", cyl_z(-30, 58, 2.5, TT, TT + 8.6), "#2050ff", "electronics")
+    add("LED_green", cyl_z(-30, -58, 2.5, TT, TT + 8.6), "#20c040", "electronics")
+
+
+# =================================================================== claw (repo model, lifted + closed on a piece)
+def claw():
+    for n, s, c in CP.posed_parts(CG.LIFT, 0.0):
+        group = "claw" if not n.startswith("piece") else "game piece"
+        if n.startswith("piece"):
+            c = "#1f60d0"                      # blue cylinder / green cube: drawn as the 50 mm cube in the model
+        add("claw_" + n, s.translate((0, 0, CLAW_DZ)), c, group)
+
+
+# =================================================================== build, check, export
+def build():
+    PARTS.clear()
+    acrylic()
+    drive()
+    decks()
+    claw()
+    return PARTS
+
+
+def solid_of(shape):
+    return shape.val() if isinstance(shape, cq.Workplane) and len(shape.vals()) == 1 else \
+        cq.Compound.makeCompound([v for v in shape.vals()]) if isinstance(shape, cq.Workplane) else shape
+
+
+INTENDED = [  # overlaps that are real contacts / simplifications, not clashes
+    ("N20_", "bracket_"), ("N20_shaft", "wheel_hub"), ("bracket_screw", "bracket_"), ("bracket_screw", "deck_base"),
+    ("rod_", "nut_"), ("tray_column", "tray_nut"), ("tray_column", "rod_mid_top"), ("Mega_headers", "perfboard"),
+    ("SG90_tilt", "mast_plate"), ("SG90_tilt_horn", "tilt_arm"), ("stop_pin", "mast_plate"), ("claw_", "claw_"),
+    ("S3_headers", "ESP32-S3"), ("S3_carrier_spacer", "S3_carrier"), ("VL53L0X_chip", "VL53L0X_"), ("HC-SR04_can", "HC-SR04_"),
+    ("HC-SR04_can", "sonar_hanger"), ("OV7670_lens", "OV7670_board"), ("OV7670_lens", "camera_plate"), ("key_", "keypad"),
+    ("OLED_screen", "OLED_128x32"), ("TCS3200_front_lens", "TCS3200_front"), ("TCS3200_floor_lens", "TCS3200_floor"),
+    ("QTR_sensor", "QTR-8RC"), ("caster_ball", "caster_housing"), ("wheel_tyre", "wheel_hub"),
+    ("mast_plate", "mast_foot"), ("mast_plate", "mast_rib"), ("tilt_arm", "camera_plate"),
+    ("SG90_tilt", "SG90_tilt_tabs"), ("Mega_USB_B", "Mega_headers"), ("Mega_USB_B", "Arduino_Mega"),
+    ("rod_mid_top", "tray_standoff"), ("tray_csk_screw", "tray_standoff"), ("tray_csk_screw", "battery_tray"),
+    ("tray_deck_screw", "tray_standoff"), ("tray_deck_screw", "deck_top"), ("caster_ball", "caster_housing"),
+]
+
+
+def intended(a, b):
+    for p, q in INTENDED:
+        if (a.startswith(p) and b.startswith(q)) or (a.startswith(q) and b.startswith(p)):
+            return True
+    return False
+
+
+def interference(parts):
+    items = []
+    for n, s, c, g in parts:
+        sh = solid_of(s)
+        items.append((n, sh, sh.BoundingBox()))
+    hits = []
+    for i in range(len(items)):
+        ni, si, bi = items[i]
+        for j in range(i + 1, len(items)):
+            nj, sj, bj = items[j]
+            if intended(ni, nj):
+                continue
+            if bi.xmax <= bj.xmin or bj.xmax <= bi.xmin or bi.ymax <= bj.ymin or bj.ymax <= bi.ymin or \
+               bi.zmax <= bj.zmin or bj.zmax <= bi.zmin:
+                continue
+            try:
+                v = si.intersect(sj).Volume()
+            except Exception:
+                continue
+            if v > 1.0:
+                hits.append((v, ni, nj))
+    hits.sort(reverse=True)
+    return hits
+
+
+def export(parts):
+    os.makedirs(OUT, exist_ok=True)
+    asm = cq.Assembly(name="GuardianBot_v4_4")
+    for n, s, c, g in parts:
+        asm.add(s, name=n, color=cq.Color(*[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]))
+    asm.save(os.path.join(OUT, "GuardianBot_v4.4_assembly.step"))
+    # GLB via trimesh (per-part colour, mm -> m so viewers show it at real size)
+    import numpy as np
+    import trimesh
+    scene = trimesh.Scene()
+    for n, s, c, g in parts:
+        sh = solid_of(s)
+        vs, fs = sh.tessellate(0.15, 0.3)
+        if not fs:
+            continue
+        m = trimesh.Trimesh(np.array([(v.x, v.y, v.z) for v in vs]) / 1000.0, np.array(fs), process=False)
+        rgba = [int(c[i:i + 2], 16) for i in (1, 3, 5)] + [140 if c in (ACRYLIC, ACRYLIC_D) else 255]
+        m.visual.face_colors = np.tile(rgba, (len(fs), 1))
+        scene.add_geometry(m, node_name=n, geom_name=n)
+    # glTF is +Y up: rotate the robot frame (+Z up) so it stands upright in viewers
+    scene.apply_transform(trimesh.transformations.rotation_matrix(-math.pi / 2, [1, 0, 0]))
+    scene.export(os.path.join(OUT, "GuardianBot_v4.4.glb"))
+    return scene
+
+
+def render(parts):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    tris, cols = [], []
+    light = np.array([0.4, -0.5, 0.75])
+    light /= np.linalg.norm(light)
+    for n, s, c, g in parts:
+        vs, fs = solid_of(s).tessellate(0.4, 0.5)
+        if not fs:
+            continue
+        V = np.array([(v.x, v.y, v.z) for v in vs])
+        base = np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+        for f in fs:
+            t = V[list(f)]
+            nrm = np.cross(t[1] - t[0], t[2] - t[0])
+            ln = np.linalg.norm(nrm)
+            k = 0.55 + 0.45 * abs(np.dot(nrm / ln, light)) if ln > 0 else 0.8
+            tris.append(t)
+            a = 0.35 if c in (ACRYLIC, ACRYLIC_D) else 1.0
+            cols.append(list(np.clip(base * k, 0, 1)) + [a])
+    tris = np.array(tris)
+    views = {"iso": (24, -55), "iso_rear": (24, 125), "front": (0, 0), "side_left": (0, 90), "top": (90, -90)}
+    paths = []
+    for name, (el, az) in views.items():
+        fig = plt.figure(figsize=(9, 9), dpi=130)
+        ax = fig.add_subplot(111, projection="3d")
+        ax.add_collection3d(Poly3DCollection(tris, facecolors=cols, edgecolors="none", linewidths=0))
+        ax.set_xlim(-90, 90)
+        ax.set_ylim(-90, 90)
+        ax.set_zlim(-10, 170)
+        ax.set_box_aspect((180, 180, 180))
+        ax.view_init(elev=el, azim=az)
+        ax.set_proj_type("ortho" if name in ("front", "side_left", "top") else "persp", focal_length=0.6 if name.startswith("iso") else None)
+        ax.axis("off")
+        ax.set_title("GuardianBot v4.4 - %s" % name.replace("_", " "), fontsize=12)
+        fig.tight_layout()
+        p = os.path.join(OUT, "render_%s.png" % name)
+        fig.savefig(p)
+        plt.close(fig)
+        paths.append(p)
+    return paths
+
+
+if __name__ == "__main__":
+    parts = build()
+    print("parts:", len(parts))
+    export(parts)
+    hits = interference(parts)
+    with open(os.path.join(OUT, "interference.txt"), "w") as f:
+        f.write("GuardianBot v4.4 - solids that overlap by more than 1 mm^3 (real contacts and fasteners in holes excluded)\n\n")
+        for v, a, b in hits:
+            f.write("%8.1f mm3   %s  <->  %s\n" % (v, a, b))
+        if not hits:
+            f.write("none\n")
+    print("interference pairs:", len(hits))
+    for v, a, b in hits[:40]:
+        print("  %8.1f  %s <-> %s" % (v, a, b))
+    render(parts)
+    print("written to", OUT)

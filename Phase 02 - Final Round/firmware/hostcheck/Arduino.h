@@ -132,3 +132,14 @@ struct WebServer {
   void sendContent(const char *) {}
   void sendContent(const String &) {}
 };
+// ---- v4.5 additions (VNH5019: Timer3/4 phase-correct PWM, TOP = ICR)
+extern volatile uint8_t TCCR3A, TCCR4A;
+extern volatile uint16_t ICR3, ICR4, OCR3A, OCR4A;
+#define COM3A1 7
+#define WGM31 1
+#define WGM33 4
+#define CS30 0
+#define COM4A1 7
+#define WGM41 1
+#define WGM43 4
+#define CS40 0
