@@ -7,6 +7,7 @@ v4.5 = v4.4 with two Pololu VNH5019 carriers (one per 12 V N20, VIN straight fro
 the 7.4 V motor buck, and without the back HC-SR04 and the front TCS3200:
   - top deck: the two VNH5019s lie flat on foam tape (outlines engraved, wire slot beside each): LEFT one under the
     battery tray (+y), RIGHT one on the -y side behind the S3 carrier. The back sonar hanger slots are gone.
+  - back ToF moved to the back centre (y 0): BTH slots in the top deck and the mid-deck notch moved with it.
   - base: the front TCS wall / gusset tabs are gone.  Parts TCSW / TCSG removed; USH qty 1 + 1 spare.
 
 Outputs (folder of this script):
@@ -148,7 +149,7 @@ TOF = {  # name: (x, y, z, heading)  -- guardianbot_geometry.TOF in mm
     "tof_rf": (30.0, -64.0, 40.0, -math.pi / 2),
     "tof_rr": (-36.0, -64.0, 40.0, -math.pi / 2),
 }
-TOF_BACK = (-66.0, 30.0, 90.0, math.pi)
+TOF_BACK = (-66.0, 0.0, 90.0, math.pi)          # v4.5: back centre (was y 30 beside the back sonar)
 UP_U = (2.5, 5.5)                          # upright between 2.5 and 5.5 mm behind the sensor face (board on its front)
 UP_TABS = [(-3.9, -0.9), (0.9, 3.9)]       # lateral spans of the two upright tabs
 GUS_L = 12.0                               # gusset length behind the upright
@@ -242,7 +243,7 @@ US_HOLE = 17.0                             # 16 mm cans, centres 26 mm apart (ho
 US_PITCH = 26.0
 BT_X = (-63.5, -60.5)                      # back ToF hanger plate (board on its -x face, sensor face x -66)
 BT_W = UP_W
-BT_TABS = [(-5.0, -1.5), (1.5, 5.0)]       # lateral, around y 30
+BT_TABS = [(-5.0, -1.5), (1.5, 5.0)]       # lateral, around TOF_BACK y (v4.5: 0)
 BT_BOARD_TOP = 9.0                         # board top 9 mm under the deck -> sensor 15 mm under (z 91)
 TRAY_X = (-49.0, 69.0)                     # battery tray (on 4 M3 columns, 24 mm above the top deck)
 TRAY_Y = (21.0, 66.0)                      # inner edge stepped to y 24.5 where the camera plate passes (x > 38)
@@ -312,13 +313,13 @@ def mid_deck():
                 holes.append((c.x, c.y, 2 * r))
         elif e.dxftype() == "LWPOLYLINE":
             cuts.append(Polygon([(q[0], q[1]) for q in e.get_points()]))
-    p = Part("MID", body, 1, "mid deck under the 9 x 15 cm perfboard (repo deck_mid_perf.dxf + back-ToF notch)")
+    p = Part("MID", body, 1, "mid deck under the 9 x 15 cm perfboard (repo deck_mid_perf.dxf + back-centre ToF notch)")
     for c in cuts:
         p.cut(c)
     for h in holes:
         p.hole(*h)
     p.holes = [h for h in p.holes if not (abs(h[0] + 60.0) < 0.1 and abs(h[1] - 34.5) < 0.1)]   # old v4.2 hub hole
-    p.cut(rect(-80.0, 21.0, -57.5, 39.0))       # notch: the back ToF board hangs through here
+    p.cut(rect(-80.0, -10.0, -57.5, 10.0))      # v4.5 notch at the back centre (joins the repo cable slot x -62..-54)
     return p
 
 
@@ -613,7 +614,7 @@ def deck_checks(base, top, mid):
     for name, (x, y, a) in US.items():
         tops[name] = unary_union([local_rect(x, y, a, US_PLATE_U[0], US_PLATE_U[1], -25, 25),
                                   local_rect(x, y, a, US_PLATE_U[1], US_PLATE_U[1] + 6, -22.5, 22.5)])   # + HC-SR04 PCB
-    tops["back_tof"] = rect(-66.0, 30 - BT_W / 2, BT_X[1], 30 + BT_W / 2)
+    tops["back_tof"] = rect(-66.0, TOF_BACK[1] - BT_W / 2, BT_X[1], TOF_BACK[1] + BT_W / 2)
     fx0, fx1, fy0, fy1 = FOOT
     tops["mast_foot"] = rect(CAM_X + fx0, fy0, CAM_X + fx1, fy1)
     tops["mast_plate"] = rect(CAM_X + MAST_X0, Y_TAB - T, CAM_X + MAST_X1, Y_TAB)   # (the part above z 30 reaches 1.5 mm further back, over the S3)
@@ -653,7 +654,7 @@ def deck_checks(base, top, mid):
     pin_low = min(c[1] for c in PINS if c[0] - PIN_R < MAST_X0 + T) - PIN_R
     check(RIB_TOP <= pin_low - 1.0, "mast rib top %.1f under the lower stop pin (%.1f)" % (RIB_TOP, pin_low))
     # mid deck vs back ToF board
-    board = rect(-66.0, 30 - TOF_W / 2, -63.5, 30 + TOF_W / 2)
+    board = rect(-66.0, TOF_BACK[1] - TOF_W / 2, -63.5, TOF_BACK[1] + TOF_W / 2)
     check(not mid.solid().intersects(board), "mid deck: notch clears the back ToF board (board bottom %.1f, mid top %.1f)"
           % (TOP_UNDER - BT_BOARD_TOP - TOF_H, MID_UNDER + T))
     # camera arm tab inside the camera plate slot

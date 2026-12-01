@@ -133,8 +133,8 @@ def acrylic():
             can = can.rotate(cq.Vector(0, 0, 0), cq.Vector(0, 1, 0), 90).rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), ang)
             add("HC-SR04_can_%s_%d" % (name, k), cq.Workplane("XY").add(can.translate(cq.Vector(*c))), "#bbbbbb", "sensors")
     # back ToF hanger + board on its rear face
-    add("back_tof_hanger", plate(M.back_tof_hanger(), (0, -1, 0), Z, (M.BT_X[1], 30.0, TU)), ACRYLIC, "acrylic")
-    add("VL53L0X_back", box(-66.0, -64.4, 30 - M.TOF_W / 2, 30 + M.TOF_W / 2, TU - M.BT_BOARD_TOP - M.TOF_H, TU - M.BT_BOARD_TOP),
+    add("back_tof_hanger", plate(M.back_tof_hanger(), (0, -1, 0), Z, (M.BT_X[1], M.TOF_BACK[1], TU)), ACRYLIC, "acrylic")
+    add("VL53L0X_back", box(-66.0, -64.4, M.TOF_BACK[1] - M.TOF_W / 2, M.TOF_BACK[1] + M.TOF_W / 2, TU - M.BT_BOARD_TOP - M.TOF_H, TU - M.BT_BOARD_TOP),
         "#6a3d9a", "sensors")
     # camera mast, foot, rib, tilt arm, camera plate
     add("mast_plate", plate(M.mast_plate(), (1, 0, 0), Z, (M.CAM_X, M.Y_TAB, TT)), ACRYLIC, "acrylic")

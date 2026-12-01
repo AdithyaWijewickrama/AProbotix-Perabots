@@ -3,7 +3,7 @@ name: GuardianBot v4.5 - two VNH5019 motor drivers, 12 V N20 on the 3S, no back 
 tag: none yet (branch feature/v4.2)
 date: 2026-12-01
 status: latest - drawn and checked (firmware host-compiles, deck and schematics regenerated from pins.h, cut file 0 FAIL, 3-D model with no new clashes); not built yet
-summary: v4.4 with the motor drive changed to two Pololu VNH5019 carriers (one per 12 V N20, VIN straight from the 3S, 19.6 kHz PWM on Timer3/4, current sense on A3/A4), so the DRV8833 and the 7.4 V motor buck are gone. The back HC-SR04 and the front TCS3200 are removed (protocol unchanged; the brain skips the front colour look). The VNH5019s lie flat on the top deck, the left one under the battery tray. If the v4.4 sheet is already cut, nothing needs recutting - mark the two outlines and make two wire slots.
+summary: v4.4 with the motor drive changed to two Pololu VNH5019 carriers (one per 12 V N20, VIN straight from the 3S, 19.6 kHz PWM on Timer3/4, current sense on A3/A4), so the DRV8833 and the 7.4 V motor buck are gone. The back HC-SR04 and the front TCS3200 are removed (protocol unchanged; the brain skips the front colour look). The VNH5019s lie flat on the top deck, the left one under the battery tray. The back ToF moved to the back centre (the back sonar used to be there). If the v4.4 sheet is already cut, nothing needs recutting - mark the two outlines and make two wire slots.
 body:
   shape: round 150 mm, three 3 mm acrylic decks + 9 x 15 cm single-dot perfboard mid deck, rear pocket with the lift claw, acrylic camera mast with the SG90 tilt servo, 3S pack on a raised tray
   size_mm: [155, 150, 165]
@@ -16,7 +16,7 @@ drive: 2 x 12 V N20 encoder motors in Pololu-style brackets, 43 mm wheels, 2 x P
 battery: 3S LiPo 11.1 V, 110 x 35 x 25 mm, on a tray 24 mm above the top deck; two bucks 5.0 V (logic), 5.5 V (servos); motors on VBAT; low-battery warning 10.2 V
 sensors:
   - OV7670 on the ESP32-S3 on an SG90 tilt servo
-  - 8 x VL53L0X ToF (front, +-45 deg, two per side, back)
+  - 8 x VL53L0X ToF (front, +-45 deg, two per side, back centre)
   - 1 x HC-SR04 (front)
   - 1 x TCS3200 (floor)
   - Pololu QTR-8RC line array

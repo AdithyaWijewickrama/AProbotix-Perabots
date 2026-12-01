@@ -63,7 +63,7 @@ static const SensDef SENS[N_SENS] = {
   {-0.036f, 0.064f, (float)M_PI_2, 1.20f, false},
   {0.030f, -0.064f, -(float)M_PI_2, 1.20f, false},
   {-0.036f, -0.064f, -(float)M_PI_2, 1.20f, false},
-  {-0.066f, 0.030f, (float)M_PI, 1.20f, false},
+  {-0.066f, 0.0f, (float)M_PI, 1.20f, false},    // v4.5: back ToF at the back centre
 };
 enum { US_FRONT = 0, US_BACK, TOF_FRONT, TOF_FL, TOF_FR, TOF_LF, TOF_LR, TOF_RF, TOF_RR, TOF_BACK };
 static const float TOF_MIN = 0.031f;       // VL53L0X reads 30 mm for anything nearer

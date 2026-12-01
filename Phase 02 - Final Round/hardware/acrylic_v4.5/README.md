@@ -6,6 +6,7 @@ v4.5 is v4.4 with the new motor drive and two sensors removed:
   - **left** one under the battery tray: x −12…26.1, y 37.5…65.4, wire slot at (−16, 56);
   - **right** one behind the ESP32-S3: x −19…19.1, y −65.4…−37.5, wire slot at (23.5, −50).
 - **Back HC-SR04 removed:** its top-deck hanger slots are gone and USH is cut once (+1 spare).
+- **Back ToF moved to the back centre** (y 0, was y 30 beside the back sonar): the BTH slots in the top deck and the mid-deck notch moved with it, and the firmware's `config.h` is updated.
 - **Front TCS3200 removed:** TCSW and TCSG are gone, along with their base slots. The floor TCS3200 stays.
 
 Wiring: `../electronics_v4.5/README.md`. Firmware: already updated (`firmware/README.md`).
@@ -13,6 +14,7 @@ Wiring: `../electronics_v4.5/README.md`. Firmware: already updated (`firmware/RE
 ### Already cut the v4.4 sheet? No recut is needed
 
 - The unused front-TCS slots in the base and the back-sonar slots in the top deck can stay.
+- Back ToF to the centre: cut 2 new BTH slots in the top deck at x −63.55…−60.45 (3.1 mm wide), y −5.05…−1.45 and +1.45…+5.05 (drill + file), and widen the mid-deck rear notch to x −80…−57.5, y −10…+10 (it joins the existing cable slot). The old slots at y 30 can stay unused.
 - Mark the two VNH5019 outlines on the top deck with a pen (positions above, or print page 2 of `check_prints_1to1_A4.pdf` and lay it on).
 - Make the two 10 × 4 mm wire slots: drill 2 × 4 mm holes 6 mm apart along y and file out the web.
 - Leave the TCSW / TCSG parts out.
@@ -59,13 +61,13 @@ Spares included: 1 × P40, P60, G40, G60, USH, CS, ARM and CAM.
 | ID | Qty (+spare) | Part | Goes |
 |---|---|---|---|
 | BASE | 1 | base deck: motor U-slots and engraved motor outlines, claw rod holes and lift-holder slots, 7 ToF post slots, QTR, caster, floor TCS, rod holes (v4.5: no front TCS wall slots) | z 13.5–16.5 |
-| MID | 1 | mid deck under the 9 × 15 cm perfboard (repo `deck_mid_perf.dxf`). **New:** a notch at the back-left for the back ToF board; the old v4.2 hub hole there is gone | underside 54.5 above the base top |
+| MID | 1 | mid deck under the 9 × 15 cm perfboard (repo `deck_mid_perf.dxf`). notch at the **back centre** (v4.5) for the back ToF board, joined to the repo cable slot; the old v4.2 hub hole is gone | underside 54.5 above the base top |
 | TOP | 1 | top deck: all repo holes, plus front-sonar-hanger and back-ToF-hanger slots, **2 engraved VNH5019 outlines + 2 wire slots (v4.5)**, 2 battery-tray column holes at (−40, 30) / (38, 30), and the battery-lead slot at (−20, 44) | underside 89.5 above the base top |
 | CLAW | 1 set | the v4.3 claw, unchanged (`claw_parts_3mm.dxf`, bottom-left of the sheet); build it with `docs/GuardianBot_v4.3_claw_guide.md` | |
 | P40 + G40 | 4 (+1) | side ToF upright + gusset, sensor centre **40 mm** above the floor | base, at lf / lr / rf / rr |
 | P60 + G60 | 3 (+1) | front / ±45° ToF upright + gusset, sensor centre **60 mm** | base, at front / fl / fr |
 | USH | 1 (+1) | HC-SR04 hanger, **front only**; cans **13 mm** below the top deck (z 93) | top deck, underside |
-| BTH | 1 | back ToF hanger; board on its **rear** face, sensor 15 mm under the deck (z 91) | top deck at (−62, 30) |
+| BTH | 1 | back ToF hanger; board on its **rear** face, sensor 15 mm under the deck (z 91) | top deck at (−62, 0), back centre (v4.5) |
 | MAST + FOOT + RIB | 1 + 1 + 1 | camera mast (SG90 window, 2 stop-pin holes), its foot and its rear rib | top deck, foot holes (44, ±10) |
 | ARM + CAM | 1 + 1 (+1 each) | camera tilt arm (on the SG90 horn) + OV7670 plate | on the mast servo |
 | TRAY + FE + FS | 1 + 2 + 1 | battery tray, 2 end fences, outer side fence | 24 mm above the top deck |
@@ -110,11 +112,11 @@ Glue with acrylic cement (solvent type) or thin superglue. **Dry-fit every joint
    - QTR-8RC in its end slots, 3–6 mm above the floor (nuts as spacers).
    - Floor TCS3200 on 2 × M3 with W washers until the lens is 8 mm above the floor. The base underside is 13.5 mm up.
    - Ball caster with CS spacers until the base sits level.
-6. **Mid deck + perfboard.** Fit them on the 4 base rods, underside 54.5 above the base top. The back-left notch must be at the back, on the robot's left.
+6. **Mid deck + perfboard.** Fit them on the 4 base rods, underside 54.5 above the base top. The back-centre notch must be at the back (v4.5).
 7. **Top deck: hangers.**
    - Glue one USH plate's tabs up into its 3 slots at the front (v4.5: no back sonar).
    - Push the HC-SR04 cans out through the holes, PCB on the inside, and hot-glue the PCB edges.
-   - Glue BTH up into its 2 slots at (−62, 30). The ToF board goes on its rear face, top edge 9 mm under the deck. It hangs through the mid-deck notch.
+   - Glue BTH up into its 2 slots at (−62, 0), the back centre (v4.5). The ToF board goes on its rear face, top edge 9 mm under the deck. It hangs through the mid-deck notch.
 8. **Camera mast.**
    - Slide MAST into FOOT's slot (open end of the slot to the rear) and cross the RIB with MAST at its rear end (halving joint). Glue all three square.
    - Screw FOOT to the top deck with 2 × M3 at (44, ±10).

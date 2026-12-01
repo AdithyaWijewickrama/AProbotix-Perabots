@@ -22,6 +22,7 @@ Overall size is 155 × 150 × 165 mm (only the front sonar cans stick out now), 
   - the back HC-SR04 and its hanger;
   - the 7.4 V motor buck and its standoffs;
   - the DRV8833.
+- **Moved:** the back ToF is at the back centre now (y 0, was y 30 beside the back sonar).
 - **Added:** two **Pololu VNH5019** carriers (38.1 × 27.9 × 7.6 mm), flat on the top deck on foam tape.
   - **Left** (left motor) is under the battery tray at x −12…26.1, y 37.5…65.4. It is 8.6 mm tall with the tape, and the tray is 24 mm up.
   - **Right** is at x −19…19.1, y −65.4…−37.5, behind the ESP32-S3 carrier.
