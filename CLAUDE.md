@@ -37,6 +37,22 @@ Work in `Phase 02 - Final Round/`. Phase 01 is finished; do not change it.
   Webots can run headless in the cloud workspace (apt install of the R2025a .deb + xvfb-run).
 - Nothing printed or tested yet; tightest gaps: grip tab–LiPo 0.9 mm, lift horn–ledge 0.5 mm, grip case–rod base 0.4 mm.
 
+## v4.4 electronics (1 Dec 2026)
+- The team reports every electronics part bench-tested and working (numbers not yet in the results sheet:
+  never invent them).
+- Final wiring lives in `Phase 02 - Final Round/hardware/electronics_v4.4/` (README there):
+  `make_schematics.py` (5 sheets, matplotlib), `perf_deck_v44.py` (deck, imports the v4.2 placement from
+  `hardware/prototype/perf_layout.py`), `s3_carrier_v44.py` (5x7 cm S3 carrier), `perfroute.py` (router + drawings).
+  All read the pins from the firmware; rerun them after any pin change (they need matplotlib + shapely, which are
+  not on the Windows/VM side: run them in the cloud workspace and copy the outputs back).
+- v4.4 = 3S pack: third buck LM2596 #2 set to 7.4 V (BK7in R3C44-45, BK7out R5C46-47) feeds the DRV8833 (net VMOT).
+  The DRV8833 must never see VBAT (12.6 V > its 10.8 V max). `VBAT_LOW_MV` in mega_body.ino is still the 2S value 6800
+  (3S = 10200), not changed until the team confirms the pack.
+- Servo headers: GRIP = D45 (was SV_L), LIFT = D46 (was SV_R), TILT = S3 GPIO21 via the T21 pin.
+- S3 carrier: DevKitC-1 rows 10 holes apart (25.4 mm), J1 = front (all camera pins), J3 = rear (GPIO41/42/21).
+  LINK pin 1 stays empty; the S3 gets 5 V on PWR from the deck's S3PWR.
+- Versions website: `versions/v4.4_acrylic_3s/spec.yaml` (+ `gallery:` of the wiring pictures, shown on the card).
+
 ## Test firmware (all PlatformIO; open `Phase 02 - Final Round/GuardianBot.code-workspace`)
 | Folder (under `firmware/`) | Use |
 |---|---|

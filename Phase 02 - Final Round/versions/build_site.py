@@ -8,6 +8,7 @@ copied here from wherever they live in the repo.
 GitHub Actions (.github/workflows/versions-site.yml at the repo root) runs this on every push that
 changes the versions folder and publishes _site to GitHub Pages, so the page updates by itself.
 To add a version: make a new folder vX.Y_name/ with spec.yaml (+ images/iso.jpg) and push.
+Optional spec keys: gallery: [{title, file}] (pictures, path inside "Phase 02 - Final Round"), downloads: [{name, link}].
 Needs: pip install pyyaml
 """
 import glob
@@ -44,6 +45,16 @@ def load():
         lkr = b.get("total") if b.get("currency") == "LKR" else b.get("total_lkr_approx")
         d["_budget_lkr"] = lkr
         d["_models"] = os.path.exists(os.path.join(os.path.dirname(f), "models", "manifest.json"))
+        # gallery: pictures from anywhere in "Phase 02 - Final Round" (schematics, soldering pictures, ...)
+        d["_docs"] = []
+        for g in d.get("gallery") or []:
+            src = os.path.join(ROOT, g["file"])
+            if not os.path.exists(src):
+                print("  gallery file missing:", g["file"])
+                continue
+            name = "%s_doc_%s" % (d["id"], os.path.basename(src))
+            shutil.copy(src, os.path.join(OUT, "img", name))
+            d["_docs"].append({"title": g.get("title", ""), "img": "img/" + name, "file": g["file"]})
         vs.append(d)
     vs.sort(key=vkey)
     # latest version: the test-run overview pictures (all run plots stay on GitHub)
@@ -137,6 +148,13 @@ ul { margin: 0; padding-left: 18px; }
 .path .none { color: var(--text-muted); }
 .gallery { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 6px; }
 .gallery img { width: 100%; height: 70px; object-fit: cover; object-position: top; border-radius: 4px; border: 1px solid var(--border); background: #fff; }
+.docs { margin-top: 10px; font-size: 12.5px; }
+.docs b { font-size: 13px; }
+.docs .gallery { grid-template-columns: repeat(3, 1fr); }
+.docs .gallery img { height: 64px; object-fit: cover; object-position: center; }
+.docs ul { list-style: none; padding: 0; margin: 6px 0 0; }
+.docs li { padding: 2px 0; }
+.docs a { color: var(--series-1); }
 .tests { margin-top: 10px; font-size: 12.5px; }
 .tests b { font-size: 13px; }
 .tests ul { list-style: none; padding: 0; margin: 4px 0 0; }
@@ -203,6 +221,16 @@ function pathBox(v, big) {
          `</div><a href="${PLOTS}" target="_blank" rel="noopener">All test-run path plots &rarr;</a>`;
   return h + `</div>`;
 }
+function docBox(v) {
+  const g = v._docs || [], dl = v.downloads || [];
+  if (!g.length && !dl.length) return "";
+  let h = `<div class="docs"><b>Wiring and build drawings</b>`;
+  if (g.length) h += `<div class="gallery">` + g.map(x => `<a href="${esc(x.img)}" target="_blank" title="${esc(x.title)}">` +
+                      `<img src="${esc(x.img)}" alt="${esc(x.title)}"></a>`).join("") + `</div>`;
+  if (dl.length) h += `<ul>` + dl.map(x => `<li><a href="${REPO + x.link.split("/").map(encodeURIComponent).join("/")}" ` +
+                      `target="_blank" rel="noopener">${esc(x.name)}</a></li>`).join("") + `</ul>`;
+  return h + `</div>`;
+}
 function testList(v) {
   const t = v.tests || [];
   if (!t.length) return `<div class="tests"><b>Tests done</b><div class="none">-</div></div>`;
@@ -233,6 +261,7 @@ $("#cards").innerHTML = V.map(v => `
       <span>PCB</span><span>${esc(v.pcb?.type)}</span>
     </div>
     ${pathBox(v)}
+    ${docBox(v)}
     ${testList(v)}
     ${v._models ? `<a class="viewlink" href="viewer.html?v=${encodeURIComponent(v.id)}">3-D PCB, parts &amp; files &rarr;</a>` : ""}
   </div>`).join("");
@@ -322,6 +351,7 @@ function render() {
     num("Collisions", v => v.simulation?.collisions ?? null, "", true) +
     row("Simulation result", esc(A.simulation?.result), esc(B.simulation?.result)) +
     row("Path", pathBox(A, true), pathBox(B, true)) +
+    row("Drawings", docBox(A) || "-", docBox(B) || "-") +
     row("Tests done", testList(A), testList(B)) +
     row("Git tag", `<code>${esc(A.tag)}</code>`, `<code>${esc(B.tag)}</code>`);
 }

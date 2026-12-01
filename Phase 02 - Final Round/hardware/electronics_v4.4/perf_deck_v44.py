@@ -1,0 +1,241 @@
+"""
+perf_deck_v44.py - GuardianBot v4.4 perfboard mid deck (9 x 15 cm single-dot board, one pad per hole),
+with every wire routed between the pad rows and split into 5 soldering steps.
+
+Placement = hardware/prototype/perf_layout.py (v4.2, checked against firmware/mega_body/pins.h), with the v4.4 changes:
+  * 3S pack: one more LM2596 buck for the motors. BK7in (battery in) R3C44-45, BK7out (7.4 V out) R5C46-47.
+    DRV_P (DRV8833 VIN) now takes the 7.4 V motor rail VMOT, NOT the battery (12.6 V would kill the DRV8833).
+  * v4.3 claw: the two servo headers are GRIP (D45, was SV_L) and LIFT (D46, was SV_R), both SG90s on +5V5.
+Writes (into this folder):
+  deck_v44_top.png, deck_v44_bottom_all.png, deck_v44_step1..5.png, GuardianBot_v4.4_perfboard_deck.pdf
+  deck_v44_wires.md (numbered wire list with cut lengths)
+Run: python perf_deck_v44.py   (needs matplotlib, shapely)
+"""
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "prototype"))
+import perf_layout as PL  # noqa: E402  (also loads hardware/cad/deck_v4/deck_design.py)
+import perfroute as PR  # noqa: E402
+
+# ------------------------------------------------------------------ v4.4 changes to the v4.2 placement
+_new = []
+for ref, kind, pins, note in PL.PARTS:
+    if ref == "DRV_P":
+        pins = [(pins[0][0], pins[0][1], "VMOT"), (pins[1][0], pins[1][1], "GND")]
+        note = "DRV8833 VIN GND - from the 7.4 V motor buck (never the 3S battery)"
+    elif ref == "BAT":
+        note = "from the 5 A fuse + switch (3S LiPo, 12.6 V full)"
+    elif ref == "SV_L":
+        ref, note = "GRIP", "claw grip SG90: brown red orange (Mega D45)"
+    elif ref == "SV_R":
+        ref, note = "LIFT", "claw lift SG90: brown red orange (Mega D46)"
+    elif ref == "TILT":
+        note = "camera tilt SG90: brown red orange (signal from S3 GPIO21 via T21)"
+    _new.append((ref, kind, pins, note))
+_new.append(("BK7in", "hdr", [(5, -25, "VBAT"), (5, -26, "GND")], "motor LM2596 IN+ IN-"))
+_new.append(("BK7out", "hdr", [(3, -27, "VMOT"), (3, -28, "GND")], "motor LM2596 OUT+ OUT- (set to 7.4 V first)"))
+PL.PARTS[:] = _new
+
+STEPS = [
+    ("power: battery, 7.4 V motor rail, 5 V, 5.5 V servo rail, 3.3 V, GND",
+     ["VBAT", "VMOT", "GND", "+5V", "+5V5", "+3V3"]),
+    ("I2C bus (SDA, SCL) and the 8 ToF XSHUT lines",
+     ["SDA", "SCL"] + ["XS_" + s for s in ("F", "FL", "FR", "LF", "LR", "RF", "RR", "B")]),
+    ("motor driver and wheel encoders",
+     ["DRV_SLP", "AIN1", "AIN2", "BIN1", "BIN2", "ENC_LA", "ENC_LB", "ENC_RA", "ENC_RB"]),
+    ("line array, sonars, colour sensors",
+     ["QTR%d" % i for i in range(1, 9)] + ["QTR_LED", "TRIG_F", "TRIG_B", "ECHO_F", "ECHO_B", "TCS_S2", "TCS_S3",
+                                           "TCS_OUT_FLOOR", "TCS_OUT_FRONT", "TCS_LED_FLOOR", "TCS_LED_FRONT"]),
+    ("keypad, LEDs, buzzer, battery sense, servos, link to the S3",
+     ["KEY1", "KEY2", "KEY3", "KEY4", "LED_B", "LED_BA", "LED_G", "LED_GA", "BUZ", "BUZ_B", "BUZ_K", "VDIV",
+      "SERVO_L", "SERVO_R", "TILT_SIG", "MEGA_TX2", "MEGA_RX2", "ESP_RX", "ESP_TX"]),
+]
+
+
+class Deck:
+    P = PL.P
+    OX, OY = -PL.Y0, PL.X0                       # page (top view) = (-y, x) of the robot frame
+    U = (-PL.M_MAX, -PL.M_MIN)
+    V = (PL.K_MIN, PL.K_MAX)
+    steps = STEPS
+
+    def __init__(self):
+        self.parts = [(r, k, [(-m, kk, n) for kk, m, n in pins], note) for r, k, pins, note in PL.PARTS]
+        self.fixed = [(-PL.MEGA[p][1], PL.MEGA[p][0], n, "Mega " + p) for p, n in PL.MEGA_NET.items()]
+        self.mech = [(-PL.MEGA[p][1], PL.MEGA[p][0]) for p in PL.MEGA_ROWS
+                     if p not in PL.MEGA_NET and p not in PL.OFFGRID]
+        from shapely.geometry import Point, box
+        o = PL.outline().buffer(-1.0)
+        for x0, y0, x1, y1 in PL.CUTOUTS:
+            o = o.difference(box(x0, y0, x1, y1).buffer(0.9))
+        x0, x1, y0, y1 = PL.SLOT
+        o = o.difference(box(x0, y0, x1, y1).buffer(0.6))
+        for (cx, cy), r, what in PL.keepouts():
+            o = o.difference(Point(cx, cy).buffer(2.7))
+        self._ok = o
+        self._Point = Point
+
+    def allowed(self, px, py):
+        return self._ok.contains(self._Point(py, -px))
+
+    def hole_name(self, u, v):
+        return PL.hole_name(v, -u)
+
+    def draw_outline(self, ax, pg):
+        import matplotlib.patches as mp
+
+        def rp(x, y):                   # robot -> page (top) -> side
+            return pg(-y, x)
+        ax.add_patch(mp.Polygon([rp(x, y) for x, y in PL.outline().exterior.coords], closed=True, fc="#fbfaf5",
+                                ec="k", lw=0.9))
+        for x0, y0, x1, y1 in PL.CUTOUTS:
+            ax.add_patch(mp.Polygon([rp(x0, y0), rp(x1, y0), rp(x1, y1), rp(x0, y1)], closed=True, fc="#f3d6d6",
+                                    ec="#c00", lw=0.6, hatch="////"))
+        x0, x1, y0, y1 = PL.SLOT
+        ax.add_patch(mp.Polygon([rp(x0, y0), rp(x1, y0), rp(x1, y1), rp(x0, y1)], closed=True, fc="#f3d6d6",
+                                ec="#c00", lw=0.6))
+        for (cx, cy), r, what in PL.keepouts():
+            ax.add_patch(mp.Circle(rp(cx, cy), 1.6, fc="white", ec="#c00", lw=0.7))
+        c = [rp(-PL.MEGA_X, -PL.MEGA_Y), rp(PL.MEGA_X, -PL.MEGA_Y), rp(PL.MEGA_X, PL.MEGA_Y), rp(-PL.MEGA_X, PL.MEGA_Y)]
+        ax.add_patch(mp.Polygon(c, closed=True, fill=False, ec="#999", lw=0.6, ls="--"))
+        ax.text(*rp(-6, 0), "Arduino Mega sits here\nUPSIDE-DOWN, 11 mm above\n(USB end = robot's LEFT)",
+                ha="center", va="center", fontsize=5.5, color="#999")
+        ax.annotate("", xy=rp(52, 0), xytext=rp(44, 0), arrowprops=dict(arrowstyle="-|>", lw=0.8))
+        ax.text(*rp(53, 0), "FRONT", fontsize=6, ha="center", va="bottom", weight="bold")
+
+    def draw_fixed(self, ax, pg, upg, labels):
+        import matplotlib.patches as mp
+        for p in PL.MEGA_ROWS:
+            k, m = PL.MEGA[p]
+            px, py = upg(-m, k)
+            usedp = p in PL.MEGA_NET
+            if p in PL.SLOT_PINS:
+                ax.add_patch(mp.Circle((px, py), 0.6, fc=PR.net_colour(PL.MEGA_NET[p]), ec="k", lw=0.4, zorder=5))
+            else:
+                ax.add_patch(mp.Rectangle((px - 0.85, py - 0.85), 1.7, 1.7, fc="#444" if usedp else "#bbb",
+                                          ec="none", zorder=4))
+                if usedp:
+                    ax.add_patch(mp.Circle((px, py), 0.45, fc=PR.net_colour(PL.MEGA_NET[p]), ec="none", zorder=5))
+            if labels and usedp:
+                vert = k > -10 or k < -20
+                ax.text(px, py + (1.25 if k > -10 else -1.25), p.replace("GND", "G"), fontsize=3.6,
+                        ha="center", va="bottom" if k > -10 else "top", color="#333", rotation=90 if vert else 0,
+                        zorder=6)
+                if not vert:
+                    pass
+
+
+def render(board, wires):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+    nets_used = {w["net"] for w in wires}
+    pages = [("top", None, "TOP VIEW (parts side)",
+              "Parts and headers go on this side. Red square = pin 1 of a header. Dark squares = Mega pins that are "
+              "used, grey = soldered for strength only. Red = cut out / drill 3.2 mm.")]
+    pages.append(("bottom", None, "BOTTOM VIEW, all wires",
+                  "Board turned over (left and right swapped): this is what you see while soldering. "
+                  "Every wire runs between the pad rows. Numbers = deck_v44_wires.md."))
+    for i, (t, ns) in enumerate(board.steps):
+        nw = sum(1 for w in wires if w["step"] == i and w["kind"] == "wire")
+        nb = sum(1 for w in wires if w["step"] == i and w["kind"] == "bridge")
+        pages.append(("bottom", i, "BOTTOM VIEW, step %d of %d: %s" % (i + 1, len(board.steps), t),
+                      "Solder these %d wires%s (bold, numbered). Grey = wires from the earlier steps, already done. "
+                      "Tick them off in deck_v44_wires.md." % (nw, " and %d solder bridge%s" % (nb, "s" if nb > 1 else "") if nb else "")))
+    out_pdf = os.path.join(HERE, "GuardianBot_v4.4_perfboard_deck.pdf")
+    names = ["deck_v44_top.png", "deck_v44_bottom_all.png"] + ["deck_v44_step%d.png" % (i + 1)
+                                                               for i in range(len(board.steps))]
+    with PdfPages(out_pdf) as pdf:
+        for (side, st, title, sub), name in zip(pages, names):
+            fig = plt.figure(figsize=(16.5, 11.7))
+            ax = fig.add_axes([0.01, 0.06, 0.98, 0.86])
+            ax.set_aspect("equal")
+            ax.axis("off")
+            PR.draw_board(ax, board, side, wires, hi_step=st)
+            ax.set_xlim(-76, 76)
+            ax.set_ylim(-48, 58)
+            fig.text(0.015, 0.965, "GuardianBot v4.4 perfboard deck (9 x 15 cm, single-dot) - " + title, fontsize=15,
+                     weight="bold")
+            fig.text(0.015, 0.94, sub, fontsize=9.5)
+            lax = fig.add_axes([0.015, 0.01, 0.97, 0.04])
+            lax.axis("off")
+            lax.set_xlim(0, 300)
+            lax.set_ylim(-3, 3)
+            PR.legend(lax, 2, 0, nets_used)
+            fig.savefig(os.path.join(HERE, name), dpi=130)
+            pdf.savefig(fig)
+            plt.close(fig)
+        for side in ("top", "bottom"):        # 1:1 on A4 portrait
+            fig = plt.figure(figsize=(210 / 25.4, 297 / 25.4))
+            ax = fig.add_axes([0, 0, 1, 1])
+            ax.set_xlim(-105, 105)
+            ax.set_ylim(-160, 137)
+            ax.set_aspect("equal")
+            ax.axis("off")
+            PR.draw_board(ax, board, side, wires, hi_step=None, numbers=False)
+            ax.text(-95, 125, "1:1 %s view - print at 100 %% ('actual size'), lay the perfboard on it" % side,
+                    fontsize=9, weight="bold")
+            ax.plot([-95, 5], [-140, -140], color="k", lw=0.8)
+            ax.text(8, -141, "100 mm (measure it)", fontsize=7)
+            pdf.savefig(fig)
+            plt.close(fig)
+    return out_pdf, names
+
+
+def main():
+    errs, nets = PL.check()
+    errs = [e for e in errs if "SERVO_L" not in e and "SERVO_R" not in e]
+    for e in errs:
+        print("ERROR", e)
+    if errs:
+        sys.exit(1)
+    if "VMOT" not in nets or len(nets["VMOT"]) != 2 or any(n == "VBAT" for _, _, n in
+                                                            [p for r, k, ps, _ in PL.PARTS if r == "DRV_P" for p in ps]):
+        sys.exit("DRV8833 must be on VMOT")
+    board = Deck()
+    wires = PR.build_wires(board)
+    nw = sum(1 for w in wires if w["kind"] == "wire")
+    nb = len(wires) - nw
+    # every net must end up connected: check with union-find over the wires
+    parent = {}
+
+    def f(x):
+        while parent.setdefault(x, x) != x:
+            x = parent[x]
+        return x
+    for w in wires:
+        parent[f(w["a"])] = f(w["b"])
+    for n, pts in PR.collect(board).items():
+        roots = {f(lab) for _, _, lab in pts}
+        if len(pts) > 1 and len(roots) != 1:
+            sys.exit("net %s not fully joined" % n)
+    print("deck: %d parts, %d nets, %d wires + %d bridges, all nets joined, checks OK"
+          % (len(board.parts), len(nets), nw, nb))
+    PR.write_list(os.path.join(HERE, "deck_v44_wires.md"), board, wires,
+                  "GuardianBot v4.4 perfboard deck – every wire, in soldering order",
+                  ["Made by `perf_deck_v44.py` from the v4.2 placement (`hardware/prototype/perf_layout.py`, checked "
+                   "against `firmware/mega_body/pins.h`) plus the v4.4 changes: the **7.4 V motor buck** (BK7in / BK7out; "
+                   "DRV_P now on the motor rail, never on the 3S battery) and the claw servo headers **GRIP** (D45) and "
+                   "**LIFT** (D46).",
+                   "",
+                   "- Holes: **R** = row from the FRONT edge, **C** = column from the LEFT edge, both counted on the "
+                   "**top** (parts side). On the solder side left and right are swapped: work from the step pictures "
+                   "`deck_v44_step1.png` … `deck_v44_step5.png`, they are drawn as seen from below.",
+                   "- `slot` = one of the 4 Mega pins D8–D11 that hang down through the slot: solder the wire onto "
+                   "the pin itself.",
+                   "- Every wire runs in the gaps between the pad rows, so it never touches another pad. Use insulated "
+                   "wire (0.5 mm solid core / 24 AWG; 22 AWG for VBAT, VMOT, GND, +5V, +5V5). Cut length = route + "
+                   "6 mm stripped at each end.",
+                   "- After each step: beep-test every wire of that step, and check that VBAT, VMOT, +5V, +5V5 and "
+                   "+3V3 are **not** shorted to GND or to each other."])
+    pdf, names = render(board, wires)
+    print("written", pdf, ", ".join(names))
+    return board, wires
+
+
+if __name__ == "__main__":
+    main()

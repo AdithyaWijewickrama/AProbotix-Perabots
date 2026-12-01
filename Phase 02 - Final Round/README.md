@@ -7,7 +7,7 @@ Our robot is **GuardianBot v4.2**: a 150 mm round robot built from the parts the
 - **Controllers:**
   - Arduino Mega 2560: real-time body, mounted upside-down on the PCB deck.
   - ESP32-S3 N16R8 with an OV7670 camera: brain on core 1, camera on core 0. It sees maze tiles 1–2 cells ahead.
-- **Drive:** DRV8833 with two 6 V 300 rpm N20 encoder motors, on a 2S LiPo.
+- **Drive:** DRV8833 with two 6 V 300 rpm N20 encoder motors. v4.4: 3S LiPo, with a third buck (LM2596, 7.4 V) feeding the DRV8833.
 - **Sensors:**
   - 8 × VL53L0X time-of-flight: front, ±45°, two per side for wall alignment, back
   - 2 × HC-SR04
@@ -16,13 +16,18 @@ Our robot is **GuardianBot v4.2**: a 150 mm round robot built from the parts the
   - L3G4200D gyro
 - **User interface:** 1 × 4 keypad and a 128 × 32 OLED.
 - **Gripper (v4.3):** a geared two-jaw claw on one SG90 plus a 15 mm rod lift on a second SG90, holding the piece in the rear pocket. All 3 mm laser-cut acrylic (`hardware/acrylic/claw_parts_3mm.dxf`), no 3-D printing. Guide: [`docs/GuardianBot_v4.3_claw_guide.md`](docs/GuardianBot_v4.3_claw_guide.md).
-- **Middle floor:** a PCB that carries all the wiring, with keyed JST-XH sockets. A vero board can replace it.
+- **Middle floor:** a 9 × 15 cm single-dot perfboard that carries all the wiring (the v4.0 PCB design is still in `hardware/pcb_v4`).
 
 Everything physical is generated from one file of dimensions, `hardware/cad/guardianbot_geometry.py`: the Webots model, the laser-cut decks and the 3-D prints.
 
 ![GuardianBot v4.1](docs/images/v41_robot_iso.png)
 
 **v4.4 all-acrylic build (no 3-D printing, Pololu N20 brackets, 3S pack on a top-deck tray): [`hardware/acrylic_v4.4/README.md`](hardware/acrylic_v4.4/README.md)** — one 600 × 400 mm, 3 mm cut file with every part, 1:1 check prints and the assembly order.
+
+**v4.4 electronics, all tested on the bench (1 Dec 2026): [`hardware/electronics_v4.4/README.md`](hardware/electronics_v4.4/README.md)**
+- 5 wiring schematics: power, the Mega, every module, the deck circuits, ESP32-S3 + camera.
+- The perfboard deck and the ESP32-S3 carrier as single-dot soldering pictures, 5 + 3 steps, with numbered wire lists.
+- Everything is generated from the firmware pin files.
 
 **Start here: [`docs/GuardianBot_v4.2_build_guide.md`](docs/GuardianBot_v4.2_build_guide.md).** It covers:
 
@@ -68,6 +73,7 @@ Latest Webots results, 0 collisions in every run:
 | `firmware/` | Robot firmware (see above) |
 | `hardware/cad/` | Generator scripts: `guardianbot_geometry.py` (all dimensions), `make_acrylic_dxf.py`, `make_printed_parts.py`, `autoroute.py` (PCB router), `deck_v4/` (PCB deck: parts + nets, placement, routing, Gerbers, schematic, render) |
 | `hardware/acrylic/` | Laser-cut DXF + STL: base and top decks (3 mm), the vero-fallback mid deck, and all three on one sheet |
+| `hardware/electronics_v4.4/` | **v4.4 wiring**: schematics PDF/PNG, perfboard deck + S3 carrier soldering pictures and wire lists, generators |
 | `hardware/3d_prints/` | STL and STEP for the printed parts (ToF posts, camera mast, ...; gripper_arm, servo_cradle and pocket are v4.2 only; the v4.3 claw is acrylic, see `hardware/acrylic/claw_*`) |
 | `hardware/pcb_v4/` | PCB mid deck: KiCad project, schematic PDF, Gerbers zip, toner-transfer PDFs, BOM, positions, DRC report, render |
 | `analysis/` | Early investigation scripts (maze/obstacle extraction from the rulebook and the Phase 01 arena, frame checks) and the images extracted from the rulebook |
