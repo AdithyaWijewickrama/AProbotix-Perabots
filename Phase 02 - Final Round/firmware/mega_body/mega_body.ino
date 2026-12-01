@@ -10,7 +10,7 @@
 //   * 8 x VL53L0X time-of-flight in continuous mode, polled without blocking
 //   * Pololu QTR-8RC line array (8 x RC decay times, 2.5 ms window)
 //   * 2 x HC-SR04 and 2 x TCS3200 timed with pin-change interrupts (never blocks)
-//   * 2 gripper servos, 1x4 keypad, 128x32 OLED (text from the brain), LEDs, buzzer, battery
+//   * 2 claw servos (L = grip, R = lift), 1x4 keypad, 128x32 OLED (text from the brain), LEDs, buzzer, battery
 //   * 50 Hz binary telemetry to the ESP32-S3 brain, commands back (protocol.h)
 //
 // Libraries (Arduino Library Manager): "VL53L0X" by Pololu, "SSD1306Ascii" by Bill Greiman.

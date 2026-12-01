@@ -100,9 +100,9 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       <div class="note">The robot stops if this page stops sending for 0.3 s (closed tab, Wi-Fi drop). The Mega stops on its own after 0.25 s too.
       Moving the joystick during Drive 1 m or Spin 360° stops that routine.</div>
     </div>
-    <div class="card"><h3>Gripper servos</h3>
-      <div class="row"><label style="width:60px">Left</label><input type="range" id="sl" min="0" max="180" value="90"><b id="slv">90</b></div>
-      <div class="row"><label style="width:60px">Right</label><input type="range" id="sr" min="0" max="180" value="90"><b id="srv">90</b></div>
+    <div class="card"><h3>Claw servos</h3>
+      <div class="row"><label style="width:60px">Grip</label><input type="range" id="sl" min="0" max="180" value="90"><b id="slv">90</b></div>
+      <div class="row"><label style="width:60px">Lift</label><input type="range" id="sr" min="0" max="180" value="90"><b id="srv">90</b></div>
       <h3 style="margin-top:14px">Outputs</h3>
       <div class="row" id="outs"></div>
       <h3 style="margin-top:14px">Odometry</h3>
@@ -144,12 +144,12 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       <p class="note">The robot spins once using the gyro. If it does not end facing the same way, the gyro or the wheels need checking. It also estimates the wheel track from the encoders.</p>
       <div class="row"><button class="b pri" type="button" data-run="spin360">Spin 360°</button></div>
       <div class="msg" id="r-spin360">-</div></div>
-    <div class="card"><h3>3. Gripper angles</h3>
-      <p class="note">Move a slider until the arm is where you want it, then save. Open = arms parallel to the pocket walls; closed = holding a 50 mm cube firmly.</p>
-      <div class="row"><label style="width:60px">Left</label><input type="range" id="gl" min="0" max="180" value="90"><b id="glv">90</b></div>
-      <div class="row"><button class="b" data-grip="0" type="button">Save left OPEN</button><button class="b" data-grip="1" type="button">Save left CLOSED</button></div>
-      <div class="row"><label style="width:60px">Right</label><input type="range" id="gr" min="0" max="180" value="90"><b id="grv">90</b></div>
-      <div class="row"><button class="b" data-grip="2" type="button">Save right OPEN</button><button class="b" data-grip="3" type="button">Save right CLOSED</button></div>
+    <div class="card"><h3>3. Claw angles</h3>
+      <p class="note">Move a slider, then save. Grip open = jaws 15° apart from the piece; grip closed = holding a 50 mm cube firmly (about 2° past touching). Lift down = carrier resting on its rod stops with the pin just clear; lift up = 15 mm (never past the top stop).</p>
+      <div class="row"><label style="width:60px">Grip</label><input type="range" id="gl" min="0" max="180" value="90"><b id="glv">90</b></div>
+      <div class="row"><button class="b" data-grip="0" type="button">Save grip OPEN</button><button class="b" data-grip="1" type="button">Save grip CLOSED</button></div>
+      <div class="row"><label style="width:60px">Lift</label><input type="range" id="gr" min="0" max="180" value="90"><b id="grv">90</b></div>
+      <div class="row"><button class="b" data-grip="2" type="button">Save lift DOWN</button><button class="b" data-grip="3" type="button">Save lift UP</button></div>
       <div class="kv" id="gripnow"></div></div>
     <div class="card"><h3>4. ToF offsets</h3>
       <p class="note">Hold a flat card exactly <input type="number" id="tofref" value="100"> mm from a sensor's face, then press its button.</p>
@@ -343,7 +343,7 @@ function renderDrive(s) {
   const [vl, vr] = wanted();
   $("#drivenow").innerHTML = kv([["sending L / R", `${vl} / ${vr} mm/s`], ["measured L / R", `${s.v[0]} / ${s.v[1]} mm/s`],
     ["front ToF", s.tof[0] >= 1200 ? "nothing" : s.tof[0] + " mm"], ["front sonar", s.us[0] >= 2500 ? "nothing" : s.us[0] + " mm"],
-    ["yaw", s.yaw.toFixed(1) + "°"], ["servos L / R", `${s.cmd.sl}° / ${s.cmd.sr}°`]]);
+    ["yaw", s.yaw.toFixed(1) + "°"], ["grip / lift servo", `${s.cmd.sl}° / ${s.cmd.sr}°`]]);
 }
 drawJoy();
 
@@ -412,7 +412,7 @@ document.querySelectorAll("[data-grip]").forEach(b => b.onclick = () => {
   api(`api/set?key=grip&i=${i}&val=${v}`);
 });
 function renderCal(s) {
-  $("#gripnow").innerHTML = kv([["saved left open / closed", `${s.cal.grip[0]}° / ${s.cal.grip[1]}°`], ["saved right open / closed", `${s.cal.grip[2]}° / ${s.cal.grip[3]}°`],
+  $("#gripnow").innerHTML = kv([["saved grip open / closed", `${s.cal.grip[0]}° / ${s.cal.grip[1]}°`], ["saved lift down / up", `${s.cal.grip[2]}° / ${s.cal.grip[3]}°`],
     ["ENC_CPR (brain)", s.cal.cpr.toFixed(0)], ["lens FOV", (s.cal.lens * 57.3).toFixed(1) + "°"]]);
   const ref = +$("#tofref").value;
   $("#tofcal").innerHTML = "<tr><th>sensor</th><th>raw mm</th><th>offset</th><th></th></tr>" + SENS.slice(2).map(([n], i) =>

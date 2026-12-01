@@ -15,7 +15,7 @@ Our robot is **GuardianBot v4.2**: a 150 mm round robot built from the parts the
   - Pololu QTR-8RC line array
   - L3G4200D gyro
 - **User interface:** 1 × 4 keypad and a 128 × 32 OLED.
-- **Gripper:** a rear capture pocket with two Kpower M0170 servo arms.
+- **Gripper (v4.3):** a geared two-jaw claw on one SG90 plus a 15 mm rod lift on a second SG90, holding the piece in the rear pocket. All 3 mm laser-cut acrylic (`hardware/acrylic/claw_parts_3mm.dxf`), no 3-D printing. Guide: [`docs/GuardianBot_v4.3_claw_guide.md`](docs/GuardianBot_v4.3_claw_guide.md).
 - **Middle floor:** a PCB that carries all the wiring, with keyed JST-XH sockets. A vero board can replace it.
 
 Everything physical is generated from one file of dimensions, `hardware/cad/guardianbot_geometry.py`: the Webots model, the laser-cut decks and the 3-D prints.
@@ -66,7 +66,7 @@ Latest Webots results, 0 collisions in every run:
 | `firmware/` | Robot firmware (see above) |
 | `hardware/cad/` | Generator scripts: `guardianbot_geometry.py` (all dimensions), `make_acrylic_dxf.py`, `make_printed_parts.py`, `autoroute.py` (PCB router), `deck_v4/` (PCB deck: parts + nets, placement, routing, Gerbers, schematic, render) |
 | `hardware/acrylic/` | Laser-cut DXF + STL: base and top decks (3 mm), the vero-fallback mid deck, and all three on one sheet |
-| `hardware/3d_prints/` | STL and STEP for the 15 printed part types (ToF posts, camera mast, gripper, pocket, ...) |
+| `hardware/3d_prints/` | STL and STEP for the printed parts (ToF posts, camera mast, ...; gripper_arm, servo_cradle and pocket are v4.2 only; the v4.3 claw is acrylic, see `hardware/acrylic/claw_*`) |
 | `hardware/pcb_v4/` | PCB mid deck: KiCad project, schematic PDF, Gerbers zip, toner-transfer PDFs, BOM, positions, DRC report, render |
 | `analysis/` | Early investigation scripts (maze/obstacle extraction from the rulebook and the Phase 01 arena, frame checks) and the images extracted from the rulebook |
 | `versions/` | Every earlier version with a `spec.yaml` (v1.0 … v4.0) and its files: e.g. v2.0 with its PCB, v3.3 with the ESP32-S3 firmware, the Mega shield PCB and the v3 guide. Also the neutral judge used to time them, and the comparison website |

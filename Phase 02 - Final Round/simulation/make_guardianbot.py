@@ -1,10 +1,10 @@
 """
-make_guardianbot.py - generates protos/GuardianBot.proto  (v4.2: final-round build + camera tilt servo)
+make_guardianbot.py - generates protos/GuardianBot.proto  (v4.3: v4.2 + geared claw on an SG90 lift)
 
 GuardianBot v4.1: 150 mm round differential-drive robot for PeraBots 2026, built from the
 team's own parts (Arduino Mega + ESP32-S3 N16R8 with OV7670, DRV8833, N20 6 V 300 rpm encoder motors,
 8 x VL53L0X, 2 x HC-SR04, 2 x TCS3200, Pololu QTR-8RC, L3G4200D gyro, Kpower M0170 servos,
-2S LiPo) on a PCB mid deck.
+2S LiPo) on a PCB mid deck. v4.3: the M0170 arms are replaced by a geared claw (SG90) on a 15 mm lift (SG90).
 Every part in the model is a real component from GuardianBot_BOM.md with its
 real size and position.  Dimensions come from ../hardware/cad/guardianbot_geometry.py,
 the same file the acrylic DXF, 3-D printed STL and PCB generators use.
@@ -19,6 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "hardware", "cad"))
 from guardianbot_geometry import *          # noqa: E402,F401,F403
+import claw_geometry as CG                   # noqa: E402  (v4.3 claw + lift, millimetres)
 
 
 # ---------------------------------------------------------------- materials
@@ -240,41 +241,142 @@ def n20(s):
     ]
 
 
-# ------------------------------------------------------------------ gripper
-def gripper_arm(side):
-    """Each arm sits directly on its own Kpower M0170 servo (no linkage)."""
-    s = 1 if side == "left" else -1
-    hy = s * HINGE_Y
-    lim = "minPosition 0 maxPosition 1.4" if s > 0 else "minPosition -1.4 maxPosition 0"
+# ------------------------------------------------------------------ v4.3 claw + lift (3 mm acrylic, no printed parts)
+MM = 0.001
+ACRYLIC_YELLOW = "PBRAppearance { baseColor 0.98 0.80 0.05 roughness 0.12 metalness 0 }"
+ACRYLIC_ORANGE = "PBRAppearance { baseColor 0.98 0.45 0.05 roughness 0.12 metalness 0 }"
+ACRYLIC_PURPLE = "PBRAppearance { baseColor 0.55 0.35 0.80 roughness 0.12 metalness 0 }"
+
+
+def _bx(x0, x1, y0, y1, z0, z1, app):
+    """Box from mm limits (in the parent frame)."""
+    return box(((x0 + x1) / 2 * MM, (y0 + y1) / 2 * MM, (z0 + z1) / 2 * MM),
+               ((x1 - x0) * MM, (y1 - y0) * MM, (z1 - z0) * MM), app)
+
+
+def _bb(x0, x1, y0, y1, z0, z1):
+    return "Pose { translation %s children [ Box { size %s } ] }" % (
+        v3(((x0 + x1) / 2 * MM, (y0 + y1) / 2 * MM, (z0 + z1) / 2 * MM)), v3(((x1 - x0) * MM, (y1 - y0) * MM, (z1 - z0) * MM)))
+
+
+def claw_jaw(side):
+    """One jaw (gear + root + fin + pad) on a hinge at its gear pivot. 0 = pads touching a 50 mm piece;
+    + closes (squeeze) and - opens for the LEFT jaw; the right jaw is the mirror (controllers send -pos)."""
+    sg = 1 if side == "left" else -1
+    px, py = CG.PIVOTS[side]
+    yin, yout = sorted((sg * CG.FIN_IN, sg * (CG.FIN_IN + CG.FIN_T)))
+    rin, rout = (yin + CG.FIN_RELIEF, yout) if sg > 0 else (yin, yout - CG.FIN_RELIEF)
+    pad_in, pad_out = (yin, yin + 1.5) if sg > 0 else (yout - 1.5, yout)
+    loc = lambda x0, x1, y0, y1, z0, z1: (x0 - px, x1 - px, y0 - py, y1 - py, z0, z1)   # into the pivot frame
+    fin_low = loc(CG.FIN_X[0], CG.FIN_LOW_X, yin, yout, CG.FIN_Z[0], CG.FIN_Z[1])
+    fin_high = loc(CG.FIN_LOW_X, CG.ROOT_PAD_X[1], rin, rout, CG.FIN_HIGH_Z0, CG.FIN_Z[1])
+    pad = loc(CG.FIN_X[0] + 2, CG.FIN_LOW_X - 1, pad_in, pad_out, CG.FIN_Z[0] + 2, CG.FIN_Z[1] - 2)
+    # root: a bar from the hub to the fin, in the gear layer
+    rx, ry = (CG.ROOT_PAD_X[0] + CG.ROOT_PAD_X[1]) / 2 - px, (yin + yout) / 2 - py
+    rl = math.hypot(rx, ry)
+    root = pose(((rx / 2) * MM, (ry / 2) * MM, (CG.GEAR_Z0 + CG.GEAR_Z1) / 2 * MM),
+                [shape(ACRYLIC_YELLOW, "Box { size %s }" % v3((rl * MM, 7 * MM, CG.GEAR_T * MM)))],
+                "0 0 1 %.5f" % math.atan2(ry, rx))
+    gear = cyl((0, 0, (CG.GEAR_Z0 + CG.GEAR_Z1) / 2 * MM), CG.GEAR_OR * MM, CG.GEAR_T * MM, ACRYLIC_YELLOW)
+    # The real jaws are geared together, so they can only move as a mirror pair. Webots cannot couple two joints:
+    # each jaw has its own torque-limited motor (0.09 N.m = the SG90's share -> ~2.7 N on the pad), and a light
+    # centring spring (relaxed at "touching") stands in for the gear mesh. Without it the two saturated motors let the
+    # jaws + piece swing sideways together in a turn and the piece slips out; the spring hardly changes the squeeze.
+    lim = "minPosition -0.30 maxPosition 0.10" if sg > 0 else "minPosition -0.10 maxPosition 0.30"
+    torque = 0.09
     return """HingeJoint {
-      jointParameters HingeJointParameters { axis 0 0 1 anchor %s }
+          jointParameters HingeJointParameters { axis 0 0 1 anchor %s springConstant 0.2 dampingConstant 0.004 }
+          device [
+            RotationalMotor {
+              name "grip_%s"
+              %s
+              maxVelocity 8
+              maxTorque %.2f
+            }
+            PositionSensor { name "grip_%s_sensor" }
+          ]
+          endPoint DEF CLAW_JAW_%s Solid {
+            translation %s
+            children [ %s %s %s %s %s ]
+            name "claw_jaw_%s"
+            contactMaterial "pad"
+            boundingObject Group { children [ %s %s ] }
+            physics Physics { density -1 mass 0.006 }
+          }
+        }""" % (v3((px * MM, py * MM, CG.GEAR_Z0 * MM)), side, lim, torque, side, side.upper(), v3((px * MM, py * MM, 0)),
+                _bx(*fin_low, ACRYLIC_YELLOW), _bx(*fin_high, ACRYLIC_YELLOW), _bx(*pad, TPU), root, gear,
+                side, _bb(*pad), _bb(*fin_high))
+
+
+def claw_lift():
+    """Carrier (plate, bushings, stop fingers, ledge, grip SG90) on a vertical slider = the lift (0 .. 15 mm),
+    with the two jaws on it. The lift SG90 + horn + pin are drawn fixed (claw_fixed_visuals)."""
+    z0, z1 = CG.PLATE_Z0, CG.PLATE_Z0 + CG.PLATE_T
+    rx, ry = CG.PIVOTS["right"]
+    # v4.3b acrylic carrier: upper + lower plate on 4 standoffs, 2 ledge L-plates, right-jaw pivot standoff
+    lz0, lz1 = CG.LOWER_PLATE_Z
+    vis = [_bx(CG.PLATE_X[0], CG.PLATE_X[1], CG.PLATE_Y[0], CG.PLATE_Y[1], z0, z1, ACRYLIC_ORANGE),
+           _bx(CG.PLATE_X[0], CG.PLATE_X[1], -21.0, 21.0, lz0, lz1, ACRYLIC_ORANGE)]
+    for (x, y) in CG.STANDOFFS:
+        vis.append(cyl((x * MM, y * MM, (lz1 + z0) / 2 * MM), CG.STANDOFF_HEX / 2 * MM, (z0 - lz1) * MM, BRASS))
+    vis.append(cyl((rx * MM, ry * MM, (z1 + CG.GEAR_Z0) / 2 * MM), CG.STANDOFF_HEX / 2 * MM, (CG.GEAR_Z0 - z1) * MM, BRASS))
+    for (x0, x1) in CG.LEDGE_PLATES_X:
+        vis.append(_bx(x0, x1, CG.LEDGE_POST_Y[0], CG.LEDGE_POST_Y[1], z1, CG.LEDGE_Z0, ACRYLIC_ORANGE))
+        vis.append(_bx(x0, x1, CG.LEDGE_Y[0], CG.LEDGE_Y[1], CG.LEDGE_Z0, CG.LEDGE_Z0 + CG.LEDGE_T, ACRYLIC_ORANGE))
+    cx, cy, cz = CG.GRIP_CASE_X, CG.GRIP_CASE_Y, CG.GRIP_CASE_Z
+    vis.append(_bx(cx[0], cx[1], cy[0], cy[1], cz[0], cz[1], SG90_BLUE))
+    bnd = [_bb(CG.PLATE_X[0], CG.PLATE_X[1], -21.0, 21.0, fz0, fz1) for (fz0, fz1) in CG.STOP_FACES]   # rear edges = piece stop
+    return """SliderJoint {
+      jointParameters JointParameters { axis 0 0 1 }
       device [
-        RotationalMotor {
-          # Kpower M0170 metal-gear servo: ~6 kg.cm, 0.17 s/60 deg at 6 V
-          name "grip_%s"
-          %s
-          maxVelocity 6
-          maxTorque 0.08
+        LinearMotor {
+          # lift SG90: pin 10 mm from its shaft under the carrier ledge (~15 N at mid stroke, 0.17 s for 15 mm)
+          name "claw_lift"
+          minPosition 0
+          maxPosition %.4f
+          maxVelocity 0.12
+          maxForce 12
         }
-        PositionSensor { name "grip_%s_sensor" }
+        PositionSensor { name "claw_lift_sensor" }
       ]
-      endPoint Solid {
-        translation %s
+      endPoint DEF CLAW_CARRIER Solid {
         children [
           %s
           %s
           %s
         ]
-        name "gripper_arm_%s"
-        contactMaterial "chassis"
-        boundingObject Pose { translation %s children [ Box { size %s } ] }
-        physics Physics { density -1 mass 0.006 }
+        name "claw_carrier"
+        boundingObject Group { children [ %s ] }
+        physics Physics { density -1 mass 0.025 }
       }
-    }""" % (v3((HINGE_X, hy, 0.03)), side, lim, side, v3((HINGE_X, hy, 0)),
-            box((-ARM_L / 2, 0, 0.026), (ARM_L, 0.003, 0.032), accent(0.6)),
-            box((-ARM_L / 2 - 0.002, -s * 0.0020, 0.026), (ARM_L - 0.008, 0.0012, 0.026), TPU),
-            cyl((0, 0, (0.010 + MID_Z0) / 2), 0.0045, MID_Z0 - 0.010, accent(0.6)),
-            side, v3((-ARM_L / 2, 0, 0.026)), v3((ARM_L, 0.003, 0.032)))
+    }""" % (CG.LIFT * MM, "\n          ".join(vis), claw_jaw("left"), claw_jaw("right"), " ".join(bnd))
+
+
+def claw_fixed_visuals():
+    """Rods, rod base, bridge, lift-servo holder, lift SG90 and its horn (drawn at the down position)."""
+    v = []
+    for (x, y) in CG.RODS:
+        v.append(cyl((x * MM, y * MM, (CG.ROD_Z[0] + CG.ROD_Z[1]) / 2 * MM), CG.ROD_D / 2 * MM, (CG.ROD_Z[1] - CG.ROD_Z[0]) * MM, STEEL))
+        v.append(cyl((x * MM, y * MM, (CG.SOCKET_Z[0] + CG.SOCKET_Z[1]) / 2 * MM), 4.0 * MM, (CG.SOCKET_Z[1] - CG.SOCKET_Z[0]) * MM, ACRYLIC_PURPLE))
+    # v4.3b acrylic bridge + lift-servo holder (one vertical plate round the servo on its -x side)
+    v.append(_bx(10.0, 18.0, -22.5, 22.5, CG.BRIDGE_Z[0], CG.BRIDGE_Z[1], ACRYLIC_PURPLE))
+    v.append(_bx(18.0, CG.HOLDER_TOP_X[1], CG.HOLDER_Y[0], -22.5, CG.BRIDGE_Z[0], CG.BRIDGE_Z[1], ACRYLIC_PURPLE))
+    hy0, hy1 = CG.HOLDER_Y
+    lx, ly, lz = CG.LIFT_CASE_X, CG.LIFT_CASE_Y, CG.LIFT_CASE_Z
+    v.append(_bx(CG.HOLDER_X[0], CG.HOLDER_X[1], hy0, hy1, 15.5, CG.HOLDER_BAR_Z[1], ACRYLIC_PURPLE))
+    v.append(_bx(CG.HOLDER_SPINE_X[0], CG.HOLDER_X[0], hy0, hy1, CG.HOLDER_BAR_Z[0], CG.HOLDER_BAR_Z[1], ACRYLIC_PURPLE))
+    v.append(_bx(CG.HOLDER_SPINE_X[0], CG.HOLDER_SPINE_X[1], hy0, hy1, CG.HOLDER_BAR_Z[1], lz[1] + 0.4, ACRYLIC_PURPLE))
+    v.append(_bx(CG.HOLDER_TOP_X[0], CG.HOLDER_TOP_X[1], hy0, hy1, lz[1] + 0.4, CG.HOLDER_TOP_Z, ACRYLIC_PURPLE))
+    v.append(_bx(lx[0], lx[1], ly[0], ly[1], lz[0], lz[1], SG90_BLUE))
+    sx, sz = CG.LIFT_SHAFT
+    px, pz = CG.pin_xz(-CG.LIFT_THETA)
+    L = math.hypot(px - sx, pz - sz)
+    v.append(pose((((sx + px) / 2) * MM, (CG.LIFT_HORN_Y[0] + CG.LIFT_HORN_Y[1]) / 2 * MM, ((sz + pz) / 2) * MM),
+                  [shape(WHITE_PLASTIC, "Box { size %s }" % v3(((L + 6) * MM, 1.6 * MM, 5 * MM)))],
+                  "0 1 0 %.5f" % (-math.atan2(pz - sz, px - sx))))
+    v.append(cyl((px * MM, (CG.LIFT_PIN_Y[0] + CG.LIFT_PIN_Y[1]) / 2 * MM, pz * MM), CG.LIFT_PIN_D / 2 * MM,
+                 (CG.LIFT_PIN_Y[1] - CG.LIFT_PIN_Y[0]) * MM, STEEL, ROT_Y_AXIS))
+    return v
 
 
 def pocket_wall_boxes():
@@ -343,12 +445,8 @@ def build():
         vis.append(cyl((x, y, (MID_Z1 + TOP_Z0) / 2), 0.0025, TOP_Z0 - MID_Z1, BRASS))
         vis.append(cyl((x, y, TOP_Z1 + 0.0012), 0.0028, 0.0024, SILVER))
 
-    # rear pocket (printed)
-    wz0, wz1 = 0.006, MID_Z0
-    wzc, wh = (wz0 + wz1) / 2, wz1 - wz0
-    pocket_boxes = pocket_wall_boxes()
-    for c, sz, rot in pocket_boxes:
-        vis.append(box((c[0], c[1], wzc), (sz[0], sz[1], wh), accent(), rot))
+    # v4.3: no pocket walls; the claw (dev) and its fixed lift frame
+    vis += claw_fixed_visuals()
 
     # drivetrain, caster, line array, battery
     for s in (1, -1):
@@ -386,14 +484,6 @@ def build():
         if deck.startswith("under"):                              # hangs under the PCB deck, 10 mm below it
             z0 = MID_Z0 - 0.010 - h
         vis += module_visual(name, cx, cy, sx, sy, h, z0)
-
-    # gripper servos on the mid deck (shaft down through the deck to the arm hubs)
-    L, W, H = SERVO_BODY
-    for s in (1, -1):
-        cx = HINGE_X + L / 2 - 0.007
-        vis.append(box((cx, s * HINGE_Y, MID_Z1 + H / 2), (L, W, H), SERVO_BLACK))
-        vis.append(box((cx, s * HINGE_Y, MID_Z1 + 0.019), (0.038, W, 0.0025), SERVO_BLACK))
-        vis.append(cyl((HINGE_X, s * HINGE_Y, MID_Z0 - 0.002), 0.003, 0.004, WHITE_PLASTIC))
 
     # buttons and clan LEDs on the top deck
     for k, (x, y) in TOP_BUTTONS.items():
@@ -499,8 +589,7 @@ def build():
     }""" % (v3((x, y, TOP_Z1 + 0.0025)), n, *col))
     dev.append(wheel("left"))
     dev.append(wheel("right"))
-    dev.append(gripper_arm("left"))
-    dev.append(gripper_arm("right"))
+    dev.append(claw_lift())
     dev.append("""BallJoint {
       jointParameters BallJointParameters { anchor %s }
       endPoint Solid {
@@ -528,18 +617,15 @@ def build():
     # ---- collision envelope
     for p in polys:
         bnd.append(prism(p, BASE_Z0, BASE_Z1))
-    for c, sz, rot in pocket_boxes:
-        bnd.append("Pose { translation %s %s children [ Box { size %s } ] }" % (
-            v3((c[0], c[1], 0.038)), ("rotation " + rot) if rot else "", v3((sz[0], sz[1], 0.064))))
     bnd.append("Pose { translation %s children [ Cylinder { radius %.4f height %.4f } ] }" % (
         v3((0, 0, (MID_Z0 + TOP_Z1) / 2)), TOP_R, TOP_Z1 - MID_Z0))
     bnd.append("Pose { translation %s children [ Box { size 0.035 0.074 0.026 } ] }" % v3((BATTERY[0][0], 0, BASE_Z1 + 0.013)))
-    bnd.append("Pose { translation %s children [ Box { size 0.060 0.040 0.030 } ] }" % v3((0.010, 0, 0.050)))
+    bnd.append("Pose { translation %s children [ Box { size 0.045 0.040 0.030 } ] }" % v3((0.0175, 0, 0.050)))   # v4.3: starts in front of a lifted piece
 
     proto = """#VRML_SIM R2025a utf8
 # license: Apache License 2.0
-# GuardianBot v4.2 (final-round build, camera tilt servo) - PeraBots 2026 "Nine Seals of Pera".
-# 150 mm round: acrylic base + PCB mid deck + acrylic top, rear capture pocket with 2 servo arms.
+# GuardianBot v4.3 (final-round build, camera tilt servo, geared claw + lift) - PeraBots 2026 "Nine Seals of Pera".
+# 150 mm round: acrylic base + PCB mid deck + acrylic top, rear pocket with a geared claw on a 15 mm lift.
 # Controllers: Arduino Mega 2560 (real-time I/O, on the PCB mid deck) + ESP32-S3 N16R8 + OV7670 (brain + camera); DRV8833; 2S LiPo.
 # Sensors: 8 x VL53L0X ToF, 2 x HC-SR04, Pololu QTR-8RC line array,
 #          2 x TCS3200 (floor + front), OV7670 (cam), L3G4200D gyro, N20 hall encoders.
@@ -550,7 +636,8 @@ def build():
 #   us_front us_back                              (mm, 20..2500)
 #   tof_front tof_fl tof_fr tof_lf tof_lr tof_rf tof_rr tof_back   (mm, 30..1200)
 #   gs0..gs7 line array (gs0 = right-most)        tcs_floor tcs_front (4x4 colour)
-#   grip_left grip_right  (0 = open, +-1.05 = closed)   imu gyro accel   led_blue led_green
+#   grip_left grip_right  (jaw rad: 0 = touching a 50 mm piece, left -0.26 / right +0.26 = open, left +0.035 / right -0.035 = squeeze)
+#   claw_lift (m, 0 .. 0.015)   imu gyro accel   led_blue led_green
 
 PROTO GuardianBot [
   field SFVec3f    translation    0 0 0

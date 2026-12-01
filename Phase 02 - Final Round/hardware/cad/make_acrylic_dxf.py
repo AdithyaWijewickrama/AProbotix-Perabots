@@ -4,7 +4,7 @@ make_acrylic_dxf.py - GuardianBot v4.1 laser-cut decks (3 mm acrylic or 3 mm ply
 Top view, +X = robot forward, +Y = robot left, origin = robot centre (wheel-axle centre).
 The MIDDLE floor is the PCB deck (hardware/pcb_v4). Writes into ../acrylic/:
   deck_base_3mm.dxf    base: wheel notches, N20 clamps, caster, QTR-8RC, floor TCS3200, 7 ToF posts,
-                       front TCS bracket, pocket, 2S LiPo strap slots, cable slots
+                       front TCS bracket, v4.3 claw guide rods + lift holder slots, 2S LiPo strap slots, cable slots
   deck_mid_3mm_vero_fallback.dxf
                        ONLY if the PCB is not made: the same outline and holes as the PCB deck, plus
                        slots for the wires; a vero board with the same circuit is screwed on top
@@ -30,6 +30,7 @@ from guardianbot_geometry import (CAM_X, S3_CARRIER_HOLES, BASE_STANDOFFS, BATTE
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "deck_v4"))
 import deck_design as DD  # noqa: E402
+import claw_geometry as CLAW  # noqa: E402
 
 MM = 1000.0
 T = 3.0
@@ -99,9 +100,13 @@ def base():
     fx = m(TCS_FRONT[0]) - 8.0
     for s in (1, -1):
         p.hole(fx, s * 15.0, M3)                                        # front TCS bracket
-    for s in (1, -1):
-        for x in (-20.0, -48.0):
-            p.hole(x, s * 40.0, M25)                                    # pocket tabs
+    # v4.3 claw + lift (claw_geometry.py, all acrylic): 2 guide-rod holes (rods glued in, flush underneath) and
+    # 2 slots for the lift-servo holder tabs (the v4.2 pocket tab holes are gone)
+    for x, y in CLAW.RODS:
+        p.hole(x, y, CLAW.ROD_D)
+    hy0, hy1 = CLAW.HOLDER_Y
+    for x0, x1 in CLAW.HOLDER_TABS_X:
+        p.cut_box((x0 + x1) / 2, (hy0 + hy1) / 2, x1 - x0 + 0.2, hy1 - hy0 + 0.2)
     (bx, by), (bl, bw, bh) = BATTERY
     for s in (1, -1):
         p.slot(m(bx) - 6.0, s * (m(bw) / 2 + 4.0), 12.0, 3.2)           # LiPo strap (velcro)

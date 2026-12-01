@@ -35,6 +35,11 @@ WorldInfo {
       material2 "chassis"
       coulombFriction [ 0.15 ]
     }
+    ContactProperties {
+      material1 "default"
+      material2 "pad"
+      coulombFriction [ 1.0 ]
+    }
   ]
 }
 Viewpoint {

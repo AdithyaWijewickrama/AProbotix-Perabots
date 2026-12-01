@@ -3,7 +3,7 @@
 #   v4.2: 8 x VL53L0X ToF (tof_*, 3-120 cm), 2 x HC-SR04 (us_front, us_back),
 #         Pololu QTR-8RC line array (gs0..gs7), 2 x TCS3200 (tcs_floor, tcs_front),
 #         OV7670 camera on the ESP32-S3 (cam, 48x32; cam_hi 96x64 for the board look) on an SG90 tilt servo
-#         (cam_tilt, Fix 4), L3G4200D gyro, N20 hall encoders, two servo gripper arms.
+#         (cam_tilt, Fix 4), L3G4200D gyro, N20 hall encoders, v4.3 geared claw (grip_left/right) on a lift (claw_lift).
 #   The real robot runs the same strategy in firmware/esp32s3_brain (C++).
 #
 # Section 1 & 2: User's optimized A* path planner, sensor ray-casting,
@@ -90,8 +90,10 @@ for g_ in GS:
 GSV = [0.0] * N_GS
 grip_l = robot.getDevice('grip_left')
 grip_r = robot.getDevice('grip_right')
-grip_l.setPosition(1.05)
-grip_r.setPosition(-1.05)
+grip_l.setPosition(0.035)               # v4.3 claw: start closed (jaw squeeze angle) and down
+grip_r.setPosition(-0.035)
+claw_lift = robot.getDevice('claw_lift')
+claw_lift.setPosition(0.0)
 tcs_floor = robot.getDevice('tcs_floor')
 tcs_floor.enable(TS)
 tcs_front = robot.getDevice('tcs_front')
@@ -195,8 +197,13 @@ def near_cardinal(tol):
 sense_hook = None
 
 
+CARRY_W, CARRY_WACC = 2.0, 10.0        # v4.3: spin limits while the claw holds a piece (rad/s, rad/s^2); it is held by
+                                       # pad friction only, an instant 6 rad/s spin throws it out
+
+
 def turn_to(target, tol=0.02):
     full_stop()
+    w_prev = 0.0
     while True:
         step()
         if sense_hook:
@@ -204,8 +211,12 @@ def turn_to(target, tol=0.02):
         e = wrap(target - yaw)
         if abs(e) < tol and abs(gyro.getValues()[2]) < 0.5:
             break
-        w = min(6.2, math.sqrt(2 * 80.0 * abs(e)))
+        if carrying:
+            w = min(CARRY_W, math.sqrt(2 * CARRY_WACC * abs(e)), w_prev + CARRY_WACC * TS / 1000.0)
+        else:
+            w = min(6.2, math.sqrt(2 * 80.0 * abs(e)))
         w = max(w, 0.4)
+        w_prev = w
         set_vw(0.0, w if e > 0 else -w)
     full_stop()
 
@@ -1048,13 +1059,14 @@ def log_tick():
 #   board x 0.49..1.71, y 2.59..3.51; robot enters at (1.70, 3.05) heading -x
 #   transverse lines x = 0.50 0.90 1.30 1.70 ; long lines y = 2.60 2.90 3.20 3.50
 # ==============================================================================
-GRIP_OPEN, GRIP_CLOSED = 0.0, 1.05
+GRIP_OPEN, GRIP_CLOSED = -0.262, 0.035  # v4.3 claw jaw angle (rad): open 15 deg, closed = 2 deg squeeze on the piece
+LIFT_DOWN, LIFT_UP = 0.0, 0.015         # v4.3 lift (m)
 INSPECT_V = 0.20                    # Fix 4: ToF inspection pass (was 0.10)
 S3_ACC = 1.2                        # Fix 4: start-up acceleration on the lines, m/s^2 (same as the braking)
 CARRY_V, CARRY_ACC = 0.16, 0.6         # Fix 4: gentler while the piece is in the gripper (it slips out above this)
 carrying = False
 S3_V = 0.25                         # Fix 4: line legs at 0.25 m/s (was 0.16); short moves near pieces stay slow
-POCKET_OFF = 0.033                  # piece centre is 33 mm behind the axle
+POCKET_OFF = 0.0345                 # piece centre is 34.5 mm behind the axle (v4.3 claw stop fingers)
 LINE_X = 0.045                      # line array is 45 mm ahead of the axle
 GS_Y = [(i - (N_GS - 1) / 2) * 0.009525 for i in range(N_GS)]   # gs0 = right-most (Pololu QTR-8RC)
 GS_WHITE, GS_BLACK = 350.0, 0.0     # overwritten by calibrate_line()
@@ -1378,9 +1390,14 @@ def winning_cell(board, clan):
 
 
 # ------------------------------------------------------------------ gripper
-def grip_set(pos, sec=0.6):
+def grip_set(pos, sec=0.5):
     grip_l.setPosition(pos)
     grip_r.setPosition(-pos)
+    wait(sec)
+
+
+def lift_set(h, sec=0.5):
+    claw_lift.setPosition(h)
     wait(sec)
 
 
@@ -1398,9 +1415,11 @@ def pick_piece(clan):
     stop_y = cy - sgn * 0.135
     drive_line(cx, stop_y, 0.10)                       # face the piece, stop 13.5 cm short
     turn_to(wrap(math.atan2(-sgn, 0)), 0.01)            # spin: pocket now faces the piece
+    lift_set(LIFT_DOWN, 0.3)
     grip_set(GRIP_OPEN)
     drive_line(cx, cy - sgn * POCKET_OFF, 0.05, reverse=True, follow=False)
-    grip_set(GRIP_CLOSED, 0.8)
+    grip_set(GRIP_CLOSED, 0.6)
+    lift_set(LIFT_UP, 0.6)                             # carry it 15 mm above the floor
     global carrying
     carrying = True
     ok = True
@@ -1415,7 +1434,8 @@ def place_piece(pos):
     go((ax, cy))
     turn_to(0.0, 0.008)                                   # face +x: pocket points into the cell
     drive_line(cx + POCKET_OFF, cy, 0.05, reverse=True, follow=False)
-    grip_set(GRIP_OPEN, 0.6)
+    lift_set(LIFT_DOWN, 0.6)                           # set it down, then let go
+    grip_set(GRIP_OPEN, 0.5)
     global carrying
     carrying = False
     print('[S3] piece released in position %d at (%.2f, %.2f)' % (pos, cx, cy))

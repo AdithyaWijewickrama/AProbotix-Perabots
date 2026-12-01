@@ -5,7 +5,7 @@
 //   1. join the Wi-Fi network "GuardianBot-test" (password below)
 //   2. open http://192.168.4.1
 // Tabs: Sensors (live), Drive (joystick, servos, outputs), Camera (OV7670 picture, 48x32 grid, white
-// balance, lens FOV), Calibrate (1 m drive -> ENC_CPR, 360 deg spin, gripper angles, ToF offsets), Log (CSV).
+// balance, lens FOV), Calibrate (1 m drive -> ENC_CPR, 360 deg spin, claw grip/lift angles, ToF offsets), Log (CSV).
 // Calibration is saved in the S3 flash ("gb" namespace) and the brain firmware loads it at start-up.
 //
 // Rule 4.2 (no remote control): Wi-Fi exists ONLY in this firmware. Re-flash esp32s3_brain before any run.
@@ -46,7 +46,7 @@ Preferences prefs;
 // ---------------------------------------------------------------- calibration (shared with the brain)
 struct Cal {
   float cpr = 2800, lens = 0.90f;
-  uint8_t grip[4] = {30, 90, 150, 90};
+  uint8_t grip[4] = {72, 90, 38, 139};   // v4.3 claw: grip open, grip closed, lift down, lift up
   int16_t tofo[8] = {0, 0, 0, 0, 0, 0, 0, 0};
   float whiteF[3] = {300, 300, 300}, whiteX[3] = {300, 300, 300};
   CamGain cam;
@@ -406,7 +406,7 @@ void setup() {
   Link.setRxBufferSize(1024);
   Link.begin(LINK_BAUD, SERIAL_8N1, LINK_RX_PIN, LINK_TX_PIN);
   calLoad();
-  cmd.servoL = cal.grip[1]; cmd.servoR = cal.grip[3];
+  cmd.servoL = cal.grip[1]; cmd.servoR = cal.grip[2];   // claw closed and down
   camFull = (uint16_t *)heap_caps_malloc(160 * 120 * 2, MALLOC_CAP_SPIRAM);
   logBuf = (LogRow *)heap_caps_malloc(sizeof(LogRow) * LOG_MAX, MALLOC_CAP_SPIRAM);
   camOk = camBegin();

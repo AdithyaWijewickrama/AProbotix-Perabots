@@ -44,7 +44,7 @@ static const uint8_t PIN_XSHUT[8] = {30, 31, 32, 33, 34, 35, 36, 37};
 #define PIN_TCS_FLOOR_LED 43
 #define PIN_TCS_FRONT_LED 44
 
-// ---- gripper servos (Kpower M0170 on the 5.5 V servo rail)
+// ---- v4.3 claw servos (SG90 on the 5.5 V servo rail): L = grip (left jaw), R = lift
 #define PIN_SERVO_L   45
 #define PIN_SERVO_R   46
 

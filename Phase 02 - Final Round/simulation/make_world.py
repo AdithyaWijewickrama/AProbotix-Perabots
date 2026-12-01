@@ -47,6 +47,11 @@ WorldInfo {
       material2 "chassis"
       coulombFriction [ 0.15 ]
     }
+    ContactProperties {
+      material1 "default"
+      material2 "pad"
+      coulombFriction [ 1.0 ]
+    }
   ]
 }
 Viewpoint {
@@ -125,7 +130,7 @@ if __name__ == "__main__":
     for name in ("perabots_arena.wbt", "Arena.wbt"):
         open(os.path.join(HERE, "worlds", name), "w", newline="\n").write(w)
     # hardware self-test: robot just south of the blue collection point
-    w = world(s3_view, robot(2.006, 3.40 - 0.133, -1.5708, "guardian_hw_test"))
+    w = world(s3_view, robot(2.006, 3.40 - 0.133, -1.5708, "guardian_hw_test", supervisor=True))   # v4.3 claw self-test
     open(os.path.join(HERE, "worlds", "guardian_hw_test.wbt"), "w", newline="\n").write(w)
     # Section 3 restart world (robot in the maze exit cell, uses clues.json)
     w = world(s3_view, robot(2.22, 2.205, 1.5708, "main_controller").replace('controller "main_controller"', 'controller "main_controller"\n  controllerArgs [ "section3" ]'))

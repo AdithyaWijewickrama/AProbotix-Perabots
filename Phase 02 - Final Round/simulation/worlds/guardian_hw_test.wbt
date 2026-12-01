@@ -35,6 +35,11 @@ WorldInfo {
       material2 "chassis"
       coulombFriction [ 0.15 ]
     }
+    ContactProperties {
+      material1 "default"
+      material2 "pad"
+      coulombFriction [ 1.0 ]
+    }
   ]
 }
 Viewpoint {
@@ -106,4 +111,5 @@ GuardianBot {
   rotation 0 0 1 -1.5708
   name "team_robot"
   controller "guardian_hw_test"
+  supervisor TRUE
 }

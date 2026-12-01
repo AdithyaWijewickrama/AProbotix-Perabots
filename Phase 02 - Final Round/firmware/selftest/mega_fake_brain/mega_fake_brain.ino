@@ -10,7 +10,7 @@
 //   fake-brain GND       -  robot LINK pin 2 (GND)      |  bench: GND - GND
 // Serial Monitor: 115200 baud, any line ending. Keys (+ Enter):
 //   w forward  s back  a turn left  d turn right  x stop   + / - speed     (moves stop by themselves after 5 s)
-//   o grippers open  c grippers close   b blue LED  g green LED  z beep  f colour-sensor LEDs
+//   o claw open  c claw close  u lift up  j lift down   b blue LED  g green LED  z beep  f colour-sensor LEDs
 //   r zero encoders + yaw   y re-measure gyro bias   p print on/off   m drive 1 m   t turn 360 deg   h help
 // Board: Arduino Mega 2560 (this one is the brain; the other Mega runs firmware/mega_body).
 // =============================================================================
@@ -19,9 +19,9 @@
 
 static const uint32_t LINK_BAUD = 250000UL;   // = pins.h LINK_BAUD
 static const float ENC_CPR = 2800.0f, WHEEL_D = 43.0f, MM_PER_TICK = PI * WHEEL_D / ENC_CPR;
-static const uint8_t SERVO_L_OPEN = 30, SERVO_L_CLOSED = 90, SERVO_R_OPEN = 150, SERVO_R_CLOSED = 90;
+static const uint8_t GRIP_OPEN = 72, GRIP_CLOSED = 90, LIFT_DOWN = 38, LIFT_UP = 139;   // v4.3 claw: L = grip, R = lift
 
-Command cmd = {0, 0, SERVO_L_CLOSED, SERVO_R_CLOSED, 0, 0};
+Command cmd = {0, 0, GRIP_CLOSED, LIFT_DOWN, 0, 0};
 Telemetry tele;
 bool haveTele = false, printOn = true;
 uint32_t goodPk = 0, badPk = 0, lastGood = 0, moveUntil = 0;
@@ -109,7 +109,7 @@ void printTele() {
   padd(b); padd("\r\n");
 }
 void help() {
-  Serial.println(F("\n== FAKE BRAIN == w/s/a/d move, x stop, +/- speed, o/c grippers, b/g LEDs, z beep,"));
+  Serial.println(F("\n== FAKE BRAIN == w/s/a/d move, x stop, +/- speed, o/c claw, u/j lift, b/g LEDs, z beep,"));
   Serial.println(F("   f colour LEDs, r zero odometry, y gyro bias, p print on/off, m drive 1 m, t turn 360, h help"));
   Serial.print(F("   speed now ")); Serial.print(speed); Serial.println(F(" mm/s. WHEELS IN THE AIR for the first try."));
 }
@@ -125,8 +125,10 @@ void handleKey(char k) {
     case 'x': case ' ': setMove(0, 0); moveUntil = 0; break;
     case '+': speed = min(400, speed + 50); Serial.print(F("speed ")); Serial.println(speed); break;
     case '-': speed = max(50, speed - 50); Serial.print(F("speed ")); Serial.println(speed); break;
-    case 'o': cmd.servoL = SERVO_L_OPEN; cmd.servoR = SERVO_R_OPEN; break;
-    case 'c': cmd.servoL = SERVO_L_CLOSED; cmd.servoR = SERVO_R_CLOSED; break;
+    case 'o': cmd.servoL = GRIP_OPEN; break;
+    case 'c': cmd.servoL = GRIP_CLOSED; break;
+    case 'u': cmd.servoR = LIFT_UP; break;
+    case 'j': cmd.servoR = LIFT_DOWN; break;
     case 'b': cmd.out ^= OUT_LED_BLUE; break;
     case 'g': cmd.out ^= OUT_LED_GREEN; break;
     case 'f': cmd.out ^= OUT_TCS_FLOOR | OUT_TCS_FRONT; break;
