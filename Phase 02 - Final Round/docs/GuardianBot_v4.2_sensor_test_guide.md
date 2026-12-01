@@ -29,6 +29,8 @@ All paths are inside `Phase 02 - Final Round/`.
 | ESP8266 link test (Phase B) | `firmware/selftest/esp8266_link_test/` |
 | Camera test on Mega 2 (A12) + picture script | `firmware/selftest/ov7670_mega_test/` |
 | N20 motor tester + GUI (A13) | `firmware/selftest/n20_motor_test/` |
+| ESP32-S3 first test (Phase S) | `firmware/selftest/esp32s3_selftest/` |
+| S3 test bench (web page) / S3 brain | `firmware/esp32s3_testbench/`, `firmware/esp32s3_brain/` |
 | Real Mega firmware | `firmware/mega_body/` |
 | VS Code workspace (opens all of the above) | `GuardianBot.code-workspace` |
 | Perfboard plugs and pin order | `hardware/prototype/perf_wiring.md` |
@@ -512,6 +514,8 @@ Phase A result: write PASS / FAIL for each part in the sheet at the end. Fix or 
 
 ## Phase B – after the perfboard is built (`perf_layout.pdf`, `perf_netlist.md`)
 
+> **v4.4 / 3S:** build the deck from `hardware/electronics_v4.4/` (step pictures `deck_v44_step1-5.png`, wire list `deck_v44_wires.md`). It has a third buck for the motors: set it to **7.4 V** before connecting the DRV8833.
+
 1. **Stage 0 checks** from the prototype guide (`docs/GuardianBot_v4.2_prototype_guide.md`, section 5):
    - beep-test every wire;
    - check there is no short from VBAT, +5V, +5V5 or +3V3 to GND.
@@ -598,12 +602,131 @@ ports first (section 0, step 6).
 | 10 | `r`, then `t` | Turns 360°. Must end facing where it started, within ±3° (a tape mark on the floor) |
 | 11 | Pull the TX2 lead out of Mega 2 | Within a quarter of a second the robot stops: the 250 ms safety watchdog |
 
-When all 11 steps pass, the robot body is ready for the S3. When the S3 arrives, upload **env:esp32s3_testbench** and
-use the web page (prototype guide, section 7).
+When all 11 steps pass, the robot body is ready for the S3. Go on with Phase S.
+
+---
+
+## Phase S – the ESP32-S3 N16R8
+
+![ESP32-S3 bench wiring](images/esp32s3_selftest_schematic.png)
+
+**Rules for the S3:**
+- Its pins are **3.3 V only**. Anything from the Mega (5 V) goes through the **1k8 / 3k3 divider**. The OV7670 runs on
+  the S3's **3V3** pin.
+- Never use GPIO 35/36/37 (PSRAM), 19/20 (USB), 0/3/45/46 (start-up pins). Our pin map avoids them.
+- The S3 board has two USB ports. Use the one marked **USB**. If upload fails there, use **COM** (or hold **BOOT**, tap
+  **RST**, release BOOT, upload again).
+
+**Upload settings:**
+- **VS Code:** pick the folder (`esp32s3_selftest`, `5 esp32s3_testbench` or `6 esp32s3_brain`) and press Upload.
+  `platformio.ini` already sets 16 MB flash, OPI PSRAM, USB CDC and the partitions. The first build downloads the ESP32
+  tools (about 1 GB, 10–20 min).
+- **Arduino IDE** (Boards Manager: *esp32 by Espressif*): board **ESP32S3 Dev Module**, Flash Size **16MB**,
+  PSRAM **OPI PSRAM**, USB CDC On Boot **Enabled**, Partition Scheme **16M Flash (3MB APP/9.9MB FATFS)**.
+
+### S1. Board check (S3 alone on USB)
+1. Upload `firmware/selftest/esp32s3_selftest`. Open the serial monitor at 115200.
+2. It prints the chip, flash and PSRAM. Press **p** for the 4 MB PSRAM test.
+- **Pass:** `ESP32-S3`, `flash 16 MB PASS`, `PSRAM 8 MB PASS`, `PSRAM test ... 0 bad words PASS`.
+- PSRAM 0 MB: the board is not an N16R8, or PSRAM is not set to **OPI** (Arduino IDE). The camera and the brain need it.
+
+### S2. OV7670 on the S3
+Wire the camera as in the picture: 14 signal wires, 3V3, GND, RESET → 3V3, PWDN → GND, and **4.7k pull-ups from SIOC
+and SIOD to 3V3**. Use short wires (10 cm), or the robot's ribbon.
+1. Press **c**. It prints `camera start: ok, PID 0x76 PASS`, then a 48 × 32 text picture and the average colour.
+2. Hold your hand in front: the text picture must change. Press **c** again for a new picture.
+3. Hold red, green and blue paper in front: that colour must be the highest in `average R G B`.
+- **No PID / start FAILED:** SIOC / SIOD swapped, missing pull-ups, XCLK (GPIO15) not connected, or no 3V3.
+- **PID ok but no picture:** press **RST**, then **s** (signal check, before any **c**). It runs the camera clock at
+  10 MHz and prints XCLK, PCLK, lines/s, frames/s, lines per frame and D0–D7. Expected before **c**: XCLK 10.00 MHz,
+  about 12 frames/s and ~510 lines per frame, all D lines OK. A D line marked **WEAK / DEAD** switches far less than
+  the others: replace that wire. Then **RST**, **c**, and **r**: **r** shows the timing in picture mode (expected
+  120 lines per frame) and the camera registers. Camera driver error messages (`cam_hal: ...`) also appear now.
+- **`cam_hal: FB-SIZE: 30720 != 38400`**: fixed in `cam_ov7670.h` (window rows 10..498, 122 lines: the S3 capture
+  copies a frame in 5 blocks of 24 lines and drops it if the last block is not full). If it ever comes back, press
+  **d** after **c**: it prints frames/s, lines and bytes per line and finds a working vertical setting.
+- **Faster frames (less blur / bending when the camera moves):** after **c** press **f** to step the speed 1 → 2 → 3
+  (about 7 / 14 / 25 frames/s; the clock on the wire stays 10 MHz, the camera's PLL does the rest). Keep the fastest
+  speed whose frames are ACCEPTED with a clean picture: set `CAM_SPEED` in `cam_ov7670.h` (all copies). The default
+  is **2** (tested on 20 cm jumpers: accepted, clean). Speed 3 also worked on the bench but needs the short 10 cm ribbon.
+  Our OV7670 returns garbage when its registers are read back, so the camera library sets a wrong clock (2 frames/s).
+  **k** only writes: it sets the clock divider to 4 (~12 frames/s), then the vertical scale and window until each frame
+  has exactly 120 lines, and says `PASS` only when a 38400-byte frame arrives. Then press **c** for the picture, and
+  send the printed values to Claude so they go into `cam_ov7670.h` permanently (brain and test bench too).
+- **All lines OK but still no picture, or stripes:** press **x** (restarts the camera at 8 MHz), then **c**. If that
+  works, set `CAM_XCLK_HZ 8000000` in `cam_ov7670.h` (all copies), or use shorter wires.
+- **Red and blue swapped:** `CAM_SWAP_BYTES` in `cam_ov7670.h` (set it in the selftest, test bench and brain copies).
+
+### S3. The test-bench web page (S3 alone)
+1. Upload `firmware/esp32s3_testbench`.
+2. On a phone or laptop, join the Wi-Fi **GuardianBot-test** (password `aprobotix26`). Open **http://192.168.4.1**.
+3. **Camera** tab: the picture must show, the right way up (floor at the bottom) and not mirrored. If not, set
+   `CAM_VFLIP` / `CAM_HMIRROR` in `cam_ov7670.h` (both copies) and upload again.
+- **Pass:** the page loads, the picture updates. The status shows **Mega link LOST** (expected: no Mega yet).
+
+### S4. Tilt servo (SG90 on GPIO21)
+Power the servo from the **5.5 V servo buck** (or a 5 V supply of at least 1 A), not from the S3's 5V pin. Join the
+grounds.
+1. Upload `esp32s3_selftest` again and press **t**: 90° → 60° → 120° → 90°.
+- **Pass:** it moves smoothly both ways and is quiet at 90°. If the S3 resets when the servo moves, its supply is too
+  weak.
+
+### S5. Link to the Mega (250 000 baud, both directions)
+
+![S5 link wiring](images/esp32s3_s5_link_wiring.png)
+
+Mega 1 runs **`mega_body`** (upload it first). Both boards may run from USB.
+1. **Loopback first** (no Mega): jumper **GPIO42 → GPIO41**, press **l**. **Pass:** `2000 of 2000 bytes back`.
+2. Remove the jumper and wire the link:
+
+   | From | To | |
+   |---|---|---|
+   | Mega **TX2 (D16)** | **1k** → middle point; **2.2k** (or 2 × 1k in series) from the middle point to **GND**; middle point → S3 **GPIO41** | the divider is a must (5 V → ~3.4 V). Any ~1 : 2 pair works (1k8/3k3, 2k2/3k3, 4k7/10k, 10k/2 × 10k). Measure the middle point first: ≤ 3.5 V |
+   | S3 **GPIO42** | Mega **RX2 (D17)** | direct |
+   | S3 **GND** | Mega **GND** | |
+
+   On the robot the PCB deck "BRAIN" socket has the divider and the shifter: plug the S3 in there instead.
+
+   Parts on the Mega that the test checks (pins from `mega_body/pins.h`):
+
+   | Part | Wiring |
+   |---|---|
+   | Blue LED | **A1** → 330 Ω–1k → LED long leg (+); short leg (−) → GND |
+   | Keypad 1×4 | common → GND; K1 → **D47**, K2 → **D48**, K3 → **D49**, K4 → **D53** |
+   | Left N20 encoder (no motor power) | VCC → 5V, GND → GND, A → **D2**, B → **D3** |
+   | OLED (optional) | VCC → 5V, GND → GND, SDA → **D20**, SCL → **D21** |
+
+   Not needed: battery, motors, motor driver, ToF, gyro (battery reads ~0 mV, gyro / ToF show `--`).
+3. Press **m** (10 s). While it runs, **press K1, K2, K3, K4** and **turn a wheel by hand**. Every second it prints
+   messages/s, bad and lost messages, battery mV, the keys held, the encoder counts, gyro and ToF flags.
+   - **Mega → S3 pass:** about 50 messages/s (~500 in 10 s), **0 bad**, at most 2 lost; every key shows `yes`;
+     `wheel turned: yes`.
+   - **S3 → Mega pass:** the Mega's **blue LED blinks** (twice a second) and the OLED shows `S3 LINK OK`.
+   - Nothing received: Mega TX2 (D16), the divider, common GND, `mega_body` running? Bad / lost messages: divider
+     values, loose wire. No blink: GPIO42 → RX2 (D17), common GND.
+
+### S6. Test bench driving the robot (wheels in the air first)
+Upload `esp32s3_testbench`, connect the S3 to the robot, and open the page. Follow the **prototype guide, section 7**:
+- **Sensors:** every sensor live (8 ToF, sonars, line array, colour, gyro, encoders, battery).
+- **Drive:** the joystick moves the wheels the right way. Stop the page: the wheels stop within 0.3 s.
+- **Calibrate:** 1 m drive (`ENC_CPR`), 360° spin, gripper angles, ToF offsets, camera white balance. They are saved
+  in the S3's flash, and the brain loads them.
+- **Pass:** the status shows **Mega link 50 fps**, and everything above works.
+
+### S7. Brain firmware dry run
+1. Upload `esp32s3_brain`. Wi-Fi is **off** in it (rule 4.2: no remote control). Always upload it again after using the
+   test bench.
+2. Serial monitor at 115200: `GuardianBot v4.2 brain ready - K1 start, K3 Section 3 restart, K4 white balance`.
+3. Wheels in the air: **K4** on white paper (white balance), then **K1**. The wheels must turn and the log must show
+   the sensor readings.
+4. On the floor at the START area: **K1**. Watch the first section and stop it with the switch.
+- **Pass:** it starts, follows the first part of Section 1 and the log has no link errors.
 
 ---
 
 ## Results sheet (copy and fill in)
+
+**1 Dec 2026:** the team reports that every part of the electronics has been tested and works. The measured numbers have not been written in yet; fill them in below when you have them.
 
 | Part | Phase A (bench) | Phase B (perfboard) | Notes (numbers) |
 |---|---|---|---|
@@ -632,6 +755,13 @@ use the web page (prototype guide, section 7).
 | OV7670 on Mega 2 (ID 0x76 / lines / picture) | | — | ID …, lines …, picture ok? |
 | Link circuit (ESP8266) | — | | bad % |
 | Fake brain C3 steps 1–11 | — | | ENC_CPR = … |
+| S1 S3 board: flash 16 MB, PSRAM 8 MB, PSRAM test | | — | |
+| S2 OV7670 on the S3 (PID 0x76, picture, colours) | | — | frames/s …, SWAP / VFLIP / HMIRROR = … |
+| S3 test-bench page + camera tab | | — | |
+| S4 tilt servo on GPIO21 | | — | |
+| S5 link: loopback, Mega → S3 (msg/s, bad, lost, keys, wheel), S3 → Mega (blue LED) | | | … of 2000, … msg/s |
+| S6 test bench on the robot (sensors, drive, calibrate) | — | | ENC_CPR …, ToF offsets … |
+| S7 brain dry run (K4, K1, Section 1 start) | — | | |
 
 ## When something fails
 

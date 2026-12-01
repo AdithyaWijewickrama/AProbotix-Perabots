@@ -2,7 +2,7 @@ id: v4.2
 name: GuardianBot v4.2 - camera tilt servo, faster Section 3
 tag: v4.2
 date: 2026-11-19
-status: latest - simulation + real firmware + CAD (tilting camera mast) + SPICE; not built yet
+status: superseded by v4.4 - simulation + real firmware + CAD (tilting camera mast) + SPICE
 summary: v4.1 with the OV7670 on an SG90 tilt servo (29 deg hard stop; the team already owns SG90s). At the exit junction the brain lifts the camera 14 deg and reads all four board pieces in one look (96 x 64 grid, self-calibrated on the board's grid lines), so the slow ToF inspection is only a fallback. Section 3 also drives straight through crossings at 0.25 m/s (0.16 m/s while carrying the piece). Section 3 went from about 81 s to 36 s; the official arena from 153.6 s to 97.7 s.
 body:
   shape: round 150 mm, acrylic base + 144 mm PCB mid deck + acrylic top deck, rear pocket, camera mast with an SG90 tilt servo (printed mast + tilt bracket, stops at -2 and +29 deg); ESP32-S3 flat on a vero carrier on the top deck

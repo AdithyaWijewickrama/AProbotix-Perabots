@@ -1,5 +1,7 @@
 # GuardianBot v4.2 prototype – perfboard deck: what plugs in where
 
+> **v4.4 (3S pack):** solder from `hardware/electronics_v4.4/` instead: it adds the 7.4 V motor buck (BK7in / BK7out; DRV_P is then on the 7.4 V rail, never on the battery), renames SV_L / SV_R to GRIP / LIFT (v4.3 claw), routes every wire and adds the single-dot S3 carrier. Header placement and pin order below are unchanged.
+
 The perfboard deck (`perf_layout.pdf`, wires in `perf_netlist.md`) replaces the two vero boards. The Arduino Mega
 plugs onto it **upside-down**, so every Mega connection is soldered on the board. Modules connect with
 female–female Dupont leads to the labelled male headers. Pin 1 of each header is its **left** end (seen from the top,

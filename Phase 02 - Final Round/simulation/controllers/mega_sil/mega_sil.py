@@ -25,8 +25,20 @@ BRAIN = os.path.normpath(os.path.join(HERE, '..', '..', '..', 'firmware', 'sil',
 TELE = struct.Struct('<Iiiff2H8H8H4H4HHBBB')     # firmware/mega_body/protocol.h (v4.0)
 CMD = struct.Struct('<hhBBBB')
 ENC_CPR, R_WHEEL = 2800.0, 0.0215
-SERVO_L_OPEN, SERVO_L_CLOSED, SERVO_R_OPEN, SERVO_R_CLOSED = 30, 90, 150, 90
-GRIP_CLOSED_RAD = 1.05
+# ---- v4.3 claw: servo degrees -> model (same defaults as esp32s3_brain/config.h)
+GRIP_OPEN_DEG, GRIP_CLOSED_DEG, LIFT_DOWN_DEG, LIFT_UP_DEG = 72, 90, 38, 139
+JAW_OPEN_RAD, JAW_CLOSED_RAD = -0.262, 0.035
+
+
+def claw_from_servos(sl, sr, g=(GRIP_OPEN_DEG, GRIP_CLOSED_DEG, LIFT_DOWN_DEG, LIFT_UP_DEG)):
+    """(left jaw rad, lift m) from the grip servo (L) and lift servo (R) angles. The lift pin is 10 mm from the
+    lift servo shaft: lift = 7.5 mm + 10 mm * sin(angle - mid), mid = halfway between the saved DOWN and UP."""
+    f = max(0.0, min(1.0, (sl - g[0]) / float(g[1] - g[0] or 1)))
+    jaw = JAW_OPEN_RAD + f * (JAW_CLOSED_RAD - JAW_OPEN_RAD)
+    mid = (g[2] + g[3]) / 2.0
+    sgn = 1.0 if g[3] >= g[2] else -1.0
+    h = 0.0075 + 0.010 * math.sin(math.radians(max(-90.0, min(90.0, sgn * (sr - mid)))))
+    return jaw, max(0.0, min(0.015, h))
 
 robot = Robot()
 TS = int(robot.getBasicTimeStep())
@@ -48,6 +60,7 @@ tilt_up = False
 for d in [le, re_, imu, gyro, tf, tx] + US + TOF + GS:
     d.enable(TS)
 gl, gr = dev('grip_left'), dev('grip_right')
+lift = dev('claw_lift')
 led_b, led_g = dev('led_blue'), dev('led_green')
 
 section3 = 'section3' in sys.argv[1:]
@@ -200,8 +213,10 @@ while robot.step(TS) != -1:
     last_ctl = ctl
     lm.setVelocity(max(-31, min(31, vl / 1000.0 / R_WHEEL)))
     rm.setVelocity(max(-31, min(31, vr / 1000.0 / R_WHEEL)))
-    gl.setPosition(max(0.0, min(1.4, (sl - SERVO_L_OPEN) / float(SERVO_L_CLOSED - SERVO_L_OPEN) * GRIP_CLOSED_RAD)))
-    gr.setPosition(-max(0.0, min(1.4, (SERVO_R_OPEN - sr) / float(SERVO_R_OPEN - SERVO_R_CLOSED) * GRIP_CLOSED_RAD)))
+    jaw, h = claw_from_servos(sl, sr)
+    gl.setPosition(jaw)
+    gr.setPosition(-jaw)
+    lift.setPosition(h)
     led_b.set(1 if out & 1 else 0)
     led_g.set(1 if out & 2 else 0)
 brain.kill()

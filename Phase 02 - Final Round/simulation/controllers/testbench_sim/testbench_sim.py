@@ -28,7 +28,18 @@ CAL_FILE = os.path.join(HERE, "cal.json")
 PORT = int(os.environ.get("TESTBENCH_PORT", "8080"))
 R_WHEEL, HALF_TRACK = 0.0215, 0.062
 V_LIMIT, DEADMAN = 600, 0.3
-GRIP_CLOSED_RAD = 1.05
+# ---- v4.3 claw: servo degrees -> model (same defaults as esp32s3_brain/config.h)
+JAW_OPEN_RAD, JAW_CLOSED_RAD = -0.262, 0.035
+
+
+def claw_from_servos(sl, sr, g):
+    """(left jaw rad, lift m) from the grip (L) and lift (R) servo angles and the saved [open, closed, down, up]."""
+    f = max(0.0, min(1.0, (sl - g[0]) / float(g[1] - g[0] or 1)))
+    jaw = JAW_OPEN_RAD + f * (JAW_CLOSED_RAD - JAW_OPEN_RAD)
+    mid = (g[2] + g[3]) / 2.0
+    sgn = 1.0 if g[3] >= g[2] else -1.0
+    h = 0.0075 + 0.010 * math.sin(math.radians(max(-90.0, min(90.0, sgn * (sr - mid)))))
+    return jaw, max(0.0, min(0.015, h))
 
 robot = Robot()
 TS = int(robot.getBasicTimeStep())
@@ -46,10 +57,11 @@ tf, tx, cam = dev("tcs_floor"), dev("tcs_front"), dev("cam")
 for d in [le, re_, imu, gyro, tf, tx, cam] + US + TOF + GS:
     d.enable(TS)
 gl, gr = dev("grip_left"), dev("grip_right")
+lift = dev("claw_lift")
 led_b, led_g = dev("led_blue"), dev("led_green")
 
 lock = threading.Lock()
-cal = {"cpr": 2800.0, "lens": 0.90, "grip": [30, 90, 150, 90], "tofo": [0] * 8,
+cal = {"cpr": 2800.0, "lens": 0.90, "grip": [72, 90, 38, 139],   # v4.3: grip open/closed, lift down/up "tofo": [0] * 8,
        "whiteF": [300, 300, 300], "whiteX": [300, 300, 300], "cam": [1.0, 1.0, 1.0]}
 if os.path.exists(CAL_FILE):
     cal.update(json.load(open(CAL_FILE)))
@@ -59,7 +71,7 @@ def cal_save():
     json.dump(cal, open(CAL_FILE, "w"), indent=1)
 
 
-st = {"tele": None, "frame": b"", "grid": None, "cmd": {"vl": 0, "vr": 0, "sl": cal["grip"][1], "sr": cal["grip"][3], "out": 0},
+st = {"tele": None, "frame": b"", "grid": None, "cmd": {"vl": 0, "vr": 0, "sl": cal["grip"][1], "sr": cal["grip"][2], "out": 0},
       "web_t": 0.0, "web_v": [0, 0], "ctl": 0, "routine": None, "rmsg": "-", "rname": "", "rresult": False,
       "log_on": False, "log": [], "log_want": 0, "v": [0.0, 0.0]}
 
@@ -366,8 +378,9 @@ while robot.step(TS) != -1:
     wr += max(-step, min(step, tr - wr))
     lm.setVelocity(max(-31, min(31, wl / R_WHEEL)))
     rm.setVelocity(max(-31, min(31, wr / R_WHEEL)))
-    g = cal["grip"]
-    gl.setPosition(max(0.0, min(1.4, (sl - g[0]) / float(max(1, g[1] - g[0])) * GRIP_CLOSED_RAD)))
-    gr.setPosition(-max(0.0, min(1.4, (g[2] - sr) / float(max(1, g[2] - g[3])) * GRIP_CLOSED_RAD)))
+    jaw, h = claw_from_servos(sl, sr, cal["grip"])          # v4.3: servo L = grip, servo R = lift
+    gl.setPosition(jaw)
+    gr.setPosition(-jaw)
+    lift.setPosition(h)
     led_b.set(1 if out & 1 else 0)
     led_g.set(1 if out & 2 else 0)

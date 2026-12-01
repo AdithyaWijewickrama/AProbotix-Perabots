@@ -47,6 +47,7 @@ static const float W_RUN      = 0.15f;     // rad/s max steering while cruising 
 static const float WHEEL_VMAX = 0.40f;     // m/s per-wheel cap
 static const float TURN_WMAX  = 4.0f;      // rad/s spin-in-place
 static const float TURN_ALPHA = 25.0f;     // rad/s^2 spin deceleration profile
+static const float CARRY_W = 2.0f, CARRY_WACC = 10.0f;   // v4.3: spin limits while the claw holds a piece (Webots: faster spins drop it)
 
 // ---------------------------------------------------------------- range sensors (robot frame, faces)
 // index: 0 us_front 1 us_back | 2 tof_front 3 tof_fl 4 tof_fr 5 tof_lf 6 tof_lr 7 tof_rf 8 tof_rr 9 tof_back
@@ -82,11 +83,15 @@ static const float QTR_TIMEOUT_US = 2500.0f;   // decay time: white short, black
 #define TCS_WHITE_DEFAULT 300.0f  // counts per 6 ms window on white paper (K4 measures it)
 #endif
 
-// ---------------------------------------------------------------- gripper (servo degrees)
-static uint8_t SERVO_L_OPEN = 30, SERVO_L_CLOSED = 90;    // set on the test bench (Calibrate tab, flash "grip")
-static uint8_t SERVO_R_OPEN = 150, SERVO_R_CLOSED = 90;
+// ---------------------------------------------------------------- v4.3 claw (servo degrees)
+// Mega SERVO_L (D45) = GRIP SG90 (left jaw pivot, the gears move both jaws); SERVO_R (D46) = LIFT SG90 (pin under the
+// carrier ledge, 15 mm). Set all four on the test bench (Calibrate tab, flash "grip" = open, closed, down, up).
+// Grip: about 15 deg between open and touching the piece; CLOSED is ~2 deg past touch (pad squeeze).
+// Lift: DOWN a few deg past the point where the carrier sits on its rod stops (pin drops clear), UP = 15 mm.
+static uint8_t GRIP_OPEN = 72, GRIP_CLOSED = 90;
+static uint8_t LIFT_DOWN = 38, LIFT_UP = 139;
 static int16_t TOF_OFF_MM[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // per-sensor offsets from the test bench (flash "tofo")
-static const float POCKET_OFF = 0.033f;    // held piece centre behind the axle
+static const float POCKET_OFF = 0.0345f;   // held piece centre behind the axle (v4.3 claw: stop face at x -9.5 mm)
 
 // ---------------------------------------------------------------- arena (world frame, metres)
 static const float START_X = 2.315f, START_Y = 0.125f;

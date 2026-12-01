@@ -1,7 +1,7 @@
 // cam_ov7670.h - OV7670 camera on the ESP32-S3 N16R8 (identical copy in esp32s3_brain/ and esp32s3_testbench/)
 // GuardianBot v4.1. The S3 lies flat on a vero carrier on the top deck, behind the camera mast; the camera
 // connects through a 10 cm 18-wire ribbon. Keep it flat and in one piece; if the picture shows stripes,
-// lower CAM_XCLK_HZ to 8 MHz.
+// lower CAM_XCLK_HZ to 8 MHz. camSetup() below writes our own register set (see the note there).
 //
 // N16R8 notes: GPIO 35/36/37 belong to the octal PSRAM, 19/20 are USB, 0/3/45/46 are strapping pins,
 // 43/44 are the USB-UART log. RESET is tied to 3V3 and PWDN to GND on the S3 carrier (saves two pins).
@@ -28,16 +28,67 @@
 #define CAM_XCLK_HZ 10000000    // 10 MHz: fine for QQVGA and kind to the ribbon; try 20 MHz for more fps
 #endif
 #ifndef CAM_SWAP_BYTES
-#define CAM_SWAP_BYTES 1        // RGB565 arrives high byte first; set 0 if the colours look swapped
+#define CAM_SWAP_BYTES 0        // 0: bytes already in order (S3 capture + our camSetup). 1 gave rainbow bands on the test page
 #endif
 #ifndef CAM_VFLIP
 #define CAM_VFLIP 0             // set so the floor is at the BOTTOM of the picture (check on the test page)
+#endif
+#ifndef CAM_SPEED
+#define CAM_SPEED 2             // 1: ~12 frames/s (PCLK 2.5 MHz)  2: ~24 (5 MHz, OK on 20 cm jumpers)  3: faster (10 MHz, needs the short ribbon)
 #endif
 #ifndef CAM_HMIRROR
 #define CAM_HMIRROR 0           // set so the robot's left is on the LEFT of the picture
 #endif
 
 static uint16_t camPID = 0;     // 0x76 for the OV7670 (VER 0x73)
+
+// Our own OV7670 setup, WRITE-ONLY, run right after esp_camera_init(). The library's OV7670 code reads registers
+// back (CLKRC, COM8, MVFP) with a repeated-start read that the OV7670 does not support: it gets garbage (0xA1),
+// divides the clock by 34 (2 frames/s) and the frames come out 160 x 96 ("cam_hal: FB-SIZE 30720 != 38400").
+// These are the settings proven on the Mega camera test (ov7670_mega_test, mode 1), with RGB565 colour output.
+extern "C" int SCCB_Write(uint8_t slv_addr, uint8_t reg, uint8_t data);   // from the esp32-camera library
+// Frame rate: XCLK on the wire stays 10 MHz; the camera's PLL (DBLV) and divider (CLKRC) set the internal clock.
+inline void camSpeed(uint8_t a, int speed) {
+  SCCB_Write(a, 0x6B, speed >= 2 ? 0x4A : 0x0A);               // DBLV: PLL x4 / off
+  SCCB_Write(a, 0x11, speed == 2 ? 0x01 : 0x00);               // CLKRC: divide by 2 / 1
+}
+inline void camSetup(uint8_t a) {
+  static const uint8_t R[][2] = {
+    {0x12, 0x04},   // COM7: RGB
+    {0x40, 0xD0},   // COM15: RGB565, full range
+    {0x8C, 0x00},   // RGB444 off
+    {0x15, 0x02},   // COM10: VSYNC negative, free-running PCLK (what the library's capture expects)
+    {0x0C, 0x04},   // COM3: down-sampling (DCW) on
+    {0x3E, 0x1A},   // COM14: manual scaling, PCLK / 4
+    {0x70, 0x3A}, {0x71, 0x35},                 // scaling X / Y
+    {0x72, 0x22},   // down-sample by 4 both ways -> 160 x 120
+    {0x73, 0xF2},   // DSP PCLK / 4
+    {0xA2, 0x02},   // PCLK delay
+    {0x17, 180 >> 3}, {0x18, 36 >> 3}, {0x32, 0x80 | ((36 & 7) << 3) | (180 & 7)},   // HSTART 180, HSTOP 36
+    {0x19, 10 >> 2}, {0x1A, 498 >> 2}, {0x03, ((498 & 3) << 2) | (10 & 3)},           // rows 10..498
+    // rows 10..498 -> 122 lines. The S3 capture copies a frame in 5 blocks of 24 lines; with exactly 120 (or fewer)
+    // lines the last block never completes and every frame is dropped ("cam_hal: FB-SIZE 30720 != 38400").
+    // With 122 lines all 5 blocks fill and the 2 extra bottom lines are ignored (measured with key d, S2).
+    {0x4F, 0xB3}, {0x50, 0xB3}, {0x51, 0x00}, {0x52, 0x3D}, {0x53, 0xA7}, {0x54, 0xE4}, {0x58, 0x9E},  // colour matrix
+    {0x3D, 0x40},   // COM13: UV saturation auto
+    {0x14, 0x6A},   // COM9: gain ceiling
+    {0xB0, 0x84},   // colour fix (needed for good colours on the OV7670)
+    {0x1E, (CAM_HMIRROR ? 0x20 : 0) | (CAM_VFLIP ? 0x10 : 0)},   // MVFP: mirror / flip
+    // white balance / exposure helpers (the library writes these at start-up; our reset above erased them)
+    {0x0D, 0x40},   // COM4: improves white balance
+    {0x3B, 0x12},   // COM11: 50/60 Hz auto detect + exposure may be shorter than a frame
+    {0x30, 0x00}, {0x31, 0x00},                 // HSYST / HSYEN: no HSYNC delays
+    {0x43, 0x0A}, {0x44, 0xF0}, {0x45, 0x34}, {0x46, 0x58}, {0x47, 0x28}, {0x48, 0x3A},  // AWB tuning (AWBC1..6)
+    {0x6C, 0x0A}, {0x6D, 0x55}, {0x6E, 0x11},   // AWBCTR3..1
+    {0x6F, 0x9F},   // AWBCTR0: simple white balance (bitluni; fixes the strong green tint)
+    {0x13, 0xE7},   // COM8: auto gain, exposure and white balance on
+  };
+  SCCB_Write(a, 0x12, 0x80);    // reset all registers
+  delay(100);
+  for (auto &r : R) SCCB_Write(a, r[0], r[1]);
+  camSpeed(a, CAM_SPEED);
+  delay(300);                   // let the new settings settle before the first frame
+}
 
 inline bool camBegin() {
   camera_config_t c = {};
@@ -55,9 +106,7 @@ inline bool camBegin() {
   if (esp_camera_init(&c) != ESP_OK) return false;
   sensor_t *s = esp_camera_sensor_get();
   camPID = s->id.PID;
-  s->set_whitebal(s, 1); s->set_gain_ctrl(s, 1); s->set_exposure_ctrl(s, 1);   // the OV7670 driver supports these
-  s->set_vflip(s, CAM_VFLIP);
-  s->set_hmirror(s, CAM_HMIRROR);
+  camSetup(s->slv_addr);
   return true;
 }
 

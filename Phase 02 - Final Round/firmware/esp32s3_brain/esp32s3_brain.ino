@@ -65,7 +65,7 @@ bool haveTele = false;
 int32_t lastEncL = 0, lastEncR = 0;
 bool firstStep = true;
 float lastL = 0, lastR = 0;          // commanded wheel speeds, m/s
-Command out = {0, 0, SERVO_L_CLOSED, SERVO_R_CLOSED, 0, 0};
+Command out = {0, 0, GRIP_CLOSED, LIFT_DOWN, 0, 0};   // claw closed and down (inside the 20 cm box)
 float whiteF[3] = {TCS_WHITE_DEFAULT, TCS_WHITE_DEFAULT, TCS_WHITE_DEFAULT};
 float whiteX[3] = {TCS_WHITE_DEFAULT, TCS_WHITE_DEFAULT, TCS_WHITE_DEFAULT};   // TCS white balance (counts on white)
 void (*senseHook)() = nullptr;
@@ -252,17 +252,24 @@ void fullStop() {
 }
 void stopNow(int n = 4) { for (int i = 0; i < n; i++) { setVW(0, 0); step(); } }
 
+extern bool carrying;
 void turnTo(float target, float tol = 0.02f) {
   fullStop();
   uint32_t n = 0;
+  float wPrev = 0;
   while (true) {
     step();
     if (senseHook) senseHook();
     float e = wrapA(target - yaw);
     if (fabsf(e) < tol && fabsf(gyroZ()) < 0.3f) break;
-    if (++n > 400) break;                                  // 8 s safety
-    float w = fminf(TURN_WMAX, sqrtf(2 * TURN_ALPHA * fabsf(e)));
+    if (++n > 600) break;                                  // 8-10 s safety
+    float w;
+    if (carrying)    // v4.3: the claw holds the piece by pad friction only: gentle spin-up, lower top speed
+      w = fminf(fminf(CARRY_W, sqrtf(2 * CARRY_WACC * fabsf(e))), wPrev + CARRY_WACC * STEP_S);
+    else
+      w = fminf(TURN_WMAX, sqrtf(2 * TURN_ALPHA * fabsf(e)));
     w = fmaxf(w, 0.5f);
+    wPrev = w;
     setVW(0, e > 0 ? w : -w);
   }
   fullStop();
@@ -1188,10 +1195,13 @@ int winningCell(int clan, int line[3]) {
   return 0;
 }
 
-// ---- gripper
-void gripSet(bool closed, float sec = 0.6f) {
-  out.servoL = closed ? SERVO_L_CLOSED : SERVO_L_OPEN;
-  out.servoR = closed ? SERVO_R_CLOSED : SERVO_R_OPEN;
+// ---- v4.3 claw: servoL = grip, servoR = lift
+void gripSet(bool closed, float sec = 0.5f) {
+  out.servoL = closed ? GRIP_CLOSED : GRIP_OPEN;
+  waitS(sec);
+}
+void liftSet(bool up, float sec = 0.5f) {
+  out.servoR = up ? LIFT_UP : LIFT_DOWN;
   waitS(sec);
 }
 void pickPiece(int clan) {
@@ -1200,9 +1210,11 @@ void pickPiece(int clan) {
   go(COLLECT_JUNC);
   driveLine(cp.x, cp.y - sgn * 0.135f, 0.10f);
   turnTo(wrapA(atan2f(-sgn, 0)), 0.01f);
+  liftSet(false, 0.3f);
   gripSet(false);
   driveLine(cp.x, cp.y - sgn * POCKET_OFF, 0.05f, true, false);
-  gripSet(true, 0.8f);
+  gripSet(true, 0.6f);
+  liftSet(true, 0.6f);                           // carry it 15 mm above the floor
   carrying = true;
   logf_("[S3] picked %s piece", clan == BLUE ? "BLUE" : "GREEN");
   driveLine(COLLECT_JUNC.x, COLLECT_JUNC.y);
@@ -1213,7 +1225,8 @@ void placePiece(int pos) {
   go({ax, c.y});
   turnTo(0.0f, 0.008f);
   driveLine(c.x + POCKET_OFF, c.y, 0.05f, true, false);
-  gripSet(false, 0.6f);
+  liftSet(false, 0.6f);                          // set it down, then let go
+  gripSet(false, 0.5f);
   carrying = false;
   logf_("[S3] piece released in position %d at (%.2f, %.2f)", pos, c.x, c.y);
   driveLine(ax, c.y, 0.08f, false, false);
@@ -1565,14 +1578,14 @@ void loadCalibration() {
   prefs.begin("gb", true);
   float cpr = prefs.getFloat("cpr", 0), lens = prefs.getFloat("lens", 0);
   uint8_t grip[4];
-  if (prefs.getBytes("grip", grip, 4) == 4) { SERVO_L_OPEN = grip[0]; SERVO_L_CLOSED = grip[1]; SERVO_R_OPEN = grip[2]; SERVO_R_CLOSED = grip[3]; }
+  if (prefs.getBytes("grip", grip, 4) == 4) { GRIP_OPEN = grip[0]; GRIP_CLOSED = grip[1]; LIFT_DOWN = grip[2]; LIFT_UP = grip[3]; }
   prefs.getBytes("tofo", TOF_OFF_MM, sizeof(TOF_OFF_MM));
   prefs.end();
   if (cpr > 100) ENC_CPR = cpr;
   if (lens > 0.2f && lens < 2.5f) { LENS_HFOV = lens; CAM_FOV = lens < 0.90f ? lens : 0.90f; }
-  out.servoL = SERVO_L_CLOSED; out.servoR = SERVO_R_CLOSED;
-  logf_("calibration: ENC_CPR %.0f  lens %.2f rad  grip L %u/%u R %u/%u", ENC_CPR, LENS_HFOV, SERVO_L_OPEN, SERVO_L_CLOSED,
-        SERVO_R_OPEN, SERVO_R_CLOSED);
+  out.servoL = GRIP_CLOSED; out.servoR = LIFT_DOWN;
+  logf_("calibration: ENC_CPR %.0f  lens %.2f rad  grip %u/%u  lift %u/%u", ENC_CPR, LENS_HFOV, GRIP_OPEN, GRIP_CLOSED,
+        LIFT_DOWN, LIFT_UP);
 }
 
 // ============================================================ main
