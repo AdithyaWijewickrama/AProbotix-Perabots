@@ -9,6 +9,7 @@
     { "name": "3 esp8266_link_test", "path": "firmware/selftest/esp8266_link_test" },
     { "name": "3b ov7670_mega_test (camera on Mega 2)", "path": "firmware/selftest/ov7670_mega_test" },
     { "name": "3c n20_motor_test (motor tester + GUI)", "path": "firmware/selftest/n20_motor_test" },
+    { "name": "3d esp32s3_selftest (S3 first test)", "path": "firmware/selftest/esp32s3_selftest" },
     { "name": "4 mega_body (robot Mega)", "path": "firmware/mega_body" },
     { "name": "5 esp32s3_testbench (S3, bench)", "path": "firmware/esp32s3_testbench" },
     { "name": "6 esp32s3_brain (S3, competition)", "path": "firmware/esp32s3_brain" }
