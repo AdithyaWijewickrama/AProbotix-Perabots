@@ -2,7 +2,7 @@ id: v4.4
 name: GuardianBot v4.4 - all-acrylic body, 3S pack, claw, final wiring
 tag: none yet (branch feature/v4.2)
 date: 2026-12-01
-status: latest - electronics bench-tested (every part reported working, 1 Dec 2026); wiring drawn for soldering; body cut file ready; not assembled yet
+status: superseded by v4.5 (VNH5019 drive) - electronics bench-tested (every part reported working, 1 Dec 2026); wiring drawn for soldering; body cut file ready; not assembled yet
 summary: v4.2 plus the v4.3 claw (geared two-jaw grip SG90 and a 15 mm rod lift SG90, all 3 mm acrylic) and the v4.4 body, which has no 3-D printing (every part on one 600 x 400 mm acrylic sheet, Pololu N20 brackets, 3S pack on a top-deck tray). A third buck (7.4 V) feeds the DRV8833, so it never sees the 12.6 V pack. The final wiring is drawn from the firmware pin files. There are 5 schematic sheets. The 9 x 15 cm perfboard deck has 154 routed wires in 5 soldering steps, and the 5 x 7 cm ESP32-S3 carrier has 30 wires in 3 steps.
 body:
   shape: round 150 mm, three 3 mm acrylic decks + 9 x 15 cm single-dot perfboard mid deck, rear pocket with the lift claw, acrylic camera mast with the SG90 tilt servo, 3S pack on a raised tray

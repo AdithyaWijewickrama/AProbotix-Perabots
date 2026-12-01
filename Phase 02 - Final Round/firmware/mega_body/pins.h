@@ -1,14 +1,20 @@
-// GuardianBot v4.1 - Arduino Mega 2560 pin map (the "body": all real-time I/O)
+// GuardianBot v4.5 - Arduino Mega 2560 pin map (the "body": all real-time I/O)
 // The Mega sits upside-down on the PCB mid deck (hardware/pcb_v4). Keep in sync with docs/GuardianBot_v4.2_build_guide.md
 #pragma once
 #include <stdint.h>
 
-// ---- Pololu DRV8833 carrier (VIN = 2S LiPo, 7.4-8.4 V). PWM on the IN pins at 31 kHz.
-#define PIN_AIN1       5    // left motor  (Timer3)
-#define PIN_AIN2       6    //             (Timer4)
-#define PIN_BIN1       7    // right motor (Timer4)
-#define PIN_BIN2       8    //             (Timer4)
-#define PIN_DRV_SLEEP  4    // nSLEEP: HIGH = driver on (LOW while the brain is silent)
+// ---- v4.5: 2 x Pololu VNH5019 carriers (#1451), one per motor. VIN = the fused 3S pack (12.6 V full) -> 12 V N20s.
+//      PWM 19.6 kHz (the VNH5019 maximum is 20 kHz) on D5 = OC3A / D6 = OC4A; INA / INB set the direction:
+//      INA 1 INB 0 = forward, 0 1 = reverse, 0 0 = brake to GND. ENA/DIAGA and ENB/DIAGB are NOT wired
+//      (pull-ups to VDD on the carrier). VDD = +5V. CS = 0.14 V per A (stall check, USB status only).
+#define PIN_ML_PWM     5    // left motor PWM   (Timer3, OC3A)
+#define PIN_MR_PWM     6    // right motor PWM  (Timer4, OC4A)
+#define PIN_ML_INA     7
+#define PIN_ML_INB     8
+#define PIN_MR_INA     4    // (was the DRV8833 nSLEEP)
+#define PIN_MR_INB    40    // (was the back sonar TRIG)
+#define PIN_ML_CS     A3
+#define PIN_MR_CS     A4
 
 // ---- N20 hall encoders (x4 quadrature, all four on external interrupts)
 #define PIN_ENC_L_A    2    // INT4
@@ -30,19 +36,16 @@ static const uint8_t PIN_XSHUT[8] = {30, 31, 32, 33, 34, 35, 36, 37};
 //      RX2 17 <- 2N7000 shifter <- S3 GPIO42 (TX). Both on the PCB (socket J18, silkscreen "ESP32CAM" from v4.0).
 #define LINK_BAUD 250000UL
 
-// ---- 2 x HC-SR04: trig on plain outputs, echo on PCINT0 pins (non-blocking)
+// ---- 1 x HC-SR04 (front). v4.5: the back sonar is gone (the brain never used it); D11 is free.
 #define PIN_US_F_TRIG 39
-#define PIN_US_B_TRIG 40
-#define PIN_US_F_ECHO 10    // PB4 / PCINT4
-#define PIN_US_B_ECHO 11    // PB5 / PCINT5
+#define PIN_US_F_ECHO 10    // PB4 / PCINT4 (non-blocking)
 
-// ---- 2 x TCS3200 (GY-31). S0 -> 5 V, S1 -> GND on both boards (20 % output scale). S2/S3 shared.
+// ---- 1 x TCS3200 (GY-31) under the base, facing the floor. S0 -> 5 V, S1 -> GND (20 % output scale).
+//      v4.5: the front TCS3200 is gone; D44 and D51 are free.
 #define PIN_TCS_S2    41
 #define PIN_TCS_S3    42
 #define PIN_TCS_FLOOR_OUT 50  // PB3 / PCINT3
-#define PIN_TCS_FRONT_OUT 51  // PB2 / PCINT2
 #define PIN_TCS_FLOOR_LED 43
-#define PIN_TCS_FRONT_LED 44
 
 // ---- v4.3 claw servos (SG90 on the 5.5 V servo rail): L = grip (left jaw), R = lift
 #define PIN_SERVO_L   45

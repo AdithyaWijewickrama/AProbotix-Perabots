@@ -1,5 +1,7 @@
 # GuardianBot v4.2 firmware
 
+**v4.5 (hardware change):** two Pololu VNH5019 carriers (#1451), one per 12 V N20, VIN straight from the 3S pack (no 7.4 V buck). Left: PWM D5 (OC3A), INA D7, INB D8, CS A3. Right: PWM D6 (OC4A), INA D4, INB D40, CS A4. PWM is 19.6 kHz (Timer3/4, TOP 408). The back HC-SR04 and the front TCS3200 are removed (D11, D44, D51 free); `protocol.h` is unchanged (back sonar is sent as 2500 mm, front colour as 0) and the brain's `HAVE_FRONT_TCS = false` skips the front colour look. Battery low = 10.2 V. Re-measure `ENC_CPR`, `KFF` and `PWM_MIN` for the 12 V motors with the N20 tester.
+
 v4.2 changes only the brain (`esp32s3_brain`): the camera tilt servo and the faster Section 3 (test/FIXES.md, Fix 4). `mega_body`, `esp32s3_testbench` and the link protocol are the same as v4.1.
 
 | Folder | What it is |
@@ -54,7 +56,7 @@ Older firmware is recorded in `versions/`: v4.0 (ESP32-CAM brain) in `versions/v
   - zero-odometry and gyro-calibration triggers
 - **Text** (`X`, ESP → Mega, about once a second): two 20-character lines for the OLED.
 
-The Mega puts the DRV8833 to sleep if no command arrives for 250 ms.
+The Mega brakes both VNH5019s (INA = INB = 0, PWM 0) if no command arrives for 250 ms.
 
 ## Keypad (1 × 4)
 
@@ -63,7 +65,7 @@ The Mega puts the DRV8833 to sleep if no command arrives for 250 ms.
 | K1 GO | Start. The brain detects whether it is in the START area or at the maze entrance |
 | K2 MAZE | Same as K1 (use it when the robot is placed at the maze) |
 | K3 S3 | Section 3 restart with the clues saved in flash |
-| K4 CAL | White-balance both TCS3200 **and the camera** (white paper under and in front of the robot); saved in flash |
+| K4 CAL | White-balance the floor TCS3200 **and the camera** (white paper under and in front of the robot); saved in flash |
 
 ## First power-up checklist
 

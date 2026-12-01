@@ -1,0 +1,16 @@
+{
+ "id": "v4.5",
+ "items": [
+  {
+   "group": "Robot",
+   "name": "whole robot v4.5 (two VNH5019 on the top deck, claw lifted, holding a piece)",
+   "kind": "glb",
+   "src": "hardware/acrylic_v4.5/3d/GuardianBot_v4.5.glb"
+  }
+ ],
+ "files": [
+  {"name": "GuardianBot_v4.5_assembly_STEP.zip", "src": "hardware/acrylic_v4.5/3d/GuardianBot_v4.5_assembly_STEP.zip", "kb": 8481},
+  {"name": "GuardianBot_v4.5_acrylic_600x400.dxf", "src": "hardware/acrylic_v4.5/GuardianBot_v4.5_acrylic_600x400.dxf", "kb": 531},
+  {"name": "GuardianBot_v4.5_acrylic_DIMENSIONS.pdf", "src": "hardware/acrylic_v4.5/GuardianBot_v4.5_acrylic_DIMENSIONS.pdf", "kb": 153}
+ ]
+}

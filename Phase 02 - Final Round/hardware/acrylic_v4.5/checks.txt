@@ -1,0 +1,82 @@
+OK    base: lift holder spine passes 2.5 mm above the right N20
+OK    base: 15 parts standing on the base checked for overlaps
+OK    base: tof_front acrylic inside the 150 mm circle
+OK    base: tof_fl acrylic inside the 150 mm circle
+OK    base: tof_fr acrylic inside the 150 mm circle
+OK    base: tof_lf acrylic inside the 150 mm circle
+OK    base: tof_lr acrylic inside the 150 mm circle (the sensor board sticks out 1.1 mm, as in the repo design)
+OK    base: tof_rf acrylic inside the 150 mm circle
+OK    base: tof_rr acrylic inside the 150 mm circle (the sensor board sticks out 1.1 mm, as in the repo design)
+OK    BASE: thinnest web >= 1.5 mm (needs >= 1.5)
+OK    TOP: thinnest web >= 1.5 mm (needs >= 1.5)
+OK    MID: thinnest web >= 1.5 mm (needs >= 1.5)
+OK    top: 20 items under / on the top deck checked for overlaps
+OK    battery inner side y 26.5 clears the camera plate (y <= 21.0) by 5.5 mm
+OK    tray inside the 200 x 200 footprint
+OK    height: battery top 161.0 mm, mast top 164.8 mm (< 200)
+OK    top: VNH5019 L inside the deck (1 mm margin)
+OK    top: VNH5019 R inside the deck (1 mm margin)
+OK    top: left VNH5019 (8.6 mm with tape) under the battery tray (24 mm), 15.4 mm for the wires
+OK    mast rib top 36.0 under the lower stop pin (37.7)
+OK    mid deck: notch clears the back ToF board (board bottom 72.0, mid top 74.0)
+OK    camera plate: arm slot web 3.80 mm
+OK    P40: thinnest web >= 1.5 mm
+OK    P60: thinnest web >= 1.5 mm
+OK    G40: thinnest web >= 1.5 mm
+OK    G60: thinnest web >= 1.5 mm
+OK    USH: thinnest web >= 1.5 mm
+OK    BTH: thinnest web >= 1.5 mm
+OK    MAST: thinnest web >= 1.5 mm
+OK    RIB: thinnest web >= 1.5 mm
+OK    FOOT: thinnest web >= 1.5 mm
+OK    ARM: thinnest web >= 1.5 mm
+OK    CAM: thinnest web >= 1.5 mm
+OK    TRAY: thinnest web >= 1.5 mm
+OK    FE: thinnest web >= 1.5 mm
+OK    FS: thinnest web >= 1.5 mm
+OK    CS: thinnest web >= 1.5 mm
+OK    W: thinnest web >= 1.5 mm
+OK    sheet: placed TRAY
+OK    sheet: placed CAM
+OK    sheet: placed CAM
+OK    sheet: placed MAST
+OK    sheet: placed USH
+OK    sheet: placed USH
+OK    sheet: placed FS
+OK    sheet: placed FOOT
+OK    sheet: placed ARM
+OK    sheet: placed ARM
+OK    sheet: placed P60
+OK    sheet: placed P60
+OK    sheet: placed P60
+OK    sheet: placed P60
+OK    sheet: placed RIB
+OK    sheet: placed BTH
+OK    sheet: placed FE
+OK    sheet: placed FE
+OK    sheet: placed P40
+OK    sheet: placed P40
+OK    sheet: placed P40
+OK    sheet: placed P40
+OK    sheet: placed P40
+OK    sheet: placed G60
+OK    sheet: placed G60
+OK    sheet: placed G60
+OK    sheet: placed G60
+OK    sheet: placed CS
+OK    sheet: placed CS
+OK    sheet: placed CS
+OK    sheet: placed CS
+OK    sheet: placed G40
+OK    sheet: placed G40
+OK    sheet: placed G40
+OK    sheet: placed G40
+OK    sheet: placed G40
+OK    sheet: placed W
+OK    sheet: placed W
+OK    sheet: placed W
+OK    sheet: placed W
+OK    sheet: placed W
+OK    sheet: placed W
+OK    sheet: placed W
+OK    sheet: placed W

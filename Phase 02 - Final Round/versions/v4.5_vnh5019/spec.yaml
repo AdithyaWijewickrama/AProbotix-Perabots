@@ -1,0 +1,49 @@
+id: v4.5
+name: GuardianBot v4.5 - two VNH5019 motor drivers, 12 V N20 on the 3S, no back sonar, no front colour sensor
+tag: none yet (branch feature/v4.2)
+date: 2026-12-01
+status: latest - drawn and checked (firmware host-compiles, deck and schematics regenerated from pins.h, cut file 0 FAIL, 3-D model with no new clashes); not built yet
+summary: v4.4 with the motor drive changed to two Pololu VNH5019 carriers (one per 12 V N20, VIN straight from the 3S, 19.6 kHz PWM on Timer3/4, current sense on A3/A4), so the DRV8833 and the 7.4 V motor buck are gone. The back HC-SR04 and the front TCS3200 are removed (protocol unchanged; the brain skips the front colour look). The VNH5019s lie flat on the top deck, the left one under the battery tray. If the v4.4 sheet is already cut, nothing needs recutting - mark the two outlines and make two wire slots.
+body:
+  shape: round 150 mm, three 3 mm acrylic decks + 9 x 15 cm single-dot perfboard mid deck, rear pocket with the lift claw, acrylic camera mast with the SG90 tilt servo, 3S pack on a raised tray
+  size_mm: [155, 150, 165]
+  height_mm: 165
+  decks: 3 (3 mm acrylic) + perfboard
+  gripper: v4.3 claw - geared two-jaw grip (SG90, Mega D45) + 15 mm lift on two 3 mm steel rods (SG90, Mega D46)
+weight_note: not weighed yet
+controllers: [Arduino Mega 2560 (body, upside-down on the perfboard deck), ESP32-S3 N16R8 on a 5 x 7 cm carrier (brain + OV7670 camera + camera tilt servo on GPIO21)]
+drive: 2 x 12 V N20 encoder motors in Pololu-style brackets, 43 mm wheels, 2 x Pololu VNH5019 (#1451) on the 3S (left PWM D5 INA D7 INB D8 CS A3, right PWM D6 INA D4 INB D40 CS A4); ENC_CPR / KFF / PWM_MIN to be re-measured with the N20 tester
+battery: 3S LiPo 11.1 V, 110 x 35 x 25 mm, on a tray 24 mm above the top deck; two bucks 5.0 V (logic), 5.5 V (servos); motors on VBAT; low-battery warning 10.2 V
+sensors:
+  - OV7670 on the ESP32-S3 on an SG90 tilt servo
+  - 8 x VL53L0X ToF (front, +-45 deg, two per side, back)
+  - 1 x HC-SR04 (front)
+  - 1 x TCS3200 (floor)
+  - Pololu QTR-8RC line array
+  - L3G4200D gyro
+pcb:
+  type: 9 x 15 cm single-dot perfboard mid deck (Mega upside-down on long-pin headers) + 5 x 7 cm single-dot ESP32-S3 carrier (unchanged from v4.4)
+  files: hardware/electronics_v4.5 (schematics PDF, perfboard deck PDF, step pictures, wire list); S3 carrier in hardware/electronics_v4.4
+simulation:
+  result: no new full-mission judge run for v4.5 yet
+files:
+  - hardware/electronics_v4.5 (make_schematics.py, perf_deck_v45.py, perfroute.py)
+  - hardware/acrylic_v4.5 (GuardianBot_v4.5_acrylic_600x400.dxf, dimension PDF, 1:1 check prints, 3-D model)
+  - firmware/mega_body (pins.h, mega_body.ino), firmware/esp32s3_brain (HAVE_FRONT_TCS = false), firmware/selftest/mega_selftest
+gallery:
+  - {title: "v4.5 3-D model - whole robot (VNH5019s on the top deck)", file: hardware/acrylic_v4.5/3d/render_iso.png}
+  - {title: "v4.5 3-D model - top", file: hardware/acrylic_v4.5/3d/render_top.png}
+  - {title: "Schematic 1 - power: 3S, fuse, switch, two bucks, VBAT to both VNH5019", file: hardware/electronics_v4.5/schematic_1_power.png}
+  - {title: "Schematic 2 - Arduino Mega, every used pin", file: hardware/electronics_v4.5/schematic_2_mega.png}
+  - {title: "Schematic 3 - every module on the Mega (two VNH5019)", file: hardware/electronics_v4.5/schematic_3_modules.png}
+  - {title: "Perfboard deck - parts side", file: hardware/electronics_v4.5/deck_v45_top.png}
+  - {title: "Perfboard deck - step 3, VNH5019s and encoders", file: hardware/electronics_v4.5/deck_v45_step3.png}
+  - {title: "v4.5 acrylic sheet", file: hardware/acrylic_v4.5/sheet_preview.png}
+downloads:
+  - {name: "3-D model (GLB, opens in Windows 3D Viewer)", link: hardware/acrylic_v4.5/3d/GuardianBot_v4.5.glb}
+  - {name: "3-D model (STEP assembly, zip)", link: hardware/acrylic_v4.5/3d/GuardianBot_v4.5_assembly_STEP.zip}
+  - {name: "Schematics PDF (5 sheets)", link: hardware/electronics_v4.5/GuardianBot_v4.5_schematics.pdf}
+  - {name: "Perfboard deck PDF (incl. 1:1 pages)", link: hardware/electronics_v4.5/GuardianBot_v4.5_perfboard_deck.pdf}
+  - {name: "Deck wire list (147 wires)", link: hardware/electronics_v4.5/deck_v45_wires.md}
+  - {name: "Electronics README (build order)", link: hardware/electronics_v4.5/README.md}
+  - {name: "Acrylic README (VNH5019 mounting, no-recut notes)", link: hardware/acrylic_v4.5/README.md}
