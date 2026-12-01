@@ -22,6 +22,8 @@ Everything physical is generated from one file of dimensions, `hardware/cad/guar
 
 ![GuardianBot v4.1](docs/images/v41_robot_iso.png)
 
+**v4.4 all-acrylic build (no 3-D printing, Pololu N20 brackets, 3S pack on a top-deck tray): [`hardware/acrylic_v4.4/README.md`](hardware/acrylic_v4.4/README.md)** — one 600 × 400 mm, 3 mm cut file with every part, 1:1 check prints and the assembly order.
+
 **Start here: [`docs/GuardianBot_v4.2_build_guide.md`](docs/GuardianBot_v4.2_build_guide.md).** It covers:
 
 - what changed from v3, and why
