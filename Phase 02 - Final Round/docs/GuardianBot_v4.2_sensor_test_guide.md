@@ -514,6 +514,8 @@ Phase A result: write PASS / FAIL for each part in the sheet at the end. Fix or 
 
 ## Phase B – after the perfboard is built (`perf_layout.pdf`, `perf_netlist.md`)
 
+> **v4.4 / 3S:** build the deck from `hardware/electronics_v4.4/` (step pictures `deck_v44_step1-5.png`, wire list `deck_v44_wires.md`). It has a third buck for the motors: set it to **7.4 V** before connecting the DRV8833.
+
 1. **Stage 0 checks** from the prototype guide (`docs/GuardianBot_v4.2_prototype_guide.md`, section 5):
    - beep-test every wire;
    - check there is no short from VBAT, +5V, +5V5 or +3V3 to GND.
@@ -669,13 +671,39 @@ grounds.
 - **Pass:** it moves smoothly both ways and is quiet at 90°. If the S3 resets when the servo moves, its supply is too
   weak.
 
-### S5. Link to the Mega (250 000 baud)
-1. **Loopback first:** jumper **GPIO42 → GPIO41**, press **l**. **Pass:** `2000 of 2000 bytes back`.
-2. Remove the jumper. Wire Mega 1 (running `mega_body`): Mega **TX2 (D16) → 1k8 → GPIO41**, **3k3 from GPIO41 to GND**,
-   **GPIO42 → Mega RX2 (D17)**, GND to GND. On the robot, the PCB deck "BRAIN" socket already has the divider and the
-   shifter: plug the S3 in there instead.
-3. Press **m**. **Pass:** about 12 000 bytes in 3 s (`mega_body` sends telemetry 50 times a second, even with no
-   brain). Nothing: check D16, the divider and the common GND.
+### S5. Link to the Mega (250 000 baud, both directions)
+
+![S5 link wiring](images/esp32s3_s5_link_wiring.png)
+
+Mega 1 runs **`mega_body`** (upload it first). Both boards may run from USB.
+1. **Loopback first** (no Mega): jumper **GPIO42 → GPIO41**, press **l**. **Pass:** `2000 of 2000 bytes back`.
+2. Remove the jumper and wire the link:
+
+   | From | To | |
+   |---|---|---|
+   | Mega **TX2 (D16)** | **1k** → middle point; **2.2k** (or 2 × 1k in series) from the middle point to **GND**; middle point → S3 **GPIO41** | the divider is a must (5 V → ~3.4 V). Any ~1 : 2 pair works (1k8/3k3, 2k2/3k3, 4k7/10k, 10k/2 × 10k). Measure the middle point first: ≤ 3.5 V |
+   | S3 **GPIO42** | Mega **RX2 (D17)** | direct |
+   | S3 **GND** | Mega **GND** | |
+
+   On the robot the PCB deck "BRAIN" socket has the divider and the shifter: plug the S3 in there instead.
+
+   Parts on the Mega that the test checks (pins from `mega_body/pins.h`):
+
+   | Part | Wiring |
+   |---|---|
+   | Blue LED | **A1** → 330 Ω–1k → LED long leg (+); short leg (−) → GND |
+   | Keypad 1×4 | common → GND; K1 → **D47**, K2 → **D48**, K3 → **D49**, K4 → **D53** |
+   | Left N20 encoder (no motor power) | VCC → 5V, GND → GND, A → **D2**, B → **D3** |
+   | OLED (optional) | VCC → 5V, GND → GND, SDA → **D20**, SCL → **D21** |
+
+   Not needed: battery, motors, motor driver, ToF, gyro (battery reads ~0 mV, gyro / ToF show `--`).
+3. Press **m** (10 s). While it runs, **press K1, K2, K3, K4** and **turn a wheel by hand**. Every second it prints
+   messages/s, bad and lost messages, battery mV, the keys held, the encoder counts, gyro and ToF flags.
+   - **Mega → S3 pass:** about 50 messages/s (~500 in 10 s), **0 bad**, at most 2 lost; every key shows `yes`;
+     `wheel turned: yes`.
+   - **S3 → Mega pass:** the Mega's **blue LED blinks** (twice a second) and the OLED shows `S3 LINK OK`.
+   - Nothing received: Mega TX2 (D16), the divider, common GND, `mega_body` running? Bad / lost messages: divider
+     values, loose wire. No blink: GPIO42 → RX2 (D17), common GND.
 
 ### S6. Test bench driving the robot (wheels in the air first)
 Upload `esp32s3_testbench`, connect the S3 to the robot, and open the page. Follow the **prototype guide, section 7**:
@@ -697,6 +725,8 @@ Upload `esp32s3_testbench`, connect the S3 to the robot, and open the page. Foll
 ---
 
 ## Results sheet (copy and fill in)
+
+**1 Dec 2026:** the team reports that every part of the electronics has been tested and works. The measured numbers have not been written in yet; fill them in below when you have them.
 
 | Part | Phase A (bench) | Phase B (perfboard) | Notes (numbers) |
 |---|---|---|---|
@@ -729,7 +759,7 @@ Upload `esp32s3_testbench`, connect the S3 to the robot, and open the page. Foll
 | S2 OV7670 on the S3 (PID 0x76, picture, colours) | | — | frames/s …, SWAP / VFLIP / HMIRROR = … |
 | S3 test-bench page + camera tab | | — | |
 | S4 tilt servo on GPIO21 | | — | |
-| S5 link loopback / Mega bytes | | | … of 2000 |
+| S5 link: loopback, Mega → S3 (msg/s, bad, lost, keys, wheel), S3 → Mega (blue LED) | | | … of 2000, … msg/s |
 | S6 test bench on the robot (sensors, drive, calibrate) | — | | ENC_CPR …, ToF offsets … |
 | S7 brain dry run (K4, K1, Section 1 start) | — | | |
 

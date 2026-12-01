@@ -9,7 +9,7 @@
 //   d  after c: diagnose (frames/s, lines, bytes per line) + fix: a little more than 120 lines so frames are accepted
 //   t  tilt servo on GPIO21: 90 -> 60 -> 120 -> 90 degrees
 //   l  link loopback: put a jumper from GPIO42 (TX) to GPIO41 (RX), sends 2000 bytes at 250000 baud
-//   m  listen to the Mega for 3 s on GPIO41 (Mega TX2 through the 1k8 / 3k3 divider!)  ? help
+//   m  S5 link test with Mega 1 (mega_body): 10 s, both directions (Mega TX2 through the 1k8 / 3k3 divider!)  ? help
 // cam_ov7670.h is an identical copy of firmware/esp32s3_brain/cam_ov7670.h (same pins as the robot).
 // =============================================================================
 #include <Arduino.h>
@@ -19,6 +19,7 @@
 #include "driver/ledc.h"
 #include "esp_log.h"
 #include "cam_ov7670.h"
+#include "protocol.h"                 // identical copy of firmware/mega_body/protocol.h
 
 #define LINK_RX_PIN 41
 #define LINK_TX_PIN 42
@@ -266,15 +267,75 @@ void loopback() {
                 ok == 2000 ? "PASS" : "FAIL (jumper GPIO42 -> GPIO41?)");
 }
 
-void listenMega() {
-  while (Link.available()) Link.read();
-  uint32_t n = 0, t0 = millis();
-  while (millis() - t0 < 3000) while (Link.available()) { Link.read(); n++; }
-  Serial.printf("from the Mega: %lu bytes in 3 s  %s\n", (unsigned long)n,
-                n ? "PASS (link wire and divider ok)" : "nothing: check Mega TX2 (D16) -> divider -> GPIO41, common GND");
+// ---- m: S5 link test with Mega 1 running mega_body (10 s). Mega -> S3: decodes telemetry (50 / s, checksums,
+// lost frames, keys, encoders, battery). S3 -> Mega: sends Command frames 20 / s (wheels 0, servos 90 = the Mega's
+// own start values) that blink the Mega's blue LED, and writes "S3 LINK OK" on the OLED.
+void sendFrame(uint8_t type, const void *p, uint8_t n) {
+  uint8_t h[4] = {0xA5, 0x5A, type, n}, sum = type + n;
+  for (uint8_t i = 0; i < n; i++) sum += ((const uint8_t *)p)[i];
+  Link.write(h, 4); Link.write((const uint8_t *)p, n); Link.write(sum);
 }
 
-void help() { Serial.println("keys: i info  p PSRAM  c camera  s camera signals (after RST)  r camera timing (after c)  f camera speed (after c)  d camera diagnose+fix (after c)  t tilt servo  l loopback (jumper 42->41)  m listen to Mega  ? help"); }
+void listenMega() {
+  while (Link.available()) Link.read();
+  TextMsg tm; memset(&tm, ' ', sizeof(tm));
+  memcpy(tm.line[0], "S3 LINK OK", 10); memcpy(tm.line[1], "S5 link test", 12);
+  sendFrame(PKT_TEXT, &tm, sizeof(tm));
+  Serial.println("S5 link test, 10 s: press K1..K4 and turn a wheel by hand now. Watch the Mega's blue LED.");
+  uint8_t st = 0, type = 0, len = 0, pos = 0, buf[128];
+  uint32_t t0 = millis(), lastSec = t0, lastCmd = 0, good = 0, bad = 0, lost = 0, goodSec = 0, sent = 0;
+  int lastSeq = -1; uint8_t keysSeen = 0; bool encInit = false, encMoved = false; int32_t e0L = 0, e0R = 0;
+  Telemetry t = {};
+  while (millis() - t0 < 10000) {
+    while (Link.available()) {
+      uint8_t c = Link.read();
+      switch (st) {
+        case 0: if (c == 0xA5) st = 1; break;
+        case 1: st = (c == 0x5A) ? 2 : 0; break;
+        case 2: type = c; st = 3; break;
+        case 3: len = c; pos = 0; st = (len <= sizeof(buf)) ? (len ? 4 : 5) : 0; break;
+        case 4: buf[pos++] = c; if (pos >= len) st = 5; break;
+        case 5: {
+          uint8_t sum = type + len; for (uint8_t i = 0; i < len; i++) sum += buf[i];
+          if (sum != c) bad++;
+          else if (type == PKT_TELEMETRY && len == sizeof(Telemetry)) {
+            memcpy(&t, buf, sizeof(t)); good++; goodSec++;
+            if (lastSeq >= 0) lost += (uint8_t)(t.seq - lastSeq - 1);
+            lastSeq = t.seq; keysSeen |= t.keys;
+            if (!encInit) { e0L = t.encL; e0R = t.encR; encInit = true; }
+            else if (abs(t.encL - e0L) > 20 || abs(t.encR - e0R) > 20) encMoved = true;
+          }
+          st = 0;
+        } break;
+      }
+    }
+    uint32_t now = millis();
+    if (now - lastCmd >= 50) {                                 // 20 commands / s: blue LED toggles every 0.5 s
+      lastCmd = now;
+      Command cm = {0, 0, 90, 90, (uint8_t)(((now - t0) / 500) % 2 ? OUT_LED_BLUE : 0), 0};
+      sendFrame(PKT_COMMAND, &cm, sizeof(cm)); sent++;
+    }
+    if (now - lastSec >= 1000) {
+      lastSec = now;
+      Serial.printf("  %2lu s: %2lu msg/s  bad %lu  lost %lu | battery %u mV  keys K1-K4 %c%c%c%c  enc L %ld R %ld  gyro %s  ToF %s\n",
+                    (unsigned long)((now - t0) / 1000), (unsigned long)goodSec, (unsigned long)bad, (unsigned long)lost,
+                    t.vbat_mv, (t.keys & 1) ? '1' : '-', (t.keys & 2) ? '2' : '-', (t.keys & 4) ? '3' : '-', (t.keys & 8) ? '4' : '-',
+                    (long)t.encL, (long)t.encR, (t.flags & FLAG_GYRO_OK) ? "ok" : "--", (t.flags & FLAG_TOF_OK) ? "all ok" : "--");
+      goodSec = 0;
+    }
+  }
+  Command off = {0, 0, 90, 90, 0, 0}; sendFrame(PKT_COMMAND, &off, sizeof(off));
+  bool rxOk = good >= 450 && bad == 0 && lost <= 2;
+  Serial.printf("Mega -> S3: %lu messages in 10 s (expect ~500), %lu bad, %lu lost  %s\n", (unsigned long)good,
+                (unsigned long)bad, (unsigned long)lost,
+                rxOk ? "PASS" : (good ? "FAIL (bad/lost: check the 1k8/3k3 divider and GND)" : "FAIL (nothing: Mega TX2 D16 -> 1k8 -> GPIO41, mega_body running?)"));
+  Serial.printf("keys seen: K1 %s  K2 %s  K3 %s  K4 %s   wheel turned: %s\n", (keysSeen & 1) ? "yes" : "no", (keysSeen & 2) ? "yes" : "no",
+                (keysSeen & 4) ? "yes" : "no", (keysSeen & 8) ? "yes" : "no", encMoved ? "yes" : "no");
+  Serial.printf("S3 -> Mega: %lu commands sent. PASS if the Mega's blue LED blinked (and the OLED shows S3 LINK OK).\n"
+                "  No blink: GPIO42 -> Mega RX2 (D17), common GND.\n", (unsigned long)sent);
+}
+
+void help() { Serial.println("keys: i info  p PSRAM  c camera  s camera signals (after RST)  r camera timing (after c)  f camera speed (after c)  d camera diagnose+fix (after c)  t tilt servo  l loopback (jumper 42->41)  m link test with Mega (S5)  ? help"); }
 
 void setup() {
   Serial.begin(115200);
