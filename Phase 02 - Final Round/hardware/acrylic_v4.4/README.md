@@ -12,6 +12,7 @@ The circuit and firmware are unchanged, apart from **one extra buck converter** 
 | File | What |
 |---|---|
 | **`GuardianBot_v4.4_acrylic_600x400.dxf`** | **The cut file**: every part on one 3 mm, 600 × 400 mm sheet. Layer `CUT` (red) = cut through, `ENGRAVE` (blue) = score only, `NOTES` (green) = labels and sheet frame, **do not cut** |
+| **`GuardianBot_v4.4_acrylic_DIMENSIONS.pdf`** | dimensioned drawing of every part (one page each): overall size, every hole (X, Y, diameter), every slot / notch (centre, length × width, angle), outline corners. Made by `make_dimension_pdf.py` |
 | `check_prints_1to1_A4.pdf` | 5 A4 pages at 1:1. **Print at 100 % / "Actual size" and check before cutting** (section 1) |
 | `sheet_preview.png` | what the sheet looks like (not to scale) |
 | `parts/<ID>_x<qty>.dxf` | each part on its own, for re-cutting a broken part |
