@@ -90,14 +90,15 @@ def arm(side):
     hub = circle(px, py, G.ROOT_HUB_R)
     front = box(-9.0, f0 - 2.0, -6.0, G.ROOT_PAD_OUT)            # front block: inner lip in front of the piece
     outer = box(G.ROOT_PAD_X[0], f1, -6.0, G.ROOT_PAD_OUT)        # outer strip along the fin
-    body = unary_union([MultiPoint(list(hub.exterior.coords) + list(front.exterior.coords)).convex_hull, outer])
+    lip = box(-6.0, f0 - 2.0, -3.0, G.ROOT_PAD_OUT)                 # v4.3d: 3 mm past the fin slot (was a 1.85 mm neck)
+    body = unary_union([MultiPoint(list(hub.exterior.coords) + list(front.exterior.coords)).convex_hull, outer, lip])
     body = body.difference(box(G.ROOT_PAD_X[0] - 1, f0, -6.0, f1))   # slot: the fin plate is glued in here
     if side == "left":
         a = body.union(gear(px, py, -90.0))
         a = a.difference(hole(px, py, 5.6))                          # reach the horn's centre screw
         ang = math.atan2((f0 + f1) / 2 - py, -7.5 - px)
-        for r in (8.0, 10.0, 12.0, 14.0):                              # M2 holes: pick the ones over horn holes
-            a = a.difference(hole(px + r * math.cos(ang), py + r * math.sin(ang), 2.2))
+        r = 8.0                                                        # v4.3d: ONE 1.2 mm pilot for the horn's own self-
+        a = a.difference(hole(px + r * math.cos(ang), py + r * math.sin(ang), 1.2))   # tapping screw (+ the centre screw)
         return a
     rx, ry = G.PIVOTS["right"]
     a = mirror_y(body).union(gear(rx, ry, 90.0 + 180.0 / G.GEAR_Z))  # half a tooth turned so the gears mesh
@@ -117,12 +118,15 @@ def carrier_upper():
     cx, cy = G.GRIP_CASE_X, G.GRIP_CASE_Y
     p = box(G.PLATE_X[0], G.PLATE_Y[0], G.PLATE_X[1], G.PLATE_Y[1])
     p = p.union(box(G.PLATE_X[1] - 1, cy[0], G.TAB_EAR_X1, cy[1]))                    # ear over the front servo tab
-    p = p.difference(box(cx[0] - 0.2, cy[0] - 0.2, cx[1] + 0.2, cy[1] + 0.2))         # the case top comes through
-    p = p.difference(hole(*G.GRIP_TAB_HOLE, 2.2))
+    p = p.difference(box(G.PLATE_X[0] - 1, cy[0] - 0.2, cx[1] + 0.2, cy[1] + 0.2))     # the case top comes through
+                                                                                        # (v4.3d: open to the rear, the
+                                                                                        # 1.9 mm strip behind it is gone)
+    tx, ty = G.GRIP_TAB_HOLE                                                          # v4.3d: SG90 tab hole as a U-slot
+    p = p.difference(hole(tx, ty, 2.2).union(box(G.GRIP_CASE_X[1], ty - 1.1, tx, ty + 1.1)))   # open into the case cut-out
     for (x, y) in G.RODS:
         p = p.difference(hole(x, y, G.ROD_D + 0.3))
-    for (x, y) in G.STANDOFFS:
-        p = p.difference(hole(x, y, 3.3))
+    for (x, y), d in zip(G.STANDOFFS, G.STANDOFF_D):
+        p = p.difference(hole(x, y, d))
     p = p.difference(hole(*G.PIVOTS["right"], 3.3))
     for (x0, x1) in G.LEDGE_PLATES_X:                                                   # ledge plate tabs
         p = p.difference(box(x0 - 0.1, G.LEDGE_POST_Y[0], x1 + 0.1, G.LEDGE_POST_Y[1]))
@@ -136,8 +140,8 @@ def carrier_lower():
     p = p.difference(box(G.PLATE_X[0] - 1, cy[0] - 0.3, cx[1] + 0.3, cy[1] + 0.3))   # servo passes (open to the rear)
     for (x, y) in G.RODS:
         p = p.difference(hole(x, y, G.ROD_D + 0.3))
-    for (x, y) in G.STANDOFFS:
-        p = p.difference(hole(x, y, 3.3))
+    for (x, y), d in zip(G.STANDOFFS, G.STANDOFF_D):
+        p = p.difference(hole(x, y, d))
     return p
 
 
@@ -159,25 +163,34 @@ def holder():
              box(G.HOLDER_SPINE_X[0], G.HOLDER_BAR_Z[0], G.HOLDER_X[1], G.HOLDER_BAR_Z[1]),
              box(G.HOLDER_SPINE_X[0], G.HOLDER_BAR_Z[0], G.HOLDER_SPINE_X[1], G.HOLDER_TOP_Z),
              box(G.HOLDER_TOP_X[0], cz[1] + 0.4, G.HOLDER_TOP_X[1], G.HOLDER_TOP_Z),
-             box(19.0, G.HOLDER_TOP_Z - 0.01, 23.0, G.HOLDER_TOP_Z + T)]                   # tab into the bridge
+             box(G.HOLDER_TAB_TOP_X[0], G.HOLDER_TOP_Z - 0.01, G.HOLDER_TAB_TOP_X[1], G.HOLDER_TOP_Z + T)]   # tab into the bridge
+                                                                                          # (v4.3d: wider, over the tab hole)
     for (x0, x1) in G.HOLDER_TABS_X:
         parts.append(box(x0, 12.5, x1, 15.51))                                           # tabs into the base deck
     p = unary_union(parts)
-    for z in G.LIFT_TAB_HOLES_Z:
-        p = p.difference(hole(G.LIFT_SHAFT[0], z, 2.2))
+    sx = G.LIFT_SHAFT[0]
+    for z in G.LIFT_TAB_HOLES_Z:                                    # v4.3d: SG90 tab holes as U-slots open into the
+        zc = G.LIFT_CASE_Z[0] if z < G.LIFT_CASE_Z[0] else G.LIFT_CASE_Z[1]   # servo cut-out (no 1 mm web to snap)
+        p = p.difference(hole(sx, z, 2.2).union(box(sx - 1.1, min(z, zc), sx + 1.1, max(z, zc))))
     return p
 
 
 def bridge():
+    """Ties the rod tops; its leg reaches the lift holder, whose top tab sits in a CLOSED slot.
+    v4.3c: the leg was 17.99..24.5 with an open-ended notch, leaving 0.9 / 1.4 mm prongs that snap in 3 mm acrylic.
+    Now the leg is wider and goes BRIDGE_END past the holder, so every wall round the slot is >= 3 mm."""
     hy0, hy1 = G.HOLDER_Y
-    p = unary_union([box(10.0, -22.5, 18.0, 22.5), box(17.99, hy0, G.HOLDER_TOP_X[1], -22.5)])
+    sx0, sx1 = G.HOLDER_TAB_TOP_X[0] - 0.1, G.HOLDER_TAB_TOP_X[1] + 0.1   # slot for the holder tab
+    lx0, lx1 = sx0 - G.BRIDGE_WALL, sx1 + G.BRIDGE_WALL                   # leg: >= 3 mm each side of the slot
+    p = unary_union([box(9.5, -22.5, 18.5, 22.5), box(lx0, hy0 - 0.1 - G.BRIDGE_WALL, lx1, -22.5),      # v4.3d: bar 9 wide,
+                     box(lx0, -22.5 - 0.01, 18.5, -22.5 + 3.0)])                             # 3 mm round the rods                 # fillet strip joining leg and bar
     for (x, y) in G.RODS:
         p = p.difference(hole(x, y, G.ROD_D))
-    return p.difference(box(19.0 - 0.1, hy0 - 0.1, 23.0 + 0.1, hy1 + 0.1))
+    return p.difference(box(sx0, hy0 - 0.1, sx1, hy1 + 0.1))
 
 
 def stop_ring(x, y):
-    return circle(x, y, 4.0).difference(hole(x, y, G.ROD_D + 0.1))
+    return circle(x, y, 4.6).difference(hole(x, y, G.ROD_D + 0.1))      # v4.3d: OD 9.2 (3 mm wall)
 
 
 def parts():
@@ -189,7 +202,7 @@ def parts():
         Part("claw_fin_right", 1, "xz", -f1, fin(), "jaw_right", "same outline as the left fin"),
         Part("claw_carrier_upper", 1, "xy", G.PLATE_Z0, carrier_upper(), "carrier"),
         Part("claw_carrier_lower", 1, "xy", G.LOWER_PLATE_Z[0], carrier_lower(), "carrier"),
-        Part("claw_ledge", 2, "yz", G.LEDGE_PLATES_X[0][0], ledge(), "carrier", "2 identical, at x 3 and x 6.5"),
+        Part("claw_ledge", 2, "yz", G.LEDGE_PLATES_X[0][0], ledge(), "carrier", "2 identical, side by side at x 3.5 and 6.5: glue together"),
         Part("lift_holder", 1, "xz", G.HOLDER_Y[0], holder(), "fixed", "tabs into the base deck slots"),
         Part("lift_bridge", 1, "xy", G.BRIDGE_Z[0], bridge(), "fixed", "rod tops glued in"),
         Part("lift_stop_ring", 2, "xy", G.SOCKET_Z[0], stop_ring(*G.RODS[0]), "fixed", "glued round each rod on the base"),

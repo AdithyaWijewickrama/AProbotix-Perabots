@@ -1,72 +1,112 @@
 OK    base: lift holder spine passes 2.5 mm above the right N20
-OK    base: 15 parts standing on the base checked for overlaps
+OK    base: 16 parts standing on the base checked for overlaps
 OK    base: tof_front acrylic inside the 150 mm circle
 OK    base: tof_fl acrylic inside the 150 mm circle
 OK    base: tof_fr acrylic inside the 150 mm circle
 OK    base: tof_lf acrylic inside the 150 mm circle
-OK    base: tof_lr acrylic inside the 150 mm circle (the sensor board sticks out 1.1 mm, as in the repo design)
+OK    base: tof_lr acrylic inside the 150 mm circle (the sensor board sticks out 1.0 mm, as in the repo design)
 OK    base: tof_rf acrylic inside the 150 mm circle
-OK    base: tof_rr acrylic inside the 150 mm circle (the sensor board sticks out 1.1 mm, as in the repo design)
-OK    BASE: thinnest web >= 1.5 mm (needs >= 1.5)
-OK    TOP: thinnest web >= 1.5 mm (needs >= 1.5)
-OK    MID: thinnest web >= 1.5 mm (needs >= 1.5)
-OK    top: 20 items under / on the top deck checked for overlaps
-OK    battery inner side y 26.5 clears the camera plate (y <= 21.0) by 5.5 mm
+OK    base: tof_rr acrylic inside the 150 mm circle (the sensor board sticks out 1.0 mm, as in the repo design)
+OK    top: 23 items under / on the top deck checked for overlaps
+OK    battery inner side y 28.5 clears the camera plate (y <= 21.0) by 7.5 mm
 OK    tray inside the 200 x 200 footprint
-OK    height: battery top 161.0 mm, mast top 164.8 mm (< 200)
+OK    height: battery top 161.0 mm, mast top 166.8 mm (< 200)
 OK    top: VNH5019 L inside the deck (1 mm margin)
 OK    top: VNH5019 R inside the deck (1 mm margin)
 OK    top: left VNH5019 (8.6 mm with tape) under the battery tray (24 mm), 15.4 mm for the wires
 OK    mast rib top 36.0 under the lower stop pin (37.7)
-OK    mid deck: notch clears the back ToF board (board bottom 72.0, mid top 74.0)
+OK    back ToF: board bottom 76.0 and its Dupont plugs above the mid deck top 74.0
+OK    back ToF: board bottom 76.0 clears a held piece (top ~66)
+OK    back ToF: hanger ends 0.30 mm above the header strip
+OK    base: tof_lf Dupont plugs clear the tof_front upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_fl upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_fr upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_lf upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_lr upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_rf upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_rr upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_front upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_fl upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_fr upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_lf upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_lr upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_rf upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_rr upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_front upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_fl upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_fr upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_lf upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_lr upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_rf upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_rr upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_front upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_fl upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_fr upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_lf upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_lr upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_rf upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_rr upright / gusset
 OK    camera plate: arm slot web 3.80 mm
-OK    P40: thinnest web >= 1.5 mm
-OK    P60: thinnest web >= 1.5 mm
-OK    G40: thinnest web >= 1.5 mm
-OK    G60: thinnest web >= 1.5 mm
-OK    USH: thinnest web >= 1.5 mm
-OK    BTH: thinnest web >= 1.5 mm
-OK    MAST: thinnest web >= 1.5 mm
-OK    RIB: thinnest web >= 1.5 mm
-OK    FOOT: thinnest web >= 1.5 mm
-OK    ARM: thinnest web >= 1.5 mm
-OK    CAM: thinnest web >= 1.5 mm
-OK    TRAY: thinnest web >= 1.5 mm
-OK    FE: thinnest web >= 1.5 mm
-OK    FS: thinnest web >= 1.5 mm
-OK    CS: thinnest web >= 1.5 mm
-OK    W: thinnest web >= 1.5 mm
+OK    BASE: every web and neck >= 3.0 mm
+OK    TOP: every web and neck >= 3.0 mm
+OK    MID: every web and neck >= 3.0 mm
+OK    P40: every web and neck >= 3.0 mm
+OK    P58: every web and neck >= 3.0 mm
+OK    G40: every web and neck >= 3.0 mm
+OK    G58: every web and neck >= 3.0 mm
+OK    USH: every web and neck >= 3.0 mm
+OK    BTH: every web and neck >= 3.0 mm
+OK    MAST: every web and neck >= 3.0 mm
+OK    RIB: every web and neck >= 3.0 mm
+OK    FOOT: every web and neck >= 3.0 mm
+OK    ARM: every web and neck >= 3.0 mm
+OK    CAM: every web and neck >= 3.0 mm
+OK    TRAY: every web and neck >= 3.0 mm
+OK    FE: every web and neck >= 3.0 mm
+OK    FS: every web and neck >= 3.0 mm
+OK    CS: every web and neck >= 3.0 mm
+OK    W: every web and neck >= 3.0 mm
+OK    claw claw_arm_left: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_arm_right: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_fin_left: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_fin_right: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_carrier_upper: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_carrier_lower: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_ledge: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw lift_holder: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw lift_bridge: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw lift_stop_ring: every web and neck >= 3.0 mm (gear teeth excepted)
 OK    sheet: placed TRAY
-OK    sheet: placed CAM
-OK    sheet: placed CAM
 OK    sheet: placed MAST
+OK    sheet: placed CAM
+OK    sheet: placed CAM
 OK    sheet: placed USH
 OK    sheet: placed USH
+OK    sheet: placed P58
+OK    sheet: placed P58
+OK    sheet: placed P58
+OK    sheet: placed P58
 OK    sheet: placed FS
+OK    sheet: placed BTH
 OK    sheet: placed FOOT
 OK    sheet: placed ARM
 OK    sheet: placed ARM
-OK    sheet: placed P60
-OK    sheet: placed P60
-OK    sheet: placed P60
-OK    sheet: placed P60
 OK    sheet: placed RIB
-OK    sheet: placed BTH
 OK    sheet: placed FE
 OK    sheet: placed FE
-OK    sheet: placed P40
-OK    sheet: placed P40
-OK    sheet: placed P40
-OK    sheet: placed P40
-OK    sheet: placed P40
-OK    sheet: placed G60
-OK    sheet: placed G60
-OK    sheet: placed G60
-OK    sheet: placed G60
 OK    sheet: placed CS
 OK    sheet: placed CS
 OK    sheet: placed CS
 OK    sheet: placed CS
+OK    sheet: placed P40
+OK    sheet: placed P40
+OK    sheet: placed P40
+OK    sheet: placed P40
+OK    sheet: placed P40
+OK    sheet: placed G58
+OK    sheet: placed G58
+OK    sheet: placed G58
+OK    sheet: placed G58
 OK    sheet: placed G40
 OK    sheet: placed G40
 OK    sheet: placed G40

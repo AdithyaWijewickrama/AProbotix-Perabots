@@ -36,7 +36,7 @@ def robot_fixed():
         y0, y1 = sy(55.0, 66.0)
         for x in (30, -36):
             out.append(("side ToF post x%d %+d" % (x, s), sbox(x - 6.5, y0, x + 6.5, y1), 15.5, 53))
-    out.append(("LiPo 2S", sbox(21, -36, 55, 36), 15.5, 34.5))
+    out.append(("ballast bay (v4.5: 3S is on the tray)", sbox(21, -36, 55, 36), 15.5, 23.5))
     out.append(("buck LM2596 (5 V)", sbox(25.5, 0.5, 46.5, 43.5), 46.0, 60.0))
     out.append(("buck HW-319 (5.5 V)", sbox(25.5, -43.5, 46.5, -0.5), 46.0, 60.0))
     return out

@@ -1,4 +1,3 @@
 GuardianBot v4.5 - solids that overlap by more than 1 mm^3 (real contacts and fasteners in holes excluded)
 
-    76.8 mm3   mast_rib  <->  S3_carrier_5x7
-    30.1 mm3   mast_plate  <->  S3_carrier_5x7
+none

@@ -44,8 +44,8 @@ with PdfPages(os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_pr
          ["Lay a motor in its bracket on the blue outline: shaft on the blue centre line, gearbox face at the notch edge,",
           "both screws inside the red U-slots (x = +-9 mm). Check the floor TCS3200 holes, caster slots and QTR slots too."])
     page(pdf, "2  TOP deck 1:1 (top side up, robot forward = page RIGHT)", [(parts["TOP"], (105, 150), "TOP")],
-         ["Check the OLED (4 x M2), the LED holes, the S3 carrier holes (5.5, +-32.5) and the 2 tray columns (-40, 30) / (38, 30).",
-          "v4.5: lay each VNH5019 (38.1 x 27.9) on its engraved outline; its wires go down the 10 x 4 slot beside it."])
+         ["Lay the S3 carrier (5 x 7 cm) and the OLED on their engraved outlines; check their holes, the LED holes and the tray columns.",
+          "Lay each VNH5019 (38.1 x 27.9) on its engraved outline; its wires go down the 14 x 6 slot behind it (v4.5b)."])
     page(pdf, "3  MID deck 1:1 (perfboard version + back-ToF notch)", [(parts["MID"], (105, 150), "MID")],
          ["The 9 x 15 cm perfboard sits on top of this plate. Rod holes must line up with BASE and TOP."])
     page(pdf, "4  Camera mast, arm, camera plate, foot, rib, sonar hangers, back ToF hanger",
@@ -56,10 +56,10 @@ with PdfPages(os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_pr
          ["SG90 check: push the servo through the MAST window, both tab holes must sit on the 2 small holes (27.8 mm).",
           "HC-SR04 check: both cans must drop through the 17 mm holes of USH (26 mm apart). OV7670: 4 holes 28 mm apart."])
     page(pdf, "5  ToF uprights + gussets, battery tray + fences, caster spacers",
-         [(parts["P40"], (20, 230), "P40 (z 40)"), (parts["P60"], (45, 220), "P60 (z 60)"),
-          (parts["G40"], (70, 240), "G40"), (parts["G60"], (95, 240), "G60"),
+         [(parts["P40"], (20, 230), "P40 (z 40)"), (parts["P58"], (45, 220), "P58 (z 58, sideways)"),
+          (parts["G40"], (70, 240), "G40"), (parts["G58"], (95, 240), "G58"),
           (parts["CS"], (150, 245), "CS"), (parts["W"], (175, 245), "W"),
           (parts["TRAY"], (95, 120), "TRAY (battery outline engraved)"), (parts["FE"], (30, 60), "FE"),
           (parts["FS"], (120, 60), "FS")],
-         ["Lay the 3S pack on the engraved outline of TRAY (110 x 35 mm). GY-VL53L0XV2: 10.7 mm wide board on P40/P60."])
+         ["Lay the 3S pack on the engraved outline of TRAY (110 x 35 mm). VL53L0/1XV2 25 x 10: standing on P40 (pins beside it), sideways on P58 (pins through the window)."])
 print("check_prints_1to1_A4.pdf written")
