@@ -1,5 +1,5 @@
 // GuardianBot v4.1 - Arduino Mega 2560 pin map (the "body": all real-time I/O)
-// The Mega sits upside-down on the PCB mid deck (hardware/pcb_v4). Keep in sync with docs/GuardianBot_v4.2_build_guide.md
+// N20 TESTER pin map (its own Mega + MC33926 or DRV8833 on the bench) - NOT the robot's v4.5 pin map (mega_body/pins.h).
 #pragma once
 #include <stdint.h>
 

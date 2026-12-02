@@ -151,19 +151,19 @@ static void test_qtr() {
 
 static int qdec_count = 0, qstate = 0;
 static void test_motor() {
-  printf("DRV8833 + N20 (31 kHz PWM like mega_body, QDEC like the encoder ISR)\n");
-  int in1 = net("AIN1"), in2 = net("AIN2"), slp = net("SLP"), a = net("ENC_A"), b = net("ENC_B");
-  begin_chip(motor_init, {{"IN1", in1}, {"IN2", in2}, {"SLP", slp}, {"ENC_A", a}, {"ENC_B", b}},
-             {{"vbat_dV", 74}, {"load", 20}, {"cpr", 2800}, {"reverse", 0}});
+  printf("VNH5019 + 12 V N20 (19.6 kHz PWM + INA / INB like mega_body, QDEC like the encoder ISR)\n");
+  int pwmn = net("ML_PWM"), ina = net("ML_INA"), inb = net("ML_INB"), cs = net("ML_CS"), a = net("ENC_A"), b = net("ENC_B");
+  begin_chip(motor_init, {{"PWM", pwmn}, {"INA", ina}, {"INB", inb}, {"CS", cs}, {"ENC_A", a}, {"ENC_B", b}},
+             {{"vbat_dV", 120}, {"load", 20}, {"cpr", 2800}, {"rpm", 300}, {"reverse", 0}});
   static const int8_t QDEC[16] = {0, +1, -1, 0, -1, 0, 0, +1, +1, 0, 0, -1, 0, -1, +1, 0};
-  mcu_drive(slp, 1); mcu_drive(in2, 0);
+  mcu_drive(ina, 1); mcu_drive(inb, 0);
   auto pwm = [&](double duty, double ms, bool count) {
-    const double per = 32.0;                       // us (31.25 kHz)
+    const double per = 50.0;                       // us (20 kHz; mega_body runs 19.6 kHz: Timer3 / 4 phase correct, TOP 408)
     for (double t = 0; t < ms * 1000; t += per) {
-      mcu_drive(in1, 1);
-      for (double k = 0; k < per * duty; k += 4) { run_us(4); if (count) { qstate = ((qstate << 2) | (level(a) | level(b) << 1)) & 15; qdec_count += QDEC[qstate]; } }
-      mcu_drive(in1, 0);
-      for (double k = per * duty; k < per; k += 4) { run_us(4); if (count) { qstate = ((qstate << 2) | (level(a) | level(b) << 1)) & 15; qdec_count += QDEC[qstate]; } }
+      mcu_drive(pwmn, 1);
+      for (double k = 0; k < per * duty; k += 2) { run_us(2); if (count) { qstate = ((qstate << 2) | (level(a) | level(b) << 1)) & 15; qdec_count += QDEC[qstate]; } }
+      mcu_drive(pwmn, 0);
+      for (double k = per * duty; k < per; k += 2) { run_us(2); if (count) { qstate = ((qstate << 2) | (level(a) | level(b) << 1)) & 15; qdec_count += QDEC[qstate]; } }
     }
   };
   pwm(0.6, 300, false);                            // spin up
@@ -171,13 +171,18 @@ static void test_motor() {
   qdec_count = 0;
   pwm(0.6, 500, true);
   double cps = qdec_count / 0.5, rpm = cps / 2800 * 60;
-  double expect = 300 * (0.6 * 7.4 / 6) * (1 - 0.6 * 0.2);
-  CHECK(fabs(rpm - expect) / expect < 0.05, "60 %% PWM: %.0f rpm, model says %.0f rpm; counts up going forward", rpm, expect);
-  mcu_drive(slp, 0);
-  pwm(0.6, 600, false);
-  int before = qdec_count;
+  double expect = 300 * (0.6 * 12.0 / 12.0) * (1 - 0.6 * 0.2);
+  CHECK(fabs(rpm - expect) / expect < 0.05, "60 %% PWM forward: %.0f rpm, model says %.0f rpm; counts up going forward", rpm, expect);
+  mcu_drive(ina, 0); mcu_drive(inb, 1);
+  pwm(0.6, 400, false);
+  int r0 = qdec_count;
   pwm(0.6, 200, true);
-  CHECK(abs(qdec_count - before) < 20, "SLP low (brain silent): the wheel stops");
+  CHECK(qdec_count < r0 - 100, "INA 0 / INB 1: the wheel turns backwards (counts down)");
+  mcu_drive(ina, 0); mcu_drive(inb, 0);            // what mega_body does when the brain goes quiet
+  pwm(0.0, 300, false);
+  int before = qdec_count;
+  pwm(0.0, 200, true);
+  CHECK(abs(qdec_count - before) < 20, "INA = INB = 0, PWM 0 (brain silent): brake, the wheel stops");
 }
 
 static void test_brain() {

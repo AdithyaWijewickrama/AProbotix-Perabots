@@ -49,15 +49,15 @@ for m in (lm, rm):
     m.setVelocity(0)
 le, re_ = dev('left_wheel_sensor'), dev('right_wheel_sensor')
 imu, gyro = dev('imu'), dev('gyro')
-US = [dev(n) for n in ('us_front', 'us_back')]
+US = [dev('us_front')]                       # v4.5: no back sonar (mega_body reports 2500 mm)
 TOF = [dev(n) for n in ('tof_front', 'tof_fl', 'tof_fr', 'tof_lf', 'tof_lr', 'tof_rf', 'tof_rr', 'tof_back')]
 GS = [dev('gs%d' % i) for i in range(8)]
-tf, tx = dev('tcs_floor'), dev('tcs_front')
+tf = dev('tcs_floor')                        # v4.5: no front TCS3200 (mega_body reports zeros)
 cam = dev('cam')
 cam.enable(TS)
 cam_hi, cam_tilt = dev('cam_hi'), dev('cam_tilt')     # Fix 4: board-look grid and the tilt servo on the S3's GPIO21
 tilt_up = False
-for d in [le, re_, imu, gyro, tf, tx] + US + TOF + GS:
+for d in [le, re_, imu, gyro, tf] + US + TOF + GS:
     d.enable(TS)
 gl, gr = dev('grip_left'), dev('grip_right')
 lift = dev('claw_lift')
@@ -183,13 +183,13 @@ while robot.step(TS) != -1:
     if section3 and 10 <= k < 16:
         btn |= 4                                      # K3 = Section 3 restart
     ticks = [int((le.getValue() - enc0[0]) / (2 * math.pi) * ENC_CPR), int((re_.getValue() - enc0[1]) / (2 * math.pi) * ENC_CPR)]
-    us = [min(2500, int(d.getValue())) for d in US]
+    us = [min(2500, int(d.getValue())) for d in US] + [2500]   # [front, back = none]
     tof = [max(30, min(1200, int(d.getValue()))) for d in TOF]
     # QTR-8RC: decay time in us, short on white, long (2500) on black; the model reads 0..1023 white-high
     line = [int(2500 - 2.2 * max(0, min(1023, d.getValue()))) for d in GS]
     flags = 0x02 | 0x08 | (0x04 if k % 2 == 0 else 0)
     p = TELE.pack(k * TS, ticks[0], ticks[1], yaw_unwrapped - yaw0, gyro.getValues()[2],
-                  *us, *tof, *line, *rgb(tf), *rgb(tx), 7800, btn, flags, k & 0xFF)
+                  *us, *tof, *line, *rgb(tf), 0, 0, 0, 0, 12000, btn, flags, k & 0xFF)
     if k % 4 == 0:
         if cam_pending:
             try:

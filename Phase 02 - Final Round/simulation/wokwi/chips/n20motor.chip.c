@@ -1,19 +1,21 @@
-// One DRV8833 H-bridge channel + N20 6 V 300 rpm encoder gear motor, for Wokwi - GuardianBot v4
-// IN1/IN2 as on the DRV8833: PWM on one input = drive (fast decay), both HIGH = brake, both LOW = coast,
-// SLP LOW = driver asleep (coast). The chip measures the PWM duty every 1 ms, runs a first-order motor
-// model (300 rpm at 6 V, slower with load) and outputs the hall encoder in quadrature on ENC_A / ENC_B
-// (forward: A leads B, the way mega_body.ino counts up). Prints the wheel speed when it changes.
+// One Pololu VNH5019 carrier + a 12 V N20 encoder gear motor, for Wokwi - GuardianBot v4.5
+// Inputs as on the VNH5019: INA = 1, INB = 0 -> forward; INA = 0, INB = 1 -> reverse; INA = INB -> brake.
+// PWM high = drive, PWM low = low-side on (the motor brakes: slow decay). The chip measures the PWM duty every
+// 1 ms, runs a first-order motor model (rated no-load rpm at 12 V, slower with load) and outputs the hall encoder
+// in quadrature on ENC_A / ENC_B (forward: A leads B, the way mega_body.ino counts up). CS gives 0.14 V per A
+// (rough current model). Prints the wheel speed when it changes.
+// The rated rpm of the team's 12 V N20s is not measured yet: set "rpm" to the N20 tester's no-load value.
 #include "wokwi-api.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 
 typedef struct {
-  pin_t in1, in2, slp, a, b;
-  uint32_t a_vbat, a_load, a_cpr, a_rev;
+  pin_t pwm, ina, inb, cs, a, b;
+  uint32_t a_vbat, a_load, a_cpr, a_rev, a_rpm;
   timer_t ctl, edge;
-  uint64_t last_ns, hi1, hi2, win0;
-  bool l1, l2, edge_on;
+  uint64_t last_ns, hi, win0;
+  bool lpwm, edge_on;
   double rpm, printed;
   int64_t pos;
   int id;
@@ -23,15 +25,14 @@ typedef struct {
 static int nchips = 0;
 
 static void account(chip_t *c, uint64_t now) {
-  uint64_t dt = now - c->last_ns;
-  if (c->l1) c->hi1 += dt;
-  if (c->l2) c->hi2 += dt;
+  if (c->lpwm) c->hi += now - c->last_ns;
   c->last_ns = now;
 }
-static void on_in(void *u, pin_t pin, uint32_t value) {
+static void on_pwm(void *u, pin_t pin, uint32_t value) {
   chip_t *c = u;
+  (void)pin;
   account(c, get_sim_nanos());
-  if (pin == c->in1) c->l1 = value; else c->l2 = value;
+  c->lpwm = value;
 }
 
 static void write_enc(chip_t *c) {
@@ -60,21 +61,24 @@ static void on_ctl(void *u) {
   uint64_t now = get_sim_nanos();
   account(c, now);
   double win = (double)(now - c->win0);
-  double d1 = win > 0 ? c->hi1 / win : c->l1, d2 = win > 0 ? c->hi2 / win : c->l2;
-  c->hi1 = c->hi2 = 0;
+  double duty = win > 0 ? c->hi / win : c->lpwm;
+  c->hi = 0;
   c->win0 = now;
-  bool awake = pin_read(c->slp);
+  int ina = pin_read(c->ina), inb = pin_read(c->inb);
   double vbat = attr_read(c->a_vbat) / 10.0, load = attr_read(c->a_load) / 100.0;
-  double v = awake ? (d1 - d2) * vbat : 0.0;
-  bool brake = awake && d1 > 0.98 && d2 > 0.98;
-  double target = 300.0 * v / 6.0 * (1.0 - 0.6 * load);
-  double tau = brake ? 0.010 : (awake ? 0.040 : 0.060);       // seconds (gearbox friction stops a coasting N20 fast)
+  double rated = attr_read(c->a_rpm);
+  bool brake = (ina == inb);
+  double v = brake ? 0.0 : (ina ? 1.0 : -1.0) * duty * vbat;
+  double target = rated * v / 12.0 * (1.0 - 0.6 * load);
+  double tau = brake ? 0.010 : 0.040;                  // seconds: PWM-off brakes the motor (slow decay)
   c->rpm += (target - c->rpm) * (0.001 / tau);
   if (fabs(c->rpm) < 0.5 && fabs(target) < 0.5) c->rpm = 0;
+  double amps = brake ? 0.0 : (0.04 + 0.6 * load) * duty;
+  pin_dac_write(c->cs, (float)(0.14 * amps));
   if (!c->edge_on && fabs(counts_per_s(c)) >= 2.0) { c->edge_on = true; timer_start(c->edge, 50, false); }
   if (++c->ticks % 250 == 0 && fabs(c->rpm - c->printed) > 5) {
-    printf("motor %d: %.0f rpm (%.2f m/s on a 43 mm wheel), duty %.2f/%.2f, %s\n", c->id, c->rpm,
-           c->rpm / 60.0 * 3.14159 * 0.043, d1, d2, awake ? "awake" : "sleep");
+    printf("motor %d: %.0f rpm (%.2f m/s on a 43 mm wheel), duty %.2f, INA %d INB %d%s\n", c->id, c->rpm,
+           c->rpm / 60.0 * 3.14159 * 0.043, duty, ina, inb, brake ? " (brake)" : "");
     c->printed = c->rpm;
   }
 }
@@ -82,15 +86,15 @@ static void on_ctl(void *u) {
 void chip_init(void) {
   chip_t *c = calloc(1, sizeof(chip_t));
   c->id = ++nchips;
-  c->in1 = pin_init("IN1", INPUT); c->in2 = pin_init("IN2", INPUT); c->slp = pin_init("SLP", INPUT_PULLDOWN);
+  c->pwm = pin_init("PWM", INPUT_PULLDOWN); c->ina = pin_init("INA", INPUT_PULLDOWN); c->inb = pin_init("INB", INPUT_PULLDOWN);
+  c->cs = pin_init("CS", ANALOG);
   c->a = pin_init("ENC_A", OUTPUT_LOW); c->b = pin_init("ENC_B", OUTPUT_LOW);
-  c->a_vbat = attr_init("vbat_dV", 74); c->a_load = attr_init("load", 20);
-  c->a_cpr = attr_init("cpr", 2800); c->a_rev = attr_init("reverse", 0);
-  c->l1 = pin_read(c->in1); c->l2 = pin_read(c->in2);
+  c->a_vbat = attr_init("vbat_dV", 120); c->a_load = attr_init("load", 20);
+  c->a_cpr = attr_init("cpr", 2800); c->a_rev = attr_init("reverse", 0); c->a_rpm = attr_init("rpm", 300);
+  c->lpwm = pin_read(c->pwm);
   c->last_ns = c->win0 = get_sim_nanos();
-  pin_watch_config_t w1 = { .user_data = c, .edge = BOTH, .pin_change = on_in };
-  pin_watch(c->in1, &w1);
-  pin_watch(c->in2, &w1);
+  pin_watch_config_t w1 = { .user_data = c, .edge = BOTH, .pin_change = on_pwm };
+  pin_watch(c->pwm, &w1);
   timer_config_t t1 = { .user_data = c, .callback = on_ctl };
   c->ctl = timer_init(&t1);
   timer_config_t t2 = { .user_data = c, .callback = on_edge };

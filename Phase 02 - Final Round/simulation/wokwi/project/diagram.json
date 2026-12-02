@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "author": "AProbotix - GuardianBot v4.1",
+  "author": "AProbotix - GuardianBot v4.5",
   "editor": "wokwi",
   "parts": [
     {
@@ -119,15 +119,6 @@
       }
     },
     {
-      "type": "wokwi-hc-sr04",
-      "id": "us_back",
-      "top": 650,
-      "left": 20,
-      "attrs": {
-        "distance": "900"
-      }
-    },
-    {
       "type": "chip-tcs3200",
       "id": "tcs_floor",
       "top": 300,
@@ -135,17 +126,6 @@
       "attrs": {
         "red": "200",
         "green": "200",
-        "blue": "200"
-      }
-    },
-    {
-      "type": "chip-tcs3200",
-      "id": "tcs_front",
-      "top": 430,
-      "left": 1000,
-      "attrs": {
-        "red": "40",
-        "green": "60",
         "blue": "200"
       }
     },
@@ -166,9 +146,10 @@
       "top": 700,
       "left": 1000,
       "attrs": {
-        "vbat_dV": "74",
+        "vbat_dV": "120",
         "load": "20",
         "cpr": "2800",
+        "rpm": "300",
         "reverse": "0"
       }
     },
@@ -178,9 +159,10 @@
       "top": 820,
       "left": 1000,
       "attrs": {
-        "vbat_dV": "74",
+        "vbat_dV": "120",
         "load": "20",
         "cpr": "2800",
+        "rpm": "300",
         "reverse": "1"
       }
     },
@@ -633,30 +615,6 @@
       []
     ],
     [
-      "us_back:VCC",
-      "mega:5V",
-      "purple",
-      []
-    ],
-    [
-      "us_back:TRIG",
-      "mega:40",
-      "purple",
-      []
-    ],
-    [
-      "us_back:ECHO",
-      "mega:11",
-      "purple",
-      []
-    ],
-    [
-      "us_back:GND",
-      "mega:GND.1",
-      "purple",
-      []
-    ],
-    [
       "tcs_floor:VCC",
       "mega:5V",
       "gray",
@@ -701,54 +659,6 @@
     [
       "tcs_floor:LED",
       "mega:43",
-      "gray",
-      []
-    ],
-    [
-      "tcs_front:VCC",
-      "mega:5V",
-      "gray",
-      []
-    ],
-    [
-      "tcs_front:GND",
-      "mega:GND.1",
-      "gray",
-      []
-    ],
-    [
-      "tcs_front:S0",
-      "mega:5V",
-      "gray",
-      []
-    ],
-    [
-      "tcs_front:S1",
-      "mega:GND.1",
-      "gray",
-      []
-    ],
-    [
-      "tcs_front:S2",
-      "mega:41",
-      "gray",
-      []
-    ],
-    [
-      "tcs_front:S3",
-      "mega:42",
-      "gray",
-      []
-    ],
-    [
-      "tcs_front:OUT",
-      "mega:51",
-      "gray",
-      []
-    ],
-    [
-      "tcs_front:LED",
-      "mega:44",
       "gray",
       []
     ],
@@ -819,20 +729,26 @@
       []
     ],
     [
-      "motor_l:IN1",
+      "motor_l:PWM",
       "mega:5",
       "brown",
       []
     ],
     [
-      "motor_l:IN2",
-      "mega:6",
+      "motor_l:INA",
+      "mega:7",
       "brown",
       []
     ],
     [
-      "motor_l:SLP",
-      "mega:4",
+      "motor_l:INB",
+      "mega:8",
+      "brown",
+      []
+    ],
+    [
+      "motor_l:CS",
+      "mega:A3",
       "brown",
       []
     ],
@@ -861,20 +777,26 @@
       []
     ],
     [
-      "motor_r:IN1",
-      "mega:7",
+      "motor_r:PWM",
+      "mega:6",
       "brown",
       []
     ],
     [
-      "motor_r:IN2",
-      "mega:8",
-      "brown",
-      []
-    ],
-    [
-      "motor_r:SLP",
+      "motor_r:INA",
       "mega:4",
+      "brown",
+      []
+    ],
+    [
+      "motor_r:INB",
+      "mega:40",
+      "brown",
+      []
+    ],
+    [
+      "motor_r:CS",
+      "mega:A4",
       "brown",
       []
     ],

@@ -1,13 +1,14 @@
 """
-make_guardianbot.py - generates protos/GuardianBot.proto  (v4.3: v4.2 + geared claw on an SG90 lift)
+make_guardianbot.py - generates protos/GuardianBot.proto  (v4.5: 3S + 2 x VNH5019 + 12 V N20, one sonar, floor TCS only)
 
-GuardianBot v4.1: 150 mm round differential-drive robot for PeraBots 2026, built from the
-team's own parts (Arduino Mega + ESP32-S3 N16R8 with OV7670, DRV8833, N20 6 V 300 rpm encoder motors,
-8 x VL53L0X, 2 x HC-SR04, 2 x TCS3200, Pololu QTR-8RC, L3G4200D gyro, Kpower M0170 servos,
-2S LiPo) on a PCB mid deck. v4.3: the M0170 arms are replaced by a geared claw (SG90) on a 15 mm lift (SG90).
+GuardianBot (v4.1 base design): 150 mm round differential-drive robot for PeraBots 2026, built from the
+team's own parts (Arduino Mega + ESP32-S3 N16R8 with OV7670, N20 encoder motors, 8 x VL53L0X,
+Pololu QTR-8RC, L3G4200D gyro) on a mid deck. v4.3: geared claw (SG90) on a 15 mm lift (SG90).
+v4.5: 3S LiPo on a tray above the top deck, 2 x Pololu VNH5019 + 12 V N20 300 rpm, front HC-SR04 only,
+floor TCS3200 only (the back sonar and the front TCS3200 were removed), front + back ToF boards sideways.
 Every part in the model is a real component from GuardianBot_BOM.md with its
 real size and position.  Dimensions come from ../hardware/cad/guardianbot_geometry.py,
-the same file the acrylic DXF, 3-D printed STL and PCB generators use.
+the same numbers as hardware/acrylic_v4.5/make_full_acrylic.py.
 
 Frame: origin on the floor under the axle centre, +x forward, +y left, +z up.
 Run:  python make_guardianbot.py      (writes protos/GuardianBot.proto)
@@ -100,9 +101,15 @@ YELLOW = pbr((0.95, 0.8, 0.1), 0.5, 0.0)
 
 
 def vl53l0x(name, x, y, z, a):
-    """GY-VL53L0XV2 time-of-flight sensor standing upright, sensor window at (x, y, z)."""
+    """VL53L0/1XV2 time-of-flight board (25 x 10 mm, sensor at the centre), window at (x, y, z).
+    Side boards stand upright; v4.5c: the front three and the back one lie sideways (TOF_SIDEWAYS)."""
     t, w, h = TOF_BOARD
-    vis = [box((-t / 2, 0, -0.004), (t, w, h), PCB_BLUE),
+    if name in TOF_SIDEWAYS:                                       # long edge horizontal, header row along the bottom
+        w, h = h, w
+        hdr = box((-t - 0.0013, 0, -h / 2 + 0.00127), (0.0026, 0.0152, 0.0025), BLACK_PLASTIC)
+    else:                                                          # upright: header row along one long (vertical) edge
+        hdr = box((-t - 0.0013, w / 2 - 0.00127, 0), (0.0026, 0.0025, 0.0152), BLACK_PLASTIC)
+    vis = [box((-t / 2, 0, 0), (t, w, h), PCB_BLUE), hdr,          # 6-pin Dupont header (plugs point backwards)
            box((0.0004, 0, 0), (0.0012, 0.0045, 0.0025), BLACK_PLASTIC)]
     return """DistanceSensor {
       translation %s
@@ -197,7 +204,7 @@ def wheel(side):
       device [
         RotationalMotor {
           name "%s_wheel_motor"
-          # N20 6 V ~300 rpm encoder gear motor on 2S through a DRV8833 (PWM capped at ~80 %%)
+          # v4.5: N20 12 V ~300 rpm encoder gear motor on 3S through a Pololu VNH5019
           maxVelocity 31
           maxTorque 0.12
         }
@@ -456,10 +463,16 @@ def build():
     for s in (1, -1):
         vis.append(cyl((LINE_X, s * 0.026, (LINE_SENSOR_Z + 0.004 + BASE_Z0) / 2), 0.002,
                        BASE_Z0 - LINE_SENSOR_Z - 0.004, BRASS))
+    # v4.5: 3S battery strapped to an acrylic tray on 4 M3 columns, 24 mm above the top deck
+    (tx0, tx1), (ty0, ty1) = TRAY_XY
+    vis.append(box(((tx0 + tx1) / 2, (ty0 + ty1) / 2, TOP_Z1 + TRAY_LIFT + TRAY_T / 2), (tx1 - tx0, ty1 - ty0, TRAY_T), ACRYLIC))
+    for x, y in TRAY_COLS:
+        vis.append(cyl((x, y, TOP_Z1 + TRAY_LIFT / 2), 0.0025, TRAY_LIFT, BRASS))
     (bx, by), bs = BATTERY
-    vis.append(box((bx, by, BASE_Z1 + bs[2] / 2), bs, LIPO))
-    vis.append(box((bx, by, BASE_Z1 + bs[2] / 2), (0.010, bs[1] + 0.002, bs[2] + 0.001), pbr((0.1, 0.1, 0.1), 0.9)))
-    vis.append(box((bx - 0.022, by + 0.020, BASE_Z1 + 0.006), (0.010, 0.016, 0.008), YELLOW))     # XT60
+    vis.append(box((bx, by, BATTERY_Z0 + bs[2] / 2), bs, LIPO))
+    for dx in (-0.030, 0.030):                                                                      # straps
+        vis.append(box((bx + dx, by, BATTERY_Z0 + bs[2] / 2), (0.010, bs[1] + 0.002, bs[2] + 0.001), pbr((0.1, 0.1, 0.1), 0.9)))
+    vis.append(box((bx - bs[0] / 2 - 0.006, by - 0.010, BATTERY_Z0 + 0.006), (0.016, 0.008, 0.008), YELLOW))   # XT60
 
     # ToF brackets (printed), visual only
     for n, (x, y, z, a) in TOF.items():
@@ -500,9 +513,7 @@ def build():
         dev.append(ground_sensor(i))
     dev.append(tcs3200("tcs_floor", TCS_FLOOR, "0 1 0 1.5708",
                        "TCS3200 #1 facing the floor: maze tiles, red zones, collection pads"))
-    dev.append(tcs3200("tcs_front", TCS_FRONT, "0 0 1 0",
-                       "TCS3200 #2 facing forward at piece height: piece colour"))
-    # v4.2: OV7670 on a printed bracket on an SG90 tilt servo (hardware/cad/make_printed_parts.py: camera_mast,
+    # v4.2: OV7670 on a printed bracket on an SG90 tilt servo (versions/v4.2_camera_tilt/archive/hardware/cad/make_printed_parts.py: camera_mast,
     # camera_tilt_bracket). The mast plate and the servo are fixed; the bracket and the board tilt with the joint below.
     bw, bh, bt = OV7670_BOARD
     tpx, tpz = TILT_PIVOT
@@ -619,23 +630,23 @@ def build():
         bnd.append(prism(p, BASE_Z0, BASE_Z1))
     bnd.append("Pose { translation %s children [ Cylinder { radius %.4f height %.4f } ] }" % (
         v3((0, 0, (MID_Z0 + TOP_Z1) / 2)), TOP_R, TOP_Z1 - MID_Z0))
-    bnd.append("Pose { translation %s children [ Box { size 0.035 0.074 0.026 } ] }" % v3((BATTERY[0][0], 0, BASE_Z1 + 0.013)))
+    bnd.append("Pose { translation %s children [ Box { size %.4f %.4f %.4f } ] }" % ((v3((BATTERY[0][0], BATTERY[0][1], BATTERY_Z0 + BATTERY[1][2] / 2)),) + BATTERY[1]))
     bnd.append("Pose { translation %s children [ Box { size 0.045 0.040 0.030 } ] }" % v3((0.0175, 0, 0.050)))   # v4.3: starts in front of a lifted piece
 
     proto = """#VRML_SIM R2025a utf8
 # license: Apache License 2.0
-# GuardianBot v4.3 (final-round build, camera tilt servo, geared claw + lift) - PeraBots 2026 "Nine Seals of Pera".
+# GuardianBot v4.5 (final-round build, camera tilt servo, geared claw + lift, 3S + VNH5019) - PeraBots 2026 "Nine Seals of Pera".
 # 150 mm round: acrylic base + PCB mid deck + acrylic top, rear pocket with a geared claw on a 15 mm lift.
-# Controllers: Arduino Mega 2560 (real-time I/O, on the PCB mid deck) + ESP32-S3 N16R8 + OV7670 (brain + camera); DRV8833; 2S LiPo.
-# Sensors: 8 x VL53L0X ToF, 2 x HC-SR04, Pololu QTR-8RC line array,
-#          2 x TCS3200 (floor + front), OV7670 (cam), L3G4200D gyro, N20 hall encoders.
+# Controllers: Arduino Mega 2560 (real-time I/O, on the PCB mid deck) + ESP32-S3 N16R8 + OV7670 (brain + camera); 2 x VNH5019; 3S LiPo.
+# Sensors: 8 x VL53L0X ToF, 1 x HC-SR04 (front), Pololu QTR-8RC line array,
+#          1 x TCS3200 (floor), OV7670 (cam), L3G4200D gyro, N20 hall encoders.
 # Generated by simulation/make_guardianbot.py from hardware/cad/guardianbot_geometry.py.
 #
 # Devices
 #   left_wheel_motor right_wheel_motor  left_wheel_sensor right_wheel_sensor
-#   us_front us_back                              (mm, 20..2500)
+#   us_front                                      (mm, 20..2500)
 #   tof_front tof_fl tof_fr tof_lf tof_lr tof_rf tof_rr tof_back   (mm, 30..1200)
-#   gs0..gs7 line array (gs0 = right-most)        tcs_floor tcs_front (4x4 colour)
+#   gs0..gs7 line array (gs0 = right-most)        tcs_floor (4x4 colour)
 #   grip_left grip_right  (jaw rad: 0 = touching a 50 mm piece, left -0.26 / right +0.26 = open, left +0.035 / right -0.035 = squeeze)
 #   claw_lift (m, 0 .. 0.015)   imu gyro accel   led_blue led_green
 
@@ -670,8 +681,10 @@ PROTO GuardianBot [
     boundingObject Group { children [ %s ] }
     physics Physics {
       density -1
-      mass 0.57
-      centerOfMass [ 0.012 0 0.044 ]
+      # v4.5 estimate: v4.3 body 0.57 kg - 2S pack (0.08 kg) + 2 x VNH5019 + 3S pack 110 x 35 x 25 (~0.19 kg,
+      # typical 2200 mAh; WEIGH YOURS) + tray and columns (0.03 kg). The pack sits high and to the left.
+      mass 0.726
+      centerOfMass [ 0.008 0.014 0.078 ]
     }
   }
 }

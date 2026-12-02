@@ -1,7 +1,7 @@
 # PeraBots 2026 - University Category Final Round
 # The Nine Seals of Pera - Autonomous Controller for GuardianBot
-#   v4.2: 8 x VL53L0X ToF (tof_*, 3-120 cm), 2 x HC-SR04 (us_front, us_back),
-#         Pololu QTR-8RC line array (gs0..gs7), 2 x TCS3200 (tcs_floor, tcs_front),
+#   v4.5: 8 x VL53L0X ToF (tof_*, 3-120 cm), 1 x HC-SR04 (us_front; the back sonar was removed),
+#         Pololu QTR-8RC line array (gs0..gs7), 1 x TCS3200 (tcs_floor; the front one was removed),
 #         OV7670 camera on the ESP32-S3 (cam, 48x32; cam_hi 96x64 for the board look) on an SG90 tilt servo
 #         (cam_tilt, Fix 4), L3G4200D gyro, N20 hall encoders, v4.3 geared claw (grip_left/right) on a lift (claw_lift).
 #   The real robot runs the same strategy in firmware/esp32s3_brain (C++).
@@ -62,7 +62,6 @@ led_g.set(0)
 # name: (x, y, heading, max range)  - origins are the sensor faces (robot frame)
 SENS = {
     'us_front': (0.075, 0.0, 0.0, 2.50),
-    'us_back': (-0.075, 0.0, PI, 2.50),
     'tof_front': (0.068, 0.0, 0.0, 1.20),
     'tof_fl': (0.050, 0.046, PI / 4, 1.20),
     'tof_fr': (0.050, -0.046, -PI / 4, 1.20),
@@ -70,7 +69,7 @@ SENS = {
     'tof_lr': (-0.036, 0.064, HP, 1.20),
     'tof_rf': (0.030, -0.064, -HP, 1.20),
     'tof_rr': (-0.036, -0.064, -HP, 1.20),
-    'tof_back': (-0.066, 0.030, PI, 1.20),
+    'tof_back': (-0.066, 0.0, PI, 1.20),       # v4.5c: back centre (was y 0.030)
 }
 TOF_MAP_MAX = 0.80      # VL53L0X noise grows with range: map only the first 80 cm
 TOF_MIN = 0.031         # nearer than 3 cm reads 30 mm
@@ -96,9 +95,9 @@ claw_lift = robot.getDevice('claw_lift')
 claw_lift.setPosition(0.0)
 tcs_floor = robot.getDevice('tcs_floor')
 tcs_floor.enable(TS)
-tcs_front = robot.getDevice('tcs_front')
-tcs_front.enable(TS)
-TCS_FLOOR_XY = (0.012, 0.030)          # floor colour sensor position (robot frame)
+# v4.5: no front TCS3200 (same as the firmware's HAVE_FRONT_TCS = false): piece colours come from the clues
+HAVE_FRONT_TCS = False
+TCS_FLOOR_XY = (0.027, 0.031)          # floor colour sensor position (robot frame; v4.5c: was 0.012, 0.030)
 cam = robot.getDevice('cam')            # OV7670: the real robot's camera task makes the same 48x32 grid
 cam.enable(TS)
 CW, CH = cam.getWidth(), cam.getHeight()
@@ -1402,8 +1401,10 @@ def lift_set(h, sec=0.5):
 
 
 def piece_colour():
-    """Front TCS3200 colour (BLUE / GREEN / None)."""
-    k = classify(*tcs_rgb(tcs_front))
+    """Front TCS3200 colour (BLUE / GREEN / None). v4.5: no front sensor -> None."""
+    if not HAVE_FRONT_TCS:
+        return None
+    k = classify(*tcs_rgb(robot.getDevice('tcs_front')))
     return 'BLUE' if k == BLUE else 'GREEN' if k == GREEN else None
 
 
@@ -1478,7 +1479,11 @@ def inspect_board():
 
 
 def look_colour(pos):
-    """Drive up to the piece (without touching it) and read it with the front TCS3200."""
+    """Drive up to the piece (without touching it) and read it with the front TCS3200.
+    v4.5: the front TCS3200 is gone - return None ("unknown") at once, like the firmware's lookColour()."""
+    if not HAVE_FRONT_TCS:
+        print('[S3] position %d colour unknown (no front colour sensor) - using the clues' % pos)
+        return None
     cx, cy = POS_CELL[pos]
     go((cx + 0.20, cy))
     turn_to(PI, 0.01)

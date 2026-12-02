@@ -17,7 +17,7 @@ one `spec.yaml` per version, so bodies, PCBs, budgets, speed, weight and parts c
 | v4.1 ESP32-S3 + OV7670 brain | `v4.1` / `v4.1.1` | the team's own S3 + OV7670 instead of a bought ESP32-CAM; S3 flat on the top deck; Wi-Fi test-bench page; Fixes 1–3 | 153.6 s (firmware: 187.7 s) | Rs 15,900 (vero: 11,400) |
 | v4.2 camera tilt servo | `v4.2` | SG90 lifts the camera 14°: one look reads the whole Section 3 board; no stops at line crossings (Fix 4); printed tilting camera mast | 97.7 s (firmware: 102.4 s) | Rs 16,000 (vero: 11,500) |
 | v4.3 lift claw | - | geared two-jaw claw (SG90) + 15 mm rod lift (SG90), all acrylic; folded into the v4.4 card | not re-run | - |
-| **v4.4 all-acrylic, 3S, final wiring** | - (branch `feature/v4.2`) | no 3-D printing (one 600 × 400 acrylic sheet), 3S pack + 7.4 V motor buck, electronics bench-tested, schematics + single-dot perfboard deck and S3 carrier soldering pictures (`hardware/electronics_v4.4`) | not re-run | not totalled |
+| **v4.4 all-acrylic, 3S, final wiring** | - (branch `feature/v4.2`) | no 3-D printing (one 600 × 400 acrylic sheet), 3S pack + 7.4 V motor buck, electronics bench-tested, schematics + single-dot perfboard deck and S3 carrier soldering pictures (`versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4`) | not re-run | not totalled |
 
 Times come from one neutral "judge" supervisor on the same arena for every version
 (`judge/judge.py`).

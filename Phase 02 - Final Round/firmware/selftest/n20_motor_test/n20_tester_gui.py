@@ -9,7 +9,7 @@ Drivers: DRV8833 (the robot's driver, no current sense) or MC33926 dual carrier 
 fault flag SF): pick it in the top bar.
 Tabs:  Live (numbers, power slider, live RPM + current charts)  |  Tests 1-5  |  Compare motors (ranking, best pair,
 values for mega_body). Results are saved per motor in results/<name>.json next to this script.
-Guide: docs/GuardianBot_v4.2_sensor_test_guide.md, section A13.
+Guide: docs/GuardianBot_v4.5_test_guide.md, section 3 (full GUI description: versions/v4.2_camera_tilt/archive/docs/GuardianBot_v4.2_sensor_test_guide.md, A13).
 """
 import collections
 import csv

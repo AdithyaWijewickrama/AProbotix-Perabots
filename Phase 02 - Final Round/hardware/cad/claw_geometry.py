@@ -74,20 +74,22 @@ GRIP_TAB_HOLE = (GRIP_SHAFT[0] - SG90_SHAFT_END + SG90_L / 2 + SG90_TAB_PITCH / 
 
 # ---------------------------------------------------------------- carrier plates, rods
 ROD_D = 3.0
-RODS = [(14.0, 18.5), (14.0, -18.5)]
-PLATE_X = (STOP_X, 18.0)                       # both carrier plates; their rear edges are the piece stop
-PLATE_Y = (-22.0, 22.0)
-TAB_EAR_X1 = GRIP_CASE_X[1] + (SG90_TAB_L - SG90_L) / 2 - 0.4   # upper plate ear over the front servo tab
+RODS = [(14.0, 17.8), (14.0, -17.8)]           # v4.3d: 0.7 mm in (was +-18.5): 3 mm of plate outside the holes
+PLATE_X = (STOP_X, 18.7)                       # both carrier plates; their rear edges are the piece stop
+                                               # v4.3d: front edge 18.7 (was 18.0): 3 mm of acrylic in front of the rod holes
+PLATE_Y = (-22.5, 22.5)                        # v4.3d: was +-22.0; 0.5 mm from the lift-horn plane (y -23)
+TAB_EAR_X1 = GRIP_TAB_HOLE[0] + 1.1 + 3.0      # v4.3d: upper plate ear over the front servo tab, 3 mm past its M2 hole
 LOWER_PLATE_Z = (18.5, 18.5 + T)               # lower carrier plate; rests on the stop rings when down
 BUSH_OD = 7.0                                  # (clearance check: plate material round each rod)
 BUSH_Z = (LOWER_PLATE_Z[0], PLATE_Z0 + PLATE_T)
 STANDOFF_L = PLATE_Z0 - LOWER_PLATE_Z[1]       # 11 mm: M3 x 10 hex standoff + one M3 washer
-STANDOFFS = [(-5.5, -18.0), (-5.5, 18.0), (8.0, 17.0), (12.0, -10.0)]
-STANDOFF_HEX = 5.5
+STANDOFFS = [(-5.0, -16.7), (-5.0, 16.7), (7.6, 16.7), (12.0, -10.0)]
+STANDOFF_D = [2.2, 2.2, 2.2, 2.2]              # v4.3d: M2 x 10 standoffs + M2 washer (M3 left < 3 mm of plate)
+STANDOFF_HEX = 4.0                              # v4.3d: M2 hex standoff
 STOP_FACES = [LOWER_PLATE_Z, (PLATE_Z0, PLATE_Z0 + PLATE_T)]
 PIVOT_STANDOFF = GEAR_Z0 - (PLATE_Z0 + PLATE_T)   # 9.7: M3 x 10 standoff under the right arm (it sits 0.3 mm higher)
 ROD_Z = (12.5, 69.0 - 3.0)                     # rod 53.5 mm: glued through the base deck (flush underneath) up through the bridge
-SOCKET_Z = (15.5, 15.5 + T)                    # acrylic stop ring (OD 8) glued round each rod on the base = the down stop
+SOCKET_Z = (15.5, 15.5 + T)                    # acrylic stop ring (OD 9.2, v4.3d) glued round each rod on the base = the down stop
 
 # ---------------------------------------------------------------- lift servo (right side, shaft along +y)
 LIFT_SHAFT = (14.6, 51.9)                      # (x, z) of the lift SG90 shaft
@@ -108,12 +110,17 @@ HOLDER_SPINE_X = (4.0, LIFT_CASE_X[0] - 0.3)     # spine on the -x side, above t
 HOLDER_BAR_Z = (29.0, LIFT_CASE_Z[0] - 0.4)      # bar under the servo
 HOLDER_TOP_Z = 63.0                              # holder top edge; the bridge sits on it
 HOLDER_TOP_X = (HOLDER_SPINE_X[0], 24.5)
-HOLDER_TABS_X = [(11.5, 15.0), (16.5, 20.0)]     # holder tabs into slots in the base deck (glue)
+HOLDER_TABS_X = [(13.4, 20.0)]                   # v4.3d: ONE tab into ONE base slot, 3 mm clear of the N20 bracket slot
 BRIDGE_Z = (HOLDER_TOP_Z, HOLDER_TOP_Z + T)
+HOLDER_TAB_TOP_X = (13.0, 23.0)                  # v4.3d: holder top tab into the bridge (was 19..23); it covers the
+                                                 # upper SG90 tab hole, so that hole can open into the servo cut-out
+BRIDGE_WALL = 3.2                                 # acrylic left round the holder-tab slot in the bridge (>= sheet thickness)
 
 # ledge on the carrier, above the pin: two L-shaped plates (y-z) standing in slots in the upper plate
-LEDGE_X = (3.0, 9.5)
-LEDGE_PLATES_X = [(3.0, 3.0 + T), (6.5, 6.5 + T)]
+LEDGE_X = (3.2, 9.2)
+# v4.3c: the two ledge plates now touch (one 6 mm slot in the upper carrier plate, glue them together); before
+# they stood 0.5 mm apart in two slots, leaving a 0.5 mm acrylic strip between the slots that breaks when cut.
+LEDGE_PLATES_X = [(3.2, 3.2 + T), (6.2, 6.2 + T)]   # v4.3d: 0.3 mm back, 3 mm from the rod hole
 LEDGE_Y = (-22.5, -16.0)
 LEDGE_POST_Y = (-19.0, -16.0)
 LEDGE_Z0 = LIFT_SHAFT[1] - LIFT_PIN_R * math.sin(math.radians(LIFT_THETA)) + LIFT_PIN_D / 2   # underside, down

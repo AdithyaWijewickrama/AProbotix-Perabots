@@ -1,16 +1,16 @@
 // =============================================================================
-// GuardianBot v4.1 - Arduino Mega 2560 "body" firmware
+// GuardianBot v4.5 - Arduino Mega 2560 "body" firmware
 // PeraBots 2026 University Category, Final Round
 //
 // Job: everything that must be on time, every time.
 //   * 4x quadrature decoding of both N20 hall encoders (interrupts)
-//   * 100 Hz wheel speed PI + feed-forward on the DRV8833 (31 kHz PWM), slew limit,
-//     250 ms command watchdog (driver goes to sleep if the brain goes quiet)
+//   * 100 Hz wheel speed PI + feed-forward on 2 x VNH5019 (19.6 kHz PWM, 12 V N20s on 3S), slew limit,
+//     250 ms command watchdog (both motors brake if the brain goes quiet)
 //   * L3G4200D gyro Z at 200 Hz -> yaw (bias learned at boot and whenever the wheels are still)
 //   * 8 x VL53L0X time-of-flight in continuous mode, polled without blocking
 //   * Pololu QTR-8RC line array (8 x RC decay times, 2.5 ms window)
-//   * 2 x HC-SR04 and 2 x TCS3200 timed with pin-change interrupts (never blocks)
-//   * 2 gripper servos, 1x4 keypad, 128x32 OLED (text from the brain), LEDs, buzzer, battery
+//   * front HC-SR04 and floor TCS3200 timed with pin-change interrupts (never blocks)
+//   * 2 claw servos (L = grip, R = lift), 1x4 keypad, 128x32 OLED (text from the brain), LEDs, buzzer, battery
 //   * 50 Hz binary telemetry to the ESP32-S3 brain, commands back (protocol.h)
 //
 // Libraries (Arduino Library Manager): "VL53L0X" by Pololu, "SSD1306Ascii" by Bill Greiman.
@@ -27,21 +27,21 @@
 
 // ----------------------------------------------------------------- tuning
 // Encoder counts per WHEEL revolution = 7 pulses x 4 edges x gear ratio.
-// The 6 V 300 rpm N20 ratio is not printed: turn a wheel 10 times by hand, read "enc" on USB, divide by 10.
-static const float ENC_CPR     = 2800.0f;
+// v4.5: 12 V N20s. Measure: n20_tester_gui.py test 1 (or turn a wheel 10 times by hand, read "enc" on USB, / 10).
+static const float ENC_CPR     = 2800.0f;     // <- put the measured value here (and in esp32s3_brain/config.h)
 static const float WHEEL_D_MM  = 43.0f;
 // The right motor is mounted mirrored, so its encoder turns the other way; isrEncR() reads A/B in swapped
 // order (D18 = A is bit 1), which already undoes that. Both signs are +1 for motors wired as on the PCB deck
 // (found by the Wokwi / simavr co-simulation: with -1 the right wheel ran away at full speed).
 static const int8_t ENC_L_SIGN = +1, ENC_R_SIGN = +1;     // flip if a wheel counts backwards
 static const int8_t MOT_L_SIGN = +1, MOT_R_SIGN = +1;     // flip if a wheel turns backwards
-static const int   PWM_MAX = 205;  // 80 % of 2S (8.4 V) ~= 6.7 V: keeps the 6 V N20 motors healthy
-static const float KFF = 0.33f;    // PWM per (mm/s): 205 PWM ~ 620 mm/s free running
+static const int   PWM_MAX = 255;  // v4.5: 12 V N20s on 3S (12.6 V full): full PWM allowed
+static const float KFF = 0.33f;    // PWM per (mm/s). v4.5: re-measure with the N20 tester (KFF in "Compare motors")
 static const float KP  = 0.60f;    // PWM per (mm/s) error
 static const float KI  = 6.0f;     // PWM per (mm/s * s)
-static const int   PWM_MIN = 18;   // static friction compensation
+static const int   PWM_MIN = 18;   // static friction compensation (v4.5: re-measure, tester's dead zone)
 static const int   PWM_SLEW = 30;  // max PWM change per 10 ms
-static const uint16_t VBAT_LOW_MV = 6800;    // 2S: 3.4 V/cell under load
+static const uint16_t VBAT_LOW_MV = 10200;   // 3S: 3.4 V/cell under load
 
 // ----------------------------------------------------------------- state
 Servo servoL, servoR;
@@ -51,14 +51,12 @@ volatile int32_t encL = 0, encR = 0;
 volatile uint8_t encLState = 0, encRState = 0;
 static const int8_t QDEC[16] = {0, +1, -1, 0, -1, 0, 0, +1, +1, 0, 0, -1, 0, -1, +1, 0};
 
-// sonar (2) on PB4/PB5
-volatile uint32_t usRise[2];
-volatile uint16_t usWidth[2];
+// sonar: front only (PB4). usMm[1] (back) stays 2500 = "no echo" so the link protocol is unchanged.
+volatile uint32_t usRise = 0;
+volatile uint16_t usWidth = 0;
 volatile uint8_t usDone = 0;
 uint16_t usMm[2] = {2500, 2500};
-uint8_t usIdx = 0;
 uint32_t usT0 = 0;
-const uint8_t US_TRIG[2] = {PIN_US_F_TRIG, PIN_US_B_TRIG};
 
 // ToF
 uint16_t tofMm[8] = {1200, 1200, 1200, 1200, 1200, 1200, 1200, 1200};
@@ -69,9 +67,9 @@ uint8_t tofIdx = 0;
 uint16_t lineUs[8];
 
 // colour
-volatile uint16_t tcsCntFloor = 0, tcsCntFront = 0;
+volatile uint16_t tcsCntFloor = 0;
 uint8_t lastPINB = 0;
-uint16_t tcsFloor[4], tcsFront[4];
+uint16_t tcsFloor[4], tcsFront[4] = {0, 0, 0, 0};   // v4.5: no front sensor, sent as zeros
 uint8_t tcsPhase = 0;
 uint32_t tcsT0 = 0;
 bool tcsCounting = false, tcsNew = false;
@@ -109,30 +107,32 @@ void isrEncR() {
   encR += QDEC[encRState];
 }
 
-ISR(PCINT0_vect) {                 // PB2..PB5: TCS outputs and sonar echoes
+ISR(PCINT0_vect) {                 // PB3: floor TCS output, PB4: front sonar echo
   uint8_t now = PINB;
   uint8_t ch = now ^ lastPINB;
   lastPINB = now;
   if ((ch & _BV(3)) && (now & _BV(3))) tcsCntFloor++;
-  if ((ch & _BV(2)) && (now & _BV(2))) tcsCntFront++;
-  if (ch & 0x30) {
+  if (ch & _BV(4)) {
     uint32_t t = micros();
-    for (uint8_t i = 0; i < 2; i++) {
-      uint8_t m = _BV(4 + i);
-      if (!(ch & m)) continue;
-      if (now & m) usRise[i] = t;
-      else { uint32_t w = t - usRise[i]; usWidth[i] = (uint16_t)(w > 60000UL ? 60000UL : w); usDone |= (1 << i); }
-    }
+    if (now & _BV(4)) usRise = t;
+    else { uint32_t w = t - usRise; usWidth = (uint16_t)(w > 60000UL ? 60000UL : w); usDone = 1; }
   }
 }
 
 // ================================================================ helpers
-void motorWrite(int pwm, uint8_t in1, uint8_t in2) {
-  // DRV8833 "fast decay": PWM on one input, the other LOW; both LOW = coast, both HIGH = brake
+// VNH5019: Timer3 (D5) and Timer4 (D6) in phase-correct PWM with TOP = ICR -> 16 MHz / (2 * 408) = 19.6 kHz.
+static const uint16_t PWM_TOP = 408;
+void pwmInit() {
+  TCCR3A = _BV(COM3A1) | _BV(WGM31); TCCR3B = _BV(WGM33) | _BV(CS30); ICR3 = PWM_TOP; OCR3A = 0;   // D5 only
+  TCCR4A = _BV(COM4A1) | _BV(WGM41); TCCR4B = _BV(WGM43) | _BV(CS40); ICR4 = PWM_TOP; OCR4A = 0;   // D6 only
+}
+void motorWrite(uint8_t side, int pwm) {
+  // side 0 = left, 1 = right. INA 1 / INB 0 = forward, 0 / 1 = reverse, 0 / 0 = brake to GND (PWM off).
   pwm = constrain(pwm, -PWM_MAX, PWM_MAX);
-  if (pwm > 0) { analogWrite(in1, pwm); digitalWrite(in2, LOW); }
-  else if (pwm < 0) { digitalWrite(in1, LOW); analogWrite(in2, -pwm); }
-  else { digitalWrite(in1, HIGH); digitalWrite(in2, HIGH); }   // brake
+  uint16_t d = (uint16_t)((uint32_t)abs(pwm) * PWM_TOP / 255);
+  digitalWrite(side ? PIN_MR_INA : PIN_ML_INA, pwm > 0 ? HIGH : LOW);
+  digitalWrite(side ? PIN_MR_INB : PIN_ML_INB, pwm < 0 ? HIGH : LOW);
+  if (side) OCR4A = d; else OCR3A = d;
 }
 
 void i2cWrite(uint8_t addr, uint8_t reg, uint8_t v) {
@@ -303,12 +303,11 @@ void sendTelemetry() {
 void setup() {
   Serial.begin(115200);                       // USB debug
   Serial2.begin(LINK_BAUD);
-  pinMode(PIN_AIN1, OUTPUT); pinMode(PIN_AIN2, OUTPUT); pinMode(PIN_BIN1, OUTPUT); pinMode(PIN_BIN2, OUTPUT);
-  pinMode(PIN_DRV_SLEEP, OUTPUT); digitalWrite(PIN_DRV_SLEEP, LOW);
-  TCCR3B = (TCCR3B & 0xF8) | 0x01;            // D5: 31 kHz (silent, smooth N20 torque)
-  TCCR4B = (TCCR4B & 0xF8) | 0x01;            // D6 D7 D8: 31 kHz
-  motorWrite(0, PIN_AIN1, PIN_AIN2);
-  motorWrite(0, PIN_BIN1, PIN_BIN2);
+  pinMode(PIN_ML_PWM, OUTPUT); pinMode(PIN_MR_PWM, OUTPUT);
+  pinMode(PIN_ML_INA, OUTPUT); pinMode(PIN_ML_INB, OUTPUT); pinMode(PIN_MR_INA, OUTPUT); pinMode(PIN_MR_INB, OUTPUT);
+  pwmInit();
+  motorWrite(0, 0);
+  motorWrite(1, 0);
 
   pinMode(PIN_ENC_L_A, INPUT_PULLUP); pinMode(PIN_ENC_L_B, INPUT_PULLUP);
   pinMode(PIN_ENC_R_A, INPUT_PULLUP); pinMode(PIN_ENC_R_B, INPUT_PULLUP);
@@ -317,14 +316,14 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_R_A), isrEncR, CHANGE);
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_R_B), isrEncR, CHANGE);
 
-  for (uint8_t i = 0; i < 2; i++) { pinMode(US_TRIG[i], OUTPUT); digitalWrite(US_TRIG[i], LOW); }
-  pinMode(PIN_US_F_ECHO, INPUT); pinMode(PIN_US_B_ECHO, INPUT);
+  pinMode(PIN_US_F_TRIG, OUTPUT); digitalWrite(PIN_US_F_TRIG, LOW);
+  pinMode(PIN_US_F_ECHO, INPUT);
   pinMode(PIN_TCS_S2, OUTPUT); pinMode(PIN_TCS_S3, OUTPUT);
-  pinMode(PIN_TCS_FLOOR_OUT, INPUT); pinMode(PIN_TCS_FRONT_OUT, INPUT);
-  pinMode(PIN_TCS_FLOOR_LED, OUTPUT); pinMode(PIN_TCS_FRONT_LED, OUTPUT);
+  pinMode(PIN_TCS_FLOOR_OUT, INPUT);
+  pinMode(PIN_TCS_FLOOR_LED, OUTPUT);
   pinMode(PIN_QTR_LEDON, OUTPUT);
   lastPINB = PINB;
-  PCMSK0 = _BV(PCINT2) | _BV(PCINT3) | _BV(PCINT4) | _BV(PCINT5);
+  PCMSK0 = _BV(PCINT3) | _BV(PCINT4);         // floor TCS (D50) + front sonar echo (D10)
   PCICR |= _BV(PCIE0);
 
   for (uint8_t i = 0; i < 4; i++) pinMode(PIN_KEY[i], INPUT_PULLUP);
@@ -339,7 +338,7 @@ void setup() {
   oled.begin(&Adafruit128x32, 0x3C);
   oled.setFont(System5x7);
   oled.clear();
-  oled.println(F("GuardianBot v4.1"));
+  oled.println(F("GuardianBot v4.5"));
   oled.println(F("starting - keep still"));
   digitalWrite(PIN_LED_BLUE, HIGH); digitalWrite(PIN_LED_GREEN, HIGH);
   tofInit();
@@ -363,8 +362,7 @@ void wheelPid() {
   vMeasL = 0.6f * vMeasL + 0.4f * (l - pL) * mmPerTick / dt;
   vMeasR = 0.6f * vMeasR + 0.4f * (r - pR) * mmPerTick / dt;
   pL = l; pR = r;
-  bool alive = millis() - lastCmdMs < 250;
-  digitalWrite(PIN_DRV_SLEEP, alive ? HIGH : LOW);
+  bool alive = millis() - lastCmdMs < 250;      // brain quiet -> targets 0 -> both motors brake
   float tL = alive ? cmd.vL : 0, tR = alive ? cmd.vR : 0;
   int outL, outR;
   if (tL == 0 && tR == 0 && fabs(vMeasL) < 20 && fabs(vMeasR) < 20) {
@@ -380,8 +378,9 @@ void wheelPid() {
   }
   pwmL = constrain(outL, pwmL - PWM_SLEW, pwmL + PWM_SLEW);
   pwmR = constrain(outR, pwmR - PWM_SLEW, pwmR + PWM_SLEW);
-  motorWrite(pwmL * MOT_L_SIGN, PIN_AIN1, PIN_AIN2);
-  motorWrite(pwmR * MOT_R_SIGN, PIN_BIN1, PIN_BIN2);
+  if (!alive) pwmL = pwmR = 0;
+  motorWrite(0, pwmL * MOT_L_SIGN);
+  motorWrite(1, pwmR * MOT_R_SIGN);
 }
 
 void loop() {
@@ -408,22 +407,20 @@ void loop() {
   // ---- ToF: one sensor per pass
   tofPoll();
 
-  // ---- sonar: front / back alternately, 25 ms slot each
-  if (nowUs - usT0 >= 25000) {
-    uint8_t m = 1 << usIdx;
-    if (usDone & m) { float mm = usWidth[usIdx] / 5.83f; usMm[usIdx] = (uint16_t)(mm > 2500 ? 2500 : mm); usDone &= ~m; }
-    else usMm[usIdx] = 2500;
-    usIdx ^= 1;
+  // ---- sonar: front only, one ping every 40 ms (25 Hz; echoes from the last ping die out first)
+  if (nowUs - usT0 >= 40000) {
+    if (usDone) { float mm = usWidth / 5.83f; usMm[0] = (uint16_t)(mm > 2500 ? 2500 : mm); usDone = 0; }
+    else usMm[0] = 2500;
     usT0 = nowUs;
-    digitalWrite(US_TRIG[usIdx], HIGH); delayMicroseconds(10); digitalWrite(US_TRIG[usIdx], LOW);
+    digitalWrite(PIN_US_F_TRIG, HIGH); delayMicroseconds(10); digitalWrite(PIN_US_F_TRIG, LOW);
   }
 
   // ---- colour: 1 ms settle + 6 ms count per filter, both sensors at once
   if (!tcsCounting && nowUs - tcsT0 >= 1000) {
-    noInterrupts(); tcsCntFloor = tcsCntFront = 0; interrupts();
+    noInterrupts(); tcsCntFloor = 0; interrupts();
     tcsCounting = true; tcsT0 = nowUs;
   } else if (tcsCounting && nowUs - tcsT0 >= 6000) {
-    noInterrupts(); tcsFloor[tcsPhase] = tcsCntFloor; tcsFront[tcsPhase] = tcsCntFront; interrupts();
+    noInterrupts(); tcsFloor[tcsPhase] = tcsCntFloor; interrupts();
     tcsPhase = (tcsPhase + 1) & 3;
     if (tcsPhase == 0) tcsNew = true;
     tcsSetFilter(tcsPhase);
@@ -442,7 +439,6 @@ void loop() {
     digitalWrite(PIN_LED_BLUE, (cmd.out & OUT_LED_BLUE) ? HIGH : LOW);
     digitalWrite(PIN_LED_GREEN, (cmd.out & OUT_LED_GREEN) ? HIGH : LOW);
     digitalWrite(PIN_TCS_FLOOR_LED, (!alive || (cmd.out & OUT_TCS_FLOOR)) ? HIGH : LOW);
-    digitalWrite(PIN_TCS_FRONT_LED, (!alive || (cmd.out & OUT_TCS_FRONT)) ? HIGH : LOW);
     bool lowBeep = lowBatSince && nowMs - lowBatSince > 2000 && (nowMs / 250) % 8 == 0;
     digitalWrite(PIN_BUZZER, ((cmd.out & OUT_BUZZER) && alive) || lowBeep ? HIGH : LOW);
     servoL.write(cmd.servoL);
@@ -456,7 +452,9 @@ void loop() {
       Serial.print(F("line ")); for (uint8_t i = 0; i < 8; i++) { Serial.print(lineUs[i]); Serial.print(' '); }
       Serial.print(F("enc ")); Serial.print(encL); Serial.print(' '); Serial.print(encR);
       Serial.print(F(" yaw ")); Serial.print(yaw * 57.3f); Serial.print(F(" keys ")); Serial.print(keys);
-      Serial.print(F(" vbat ")); Serial.println(vbat);
+      Serial.print(F(" vbat ")); Serial.print(vbat);
+      Serial.print(F(" motor mA ")); Serial.print((int)(analogRead(PIN_ML_CS) * 34.9f));      // 5000 / 1023 / 0.14
+      Serial.print(' '); Serial.println((int)(analogRead(PIN_MR_CS) * 34.9f));
     }
   }
 }

@@ -102,21 +102,42 @@ def acrylic():
     add("deck_base", plate(M.base_deck(), (1, 0, 0), (0, 1, 0), (0, 0, BT - T)), ACRYLIC_D, "acrylic")
     add("deck_mid", plate(M.mid_deck(), (1, 0, 0), (0, 1, 0), (0, 0, MU)), ACRYLIC_D, "acrylic")
     add("deck_top", plate(M.top_deck(), (1, 0, 0), (0, 1, 0), (0, 0, TU)), ACRYLIC_D, "acrylic")
-    up = {40.0: M.tof_upright(40.0, "P40", 1), 60.0: M.tof_upright(60.0, "P60", 1)}
+    up = {}
     for name, (x, y, z, a) in M.TOF.items():
-        p, h = up[z]
+        land = name in M.LAND
+        if (z, land) not in up:
+            up[(z, land)] = M.tof_upright_land(z, "P58", 1) if land else M.tof_upright(z, "P40", 1)
+        p, h = up[(z, land)]
         H = (math.cos(a), math.sin(a), 0)
         L = (-math.sin(a), math.cos(a), 0)
-        O = (x - M.UP_U[1] * H[0], y - M.UP_U[1] * H[1], BT)
-        add("tof_upright_" + name, plate(p, L, Z, O), ACRYLIC, "acrylic")
+        sg = M.PIN_S.get(name, 1)
+        if land or sg > 0:
+            O = (x - M.UP_U[1] * H[0], y - M.UP_U[1] * H[1], BT)
+            add("tof_upright_" + name, plate(p, L, Z, O), ACRYLIC, "acrylic")
+        else:                                                     # v4.5c: the same upright flipped over (mirror)
+            O = (x - M.UP_U[0] * H[0], y - M.UP_U[0] * H[1], BT)
+            add("tof_upright_" + name, plate(p, (-L[0], -L[1], 0), Z, O), ACRYLIC, "acrylic")
         g = M.tof_gusset(h, "G", 1)
-        O2 = (x - M.UP_U[1] * H[0] - 1.5 * L[0], y - M.UP_U[1] * H[1] - 1.5 * L[1], BT)
+        go = M.GUS_OFF.get(name, 0.0) - 1.5                       # v4.5b: fl / fr gussets sit 4.5 mm to the side
+        O2 = (x - M.UP_U[1] * H[0] + go * L[0], y - M.UP_U[1] * H[1] + go * L[1], BT)
         add("tof_gusset_" + name, plate(g, (-H[0], -H[1], 0), Z, O2), ACRYLIC, "acrylic")
         # sensor board on the upright's front face (u 0 .. 2.5)
-        add("VL53L0X_" + name, framed_box((x - 2.5 * H[0], y - 2.5 * H[1], BT), L, Z, -M.TOF_W / 2, M.TOF_W / 2,
-                                          h - M.TOF_H, h, 0, 1.6), "#6a3d9a", "sensors")
-        add("VL53L0X_chip_" + name, framed_box((x - 0.9 * H[0], y - 0.9 * H[1], BT), L, Z, -2.5, 2.5, h - 8.5, h - 3.5, 0, 0.9),
+        bw, bh = (M.TOF_H, M.TOF_W) if land else (M.TOF_W, M.TOF_H)   # v4.5c: front three lie sideways
+        add("VL53L0X_" + name, framed_box((x - 2.5 * H[0], y - 2.5 * H[1], BT), L, Z, -bw / 2, bw / 2,
+                                          h - bh, h, 0, 1.6), "#6a3d9a", "sensors")
+        zc = h - bh / 2                                           # v4.5c: sensor at the board centre
+        add("VL53L0X_chip_" + name, framed_box((x - 0.9 * H[0], y - 0.9 * H[1], BT), L, Z, -2.5, 2.5, zc - 1.5, zc + 1.5, 0, 0.9),
             "#111111", "sensors")
+        # v4.5c: header strip on the back of the pin edge + 6 Dupont housings (14 mm) pointing into the robot
+        pb = (x - M.UP_U[0] * H[0], y - M.UP_U[0] * H[1], BT)   # frame A = L, B = Z, N = H: w < 0 is behind the board
+        if land:                                                  # strip along the bottom edge, through the window
+            zb = h - bh
+            add("VL53L0X_header_" + name, framed_box(pb, L, Z, -7.62, 7.62, zb, zb + 2.55, -2.5, 0), "#111111", "sensors")
+            add("Dupont_" + name, framed_box(pb, L, Z, -7.7, 7.7, zb, zb + 2.6, -16.5, -2.5), "#202020", "wiring")
+        else:                                                     # strip up one long edge, beside the narrow upright
+            la, lb = sorted((-5.0 * sg, -5.0 * sg + 2.55 * sg))
+            add("VL53L0X_header_" + name, framed_box(pb, L, Z, la, lb, zc - 7.62, zc + 7.62, -2.5, 0), "#111111", "sensors")
+            add("Dupont_" + name, framed_box(pb, L, Z, la - 0.05, lb + 0.05, zc - 7.7, zc + 7.7, -16.5, -2.5), "#202020", "wiring")
     for name, (x, y, a) in M.US.items():
         H = (math.cos(a), math.sin(a), 0)
         L = (-math.sin(a), math.cos(a), 0)
@@ -132,10 +153,16 @@ def acrylic():
             ang = math.degrees(a)
             can = can.rotate(cq.Vector(0, 0, 0), cq.Vector(0, 1, 0), 90).rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), ang)
             add("HC-SR04_can_%s_%d" % (name, k), cq.Workplane("XY").add(can.translate(cq.Vector(*c))), "#bbbbbb", "sensors")
+        # v4.5c: its 4 pins (bottom edge, centre) bent 90 deg into the robot; plugs lie flat behind the PCB
+        zp = TU - M.US_DROP - 10.0 + 1.5                         # pins 1.5 mm above the PCB bottom edge
+        add("Dupont_" + name, framed_box(ob, L, Z, -5.1, 5.1, zp - 1.3 - TU, zp + 1.3 - TU, -19.0 - 5.0, -1.0), "#202020", "wiring")
     # back ToF hanger + board on its rear face
     add("back_tof_hanger", plate(M.back_tof_hanger(), (0, -1, 0), Z, (M.BT_X[1], M.TOF_BACK[1], TU)), ACRYLIC, "acrylic")
-    add("VL53L0X_back", box(-66.0, -64.4, M.TOF_BACK[1] - M.TOF_W / 2, M.TOF_BACK[1] + M.TOF_W / 2, TU - M.BT_BOARD_TOP - M.TOF_H, TU - M.BT_BOARD_TOP),
-        "#6a3d9a", "sensors")
+    zb, yb = M.TOF_BACK[2], M.TOF_BACK[1]                      # v4.5c: back board lies sideways (25 wide x 10 tall)
+    add("VL53L0X_back", box(-66.0, -64.4, yb - M.TOF_H / 2, yb + M.TOF_H / 2, zb - M.TOF_W / 2, zb + M.TOF_W / 2), "#6a3d9a", "sensors")
+    add("VL53L0X_back_chip", box(-66.9, -66.0, yb - 2.5, yb + 2.5, zb - 1.5, zb + 1.5), "#111111", "sensors")
+    add("VL53L0X_back_header", box(-64.4, -61.9, yb - 7.62, yb + 7.62, zb - M.TOF_W / 2, zb - M.TOF_W / 2 + 2.55), "#111111", "sensors")
+    add("Dupont_back", box(-61.9, -47.9, yb - 7.7, yb + 7.7, zb - M.TOF_W / 2 - 0.05, zb - M.TOF_W / 2 + 2.6), "#202020", "wiring")
     # camera mast, foot, rib, tilt arm, camera plate
     add("mast_plate", plate(M.mast_plate(), (1, 0, 0), Z, (M.CAM_X, M.Y_TAB, TT)), ACRYLIC, "acrylic")
     add("mast_foot", plate(M.mast_foot(), (1, 0, 0), (0, 1, 0), (M.CAM_X, 0, TT)), ACRYLIC, "acrylic")
@@ -149,6 +176,10 @@ def acrylic():
     of = (M.CAM_X + xf, 0, TT + zf)
     add("OV7670_board", framed_box(of, (0, 1, 0), V, -17, 17, -17, 17, 0, 1.6), "#1a1a1a", "electronics")
     add("OV7670_lens", framed_box(of, (0, 1, 0), V, -7, 7, -7, 7, 1.6, 17.6), "#333333", "electronics")
+    # v4.5c: camera mounted upside down: its 2 x 9 header (out of the BACK) along the TOP edge, plugs behind it,
+    #        above the shortened plate (firmware flips the image: MVFP)
+    add("OV7670_header", framed_box(of, (0, 1, 0), V, -11.45, 11.45, 11.9, 17.0, -2.5, 0), "#111111", "electronics")
+    add("Dupont_OV7670", framed_box(of, (0, 1, 0), V, -11.5, 11.5, 11.85, 17.0, -5.0, -2.5), "#202020", "wiring")   # 18 wires soldered on 3 mm pin stubs (Dupont at the S3 end): 7 mm free over the whole tilt range
     # SG90 tilt servo (case in the mast window, tabs on the plate's +y face, shaft along +y)
     zc = (M.Z_TOP + M.Z_BOT) / 2
     add("SG90_tilt", box(M.CAM_X + M.PX - M.SG_W / 2, M.CAM_X + M.PX + M.SG_W / 2, M.SG_Y0, M.SG_Y0 + 22.7,
@@ -216,8 +247,18 @@ def drive():
     add("QTR-8RC", box(45 - 6.35, 45 + 6.35, -37.5, 37.5, 5.0, 6.6), "#1a1a1a", "sensors")
     for k in range(8):
         add("QTR_sensor_%d" % k, box(45 - 2, 45 + 2, -33.3 + k * 9.525 - 1.5, -33.3 + k * 9.525 + 1.5, 3.8, 5.0), "#444444", "sensors")
-    add("TCS3200_floor", box(12 - 16.75, 12 + 16.75, 30 - 16.75, 30 + 16.75, 9.4, 11.0), "#1f4fa0", "sensors")
-    add("TCS3200_floor_lens", cyl_z(12, 30, 3.0, 7.9, 9.4), "#222222", "sensors")
+    tcx, tcy = M.TCS_C
+    add("TCS3200_floor", box(tcx - 16.75, tcx + 16.75, tcy - 16.75, tcy + 16.75, 9.4, 11.0), "#1f4fa0", "sensors")
+    add("TCS3200_floor_lens", cyl_z(tcx, tcy, 3.0, 7.9, 9.4), "#222222", "sensors")
+    # v4.5c Dupont plugs (2.54 x 2.54 x 14 housings on 6 mm pins, + 5 mm of wire before it bends):
+    #   QTR-8RC straight 11-pin header on its rear long edge, plugs up through the base slot
+    qx = M.QTR_ROW_X
+    add("QTR_header", box(qx - 1.27, qx + 1.27, -13.97, 13.97, 6.6, 9.1), "#111111", "sensors")
+    add("Dupont_QTR", box(qx - 1.3, qx + 1.3, -14.0, 14.0, 9.1, 9.1 + 6.0 + 14.0 + 5.0), "#202020", "wiring")
+    #   floor TCS3200: 2 rows of 4 on its rear / front edges, pins up through the 2 base slots
+    for k, rx in enumerate(M.TCS_ROWS_X):
+        add("TCS_header_%d" % k, box(rx - 1.27, rx + 1.27, tcy - 5.08, tcy + 5.08, 11.0, 13.5), "#111111", "sensors")
+        add("Dupont_TCS_%d" % k, box(rx - 1.3, rx + 1.3, tcy - 5.1, tcy + 5.1, 13.5, 13.5 + 6.0 + 14.0 + 5.0), "#202020", "wiring")
     # v4.5: no front TCS3200, no 7.4 V motor buck (the VNH5019s run from the 3S directly, on the top deck)
 
 
@@ -236,7 +277,7 @@ def decks():
     # perfboard (9 x 15 cm cut to r 70, |x| <= 45) on the mid deck, Mega upside-down 11 mm above it
     perf = cyl_z(0, 0, 70.0, MU + T, MU + T + 1.6).intersect(box(-45, 45, -75, 75, MU, MU + 10))
     for x, y in ((60, 30), (60, -30), (-30, 55), (-30, -55), (40, 50), (40, -50), (-40, 50), (-40, -50)):
-        perf = perf.cut(cyl_z(x, y, 1.6, MU, MU + 10))               # rod holes drilled 3.2 mm (perf_wiring.md)
+        perf = perf.cut(cyl_z(x, y, 1.6, MU, MU + 10))               # rod holes drilled (electronics_v4.5 README)
     add("perfboard_deck", perf, "#c8a050", "electronics")
     zp = MU + T + 1.6
     add("Arduino_Mega_upside_down", box(-26.67, 26.67, -50.8, 50.8, zp + 11.0, zp + 12.6), "#00607a", "electronics")
@@ -244,18 +285,20 @@ def decks():
     add("Mega_USB_B", box(-14, -2, 46, 62, zp + 12.6 - 11, zp + 12.6 - 0.1), "#cccccc", "electronics")
     # bucks under the mid deck (5.0 V logic, 5.5 V servos), gyro on the perfboard (v4.5: no DRV8833)
     add("LM2596_5V0", box(26, 47, -4, 39, MU - 14, MU), "#2050c0", "power")   # v4.4b: moved clear of the claw lift bridge
-    add("HW-319_5V5", box(36 - 11, 36 + 11, -22 - 8.5, -22 + 8.5, MU - 6, MU), "#2050c0", "power")
+    add("HW-319_5V5", box(39 - 11, 39 + 11, -22 - 8.5, -22 + 8.5, MU - 6, MU), "#2050c0", "power")   # v4.5b: 3 mm forward, clear of the wider lift-bridge leg
     add("GY-50_gyro", box(49 - 8, 49 + 8, -22 - 11, -22 + 11, zp, zp + 3), "#1f4fa0", "electronics")
     # top deck: ESP32-S3 on its 5 x 7 cm carrier, OLED, keypad, LEDs
-    add("S3_carrier_5x7", box(5.5 - 25, 5.5 + 25, -35, 35, TT + 6, TT + 7.6), "#c8a050", "electronics")
-    for i, y in enumerate((-32.5, 32.5)):
-        add("S3_carrier_spacer_%d" % i, cyl_z(5.5, y, 2.5, TT, TT + 6), "#eeeeee", "hardware")
-    add("S3_headers", box(5.5 - 14, 5.5 + 14, -28, 28, TT + 7.6, TT + 16.1).cut(box(5.5 - 11, 5.5 + 11, -29, 29, TT + 7, TT + 17)),
+    cx = M.S3C[0]                                     # v4.5b: carrier 11 mm further back (clears the camera mast)
+    add("S3_carrier_5x7", box(cx - 25, cx + 25, -35, 35, TT + 6, TT + 7.6), "#c8a050", "electronics")
+    for i, y in enumerate((-M.S3C[1], M.S3C[1])):
+        add("S3_carrier_spacer_%d" % i, cyl_z(cx, y, 2.5, TT, TT + 6), "#eeeeee", "hardware")
+    add("S3_headers", box(cx - 14, cx + 14, -28, 28, TT + 7.6, TT + 16.1).cut(box(cx - 11, cx + 11, -29, 29, TT + 7, TT + 17)),
         "#111111", "electronics")
-    add("ESP32-S3-DevKitC-1", box(5.5 - 12.75, 5.5 + 12.75, -31.5, 31.5, TT + 16.1, TT + 17.7), "#1a1a1a", "electronics")
-    add("ESP32-S3_module", box(5.5 - 9, 5.5 + 9, -31.5, -6, TT + 17.7, TT + 20.9), "#b8b8b8", "electronics")
-    add("OLED_128x32", box(-49, -11, 6, 18, TT + 1, TT + 2.6), "#1a1a1a", "electronics")
-    add("OLED_screen", box(-44, -16, 8, 16, TT + 2.6, TT + 3.6), "#2a5aff", "electronics")
+    add("ESP32-S3-DevKitC-1", box(cx - 12.75, cx + 12.75, -31.5, 31.5, TT + 16.1, TT + 17.7), "#1a1a1a", "electronics")
+    add("ESP32-S3_module", box(cx - 9, cx + 9, -31.5, -6, TT + 17.7, TT + 20.9), "#b8b8b8", "electronics")
+    ox0, ox1, oy0, oy1 = M.OLED_BOX                   # v4.5b: OLED at the front right
+    add("OLED_128x32", box(ox0, ox1, oy0, oy1, TT + 1, TT + 2.6), "#1a1a1a", "electronics")
+    add("OLED_screen", box(ox0 + 5, ox1 - 5, oy0 + 2, oy1 - 2, TT + 2.6, TT + 3.6), "#2a5aff", "electronics")
     add("keypad_1x4", box(-60, -40, -42, -2, TT, TT + 1), "#2a2a2a", "electronics")
     for k in range(4):
         add("key_%d" % (k + 1), cyl_z(-50, -37 + 10 * k, 4, TT + 1, TT + 1.6), "#3a7bd5", "electronics")
@@ -266,6 +309,20 @@ def decks():
         add("VNH5019_%s_pcb" % k, box(x0, x0 + M.VNH_L, y0, y0 + M.VNH_W, TT + 1.0, TT + 2.6), "#1a7a3a", "electronics")
         add("VNH5019_%s_parts" % k, box(x0 + 3, x0 + M.VNH_L - 3, y0 + 4, y0 + M.VNH_W - 4, TT + 2.6, TT + 1.0 + M.VNH_H),
             "#202020", "electronics")
+
+
+# =================================================================== v4.5b: wire bundles (checked like solids)
+def wires():
+    """The main bundles as 5 mm rods where they pass a deck: they must go through their slots and touch nothing."""
+    for k, (x, y) in M.VNH_SLOTS.items():                       # VNH5019: motor pair, VIN/GND, 6 logic leads
+        add("wires_VNH_%s_down" % k, cyl_z(x, y, 2.5, TU - 12.0, TT + 3.0), "#e0a000", "wires")
+    for s_ in (1, -1):                                          # motor + encoder + side ToF up from the base
+        add("wires_mid_%s" % ("L" if s_ > 0 else "R"), cyl_z(-52.0, s_ * 36.0, 2.5, BT + 3.0, MU + T + 3.0), "#e0a000", "wires")
+    bx, by = M.BAT_SLOT[0], M.BAT_SLOT[1]
+    add("wires_battery", cyl_z(bx, by, 3.5, TU - 12.0, TRAY_Z - 0.5), "#e0a000", "wires")
+    add("wires_S3_down", cyl_z(-14.0, 0.0, 2.5, TU - 12.0, TT + 5.5), "#e0a000", "wires")
+    add("wires_tilt_servo", cyl_z(M.TILT_SLOT[0], M.TILT_SLOT[1], 1.8, TU - 12.0, TT + 3.0), "#e0a000", "wires")
+    add("wires_OLED", cyl_z(M.OLED_BOX[0] - 6.0, M.OLED[1], 1.8, TU - 12.0, TT + 1.0), "#e0a000", "wires")
 
 
 # =================================================================== claw (repo model, lifted + closed on a piece)
@@ -283,6 +340,7 @@ def build():
     acrylic()
     drive()
     decks()
+    wires()
     claw()
     return PARTS
 
@@ -296,8 +354,8 @@ INTENDED = [  # overlaps that are real contacts / simplifications, not clashes
     ("N20_", "bracket_"), ("N20_shaft", "wheel_hub"), ("bracket_screw", "bracket_"), ("bracket_screw", "deck_base"),
     ("rod_", "nut_"), ("tray_column", "tray_nut"), ("tray_column", "rod_mid_top"), ("Mega_headers", "perfboard"),
     ("SG90_tilt", "mast_plate"), ("SG90_tilt_horn", "tilt_arm"), ("stop_pin", "mast_plate"), ("claw_", "claw_"),
-    ("S3_headers", "ESP32-S3"), ("S3_carrier_spacer", "S3_carrier"), ("VL53L0X_chip", "VL53L0X_"), ("HC-SR04_can", "HC-SR04_"),
-    ("HC-SR04_can", "sonar_hanger"), ("OV7670_lens", "OV7670_board"), ("OV7670_lens", "camera_plate"), ("key_", "keypad"),
+    ("S3_headers", "ESP32-S3"), ("S3_carrier_spacer", "S3_carrier"), ("VL53L0X_chip", "VL53L0X_"), ("VL53L0X_header", "Dupont_"), ("VL53L0X_back_header", "Dupont_back"), ("VL53L0X_back_chip", "VL53L0X_back"), ("HC-SR04_can", "HC-SR04_"),
+    ("HC-SR04_can", "sonar_hanger"), ("OV7670_lens", "OV7670_board"), ("OV7670_header", "Dupont_OV7670"), ("QTR_header", "Dupont_QTR"), ("TCS_header", "Dupont_TCS"), ("TCS_header", "TCS3200_floor"), ("QTR_header", "QTR-8RC"), ("Dupont_HC", "HC-SR04_"), ("OV7670_lens", "camera_plate"), ("key_", "keypad"),
     ("OLED_screen", "OLED_128x32"), ("TCS3200_floor_lens", "TCS3200_floor"), ("VNH5019_", "VNH5019_"),
     ("QTR_sensor", "QTR-8RC"), ("caster_ball", "caster_housing"), ("wheel_tyre", "wheel_hub"),
     ("mast_plate", "mast_foot"), ("mast_plate", "mast_rib"), ("tilt_arm", "camera_plate"),

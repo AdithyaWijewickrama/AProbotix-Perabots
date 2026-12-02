@@ -137,17 +137,17 @@
  "files": [
   {
    "name": "guardianbot_v4_pcb_deck_gerbers.zip",
-   "src": "hardware/pcb_v4/guardianbot_v4_pcb_deck_gerbers.zip",
+   "src": "versions/v4.2_camera_tilt/archive/hardware/pcb_v4/guardianbot_v4_pcb_deck_gerbers.zip",
    "kb": 464
   },
   {
    "name": "guardianbot_v4_pcb_deck_schematic.pdf",
-   "src": "hardware/pcb_v4/guardianbot_v4_pcb_deck_schematic.pdf",
+   "src": "versions/v4.2_camera_tilt/archive/hardware/pcb_v4/guardianbot_v4_pcb_deck_schematic.pdf",
    "kb": 336
   },
   {
    "name": "guardianbot_v4_pcb_deck_BOM.csv",
-   "src": "hardware/pcb_v4/guardianbot_v4_pcb_deck_BOM.csv",
+   "src": "versions/v4.2_camera_tilt/archive/hardware/pcb_v4/guardianbot_v4_pcb_deck_BOM.csv",
    "kb": 3
   },
   {

@@ -33,6 +33,12 @@ The base was checked first, and neither carrier fits there:
 - the claw carrier slides down at x < 20;
 - the caster screws and the front rods are at x 60.
 
-## Interference (1 Dec 2026)
+## Interference (v4.5b, 1 Dec 2026)
 
-Only the known v4.4 clash is left: the **ESP32-S3 5 × 7 cm carrier ↔ camera mast plate and rib** (see `../../acrylic_v4.4/3d/README.md` for the two fixes). The VNH5019s clash with nothing.
+**None.** The fixes:
+
+- The ESP32-S3 carrier sits 11 mm further back, so it clears the camera mast.
+- The OLED moved to the front right.
+- The HW-319 moved 3 mm forward, clear of the claw's wider lift-bridge leg.
+
+The model now also has the main wire bundles as rods (group `wires`). They pass through their slots without touching anything.

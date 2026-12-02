@@ -4,6 +4,19 @@ v4.3 = v4.2 with a new gripper. The two M0170 arms and the printed pocket are re
 that grips the 50 mm cube or cylinder from both sides, and a **lift** (one SG90) that raises it **15 mm** off the
 floor. The piece is still held in the rear pocket, so the robot stays inside the 20 × 20 × 20 cm limit.
 
+> **v4.3d (1 Dec 2026), the 3 mm rule.** Every strip of acrylic in the claw is now at least 3 mm wide; the gear teeth
+> are the only exception. The changes:
+> - **Rods:** 0.7 mm further in, at (14, ±17.8), so 3 mm of plate is left outside the holes. The plates are 45 mm wide.
+> - **Upper plate:** its servo opening is open at the rear, and the ear is 3 mm past the tab hole.
+> - **Standoffs:** the 4 between the plates are now **M2 × 10** (M3 left too little plate round the holes).
+> - **SG90 tab holes:** these are U-slots that open into the servo opening.
+> - **Lift holder:** **one** base tab at x 13.4–20; its top tab, now 13–23, covers the upper servo-tab slot.
+> - **Bridge:** 9 mm wide.
+> - **Stop rings:** OD 9.2 mm.
+> - **Left arm:** one 1.2 mm pilot hole for the horn screw.
+>
+> The base slots are in the v4.5 full sheet (`hardware/acrylic_v4.5`).
+
 **No 3-D printing.** Every made part is **3 mm acrylic**, laser cut with the decks (`hardware/acrylic/claw_parts_3mm.dxf`,
 14 small parts on 200 × 105 mm). The rest is bought: standoffs, screws, two 3 mm steel rods and a rubber strip.
 
@@ -22,7 +35,7 @@ cd hardware/cad
 python claw_check.py        # clearance sweep: lift 0-15 mm x jaw angle -2..15 deg, must say "no collisions"
 python make_claw_parts.py   # ../acrylic/claw_parts_3mm.dxf + ../acrylic/claw_3d/*.stl/.step  (pip install cadquery ezdxf shapely)
 python draw_claw.py         # the pictures above (--show: a 3-D window you can turn; --step: assembly STEP files)
-python make_acrylic_dxf.py  # base deck: rod holes and holder slots (they come from claw_geometry.py)
+cd ../acrylic_v4.5 && python make_full_acrylic.py   # v4.5 cut file: base rod holes + holder slot come from claw_geometry.py
 ```
 
 To look at it in 3-D without installing anything: open `hardware/acrylic/claw_3d/claw_v43_assembly_up_closed.step`
@@ -57,13 +70,13 @@ slots stay to size). Any colour; the same sheet as the decks.
 
 | Part | Qty | What it is |
 |---|---|---|
-| `claw_arm_left` | 2 | gear + arm, glued as a pair; M2 holes for the horn, 5.6 mm hole to reach the horn screw |
+| `claw_arm_left` | 2 | gear + arm, glued as a pair; one 1.2 mm pilot for a horn screw, 5.6 mm hole to reach the horn centre screw |
 | `claw_arm_right` | 2 | gear + arm, glued as a pair; 3.3 mm pivot hole |
 | `claw_fin_left`, `claw_fin_right` | 1 + 1 | vertical fins (same outline), glued into the arm slots |
 | `claw_carrier_upper` | 1 | top carrier plate: servo window, rod holes, standoff holes, 2 ledge slots, servo-tab ear |
 | `claw_carrier_lower` | 1 | bottom carrier plate |
 | `claw_ledge` | 2 | L-plates, glued into the upper plate's slots |
-| `lift_holder` | 1 | holds the lift SG90 by its tabs; 2 tabs into the base deck, 1 into the bridge |
+| `lift_holder` | 1 | holds the lift SG90 by its tabs (U-slots); 1 tab into the base deck, 1 wide tab into the bridge |
 | `lift_bridge` | 1 | ties the two rod tops; sits on the holder |
 | `lift_stop_ring` | 2 | glued round each rod on the base deck (the down stop) |
 
@@ -73,10 +86,11 @@ slots stay to size). Any colour; the same sheet as the decks.
 |---|---|---|
 | SG90 servo | 2 | plus the camera tilt SG90 = **3 in total** |
 | 3 mm smooth steel rod, 53.5 mm | 2 | silver steel, or the guide rods from an old CD/DVD drive. M3 threaded rod works but slides roughly |
-| M3 × 10 hex standoff (female–female) | 5 | 4 between the carrier plates (+ 1 M3 washer each = 11 mm), 1 under the right arm |
-| M3 screws 6 mm / 8 mm | 9 / 1 | standoffs; the 8 mm one through the right arm into its standoff |
+| M2 × 10 hex standoff (female–female) | 4 | between the carrier plates (+ 1 M2 washer each = 11 mm) (v4.3d: was M3) |
+| M3 × 10 hex standoff | 1 | under the right arm |
+| M2 screws 5 mm / M3 screws 6 mm / 8 mm | 8 / 1 / 1 | carrier standoffs / right-arm standoff / through the right arm |
 | M2 × 10 screws + nuts | 4 | 2 lift-servo tabs, 1 grip-servo front tab, 1 lift pin |
-| M2 self-tappers (from the SG90 bag) | 2 | left arm to the horn |
+| M2 self-tappers (from the SG90 bag) | 1 | left arm to the horn (pilot hole 1.2 mm; drill more through the horn holes if you want) |
 | 3 mm OD tube, 3.5 mm long | 1 | over the M2 screw = the lift pin (brass/aluminium tube, or a ballpoint-pen tube) |
 | Rubber strip 1.5 mm, 29 × 30 mm | 2 | pads: bicycle inner tube, craft foam or anti-slip mat |
 | Acrylic cement (or thin superglue) | – | arm pairs, fins, ledge, holder tabs, rods, stop rings |
@@ -87,8 +101,8 @@ slots stay to size). Any colour; the same sheet as the decks.
 
 ## Build
 
-1. **Base deck.** Cut `hardware/acrylic/deck_base_3mm.dxf`: it now has two 3 mm rod holes at (14, ±18.5) and two
-   3.2 × 3.7 mm slots for the holder tabs at x 11.5–15 and 16.5–20, y −35.3…−32.3 (mm from the axle centre, +x forward,
+1. **Base deck.** Cut the BASE from `hardware/acrylic_v4.5/GuardianBot_v4.5_acrylic_600x400.dxf`: it has two 3 mm rod
+   holes at (14, ±17.8) and **one** 3.4 mm slot for the holder tab at x 13.3–20.1, y −35.4…−32.2 (v4.3d) (mm from the axle centre, +x forward,
    +y left). On an already-cut base, drill/file them; first check nothing is under those points (the floor colour
    sensor sits under the +y side: the rod must not stick out underneath).
 2. **Jaws.** Glue each pair of arm plates (gears lined up exactly, use an M3 screw through the hole as a guide). Glue
@@ -103,7 +117,8 @@ slots stay to size). Any colour; the same sheet as the decks.
    pointing along the left arm (backwards and to the left) and screw its centre screw.
 6. **Fit the jaws.** With both jaws closed and parallel (fins 50 mm apart), put the right arm on its standoff (M3 × 8).
    Lay the left arm on the horn so the gears mesh, and screw it to the horn with 2 M2 self-tappers through the holes
-   that line up with horn holes.
+   that line up with horn holes. The arm has one 1.2 mm pilot hole, 8 mm from the centre. If your horn has a hole
+   elsewhere along the arm, drill 1.2 mm through it.
 7. **Rods.** Glue the rods into the base holes (flush underneath), glue a stop ring round each on the base, slide the
    carrier on (both plates), then put the bridge on the rod tops.
 8. **Lift SG90.** Bolt its tabs to the holder (shaft pointing **in**, to the middle; cable down). Push the holder tabs
@@ -113,8 +128,8 @@ slots stay to size). Any colour; the same sheet as the decks.
 10. **Check by hand.** The carrier must slide the full 15 mm freely: no binding, no rubbing on the LiPo, the motors
     or the cables. If it binds, open the rod holes in the plates with a 3.2 mm drill.
 
-Tightest spots in the design (`claw_check.py`): grip-servo front tab 0.9 mm from the LiPo; standoffs 0.8 mm from the
-N20 encoders; lift horn 0.5 mm from the ledge and the bridge; open jaws 0.18 mm from the lift horn (lift down). Check
+Tightest spots in the design (`claw_check.py`, v4.3d): the upper plate 0.5 mm from the lift-horn plane; the lift
+horn 0.5 mm from the ledge; the ledge 0.3 mm under the bridge; open jaws 0.18 mm from the lift horn (lift down). Check
 them after assembly, and route the servo cables away from the rods.
 
 ## Set the angles (test page, Calibrate tab, "3. Claw angles")

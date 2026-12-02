@@ -3,7 +3,7 @@
 //
 // Same pins as the real firmware (pins.h is an identical copy of firmware/mega_body/pins.h).
 // Serial Monitor: 115200 baud, line ending "Newline". Type a test number + Enter; any key + Enter stops a test.
-// Guide: docs/GuardianBot_v4.2_sensor_test_guide.md
+// Guide: docs/GuardianBot_v4.5_test_guide.md (section 2)
 // Libraries (Library Manager): "VL53L0X" by Pololu, "SSD1306Ascii" by Bill Greiman. Board: Arduino Mega 2560.
 // =============================================================================
 #include <Arduino.h>
@@ -401,10 +401,10 @@ void testBattery() {
   Serial.println(F("  If the meter differs by more than 0.1 V, note it: the Mega's 5 V may be a little off."));
 }
 
-// ---------------------------------------------------------------- 14. link echo (for the ESP8266 test)
+// ---------------------------------------------------------------- 14. link echo (for the ESP32-S3 link test S5, or any 3.3 V UART echo)
 void testLink() {
   Serial.println(F("\n[14] Link echo on Serial2 (TX2 D16 -> divider -> ESP RX, ESP TX -> shifter -> RX2 D17)."));
-  Serial.println(F("     Run esp8266_link_test on the ESP8266; its Serial Monitor shows PASS/FAIL. Any key = stop."));
+  Serial.println(F("     Run a link-test sender on the other board (for the S3 use test S5 with mega_body). Any key = stop."));
   Serial2.begin(57600);
   uint32_t n = 0, t = millis();
   while (!stopRequested()) {
@@ -421,7 +421,7 @@ void menu() {
   Serial.println(F(" 1 I2C scan        2 ToF (VL53L0X)   3 gyro          4 OLED"));
   Serial.println(F(" 5 sonar (front)   6 QTR-8RC         7 colour (TCS)  8 encoders (by hand)"));
   Serial.println(F(" 9 motors          10 servos         11 keypad       12 LEDs + buzzer"));
-  Serial.println(F(" 13 battery        14 link echo (ESP8266 test)"));
+  Serial.println(F(" 13 battery        14 link echo (S3 test)"));
   Serial.println(F("Type a number + Enter:"));
 }
 

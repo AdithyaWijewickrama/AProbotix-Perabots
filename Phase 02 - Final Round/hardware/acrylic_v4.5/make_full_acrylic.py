@@ -23,7 +23,7 @@ Heights z are from the FLOOR. With the motor lying in a Pololu bracket its shaft
 base are sized for that, so the sensors keep the heights of guardianbot_geometry.py. Everything carried by the top
 deck is 1 mm higher than in the repo (inside the +-2 mm sensor tolerance).
 
-Run:  python make_full_acrylic.py          (pip install ezdxf shapely matplotlib)
+Run:  python make_full_acrylic.py          (pip install ezdxf shapely matplotlib numpy)
 Needs claw_geometry.py (repo hardware/cad) and the repo DXFs claw_parts_3mm.dxf and deck_mid_perf.dxf.
 """
 import math
@@ -42,9 +42,10 @@ import claw_geometry as CLAW  # noqa: E402
 
 # ------------------------------------------------------------------ material + fits
 T = 3.0                 # acrylic thickness
-SLOT = 3.15             # slot width for a 3 mm tab (glued with acrylic cement / thin superglue)
+SLOT = 3.2              # v4.5b: slot width for a 3 mm tab (sheets run 2.8-3.2 mm; glue fills the rest)
 TABCL = 0.05            # extra slot length each end
-M2, M25, M3 = 2.2, 2.7, 3.2
+M2, M25, M3 = 2.2, 2.7, 3.3      # v4.5b: M3 clearance 3.3
+MIN_WEB = 3.0           # v4.5b: no strip of acrylic narrower than 3 mm (see thin_spots)
 RES = 48                # segments per circle in polygons (circles that are plain holes are written as CIRCLE)
 
 # ------------------------------------------------------------------ robot heights (floor = 0)
@@ -118,6 +119,15 @@ class Part:
         return p
 
 
+def tie(p, x, y, ang_deg):
+    """v4.5b: cable-tie point = two 4 x 2 mm slots 4 mm apart (web 4 mm), for 2.5 mm ties, across direction ang."""
+    a = math.radians(ang_deg)
+    for k in (-3.0, 3.0):
+        p.cut(slot2d(x - k * math.sin(a), y + k * math.cos(a), 4.0, 2.0, ang_deg))
+    TIES.append((p.pid, x, y))
+
+
+TIES = []
 CHECK = []
 
 
@@ -138,22 +148,32 @@ def min_web(part, name=""):
 
 
 # =================================================================== BASE DECK
-TOF_W, TOF_H = 10.7, 25.0                 # GY-VL53L0XV2
-UP_W = TOF_W + 2.0                        # ToF upright width (board 10.7 + 1 mm each side)
+TOF_W, TOF_H = 10.0, 25.0                 # VL53L0/1XV2 (user-measured 25 x 10): sensor at the board centre, 6 header pins
+                                           # along one 25 mm edge, 2 x M3 holes at the short ends (not used: glued)
+PIN_ROW = 2.55                             # header strip: 2.5 mm plastic along the pin edge (pins 1.27 in from it)
+PIN_S = {"tof_lf": 1, "tof_lr": -1, "tof_rf": 1, "tof_rr": 1}   # rear pair: plugs point away from the (-30, +-55) rods   # standing (side) boards only
+LAND = ("tof_front", "tof_fl", "tof_fr")   # v4.5c: these 3 boards lie SIDEWAYS (25 wide x 10 tall), pins at the bottom
+LAND_W = TOF_H + 2.0                       #        through a window in a 27 mm upright
+LAND_WIN = (8.0, 0.25, 0.55)               #        window half-length, clearance below / above the 2.55 mm strip
+#   v4.5c: pin edge of each standing board at lateral l = -5 * s; the pins point into the robot beside the upright
+UP_SPAN = (-2.0, 6.0)                     # v4.5c: upright lateral span for s = +1 (mirror for -1): covers the board except
+                                           #        its header strip (l -5 .. -2.45), 1 mm past the other edge
+UP_W = UP_SPAN[1] - UP_SPAN[0]
+UP_TAB = (-2.0, 2.8)                       # one 5 mm tab (for s = +1), at the inner edge: 3 mm webs to the caster slot and wheel notch
 TOF = {  # name: (x, y, z, heading)  -- guardianbot_geometry.TOF in mm
-    "tof_front": (68.0, 0.0, 60.0, 0.0),
-    "tof_fl": (50.0, 46.0, 60.0, math.pi / 4),
-    "tof_fr": (50.0, -46.0, 60.0, -math.pi / 4),
+    "tof_front": (68.0, 0.0, 58.0, 0.0),           # v4.5c: 58 (was 60): sideways board, plugs under the bucks
+    "tof_fl": (50.0, 46.0, 58.0, math.pi / 4),
+    "tof_fr": (50.0, -46.0, 58.0, -math.pi / 4),
     "tof_lf": (30.0, 64.0, 40.0, math.pi / 2),
     "tof_lr": (-36.0, 64.0, 40.0, math.pi / 2),
     "tof_rf": (30.0, -64.0, 40.0, -math.pi / 2),
     "tof_rr": (-36.0, -64.0, 40.0, -math.pi / 2),
 }
-TOF_BACK = (-66.0, 0.0, 90.0, math.pi)          # v4.5: back centre (was y 30 beside the back sonar)
+TOF_BACK = (-66.0, 0.0, 81.0, math.pi)          # v4.5c: back centre, sensor z 81 (board sideways; was z 90, y 30)
 UP_U = (2.5, 5.5)                          # upright between 2.5 and 5.5 mm behind the sensor face (board on its front)
-UP_TABS = [(-3.9, -0.9), (0.9, 3.9)]       # lateral spans of the two upright tabs
+UP_TABS = [UP_TAB]                        # (kept for older references; per-post spans come from up_span / up_tab)
 GUS_L = 12.0                               # gusset length behind the upright
-GUS_TAB = (8.0, 14.0)                      # gusset tab, u span
+GUS_TAB = (9.0, 14.0)                      # gusset tab, u span (v4.5b: 3.4 mm web behind the upright slot)
 TCS_X0 = 69.0                              # front TCS3200 wall: x 69..72 (board on the front face), lens z 28
 TCS_LENS_Z = 34.0                          # v4.4b: was 28 - a 33.5 mm GY-31 board centred at 28 reached below the base top
 TCS_BOARD = 33.5
@@ -166,7 +186,10 @@ TCS_GUS_X = (63.0, 69.0)
 # long side along x, flat on the top deck on foam tape
 VNH_L, VNH_W, VNH_H = 38.1, 27.9, 7.6
 VNH = {"L": (-12.0, 37.5), "R": (-19.0, -37.5 - 27.9)}        # (x0, y0) of each outline, x0..x0+38.1, y0..y0+27.9
-VNH_SLOTS = {"L": (-16.0, 56.0), "R": (23.5, -50.0)}           # 10 x 4 mm wire slots (along y) beside each carrier
+VNH_SLOTS = {"L": (-19.0, 56.0), "R": (-23.0, -47.0)}   # v4.5b: both at the rear, near the mid-deck bundle slots           # wire slots (along y) beside each carrier
+VNH_SLOT = (14.0, 6.0)
+TILT_SLOT = (27.6, 9.5)                   # v4.5b: tilt-servo cable, +y side of the mast plate, between rib and foot
+BAT_SLOT = (-30.0, 42.0, 18.0, 9.0)        # v4.5b: 18 x 9 so the XT60 plug (15.8 x 8.1) passes                     # v4.5b: 14 x 6 mm: motor pair + 2 x 22 AWG + 6 Dupont leads, one plug at a time
 
 BRACKET_PITCH = 18.0                       # N20 bracket screw pitch (user-measured)
 BRACKET_SLOT_W = 2.4                       # #2-56 / M2
@@ -177,20 +200,54 @@ NOTCH_X = WHEEL_R + 2.0                    # 23.5
 GEARBOX_FACE_Y = 51.5                      # gearbox face (shaft side) of the N20
 
 
+GUS_OFF = {"tof_fl": 4.5, "tof_fr": -4.5, "tof_lr": 0.5, "tof_rr": -0.5}   # v4.5c: rear pair 0.5 (clear of the pin strip)     # v4.5b: these gussets sit 4.5 mm to the side, clear of the QTR slot
+OPEN_POSTS = ("tof_lf", "tof_lr", "tof_rf", "tof_rr")   # their slot ran 1.6 mm from the rim
+
+
 def tof_post_slots(name):
     x, y, z, a = TOF[name]
     out = []
-    for l0, l1 in UP_TABS:
-        out.append(local_rect(x, y, a, UP_U[0] - TABCL, UP_U[1] + TABCL, l0 - TABCL, l1 + TABCL))
-    out.append(local_rect(x, y, a, GUS_TAB[0] - TABCL, GUS_TAB[1] + TABCL, -SLOT / 2, SLOT / 2))
+    u_out = -20.0 if name in OPEN_POSTS else UP_U[0] - TABCL      # v4.5b: side posts: slot open to the rim
+    l0, l1 = up_tab(name)
+    out.append(local_rect(x, y, a, u_out, UP_U[1] + TABCL, l0 - TABCL, l1 + TABCL))
+    g = GUS_OFF.get(name, 0.0)
+    out.append(local_rect(x, y, a, GUS_TAB[0] - TABCL, GUS_TAB[1] + TABCL, g - SLOT / 2, g + SLOT / 2))
     return out
+
+
+def up_span(name):
+    if name in LAND:
+        return (-LAND_W / 2, LAND_W / 2)
+    s = PIN_S.get(name, 1)
+    return (UP_SPAN[0], UP_SPAN[1]) if s > 0 else (-UP_SPAN[1], -UP_SPAN[0])
+
+
+def up_tab(name):
+    if name in LAND:
+        return (-2.5, 2.5)
+    s = PIN_S.get(name, 1)
+    return UP_TAB if s > 0 else (-UP_TAB[1], -UP_TAB[0])
+
+
+def plug_zone(name):
+    """Header strip + Dupont housings behind the board's pin edge (u 2.5 .. 19.5), for the overlap checks."""
+    x, y, z, a = TOF[name]
+    if name in LAND:                                              # through the window, 14 mm housings behind it
+        return local_rect(x, y, a, UP_U[0], UP_U[0] + 2.5 + 14.0, -7.75, 7.75)
+    s = PIN_S.get(name, 1)
+    l0, l1 = sorted((-5.0 * s, -5.0 * s + s * 2.6))
+    return local_rect(x, y, a, UP_U[0], UP_U[0] + 2.5 + 14.5, l0, l1)
 
 
 def tof_post_footprint(name):
     x, y, z, a = TOF[name]
-    return unary_union([local_rect(x, y, a, UP_U[0], UP_U[1], -UP_W / 2, UP_W / 2),
-                        local_rect(x, y, a, UP_U[1], UP_U[1] + GUS_L, -1.5, 1.5),
-                        local_rect(x, y, a, 0.0, UP_U[0], -TOF_W / 2, TOF_W / 2)])     # the board itself
+    span = (-6.5, 6.5) if name in LAND else up_span(name)        # v4.5c: LAND uprights are relieved over the nuts
+    if name in LAND:                                              # sideways board is 53 mm up: not on the base
+        return unary_union([local_rect(x, y, a, UP_U[0], UP_U[1], *span),
+                            local_rect(x, y, a, UP_U[1], UP_U[1] + GUS_L, GUS_OFF.get(name, 0) - 1.5, GUS_OFF.get(name, 0) + 1.5)])
+    return unary_union([local_rect(x, y, a, UP_U[0], UP_U[1], *span),
+                        local_rect(x, y, a, UP_U[1], UP_U[1] + GUS_L, GUS_OFF.get(name, 0) - 1.5, GUS_OFF.get(name, 0) + 1.5),
+                        local_rect(x, y, a, 0.0, UP_U[0], *((-TOF_H / 2, TOF_H / 2) if name in LAND else (-TOF_W / 2, TOF_W / 2)))])
 
 
 def base_deck():
@@ -198,6 +255,7 @@ def base_deck():
     p.cut(rect(-80.0, -31.0, -8.0, 31.0))                                   # rear pocket notch (POCKET_X -8, HW 31)
     for s in (1, -1):
         p.cut(rect(-NOTCH_X, s * NOTCH_Y0, NOTCH_X, s * 81.0))             # wheel notches
+    p.body = p.body.buffer(-2.0, 64).buffer(2.0, 64)                       # v4.5b: 2 mm round on the outline corners
     for x, y in ((60, 30), (60, -30), (-30, 55), (-30, -55)):
         p.hole(x, y, M3)                                                    # M3 threaded rods to the mid deck
     # N20 brackets: open U-slots at x = +-9 from |y| 37 into the wheel notch (any hole-to-face distance 0.5 .. 14.5)
@@ -208,23 +266,30 @@ def base_deck():
         p.cut(slot2d(0, s * 26.0, 8.0, 4.0))                                # encoder cable
     for s in (1, -1):
         p.cut(slot2d(60.0, s * 9.5, 7.0, M25, 90))                          # ball caster (14-24 mm hole spacing)
-        p.cut(slot2d(45.0, s * 34.6, 6.0, 2.4, 90))                         # QTR-8RC end holes
-    p.cut(slot2d(45.0 - 9.5, 0, 14.0, 5.0, 90))                            # QTR cable
-    tx, ty = 12.0, 30.0
+        p.cut(slot2d(45.0, s * 34.9, 4.0, 2.4, 90))                         # QTR-8RC end holes (Pololu: 2.75 in apart)
+    # v4.5c: QTR-8RC straight 11-pin header (on the board's rear long edge, x 39.9) - the 11 Dupont plugs come up
+    #        through this slot (replaces the old 14 x 5 cable slot)
+    p.cut(rect(QTR_ROW_X - QTR_SLOT[1] / 2, -QTR_SLOT[0] / 2, QTR_ROW_X + QTR_SLOT[1] / 2, QTR_SLOT[0] / 2))
+    tx, ty = TCS_C
     for dx, dy in ((-11.0, -11.0), (11.0, 11.0)):
         p.hole(tx + dx, ty + dy, M3)                                        # floor TCS3200 (under the base)
-    p.cut(rbox(tx, ty, 10.0, 6.0))
+    p.cut(rbox(tx, ty, 10.0, 5.0))                                          # lens window (v4.5b: 5 tall, 3 mm web)
+    # v4.5c: floor TCS3200 = 2 rows of 4 pins on its rear / front edges (x = 12 -+ 15.5), pins up: their Dupont
+    #        plugs come up through these slots.
+    for k, rx in enumerate(TCS_ROWS_X):
+        sl = rect(rx - TCS_SLOT[1] / 2, ty - TCS_SLOT[0] / 2, rx + TCS_SLOT[1] / 2, ty + TCS_SLOT[0] / 2)
+        p.cut(sl)
     for name in TOF:
         for s_ in tof_post_slots(name):
             p.cut(s_)                                                       # 7 ToF posts (tabs, glued)
     for x, y in CLAW.RODS:
         p.hole(x, y, CLAW.ROD_D)                                            # claw guide rods (glued, flush underneath)
     hy0, hy1 = CLAW.HOLDER_Y
-    for x0, x1 in CLAW.HOLDER_TABS_X:
-        p.cut(rbox((x0 + x1) / 2, (hy0 + hy1) / 2, x1 - x0 + 0.2, hy1 - hy0 + 0.2))   # lift-servo holder tabs
+    hx0, hx1 = CLAW.HOLDER_TABS_X[0][0], CLAW.HOLDER_TABS_X[-1][1]
+    p.cut(rect(hx0 - 0.1, hy0 - 0.1, hx1 + 0.1, hy1 + 0.1))               # lift-servo holder: both tabs in ONE slot (v4.5b)
     for s in (1, -1):
-        p.cut(slot2d(32.0, s * 40.0, 12.0, 3.2))                            # strap slots (old 2S bay: ballast if needed)
         p.cut(slot2d(-46.0, s * 45.0, 10.0, 6.0))                           # cables up to the mid deck
+        tie(p, -46.0, s * 34.0, 0)                                          # v4.5b: tie point for that bundle
     # engraving: motor centre line, gearbox outline, wheel line, FRONT arrow
     for s in (1, -1):
         p.engrave.append(LineString([(0, s * 20.0), (0, s * 36.0)]))
@@ -237,22 +302,28 @@ def base_deck():
 # =================================================================== TOP DECK
 US = {"us_front": (75.0, 0.0, 0.0)}           # v4.5: back sonar removed
 US_PLATE_U = (4.0, 7.0)                    # hanger plate 4..7 mm inside the rim (front face 71 from the centre)
-US_TABS = [(-14.0, -8.0), (-3.0, 3.0), (8.0, 14.0)]
+US_TABS = [(-11.0, -7.0), (-3.0, 3.0), (7.0, 11.0)]   # v4.5b: outer tabs 3 mm in (they were 1 mm from the rim)
 US_DROP = 13.0                             # transducer centres 13 mm under the top deck (92 / 93 mm above the floor)
 US_HOLE = 17.0                             # 16 mm cans, centres 26 mm apart (hole fits 25..27 mm)
 US_PITCH = 26.0
 BT_X = (-63.5, -60.5)                      # back ToF hanger plate (board on its -x face, sensor face x -66)
-BT_W = UP_W
-BT_TABS = [(-5.0, -1.5), (1.5, 5.0)]       # lateral, around TOF_BACK y (v4.5: 0)
-BT_BOARD_TOP = 9.0                         # board top 9 mm under the deck -> sensor 15 mm under (z 91)
-TRAY_X = (-49.0, 69.0)                     # battery tray (on 4 M3 columns, 24 mm above the top deck)
-TRAY_Y = (21.0, 66.0)                      # inner edge stepped to y 24.5 where the camera plate passes (x > 38)
+BT_W = TOF_H + 4.0                           # v4.5c: 29 wide: the 25 mm sideways board + 2 mm each side
+BT_TABS = [(-4.0, 4.0)]                   # v4.5b: one tab (two left a 1.2 mm web)
+BT_BOARD_TOP = TOP_UNDER - (TOF_BACK[2] + TOF_W / 2)   # v4.5c: 20 mm from the top-deck underside to the board top
+BT_HGT = TOP_UNDER - (TOF_BACK[2] - TOF_W / 2 + PIN_ROW + 0.3)   # v4.5c: hanger to 0.3 above the pin strip
+BT_EXTRA = 3.0                             # v4.5b: hanger 3 mm longer than the board (3 mm web under the M2/M3 slot); board top 9 mm under the deck -> sensor z 91
+S3C = (-5.5, 32.5)                         # v4.5b: ESP32-S3 5 x 7 cm carrier holes (-5.5, +-32.5): 11 mm further
+S3C_BOX = (-30.5, 19.5, -35.0, 35.0)       #       back, so it clears the camera mast (deck x >= 19.7)
+OLED = (43.0, -28.0)                       # v4.5b: OLED centre, moved to the front right (the carrier now covers the old spot)
+OLED_BOX = (24.0, 62.0, -34.0, -22.0)
+TRAY_X = (-52.0, 72.0)                     # battery tray (on 4 M3 columns, 24 mm above the top deck)
+TRAY_Y = (21.0, 69.0)                      # inner edge stepped to y 24.5 where the camera plate passes (x > 38)
 BAT = (110.0, 35.0, 25.0)
-BAT_X0 = -45.0                             # battery x -45 .. 65, y 26.5 .. 61.5
-BAT_Y0 = 26.5
+BAT_X0 = -45.0                             # battery x -45 .. 65, y 28.5 .. 63.5 (v4.5b: 2 mm out, room for the straps)
+BAT_Y0 = 28.5
 TRAY_LIFT = 24.0
 FS_TABS = [(-42.0, -27.0), (40.0, 55.0)]     # outer side fence tabs (the straps pass at x -5 and +25)
-STRAP_X = (-5.0, 25.0)
+STRAP_X = (-8.0, 20.0)                     # v4.5b: clear of the tray step
 TRAY_COLS = [(-40.0, 50.0), (40.0, 50.0), (-40.0, 30.0), (38.0, 30.0)]   # (-+40, 50) = the deck rods, continued up
 
 
@@ -270,32 +341,34 @@ def top_deck():
         p.hole(x, y, M3)                                                    # M3 rods (the two +y ones carry the tray)
     for s in (1, -1):
         p.hole(44.0, s * 10.0, M3)                                          # camera mast foot (2 x M3, as v4.1/4.2)
-    for x, y in ((61.0, 12.0), (61.0, -12.0), (-61.0, 12.0), (-61.0, -12.0), (-56.0, 24.0), (-56.0, 36.0)):
-        p.hole(x, y, M3)                                                    # old printed-hanger holes (kept, spare)
+        p.hole(S3C[0], s * S3C[1], M3)                                      # ESP32-S3 carrier (v4.5b: 11 mm back)
+        p.hole(-30.0, s * 58.0, 5.1)                                        # clan LEDs
+    # v4.5b: the v4.2 spare holes (old printed hangers, servo cradle) are gone
+    ox, oy = OLED
     for dx in (-17.0, 17.0):
         for dy in (-4.0, 4.0):
-            p.hole(-30.0 + dx, 12.0 + dy, M2)                               # OLED M2 corner holes
-    p.cut(slot2d(-26.0, 12.0 - 6.0 - 4.0, 10.0, 4.0))                      # OLED cable
+            p.hole(ox + dx, oy + dy, M2)                                    # OLED M2 corner holes (v4.5b: front right)
+    p.cut(slot2d(OLED_BOX[0] - 6.0, oy, 10.0, 4.0, 90))                    # OLED cable, at its pin end
     p.cut(slot2d(-50.0 + 12.0, -22.0, 10.0, 3.0, 90))                      # keypad ribbon
-    for x, y in ((-46.0, 34.5), (-46.0, -34.5)):
-        p.hole(x, y, M3)                                                    # (v4.2 servo-cradle holes, spare)
-    for s in (1, -1):
-        p.hole(-30.0, s * 58.0, 5.1)                                        # clan LEDs
-        p.hole(5.5, s * 32.5, M3)                                           # ESP32-S3 carrier
-    p.cut(slot2d(30.0, 0, 16.0, 6.0))                                       # S3 link / front sonar cables
+    p.cut(slot2d(-14.0, 0.0, 16.0, 6.0, 90))                               # v4.5b: S3 carrier wires (link, 5 V, servo) down,
+                                                                            #       straight under the carrier
+    p.cut(slot2d(TILT_SLOT[0], TILT_SLOT[1], 10.0, 4.0, 90))                                # v4.5b: tilt-servo + camera-side wires (between the
+                                                                            #       rib and the foot; was under the foot)
     for k, (x0, y0) in VNH.items():
         p.engrave.append(rect(x0, y0, x0 + VNH_L, y0 + VNH_W).exterior)    # v4.5: VNH5019 outlines (foam tape)
-        p.cut(slot2d(VNH_SLOTS[k][0], VNH_SLOTS[k][1], 10.0, 4.0, 90))      # its wires (motor, VIN, logic) down
+        p.cut(slot2d(VNH_SLOTS[k][0], VNH_SLOTS[k][1], VNH_SLOT[0], VNH_SLOT[1], 90))   # its wires down (v4.5b: 14 x 6)
     for s_ in us_plate_slots():
         p.cut(s_)                                                           # sonar hanger tabs
     bx, by, bz, ba = TOF_BACK
     for l0, l1 in BT_TABS:
-        p.cut(rect(BT_X[0] - TABCL, by + l0 - TABCL, BT_X[1] + TABCL, by + l1 + TABCL))   # back ToF hanger tabs
+        p.cut(rect(BT_X[0] - (SLOT - T) / 2 - TABCL, by + l0 - TABCL, BT_X[1] + (SLOT - T) / 2 + TABCL, by + l1 + TABCL))
     for x, y in TRAY_COLS[2:]:
         p.hole(x, y, M3)                                                    # 2 new battery-tray columns
-    p.cut(slot2d(-20.0, 44.0, 14.0, 6.0))                                   # battery lead (XT60 + balance) down
-    p.engrave.append(LineString([(45, -30), (63, -30)]))
-    p.engrave.append(LineString([(58, -27), (63, -30), (58, -33)]))        # FRONT arrow
+    p.cut(slot2d(*BAT_SLOT))                     # battery lead (XT60 + balance) down (v4.5b: 8 mm back)
+    p.engrave.append(rect(*[S3C_BOX[i] for i in (0, 2, 1, 3)]).exterior)   # v4.5b: carrier outline
+    p.engrave.append(rect(OLED_BOX[0], OLED_BOX[2], OLED_BOX[1], OLED_BOX[3]).exterior)
+    p.engrave.append(LineString([(-70, -50), (-52, -50)]))
+    p.engrave.append(LineString([(-57, -47), (-52, -50), (-57, -53)]))     # FRONT arrow (v4.5b: moved off the OLED)
     return p
 
 
@@ -317,28 +390,50 @@ def mid_deck():
     for c in cuts:
         p.cut(c)
     for h in holes:
-        p.hole(*h)
-    p.holes = [h for h in p.holes if not (abs(h[0] + 60.0) < 0.1 and abs(h[1] - 34.5) < 0.1)]   # old v4.2 hub hole
+        p.hole(h[0], h[1], M3 if abs(h[2] - 3.2) < 0.05 else h[2])     # v4.5b: M3 clearance 3.3
+    p.holes = [h for h in p.holes if not (abs(h[0] + 60.0) < 0.1 and abs(abs(h[1]) - 34.5) < 0.1)]   # old v4.2 hub holes (both)
+    for s in (1, -1):
+        p.cut(slot2d(-52.0, s * 36.0, 14.0, 6.0, 90))      # v4.5b: motor + encoder + side-ToF bundle, outside the perfboard
+        tie(p, -52.0, s * 24.0, 90)
     p.cut(rect(-80.0, -10.0, -57.5, 10.0))      # v4.5 notch at the back centre (joins the repo cable slot x -62..-54)
     return p
 
 
 # =================================================================== SMALL PARTS (drawn flat: x = width, y = height)
+def tof_upright_land(z, pid, qty):
+    """v4.5c: upright for a SIDEWAYS board (front three): 27 wide, board top flush with the upright top, the header
+    strip at the board bottom passes through a 16 x 3.35 window, Dupont plugs behind. Bottom corners relieved for the
+    caster nuts / rod nuts on the base."""
+    h = z - BASE_TOP + TOF_W / 2
+    body = rect(-LAND_W / 2, 0, LAND_W / 2, h).union(rect(-2.5, -T, 2.5, 0))
+    for sgn in (1, -1):
+        body = body.difference(rect(sgn * 6.5 if sgn > 0 else -LAND_W / 2 - 1, -1.0, LAND_W / 2 + 1 if sgn > 0 else -6.5, 5.0))
+    p = Part(pid, body, qty, "ToF upright (board SIDEWAYS), sensor centre %.0f mm above the floor; board glued on the front face" % z)
+    wl, cb, ca = LAND_WIN
+    yb = h - TOF_W                                                  # board bottom
+    p.cut(rect(-wl, yb - cb, wl, yb + PIN_ROW + ca))               # header strip window (pins point into the robot)
+    zs = h - TOF_W / 2
+    p.engrave.append(LineString([(-LAND_W / 2, zs), (-LAND_W / 2 + 2.5, zs)]))
+    p.engrave.append(LineString([(LAND_W / 2 - 2.5, zs), (LAND_W / 2, zs)]))
+    for xx in (-TOF_H / 2, TOF_H / 2):                               # board end marks
+        p.engrave.append(LineString([(xx, h - 2.0), (xx, h)]))
+    return p, h
+
+
 def tof_upright(z, pid, qty):
-    h = z - BASE_TOP + 6.0                    # board top flush with the upright top, sensor 6 mm below it
-    body = rect(-UP_W / 2, 0, UP_W / 2, h)
-    for l0, l1 in UP_TABS:
-        body = body.union(rect(l0, -T, l1, 0))                                  # tabs into the base
+    h = z - BASE_TOP + TOF_H / 2              # v4.5c: board top flush with the upright top, sensor at the board centre
+    body = rect(UP_SPAN[0], 0, UP_SPAN[1], h)                                  # drawn for s = +1; flip it for s = -1
+    body = body.union(rect(UP_TAB[0], -T, UP_TAB[1], 0))                        # tab into the base
     p = Part(pid, body, qty, "ToF upright, sensor centre %.0f mm above the floor; board on the front face" % z)
-    p.hole(0, h - TOF_H + 3.0, M2)                                              # M2 at the board's lower hole (or glue)
-    p.engrave.append(LineString([(-UP_W / 2, h - 6.0), (-UP_W / 2 + 2.5, h - 6.0)]))   # sensor-centre tick
-    p.engrave.append(LineString([(UP_W / 2 - 2.5, h - 6.0), (UP_W / 2, h - 6.0)]))
+    # v4.5c: no hole - the board is glued on (epoxy / hot glue / VHB), its pin strip passes beside the upright edge
+    p.engrave.append(LineString([(UP_SPAN[0], h - TOF_H / 2), (UP_SPAN[0] + 2.5, h - TOF_H / 2)]))   # sensor-centre tick
+    p.engrave.append(LineString([(UP_SPAN[1] - 2.5, h - TOF_H / 2), (UP_SPAN[1], h - TOF_H / 2)]))
     return p, h
 
 
 def tof_gusset(h, pid, qty):
     g = 0.45 * h
-    body = Polygon([(0, 0), (GUS_L, 0), (0, g)])
+    body = Polygon([(0, 0), (GUS_L, 0), (GUS_L, 3.0), (3.0, g), (0, g)])       # v4.5b: tips cut off flat (3 mm)
     body = body.union(rect(GUS_TAB[0] - UP_U[1], -T, GUS_TAB[1] - UP_U[1], 0))   # tab into the base
     return Part(pid, body, qty, "ToF gusset (vertical edge glued to the upright's back)")
 
@@ -374,38 +469,42 @@ def us_hanger():
 
 
 def back_tof_hanger():
-    hgt = BT_BOARD_TOP + TOF_H                 # 34
+    """v4.5c: the back board lies SIDEWAYS (25 wide x 10 tall), sensor z 81, glued on the hanger's rear face; the
+    hanger stops just above the header strip so the pins point into the robot under it."""
+    hgt = BT_HGT
     body = rect(-BT_W / 2, -hgt, BT_W / 2, 0)
     for l0, l1 in BT_TABS:
         body = body.union(rect(l0, 0, l1, T))
-    p = Part("BTH", body, 1, "back ToF hanger (under the top deck), board on the REAR face")
-    p.hole(0, -(BT_BOARD_TOP + TOF_H - 3.0), M2)
-    p.engrave.append(LineString([(-BT_W / 2, -15.0), (-BT_W / 2 + 2.5, -15.0)]))
-    p.engrave.append(LineString([(BT_W / 2 - 2.5, -15.0), (BT_W / 2, -15.0)]))
+    p = Part("BTH", body, 1, "back ToF hanger (under the top deck), board lying sideways on the REAR face, glued")
+    zs = -(TOP_UNDER - TOF_BACK[2])                                           # sensor centre
+    p.engrave.append(LineString([(-BT_W / 2, zs), (-BT_W / 2 + 2.5, zs)]))
+    p.engrave.append(LineString([(BT_W / 2 - 2.5, zs), (BT_W / 2, zs)]))
+    for xx in (-TOF_H / 2, TOF_H / 2):                                         # board end marks
+        p.engrave.append(LineString([(xx, -hgt), (xx, -hgt + 2.0)]))
     return p
 
 
 def caster_spacer():
-    p = Part("CS", rect(-5, -15, 5, 15), 4, "caster spacer (stack to level the robot)")
+    p = Part("CS", rect(-5, -17, 5, 17), 4, "caster spacer (stack to level the robot)")
     for k in (-9.5, 9.5):
         p.cut(slot2d(0, k, 7.0, M25, 90))
     return p
 
 
 def washer():
-    p = Part("W", Point(0, 0).buffer(3.75, RES // 2), 8, "M3 spacer washer 3 mm (floor TCS3200 height)")
+    p = Part("W", Point(0, 0).buffer(4.8, RES // 2), 8, "M3 spacer washer 3 mm (floor TCS3200 height)")
     p.hole(0, 0, M3)
     return p
 
 
-# ------------------------------------------------------------------ camera mast (from make_printed_parts.camera_mast)
+# ------------------------------------------------------------------ camera mast (from the v4.2 printed camera_mast, archived)
 # mast frame: x = forward from the lens x (62), z up from the top-deck surface. Values from guardianbot_geometry.
 CAM_X, CAM_PITCH = 62.0, 0.50
 SG_L, SG_W = 22.8, 12.2
 SG_TAB_LEN, SG_TAB_Z, SG_PITCH, SG_SHAFT_END, SG_Y0 = 32.2, 15.9, 27.8, 5.9, -14.0
 PX, PZ = 36.0 - CAM_X, 151.0 - 108.0       # tilt axis (-26, 43) in the mast frame (repo top surface 108)
 ZL = 140.0 - 108.0                          # lens height above the deck surface
-TAIL_DEG, TAIL_R, PIN_R = 150.0, 12.0, 1.75
+TAIL_DEG, TAIL_R, PIN_R = 150.0, 13.0, 1.75     # v4.5b: tail 13 (was 12): 3 mm between the upper pin and the window
 STOPS = (-2.0, 29.0)
 
 
@@ -423,9 +522,9 @@ PINS = stop_pins()
 Z_TOP = PZ + SG_SHAFT_END
 Z_BOT = Z_TOP - SG_L
 MAST_X0 = min(c[0] for c in PINS) - PIN_R - 1             # as the printed mast (rib here, clears the S3 carrier)
-MAST_X0_HI = MAST_X0 - 1.5                                 # above z 30: 1.5 mm more meat behind the lower stop pin
-MAST_X1 = PX + SG_W / 2 + 3
-MAST_TOP = max(Z_TOP + (SG_TAB_LEN - SG_L) / 2, max(c[1] for c in PINS) + PIN_R) + 1.5
+MAST_X0_HI = MAST_X0 - 2.2                                 # above z 30: 1.5 mm more meat behind the lower stop pin
+MAST_X1 = PX + SG_W / 2 + 3.6                 # v4.5b: 3.3 mm beside the servo window (was 2.7)
+MAST_TOP = max(Z_TOP + (SG_TAB_LEN - SG_L) / 2, max(c[1] for c in PINS) + PIN_R) + 3.0   # v4.5b: 3 mm over the pin
 RIB_H = MAST_TOP - 4
 RIB_TOP = 36.0                              # v4.4b: rib ends under the lower stop-pin screw (z 39.5 - 1.75)
 FOOT = (-31.0, -7.0, -18.0, 18.0)          # foot plate x0, x1, y0, y1 (mast frame x, deck y)
@@ -435,13 +534,15 @@ Y_TAB = SG_Y0 + SG_TAB_Z                    # 1.9: the plate is y -1.1 .. 1.9
 def mast_plate():
     body = rect(MAST_X0, 0, MAST_X1, MAST_TOP).union(rect(MAST_X0_HI, 30.0, MAST_X0 + 1, MAST_TOP))
     body = body.difference(rect(PX - (SG_W + 0.6) / 2, Z_BOT - 0.3, PX + (SG_W + 0.6) / 2, Z_BOT - 0.3 + SG_L + 0.6))  # servo window
-    body = body.difference(rect(PX + 2.5, 3.0, MAST_X1 + 5, Z_BOT - 0.3))      # notch (camera plate swings past)
+    body = body.difference(rect(PX + 4.2, 3.0, MAST_X1 + 5, Z_BOT - 0.3))      # notch (camera plate swings past; v4.5b
+                                                                                # starts 3.2 mm past the lower tab hole)
     body = body.difference(rect(MAST_X0 - 0.05, -1, MAST_X0 + T + 0.05, RIB_H / 2))   # halving slot for the rib (from below)
     # the plate's lower 3 mm sits in the foot's slot from x -31 forward; behind the foot it stands on the deck
     p = Part("MAST", body, 1, "camera mast plate (SG90 tilt): stands in the foot slot, rib at the back")
     zc = (Z_TOP + Z_BOT) / 2
-    for dz in (-SG_PITCH / 2, SG_PITCH / 2):
-        p.hole(PX, zc + dz, 2.0)                                               # SG90 tab screws (M2, do not overtighten)
+    for dz in (-SG_PITCH / 2, SG_PITCH / 2):                                   # SG90 tab screws (M2 + nut). v4.5b: U-slots
+        zw = Z_BOT - 0.3 if dz < 0 else Z_BOT - 0.3 + SG_L + 0.6               # open into the window, so there is no
+        p.cut(circ(PX, zc + dz, 2.2).union(rect(PX - 1.1, zc + dz, PX + 1.1, zw)))   # 1.2 mm web to snap
     for cx, cz in PINS:
         p.hole(cx, cz, M3)                                                     # stop pins: M3 x 20 + 3.5 mm sleeve
     return p
@@ -479,9 +580,13 @@ def plate_frame_pt(u, v):
 
 
 BW, BH = 34.0, 34.0                           # OV7670 board
-CP_W, CP_H = BW + 8.0, BH + 2.0               # camera plate 42 x 36 (wider than the repo's 38: room for the slot)
+CP_W, CP_H = BW + 8.0, BH + 3.0               # camera plate 42 x 37 (v4.5b: 3 mm round the M2 holes) (wider than the repo's 38: room for the slot)
 Y_HORN = SG_Y0 + 22.7 + 4.0 + 1.5             # 14.2: arm plane starts at the horn face
 ARM_TAB_V = 5.5
+CP_BOT = -17.0 + 5.1 + 0.6                      # v4.5c: plate top edge at -CP_BOT = 11.3, 0.6 under the (upside-down) header
+QTR_ROW_X, QTR_SLOT = 45.0 - 6.35 + 1.27, (29.5, 3.4)   # v4.5c: QTR header row x 39.92; slot 29.5 x 3.4 (11 plugs)
+TCS_C = (27.0, 31.0)                         # v4.5c: floor TCS3200 centre (was 12, 30: its rear pin row was under the left N20)
+TCS_ROWS_X, TCS_SLOT = (TCS_C[0] - 15.48, TCS_C[0] + 15.48), (11.0, 3.0)   # v4.5c: floor TCS pin rows; slot 11 x 3.0 (2.54 plugs)
 
 
 def tilt_arm():
@@ -504,18 +609,23 @@ def tilt_arm():
         arm = max(arm.geoms, key=lambda g: g.area)
     p = Part("ARM", arm, 2, "camera tilt arm: SG90 horn on the hub (centre 6.4 mm, horn screws 7 mm out), tab into the camera plate")
     p.hole(PX, PZ, 6.4)
-    for dx in (-7.0, 7.0):
-        p.hole(PX + dx, PZ, 1.8)
+    # v4.5b: horn screw holes are drilled to YOUR horn along the bar's centre line (engraved, r 6..16 mm): the old
+    # 1.8 mm holes at r 7 across the hub left 1.1 mm of acrylic, and the hub cannot grow (stop pins at r 10.8)
+    p.engrave.append(LineString([(PX + 6.0 * math.cos(ang), PZ + 6.0 * math.sin(ang)),
+                                 (PX + 16.0 * math.cos(ang), PZ + 16.0 * math.sin(ang))]))
     return p
 
 
 def camera_plate():
-    p = Part("CAM", rect(-CP_W / 2, -CP_H / 2, CP_W / 2, CP_H / 2), 2,
-             "camera plate: OV7670 on the front (4 x M2, 28 mm), arm tab in the slot at +y")
+    # v4.5c: the OV7670 is mounted UPSIDE DOWN: its 2 x 9 header (out of the BACK) runs along the top (v 11.9 .. 17),
+    #        the plate stops at v 11.3 and the Dupont plugs go on above it, clear of the tilt servo. The board sits on
+    #        its 2 lower M2 screws (+ glue). The firmware flips the picture (OV7670 MVFP register).
+    p = Part("CAM", rect(-CP_W / 2, -CP_H / 2, CP_W / 2, -CP_BOT), 2,
+             "camera plate: OV7670 UPSIDE DOWN on the front (2 x M2 at the bottom, 28 mm apart; its header passes over "
+             "the plate), arm tab in the slot at +y")
     p.cut(rbox(0, 0, 16.0, 16.0))
     for dy in (-14.0, 14.0):
-        for dz in (-14.0, 14.0):
-            p.hole(dy, dz, M2)
+        p.hole(dy, -14.0, M2)
     yc = Y_HORN + T / 2                                                        # 15.7: arm mid-plane, plate +y side
     p.cut(rbox(yc, 0, SLOT, 2 * ARM_TAB_V + 2 * TABCL))
     return p
@@ -533,13 +643,13 @@ def battery_tray():
         p.hole(x, y, M3)
     bx0, bx1 = BAT_X0, BAT_X0 + BAT[0]
     by0, by1 = BAT_Y0, BAT_Y0 + BAT[1]
-    for xs in ((bx0 - T - 0.5, bx0 - 0.5), (bx1 + 0.5, bx1 + T + 0.5)):        # end fences (stop the pack in x)
+    for xs in ((bx0 - SLOT - 0.5, bx0 - 0.5), (bx1 + 0.5, bx1 + SLOT + 0.5)):  # end fences (stop the pack in x)
         for yy in ((by0 + 5, by0 + 13), (by1 - 13, by1 - 5)):
             p.cut(rect(xs[0] - TABCL, yy[0] - TABCL, xs[1] + TABCL, yy[1] + TABCL))
-    for xx in FS_TABS:                                                          # outer side fence
-        p.cut(rect(xx[0] - TABCL, by1 + 0.5 - TABCL, xx[1] + TABCL, by1 + 0.5 + T + TABCL))
+    for xx in FS_TABS:                                                          # outer side fence: v4.5b open notches
+        p.cut(rect(xx[0] - TABCL, by1 + 0.5 - TABCL, xx[1] + TABCL, y1 + 1.0))  # (the slot left 1 mm to the edge)
     for x in STRAP_X:
-        p.cut(slot2d(x, by0 - 2.3, 22.0, 3.2))                                  # 20 mm velcro strap: up through here, over
+        p.cut(slot2d(x, y0 + 3.0 + 1.6, 22.0, 3.2))                                  # 20 mm velcro strap: up through here, over
                                                                                 # the pack, round the tray's outer edge
     p.engrave.append(LineString([(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1), (bx0, by0)]))   # pack outline
     return p
@@ -580,6 +690,7 @@ def deck_checks(base, top, mid):
         items["bracket_" + side] = rect(-12, s * (GEARBOX_FACE_Y - 11.0), 12, s * GEARBOX_FACE_Y)
         items["wheel_" + side] = rect(-WHEEL_R, s * (TRACK_HALF - WHEEL_W / 2), WHEEL_R, s * (TRACK_HALF + WHEEL_W / 2))
     items["claw_rods"] = unary_union([circ(x, y, 7.0) for x, y in CLAW.RODS])
+    items["base_nuts"] = unary_union([circ(x, y, 6.4) for x, y in ((60, 30), (60, -30), (-30, 55), (-30, -55), (60, 9.5), (60, -9.5))])
     items["lift_holder"] = rect(4.0, CLAW.HOLDER_Y[0], 24.5, CLAW.HOLDER_Y[1])
     names = list(items)
     for i in range(len(names)):
@@ -599,16 +710,13 @@ def deck_checks(base, top, mid):
     circle = Point(0, 0).buffer(R_BODY + 0.05, 256)
     for n in TOF:
         x, y, z, a = TOF[n]
-        acrylic = unary_union([local_rect(x, y, a, UP_U[0], UP_U[1], -UP_W / 2, UP_W / 2),
-                               local_rect(x, y, a, UP_U[1], UP_U[1] + GUS_L, -1.5, 1.5)])
+        acrylic = unary_union([local_rect(x, y, a, UP_U[0], UP_U[1], *up_span(n)),
+                               local_rect(x, y, a, UP_U[1], UP_U[1] + GUS_L, GUS_OFF.get(n, 0) - 1.5, GUS_OFF.get(n, 0) + 1.5)])
         out = tof_post_footprint(n).difference(circle).area
         check(circle.contains(acrylic), "base: %s acrylic inside the 150 mm circle%s" % (
             n, "" if out < 0.01 else " (the sensor board sticks out %.1f mm, as in the repo design)"
             % (tof_post_footprint(n).hausdorff_distance(tof_post_footprint(n).intersection(circle)))))
     # webs
-    for p in (base, top, mid):
-        w = min_web(p)
-        check(w >= 1.5, "%s: thinnest web >= %.1f mm (needs >= 1.5)" % (p.pid, w))
     # top deck: hangers, mast foot, tray columns vs each other and the deck holes
     tops = {}
     for name, (x, y, a) in US.items():
@@ -619,13 +727,16 @@ def deck_checks(base, top, mid):
     tops["mast_foot"] = rect(CAM_X + fx0, fy0, CAM_X + fx1, fy1)
     tops["mast_plate"] = rect(CAM_X + MAST_X0, Y_TAB - T, CAM_X + MAST_X1, Y_TAB)   # (the part above z 30 reaches 1.5 mm further back, over the S3)
     tops["mast_rib"] = rect(CAM_X + MAST_X0, Y_TAB - 1.5 - 8, CAM_X + MAST_X0 + T, Y_TAB - 1.5 + 8)
-    tops["s3_carrier"] = rect(5.5 - 15, -35, 5.5 + 15, 35)
-    tops["oled"] = rect(-49, 6, -11, 18)
+    tops["s3_carrier"] = rect(S3C_BOX[0], S3C_BOX[2], S3C_BOX[1], S3C_BOX[3])     # v4.5b: the real 50 x 70 board
+    tops["oled"] = rect(OLED_BOX[0], OLED_BOX[2], OLED_BOX[1], OLED_BOX[3])
+    tops["tilt_slot"] = slot2d(TILT_SLOT[0], TILT_SLOT[1], 10.0, 4.0, 90)
+    tops["s3_wire_slot"] = slot2d(-14.0, 0.0, 16.0, 6.0, 90)
+    tops["oled_slot"] = slot2d(OLED_BOX[0] - 6.0, OLED[1], 10.0, 4.0, 90)
     tops["keypad"] = rect(-60, -42, -40, -2)
     for k, (x0, y0) in VNH.items():
         tops["vnh_" + k] = rect(x0, y0, x0 + VNH_L, y0 + VNH_W)
-        tops["vnh_slot_" + k] = slot2d(VNH_SLOTS[k][0], VNH_SLOTS[k][1], 10.0, 4.0, 90).buffer(0.5)
-    tops["battery_lead_slot"] = slot2d(-20.0, 44.0, 14.0, 6.0)
+        tops["vnh_slot_" + k] = slot2d(VNH_SLOTS[k][0], VNH_SLOTS[k][1], VNH_SLOT[0], VNH_SLOT[1], 90).buffer(0.5)
+    tops["battery_lead_slot"] = slot2d(*BAT_SLOT)
     tops["led_L"], tops["led_R"] = circ(-30.0, 58.0, 5.1), circ(-30.0, -58.0, 5.1)
     tops["rod_holes"] = unary_union([circ(x, y, 6.5) for x, y in ((40, -50), (-40, -50))])
     for i, (x, y) in enumerate(TRAY_COLS):
@@ -636,6 +747,8 @@ def deck_checks(base, top, mid):
             a, b = tops[n[i]], tops[n[j]]
             if {n[i], n[j]} in ({"mast_foot", "mast_plate"}, {"mast_plate", "mast_rib"}):
                 continue                                   # joints: plate in the foot slot, cross-halving with the rib
+            if {n[i], n[j]} in ({"s3_carrier", "s3_wire_slot"}, {"s3_carrier", "oled_slot"}):
+                continue                                   # the carrier is 6 mm up on standoffs: wires pass under it
             if a.intersects(b) and a.intersection(b).area > 0.01:
                 check(False, "top: %s overlaps %s" % (n[i], n[j]))
     check(True, "top: %d items under / on the top deck checked for overlaps" % len(n))
@@ -653,10 +766,25 @@ def deck_checks(base, top, mid):
           "%.1f mm for the wires" % (VNH_H + 1.0, TRAY_LIFT, TRAY_LIFT - VNH_H - 1.0))
     pin_low = min(c[1] for c in PINS if c[0] - PIN_R < MAST_X0 + T) - PIN_R
     check(RIB_TOP <= pin_low - 1.0, "mast rib top %.1f under the lower stop pin (%.1f)" % (RIB_TOP, pin_low))
-    # mid deck vs back ToF board
-    board = rect(-66.0, TOF_BACK[1] - TOF_W / 2, -63.5, TOF_BACK[1] + TOF_W / 2)
-    check(not mid.solid().intersects(board), "mid deck: notch clears the back ToF board (board bottom %.1f, mid top %.1f)"
-          % (TOP_UNDER - BT_BOARD_TOP - TOF_H, MID_UNDER + T))
+    # v4.5c: back ToF board (sideways) and its Dupont plugs stay above the mid deck and above a held piece
+    bb = TOF_BACK[2] - TOF_W / 2
+    check(bb >= MID_UNDER + T + 1.5, "back ToF: board bottom %.1f and its Dupont plugs above the mid deck top %.1f"
+          % (bb, MID_UNDER + T))
+    check(bb >= 66.0 + 5.0, "back ToF: board bottom %.1f clears a held piece (top ~66)" % bb)
+    check(TOP_UNDER - BT_HGT >= bb + PIN_ROW + 0.25, "back ToF: hanger ends %.2f mm above the header strip"
+          % (TOP_UNDER - BT_HGT - bb - PIN_ROW))
+    # v4.5c: base sensors - header strip + Dupont plugs behind each board clear the uprights, gussets and each other
+    for n in TOF:
+        if n in LAND:
+            continue                                   # sideways boards: plugs at z 53-56, far above the gussets (3-D check)
+        pz = plug_zone(n)
+        for m in TOF:
+            x, y, z, a = TOF[m]
+            g = GUS_OFF.get(m, 0.0)
+            solid = unary_union([local_rect(x, y, a, UP_U[0], UP_U[1], *up_span(m)),
+                                 local_rect(x, y, a, UP_U[1], UP_U[1] + GUS_L, g - 1.5, g + 1.5)])
+            hit = pz.intersection(solid).area
+            check(hit < 0.01, "base: %s Dupont plugs clear the %s upright / gusset%s" % (n, m, "" if hit < 0.01 else " (%.1f mm2)" % hit))
     # camera arm tab inside the camera plate slot
     check(SLOT > T and Y_HORN + T < CP_W / 2 - 1.5, "camera plate: arm slot web %.2f mm" % (CP_W / 2 - Y_HORN - T))
 
@@ -669,15 +797,31 @@ def build():
     base, top, mid = base_deck(), top_deck(), mid_deck()
     parts = [base, top, mid]
     up40, h40 = tof_upright(40.0, "P40", 5)         # quantities include 1 spare of each small glued part
-    up60, h60 = tof_upright(60.0, "P60", 4)
-    parts += [up40, up60, tof_gusset(h40, "G40", 5), tof_gusset(h60, "G60", 4), us_hanger(),
+    up60, h60 = tof_upright_land(58.0, "P58", 4)   # v4.5c: front three, boards sideways
+    parts += [up40, up60, tof_gusset(h40, "G40", 5), tof_gusset(h60, "G58", 4), us_hanger(),
               back_tof_hanger(), mast_plate(), mast_rib(), mast_foot(), tilt_arm(), camera_plate(), battery_tray(),
               tray_end_fence(), tray_side_fence(), caster_spacer(), washer()]
     deck_checks(base, top, mid)
-    for p in parts[3:]:
-        w = min_web(p)
-        check(w >= 1.2, "%s: thinnest web >= %.1f mm" % (p.pid, w))
+    rule_3mm(parts)
     return parts
+
+
+def rule_3mm(parts):
+    """v4.5b: no strip of acrylic under MIN_WEB (3 mm) anywhere: decks, small parts and the claw."""
+    from web_check import thin_spots, webs
+    for p in parts:
+        s = p.solid()
+        bad = webs(s, MIN_WEB - 0.05) + [t[:3] for t in thin_spots(s, MIN_WEB) if t[2] < MIN_WEB - 0.05]
+        check(not bad, "%s: every web and neck >= %.1f mm%s" % (p.pid, MIN_WEB, "" if not bad else "  -> " + str(bad)))
+    import claw_acrylic as CA                                     # the claw parts (hardware/cad)
+    for cp in CA.parts():
+        s = cp.shape
+        bad = webs(s, MIN_WEB - 0.05) + [t[:3] for t in thin_spots(s, MIN_WEB) if t[2] < MIN_WEB - 0.05]
+        if cp.name.startswith("claw_arm"):                        # gear (module 1, 12 teeth): teeth and root are
+            px, py = CLAW.PIVOTS["left" if "left" in cp.name else "right"]   # thinner by nature, allowed
+            ra = CLAW.GEAR_M * CLAW.GEAR_Z / 2 + CLAW.GEAR_M
+            bad = [b for b in bad if math.hypot(b[0] - px, b[1] - py) > ra + 0.5]
+        check(not bad, "claw %s: every web and neck >= %.1f mm (gear teeth excepted)%s" % (cp.name, MIN_WEB, "" if not bad else "  -> " + str(bad)))
 
 
 def place(parts, claw):

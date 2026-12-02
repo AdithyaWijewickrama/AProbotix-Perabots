@@ -1,15 +1,16 @@
 """
 make_wokwi.py - builds the Wokwi project that runs the REAL Arduino Mega firmware (firmware/mega_body)
-with every part of GuardianBot v4.1 wired exactly as on the PCB deck (pin map = firmware/mega_body/pins.h).
+with every part of GuardianBot v4.5 wired exactly as on the perfboard deck (pin map = firmware/mega_body/pins.h).
 
     python make_wokwi.py          -> project/   (upload these files to a new Arduino Mega project on wokwi.com)
                                       and diagram.json + wokwi.toml here (Wokwi for VS Code)
     python make_wokwi.py --wasm   -> also compiles the custom chips to chips/*.chip.wasm (needs clang + wasi-libc)
 
-Parts: Wokwi's own OLED (128x64; ours is 128x32, the text uses the top half), 2 x HC-SR04, 2 servos,
+Parts: Wokwi's own OLED (128x64; ours is 128x32, the text uses the top half), the front HC-SR04, 2 servos,
 4 keys, 2 LEDs, buzzer, a slide pot as the battery voltage, a logic analyzer on the link; and our custom
-chips (chips/): 8 x VL53L0X, L3G4200D, 2 x TCS3200, QTR-8RC, 2 x DRV8833+N20 encoder motor, and a
+chips (chips/): 8 x VL53L0X, L3G4200D, the floor TCS3200, QTR-8RC, 2 x VNH5019 + 12 V N20 encoder motor, and a
 "brain stub" that plays the ESP32-S3 brain on Serial2 (sliders for wheel speeds, servos and LEDs).
+v4.5: no back sonar, no front TCS3200 (the firmware sends 2500 mm / zeros for them), VNH5019 drivers.
 """
 import json
 import os
@@ -60,13 +61,13 @@ for i, (name, d) in enumerate(TOF):
         wire(pid + ":" + pin, to, "orange" if pin == "XSHUT" else "green")
 
 # ---------------------------------------------------------------- sonars
-for k, (pid, trig, echo, d) in enumerate((("us_front", 39, 10, 600), ("us_back", 40, 11, 900))):
+for k, (pid, trig, echo, d) in enumerate((("us_front", 39, 10, 600),)):
     part("wokwi-hc-sr04", pid, 520 + 130 * k, 20, {"distance": d})
     for pin, to in (("VCC", V5), ("TRIG", mega(trig)), ("ECHO", mega(echo)), ("GND", GND)):
         wire(pid + ":" + pin, to, "purple")
 
 # ---------------------------------------------------------------- colour sensors (S0 = 5 V, S1 = GND as on the deck)
-for k, (pid, out, led, rgb) in enumerate((("tcs_floor", 50, 43, (200, 200, 200)), ("tcs_front", 51, 44, (40, 60, 200)))):
+for k, (pid, out, led, rgb) in enumerate((("tcs_floor", 50, 43, (200, 200, 200)),)):
     part("chip-tcs3200", pid, 300 + 130 * k, 1000, {"red": rgb[0], "green": rgb[1], "blue": rgb[2]})
     for pin, to in (("VCC", V5), ("GND", GND), ("S0", V5), ("S1", GND), ("S2", mega(41)), ("S3", mega(42)),
                     ("OUT", mega(out)), ("LED", mega(led))):
@@ -78,11 +79,12 @@ wire("qtr:VCC", V5); wire("qtr:GND", GND); wire("qtr:LEDON", mega(38))
 for i in range(8):
     wire("qtr:%d" % (i + 1), mega(22 + i), "yellow")
 
-# ---------------------------------------------------------------- motors: DRV8833 + N20 with encoder
-for k, (pid, in1, in2, ea, eb, rev) in enumerate((("motor_l", 5, 6, 2, 3, 0), ("motor_r", 7, 8, 18, 19, 1))):
-    part("chip-n20motor", pid, 700 + 120 * k, 1000, {"vbat_dV": 74, "load": 20, "cpr": 2800, "reverse": rev})
-    for pin, to in (("IN1", mega(in1)), ("IN2", mega(in2)), ("SLP", mega(4)), ("GND", GND), ("VCC", V5),
-                    ("ENC_A", mega(ea)), ("ENC_B", mega(eb))):
+# ---------------------------------------------------------------- motors: VNH5019 + 12 V N20 with encoder (v4.5)
+for k, (pid, pwm, ina, inb, cs, ea, eb, rev) in enumerate((("motor_l", 5, 7, 8, "A3", 2, 3, 0),
+                                                         ("motor_r", 6, 4, 40, "A4", 18, 19, 1))):
+    part("chip-n20motor", pid, 700 + 120 * k, 1000, {"vbat_dV": 120, "load": 20, "cpr": 2800, "rpm": 300, "reverse": rev})
+    for pin, to in (("PWM", mega(pwm)), ("INA", mega(ina)), ("INB", mega(inb)), ("CS", mega(cs)), ("GND", GND),
+                    ("VCC", V5), ("ENC_A", mega(ea)), ("ENC_B", mega(eb))):
         wire(pid + ":" + pin, to, "brown")
 
 # ---------------------------------------------------------------- the ESP32-S3 brain stand-in on Serial2
@@ -112,7 +114,7 @@ wire("buzzer:1", GND, "black"); wire("buzzer:2", mega(9), "red")
 part("wokwi-slide-potentiometer", "battery", 1060, 380, {"travelLength": "30"})
 wire("battery:VCC", V5, "red"); wire("battery:GND", GND, "black"); wire("battery:SIG", mega("A0"), "green")
 
-diagram = {"version": 1, "author": "AProbotix - GuardianBot v4.1", "editor": "wokwi",
+diagram = {"version": 1, "author": "AProbotix - GuardianBot v4.5", "editor": "wokwi",
            "parts": parts, "connections": conns, "dependencies": {}}
 
 
