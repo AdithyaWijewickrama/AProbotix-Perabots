@@ -4,6 +4,13 @@ v4.3 = v4.2 with a new gripper. The two M0170 arms and the printed pocket are re
 that grips the 50 mm cube or cylinder from both sides, and a **lift** (one SG90) that raises it **15 mm** off the
 floor. The piece is still held in the rear pocket, so the robot stays inside the 20 × 20 × 20 cm limit.
 
+> **v4.5d (2 Dec 2026): the whole claw and lift sit 4 mm further back** (`claw_geometry.DX = -4`), to make room for
+> the floor TCS3200's plugs in front of the carrier. Every x position in this guide is 4 mm smaller: rods at
+> **(10, ±17.8)**, piece stop at **x −13.5**, `POCKET_OFF` **38.5 mm**. Two parts changed shape, so cut them again:
+> the **lower carrier plate** (rounded round each rod, 0.8 mm clear of the N20 encoders) and the **lift holder**
+> (its foot is longer, so its base tab stays in the old slot at x 13.4–20). Everything else is the same part, just
+> mounted 4 mm further back. The piece sticks out 4 mm more at the back.
+>
 > **v4.3d (1 Dec 2026), the 3 mm rule.** Every strip of acrylic in the claw is now at least 3 mm wide; the gear teeth
 > are the only exception. The changes:
 > - **Rods:** 0.7 mm further in, at (14, ±17.8), so 3 mm of plate is left outside the holes. The plates are 45 mm wide.
@@ -102,7 +109,7 @@ slots stay to size). Any colour; the same sheet as the decks.
 ## Build
 
 1. **Base deck.** Cut the BASE from `hardware/acrylic_v4.5/GuardianBot_v4.5_acrylic_600x400.dxf`: it has two 3 mm rod
-   holes at (14, ±17.8) and **one** 3.4 mm slot for the holder tab at x 13.3–20.1, y −35.4…−32.2 (v4.3d) (mm from the axle centre, +x forward,
+   holes at (14, ±17.8) (**v4.5d: (10, ±17.8)**) and **one** 3.4 mm slot for the holder tab at x 13.3–20.1, y −35.4…−32.2 (v4.3d) (mm from the axle centre, +x forward,
    +y left). On an already-cut base, drill/file them; first check nothing is under those points (the floor colour
    sensor sits under the +y side: the rod must not stick out underneath).
 2. **Jaws.** Glue each pair of arm plates (gears lined up exactly, use an M3 screw through the hole as a guide). Glue
@@ -149,7 +156,7 @@ If a servo moves the wrong way, swap the OPEN/CLOSED (or DOWN/UP) values.
 ## Firmware (v4.3)
 
 - `esp32s3_brain/config.h`: `GRIP_OPEN`, `GRIP_CLOSED`, `LIFT_DOWN`, `LIFT_UP` replace the four `SERVO_*` angles.
-  `POCKET_OFF` = 34.5 mm (piece centre behind the axle).
+  `POCKET_OFF` = 38.5 mm (piece centre behind the axle; 34.5 before v4.5d).
 - Pick up: lift down → open → reverse onto the piece → close → **lift up** → drive.
 - Place: drive in → **lift down** → open → drive away → close (the robot always starts closed and down).
 - The test page's servo sliders are now "Grip" and "Lift".

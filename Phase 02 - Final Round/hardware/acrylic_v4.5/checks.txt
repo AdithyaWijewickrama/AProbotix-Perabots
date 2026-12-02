@@ -48,24 +48,43 @@ OK    base: tof_rr Dupont plugs clear the tof_rf upright / gusset
 OK    base: tof_rr Dupont plugs clear the tof_rr upright / gusset
 OK    camera plate: arm slot web 3.80 mm
 OK    BASE: every web and neck >= 3.0 mm
+OK    BASE: no hole or cut-out overlaps another or the edge (33 of 33 separate)
 OK    TOP: every web and neck >= 3.0 mm
+OK    TOP: no hole or cut-out overlaps another or the edge (27 of 27 separate)
 OK    MID: every web and neck >= 3.0 mm
+OK    MID: no hole or cut-out overlaps another or the edge (17 of 17 separate)
 OK    P40: every web and neck >= 3.0 mm
+OK    P40: no hole or cut-out overlaps another or the edge (0 of 0 separate)
 OK    P58: every web and neck >= 3.0 mm
+OK    P58: no hole or cut-out overlaps another or the edge (1 of 1 separate)
 OK    G40: every web and neck >= 3.0 mm
+OK    G40: no hole or cut-out overlaps another or the edge (0 of 0 separate)
 OK    G58: every web and neck >= 3.0 mm
+OK    G58: no hole or cut-out overlaps another or the edge (0 of 0 separate)
 OK    USH: every web and neck >= 3.0 mm
+OK    USH: no hole or cut-out overlaps another or the edge (2 of 2 separate)
 OK    BTH: every web and neck >= 3.0 mm
+OK    BTH: no hole or cut-out overlaps another or the edge (0 of 0 separate)
 OK    MAST: every web and neck >= 3.0 mm
+OK    MAST: no hole or cut-out overlaps another or the edge (2 of 2 separate)
 OK    RIB: every web and neck >= 3.0 mm
+OK    RIB: no hole or cut-out overlaps another or the edge (0 of 0 separate)
 OK    FOOT: every web and neck >= 3.0 mm
+OK    FOOT: no hole or cut-out overlaps another or the edge (2 of 2 separate)
 OK    ARM: every web and neck >= 3.0 mm
+OK    ARM: no hole or cut-out overlaps another or the edge (1 of 1 separate)
 OK    CAM: every web and neck >= 3.0 mm
+OK    CAM: no hole or cut-out overlaps another or the edge (4 of 4 separate)
 OK    TRAY: every web and neck >= 3.0 mm
+OK    TRAY: no hole or cut-out overlaps another or the edge (10 of 10 separate)
 OK    FE: every web and neck >= 3.0 mm
+OK    FE: no hole or cut-out overlaps another or the edge (0 of 0 separate)
 OK    FS: every web and neck >= 3.0 mm
+OK    FS: no hole or cut-out overlaps another or the edge (0 of 0 separate)
 OK    CS: every web and neck >= 3.0 mm
+OK    CS: no hole or cut-out overlaps another or the edge (2 of 2 separate)
 OK    W: every web and neck >= 3.0 mm
+OK    W: no hole or cut-out overlaps another or the edge (1 of 1 separate)
 OK    claw claw_arm_left: every web and neck >= 3.0 mm (gear teeth excepted)
 OK    claw claw_arm_right: every web and neck >= 3.0 mm (gear teeth excepted)
 OK    claw claw_fin_left: every web and neck >= 3.0 mm (gear teeth excepted)

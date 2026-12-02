@@ -211,6 +211,26 @@ def acrylic():
 
 
 # =================================================================== drive, base underside, power
+def tcs_parts(c=None, rot=None):
+    """Floor TCS3200 (GY-31, 33.5 sq, 2 rows of 4 pins up, 2 x M3 on a diagonal) with its spacers, screws, nuts and
+    Dupont plugs, at M.TCS_C turned by M.TCS_ROT (built in the board frame, then placed)."""
+    c = M.TCS_C if c is None else c
+    rot = M.TCS_ROT if rot is None else rot
+    loc = [("TCS3200_floor", box(-16.75, 16.75, -16.75, 16.75, 9.4, 11.0), "#1f4fa0", "sensors"),
+           ("TCS3200_floor_lens", cyl_z(0, 0, 3.0, 7.9, 9.4), "#222222", "sensors")]
+    for k, su in enumerate((-1, 1)):
+        rx = su * M.TCS_ROW_U
+        loc.append(("TCS_header_%d" % k, box(rx - 1.27, rx + 1.27, -5.08, 5.08, 11.0, BT - T), "#111111", "sensors"))
+        loc.append(("Dupont_TCS_%d" % k, box(rx - 1.3, rx + 1.3, -5.1, 5.1, BT - T, BT - T + 6.0 + 14.0 + 5.0), "#202020", "wiring"))
+    for k, (u, v) in enumerate(M.TCS_HOLES_UV):
+        loc.append(("TCS_spacer_%d" % k, cyl_z(u, v, 4.8, 11.0, BT - T), "#c8a040", "hardware"))     # W acrylic washers (OD 9.6)
+        # v4.5d: M3 x 12 COUNTERSUNK screw from the top, flush with the base (the claw carrier comes down over it),
+        # nut under the board
+        loc.append(("TCS_nut_%d" % k, cyl_z(u, v, 3.2, 7.0, 9.4), "#777777", "hardware"))
+        loc.append(("TCS_cskhead_%d" % k, cyl_z(u, v, 3.0, BT - 1.7, BT), "#777777", "hardware"))
+    return [(n, sh.rotate((0, 0, 0), (0, 0, 1), rot).translate((c[0], c[1], 0)), col, g) for n, sh, col, g in loc]
+
+
 def drive():
     for s in (1, -1):
         side = "L" if s > 0 else "R"
@@ -247,18 +267,16 @@ def drive():
     add("QTR-8RC", box(45 - 6.35, 45 + 6.35, -37.5, 37.5, 5.0, 6.6), "#1a1a1a", "sensors")
     for k in range(8):
         add("QTR_sensor_%d" % k, box(45 - 2, 45 + 2, -33.3 + k * 9.525 - 1.5, -33.3 + k * 9.525 + 1.5, 3.8, 5.0), "#444444", "sensors")
-    tcx, tcy = M.TCS_C
-    add("TCS3200_floor", box(tcx - 16.75, tcx + 16.75, tcy - 16.75, tcy + 16.75, 9.4, 11.0), "#1f4fa0", "sensors")
-    add("TCS3200_floor_lens", cyl_z(tcx, tcy, 3.0, 7.9, 9.4), "#222222", "sensors")
+    for n, shp, col, grp in tcs_parts():
+        add(n, shp, col, grp)
+    for s in (1, -1):                                      # QTR-8RC: M2 hex standoffs (base underside .. board) + nuts
+        add("QTR_spacer_%+d" % s, cyl_z(45.0, s * 34.925, 2.3, 6.6, BT - T), "#c8a040", "hardware")
+        add("QTR_nut_%+d" % s, cyl_z(45.0, s * 34.925, 2.5, BT, BT + 1.6), "#777777", "hardware")
     # v4.5c Dupont plugs (2.54 x 2.54 x 14 housings on 6 mm pins, + 5 mm of wire before it bends):
     #   QTR-8RC straight 11-pin header on its rear long edge, plugs up through the base slot
     qx = M.QTR_ROW_X
     add("QTR_header", box(qx - 1.27, qx + 1.27, -13.97, 13.97, 6.6, 9.1), "#111111", "sensors")
     add("Dupont_QTR", box(qx - 1.3, qx + 1.3, -14.0, 14.0, 9.1, 9.1 + 6.0 + 14.0 + 5.0), "#202020", "wiring")
-    #   floor TCS3200: 2 rows of 4 on its rear / front edges, pins up through the 2 base slots
-    for k, rx in enumerate(M.TCS_ROWS_X):
-        add("TCS_header_%d" % k, box(rx - 1.27, rx + 1.27, tcy - 5.08, tcy + 5.08, 11.0, 13.5), "#111111", "sensors")
-        add("Dupont_TCS_%d" % k, box(rx - 1.3, rx + 1.3, tcy - 5.1, tcy + 5.1, 13.5, 13.5 + 6.0 + 14.0 + 5.0), "#202020", "wiring")
     # v4.5: no front TCS3200, no 7.4 V motor buck (the VNH5019s run from the 3S directly, on the top deck)
 
 
@@ -356,7 +374,7 @@ INTENDED = [  # overlaps that are real contacts / simplifications, not clashes
     ("SG90_tilt", "mast_plate"), ("SG90_tilt_horn", "tilt_arm"), ("stop_pin", "mast_plate"), ("claw_", "claw_"),
     ("S3_headers", "ESP32-S3"), ("S3_carrier_spacer", "S3_carrier"), ("VL53L0X_chip", "VL53L0X_"), ("VL53L0X_header", "Dupont_"), ("VL53L0X_back_header", "Dupont_back"), ("VL53L0X_back_chip", "VL53L0X_back"), ("HC-SR04_can", "HC-SR04_"),
     ("HC-SR04_can", "sonar_hanger"), ("OV7670_lens", "OV7670_board"), ("OV7670_header", "Dupont_OV7670"), ("QTR_header", "Dupont_QTR"), ("TCS_header", "Dupont_TCS"), ("TCS_header", "TCS3200_floor"), ("QTR_header", "QTR-8RC"), ("Dupont_HC", "HC-SR04_"), ("OV7670_lens", "camera_plate"), ("key_", "keypad"),
-    ("OLED_screen", "OLED_128x32"), ("TCS3200_floor_lens", "TCS3200_floor"), ("VNH5019_", "VNH5019_"),
+    ("OLED_screen", "OLED_128x32"), ("TCS3200_floor_lens", "TCS3200_floor"), ("TCS_spacer", "TCS3200_floor"), ("TCS_spacer", "TCS_nut"), ("TCS_nut", "TCS3200_floor"), ("TCS_spacer", "deck_base"), ("TCS_cskhead", "deck_base"), ("QTR_spacer", "QTR-8RC"), ("QTR_spacer", "deck_base"), ("QTR_nut", "deck_base"), ("VNH5019_", "VNH5019_"),
     ("QTR_sensor", "QTR-8RC"), ("caster_ball", "caster_housing"), ("wheel_tyre", "wheel_hub"),
     ("mast_plate", "mast_foot"), ("mast_plate", "mast_rib"), ("tilt_arm", "camera_plate"),
     ("SG90_tilt", "SG90_tilt_tabs"), ("Mega_USB_B", "Mega_headers"), ("Mega_USB_B", "Arduino_Mega"),

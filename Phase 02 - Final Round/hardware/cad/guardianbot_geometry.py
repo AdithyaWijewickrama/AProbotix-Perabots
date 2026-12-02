@@ -82,7 +82,7 @@ LINE_BOARD = (0.0127, 0.075, 0.0016)
 LINE_SENSOR_Z = 0.005                         # QTR works best 3-6 mm above the floor
 
 # TCS3200 colour sensor (v4.5: floor only; the front one was removed - piece colour comes from the camera)
-TCS_FLOOR = (0.027, 0.031, 0.008)            # facing down, under the base: tiles / red zones / pads (v4.5c: was 0.012, 0.030)
+TCS_FLOOR = (0.021, -0.001, 0.008)           # facing down, under the base: tiles / red zones / pads (v4.5d; was 0.012, 0.030)
 
 # caster (metal ball caster under the front)
 CASTER_X = 0.060

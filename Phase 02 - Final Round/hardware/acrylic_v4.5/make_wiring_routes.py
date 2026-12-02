@@ -90,9 +90,11 @@ def main():
                 fontsize=6, color=C["motor"], ha="center")
         route(a3, [(-46, s * 45), (-46, s * 34)], "sensor")
     route(a3, [(M.QTR_ROW_X, 0), (M.QTR_ROW_X + 6, 10), (62, 10)], "sensor", "QTR: 11 Dupont plugs up\nthrough the 29.5 x 3.4 slot", 48, -15)
-    for rx in M.TCS_ROWS_X:                                            # v4.5c: floor TCS plugs up through 2 slots
-        route(a3, [(rx, M.TCS_C[1]), (rx, M.TCS_C[1] - 8), (52, 12)], "sensor", None)
-    a3.text(M.TCS_C[0], M.TCS_C[1] + 9, "floor TCS: 2 x 4 plugs\nup through 2 slots", fontsize=6, color=C["sensor"], ha="center")
+    for su in (-1, 1):                                                 # v4.5c: floor TCS plugs up through 2 slots
+        px, py = M.tcs_xy(su * M.TCS_ROW_U, 0)
+        route(a3, [(px, py), (px + 10, py), (52, 12)], "sensor", None)
+    a3.text(M.TCS_C[0] - 4, M.TCS_C[1] + 4, "floor TCS\n(turned 90):\n2 x 4 plugs up\nthrough 2 slots", fontsize=5.5, color=C["sensor"], ha="right",
+            bbox=dict(fc="white", ec="none", pad=0.3, alpha=0.8))
     route(a3, [(14, -30), (30, -40), (62, -10)], "servo", "lift + grip SG90:\nleave a 25 mm slack\nloop (lift moves 15)", 34, -56)
 
     # ---------------- side view
@@ -118,7 +120,7 @@ def main():
         a4.plot([x, x], [z0, z1], color=C[k], lw=2.2)
     a4.plot([M.VNH_SLOTS["L"][0], -52], [zp + 1, zp + 1], color=C["motor"], lw=2.2)
     a4.text(-75, 160, "Side view (left side, not to scale in y).  Rules used: every slot fits its plugs one at a time; "
-            "no wire crosses the wheels (|y| 53-71), the claw rods (14, +-17.8) or the lift horn; moving parts get a slack loop.",
+            "no wire crosses the wheels (|y| 53-71), the claw rods (10, +-17.8) or the lift horn; moving parts get a slack loop.",
             fontsize=7)
     for i, (k, v) in enumerate(C.items()):
         a4.plot([-70 + 22 * i, -64 + 22 * i], [145, 145], color=v, lw=3)
