@@ -130,6 +130,6 @@ if __name__ == "__main__":
         parts = load(sys.argv[2], cut_layers=None, engrave_layers=(), text_layers=())
         for i, p in enumerate(parts): p["label"] = "P%d" % (i + 1)
         pages = pack(parts)
-        draw(pages, sys.argv[3], "Hand-drawn acrylic (cutt_mm.dxf) - 1:1",
-             "From hardware/hand drawn acrylic/cutt_mm.dxf (the mm copy of cutt.dxf). %d parts, numbered largest first. Not the v4.5 design." % len(parts))
+        draw(pages, sys.argv[3], "Hand-drawn acrylic (Latest Cut.dxf) - 1:1",
+             "From hardware/hand drawn acrylic/Latest Cut.dxf (mm; same drawing as cutt.dxf). %d parts, numbered largest first. Not the v4.5 design." % len(parts))
     print(which, len(parts), "parts on", len(pages), "pages")
