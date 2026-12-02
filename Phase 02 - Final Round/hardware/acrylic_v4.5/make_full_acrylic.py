@@ -270,14 +270,12 @@ def base_deck():
     # v4.5c: QTR-8RC straight 11-pin header (on the board's rear long edge, x 39.9) - the 11 Dupont plugs come up
     #        through this slot (replaces the old 14 x 5 cable slot)
     p.cut(rect(QTR_ROW_X - QTR_SLOT[1] / 2, -QTR_SLOT[0] / 2, QTR_ROW_X + QTR_SLOT[1] / 2, QTR_SLOT[0] / 2))
-    tx, ty = TCS_C
-    for dx, dy in ((-11.0, -11.0), (11.0, 11.0)):
-        p.hole(tx + dx, ty + dy, M3)                                        # floor TCS3200 (under the base)
-    p.cut(rbox(tx, ty, 10.0, 5.0))                                          # lens window (v4.5b: 5 tall, 3 mm web)
-    # v4.5c: floor TCS3200 = 2 rows of 4 pins on its rear / front edges (x = 12 -+ 15.5), pins up: their Dupont
-    #        plugs come up through these slots.
-    for k, rx in enumerate(TCS_ROWS_X):
-        sl = rect(rx - TCS_SLOT[1] / 2, ty - TCS_SLOT[0] / 2, rx + TCS_SLOT[1] / 2, ty + TCS_SLOT[0] / 2)
+    th, tw, ts = tcs_cuts()
+    for x, y in th:
+        p.hole(x, y, M3)                                                    # floor TCS3200 (under the base)
+    p.cut(tw)                                                               # lens window (v4.5b: 5 tall, 3 mm web)
+    # v4.5c: floor TCS3200 = 2 rows of 4 pins on 2 opposite edges, pins up: their Dupont plugs come up through these slots
+    for sl in ts:
         p.cut(sl)
     for name in TOF:
         for s_ in tof_post_slots(name):
@@ -585,8 +583,33 @@ Y_HORN = SG_Y0 + 22.7 + 4.0 + 1.5             # 14.2: arm plane starts at the ho
 ARM_TAB_V = 5.5
 CP_BOT = -17.0 + 5.1 + 0.6                      # v4.5c: plate top edge at -CP_BOT = 11.3, 0.6 under the (upside-down) header
 QTR_ROW_X, QTR_SLOT = 45.0 - 6.35 + 1.27, (29.5, 3.4)   # v4.5c: QTR header row x 39.92; slot 29.5 x 3.4 (11 plugs)
-TCS_C = (27.0, 31.0)                         # v4.5c: floor TCS3200 centre (was 12, 30: its rear pin row was under the left N20)
-TCS_ROWS_X, TCS_SLOT = (TCS_C[0] - 15.48, TCS_C[0] + 15.48), (11.0, 3.0)   # v4.5c: floor TCS pin rows; slot 11 x 3.0 (2.54 plugs)
+TCS_C = (21.0, -1.0)                         # v4.5d: floor TCS3200 centre (v4.5c 27, 31 cut into the claw-rod hole, the fl ToF
+                                             # tab slot and the QTR screw slot; v4.5b 12, 30 had a pin row under the left N20).
+                                             # Needs the claw 4 mm further back (claw_geometry.DX): its plugs stand 1.2 mm in
+                                             # front of the carrier; the board edge is 0.9 mm from the QTR plugs.
+TCS_ROT = 90.0                               # v4.5d: board turned 90 deg: pin rows at its LEFT / RIGHT edges (y -16.5 / +14.5);
+                                             # 2 x M3 x 12 COUNTERSUNK from the top (flush: the claw comes down over them)
+TCS_SLOT = (11.0, 3.0)                       # v4.5c: pin-row slots 11 x 3.0 (2.54 plugs)
+TCS_ROW_U = 15.48                            # pin rows 15.48 mm either side of the centre (along the board's u axis)
+TCS_HOLES_UV = ((-11.0, -11.0), (11.0, 11.0))   # 2 x M3 on a diagonal, 22 mm x 22 mm (board frame u, v)
+
+
+def tcs_xy(u, v, c=None, rot=None):
+    """Floor TCS3200 board frame (u, v) -> robot (x, y)."""
+    c = TCS_C if c is None else c
+    a = math.radians(TCS_ROT if rot is None else rot)
+    return c[0] + u * math.cos(a) - v * math.sin(a), c[1] + u * math.sin(a) + v * math.cos(a)
+
+
+def tcs_cuts(c=None, rot=None):
+    """(holes [(x, y)], lens window, 2 pin-row slots) of the floor TCS3200 in the base."""
+    c = TCS_C if c is None else c
+    r = TCS_ROT if rot is None else rot
+    holes = [tcs_xy(u, v, c, r) for u, v in TCS_HOLES_UV]
+    win = affinity.rotate(rbox(c[0], c[1], 10.0, 5.0), r, origin=c)
+    slots = [affinity.rotate(rbox(*tcs_xy(su * TCS_ROW_U, 0, c, r), TCS_SLOT[1], TCS_SLOT[0]), r, origin=tcs_xy(su * TCS_ROW_U, 0, c, r))
+             for su in (-1, 1)]
+    return holes, win, slots
 
 
 def tilt_arm():
@@ -813,6 +836,16 @@ def rule_3mm(parts):
         s = p.solid()
         bad = webs(s, MIN_WEB - 0.05) + [t[:3] for t in thin_spots(s, MIN_WEB) if t[2] < MIN_WEB - 0.05]
         check(not bad, "%s: every web and neck >= %.1f mm%s" % (p.pid, MIN_WEB, "" if not bad else "  -> " + str(bad)))
+        # v4.5d: two cuts that overlap merge into one hole and leave no web to measure, so count them: every round
+        # hole and every cut-out must still be its own hole, and none may open into the outline
+        gs = list(s.geoms) if hasattr(s, "geoms") else [s]
+        bg = list(p.body.geoms) if hasattr(p.body, "geoms") else [p.body]
+        n_cut = sum(len(g.interiors) for g in gs)
+        n_want = sum(len(g.interiors) for g in bg) + len(p.holes)
+        ext_ok = all(Polygon(g.exterior).buffer(-MIN_WEB + 0.05).contains(Point(x, y).buffer(d / 2)) for x, y, d in p.holes
+                     for g in bg[:1]) if p.holes else True
+        check(len(gs) == len(bg) and n_cut == n_want and ext_ok,
+              "%s: no hole or cut-out overlaps another or the edge (%d of %d separate)" % (p.pid, n_cut, n_want))
     import claw_acrylic as CA                                     # the claw parts (hardware/cad)
     for cp in CA.parts():
         s = cp.shape

@@ -97,7 +97,7 @@ tcs_floor = robot.getDevice('tcs_floor')
 tcs_floor.enable(TS)
 # v4.5: no front TCS3200 (same as the firmware's HAVE_FRONT_TCS = false): piece colours come from the clues
 HAVE_FRONT_TCS = False
-TCS_FLOOR_XY = (0.027, 0.031)          # floor colour sensor position (robot frame; v4.5c: was 0.012, 0.030)
+TCS_FLOOR_XY = (0.021, -0.001)         # floor colour sensor position (robot frame; v4.5d: was 0.012, 0.030)
 cam = robot.getDevice('cam')            # OV7670: the real robot's camera task makes the same 48x32 grid
 cam.enable(TS)
 CW, CH = cam.getWidth(), cam.getHeight()
@@ -1065,7 +1065,7 @@ S3_ACC = 1.2                        # Fix 4: start-up acceleration on the lines,
 CARRY_V, CARRY_ACC = 0.16, 0.6         # Fix 4: gentler while the piece is in the gripper (it slips out above this)
 carrying = False
 S3_V = 0.25                         # Fix 4: line legs at 0.25 m/s (was 0.16); short moves near pieces stay slow
-POCKET_OFF = 0.0345                 # piece centre is 34.5 mm behind the axle (v4.3 claw stop fingers)
+POCKET_OFF = 0.0385                 # piece centre is 38.5 mm behind the axle (v4.5d: claw 4 mm further back)
 LINE_X = 0.045                      # line array is 45 mm ahead of the axle
 GS_Y = [(i - (N_GS - 1) / 2) * 0.009525 for i in range(N_GS)]   # gs0 = right-most (Pololu QTR-8RC)
 GS_WHITE, GS_BLACK = 350.0, 0.0     # overwritten by calibrate_line()

@@ -88,15 +88,15 @@ def arm(side):
     px, py = G.PIVOTS["left"]
     f0, f1 = G.FIN_PLATE_Y
     hub = circle(px, py, G.ROOT_HUB_R)
-    front = box(-9.0, f0 - 2.0, -6.0, G.ROOT_PAD_OUT)            # front block: inner lip in front of the piece
-    outer = box(G.ROOT_PAD_X[0], f1, -6.0, G.ROOT_PAD_OUT)        # outer strip along the fin
-    lip = box(-6.0, f0 - 2.0, -3.0, G.ROOT_PAD_OUT)                 # v4.3d: 3 mm past the fin slot (was a 1.85 mm neck)
+    front = box(-9.0 + G.DX, f0 - 2.0, -6.0 + G.DX, G.ROOT_PAD_OUT)            # front block: inner lip in front of the piece
+    outer = box(G.ROOT_PAD_X[0], f1, -6.0 + G.DX, G.ROOT_PAD_OUT)        # outer strip along the fin
+    lip = box(-6.0 + G.DX, f0 - 2.0, -3.0 + G.DX, G.ROOT_PAD_OUT)                 # v4.3d: 3 mm past the fin slot (was a 1.85 mm neck)
     body = unary_union([MultiPoint(list(hub.exterior.coords) + list(front.exterior.coords)).convex_hull, outer, lip])
-    body = body.difference(box(G.ROOT_PAD_X[0] - 1, f0, -6.0, f1))   # slot: the fin plate is glued in here
+    body = body.difference(box(G.ROOT_PAD_X[0] - 1, f0, -6.0 + G.DX, f1))   # slot: the fin plate is glued in here
     if side == "left":
         a = body.union(gear(px, py, -90.0))
         a = a.difference(hole(px, py, 5.6))                          # reach the horn's centre screw
-        ang = math.atan2((f0 + f1) / 2 - py, -7.5 - px)
+        ang = math.atan2((f0 + f1) / 2 - py, -7.5 + G.DX - px)
         r = 8.0                                                        # v4.3d: ONE 1.2 mm pilot for the horn's own self-
         a = a.difference(hole(px + r * math.cos(ang), py + r * math.sin(ang), 1.2))   # tapping screw (+ the centre screw)
         return a
@@ -136,7 +136,12 @@ def carrier_upper():
 def carrier_lower():
     cx, cy = G.GRIP_CASE_X, G.GRIP_CASE_Y
     # narrower in front of x 8 so it clears the N20 encoders (|y| >= 22)
-    p = unary_union([box(G.PLATE_X[0], -21.0, G.PLATE_X[1], 21.0), box(8.0, G.PLATE_Y[0], G.PLATE_X[1], G.PLATE_Y[1])])
+    # v4.5d: with the claw 4 mm back the rods sit at x 10, so the plate is rounded round each rod (3 mm of acrylic
+    # round the hole) instead of widening before x 8 - the corners stay clear of the N20 encoders
+    rod_r = (G.ROD_D + 0.3) / 2 + 3.0
+    p = unary_union([box(G.PLATE_X[0], -21.0, G.PLATE_X[1], 21.0), box(8.0, G.PLATE_Y[0], G.PLATE_X[1], G.PLATE_Y[1])] +
+                    [circle(x, y, rod_r).intersection(box(G.PLATE_X[0], G.PLATE_Y[0], G.PLATE_X[1], G.PLATE_Y[1]))
+                     for x, y in G.RODS])
     p = p.difference(box(G.PLATE_X[0] - 1, cy[0] - 0.3, cx[1] + 0.3, cy[1] + 0.3))   # servo passes (open to the rear)
     for (x, y) in G.RODS:
         p = p.difference(hole(x, y, G.ROD_D + 0.3))
@@ -182,8 +187,8 @@ def bridge():
     hy0, hy1 = G.HOLDER_Y
     sx0, sx1 = G.HOLDER_TAB_TOP_X[0] - 0.1, G.HOLDER_TAB_TOP_X[1] + 0.1   # slot for the holder tab
     lx0, lx1 = sx0 - G.BRIDGE_WALL, sx1 + G.BRIDGE_WALL                   # leg: >= 3 mm each side of the slot
-    p = unary_union([box(9.5, -22.5, 18.5, 22.5), box(lx0, hy0 - 0.1 - G.BRIDGE_WALL, lx1, -22.5),      # v4.3d: bar 9 wide,
-                     box(lx0, -22.5 - 0.01, 18.5, -22.5 + 3.0)])                             # 3 mm round the rods                 # fillet strip joining leg and bar
+    p = unary_union([box(9.5 + G.DX, -22.5, 18.5 + G.DX, 22.5), box(lx0, hy0 - 0.1 - G.BRIDGE_WALL, lx1, -22.5),      # v4.3d: bar 9 wide,
+                     box(lx0, -22.5 - 0.01, 18.5 + G.DX, -22.5 + 3.0)])                             # 3 mm round the rods                 # fillet strip joining leg and bar
     for (x, y) in G.RODS:
         p = p.difference(hole(x, y, G.ROD_D))
     return p.difference(box(sx0, hy0 - 0.1, sx1, hy1 + 0.1))

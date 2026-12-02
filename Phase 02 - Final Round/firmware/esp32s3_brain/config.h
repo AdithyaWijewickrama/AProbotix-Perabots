@@ -72,7 +72,7 @@ static const float US_MAP_MAX = 0.40f;
 static const float US_STOP = 0.035f;       // front bumper distances
 static const float TOF_STOP = 0.036f;
 static const float SIDE_PAIR_DX = 0.066f;  // tof_lf / tof_lr are 66 mm apart (wall-angle fix)
-static const float TCS_FLOOR_X = 0.012f, TCS_FLOOR_Y = 0.030f;
+static const float TCS_FLOOR_X = 0.021f, TCS_FLOOR_Y = -0.001f;   // v4.5d floor TCS3200 position (robot frame; was 0.012, 0.030)
 
 // ---------------------------------------------------------------- line array (Pololu QTR-8RC)
 #define N_GS 8
@@ -91,7 +91,7 @@ static const float QTR_TIMEOUT_US = 2500.0f;   // decay time: white short, black
 static uint8_t GRIP_OPEN = 72, GRIP_CLOSED = 90;
 static uint8_t LIFT_DOWN = 38, LIFT_UP = 139;
 static int16_t TOF_OFF_MM[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // per-sensor offsets from the test bench (flash "tofo")
-static const float POCKET_OFF = 0.0345f;   // held piece centre behind the axle (v4.3 claw: stop face at x -9.5 mm)
+static const float POCKET_OFF = 0.0385f;   // held piece centre behind the axle (v4.5d claw: stop face at x -13.5 mm, 4 mm further back)
 
 // ---------------------------------------------------------------- arena (world frame, metres)
 static const float START_X = 2.315f, START_Y = 0.125f;

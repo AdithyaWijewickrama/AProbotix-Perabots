@@ -2,12 +2,13 @@
 
 ## Current focus: HARDWARE TESTING (session started 30 Nov 2026)
 
-This session is for bench-testing the real GuardianBot v4.2 parts, not for simulation work.
+The robot is now **GuardianBot v4.5** (branch `feature/v4.5`). The work is bench-testing and building the real robot, not simulation.
 Work in `Phase 02 - Final Round/`. Phase 01 is finished; do not change it.
 
-**The guide we follow:** `Phase 02 - Final Round/docs/GuardianBot_v4.2_sensor_test_guide.md`
+**The guides we follow:** `Phase 02 - Final Round/docs/GuardianBot_v4.5_test_guide.md` (v4.5 changes) and
+`Phase 02 - Final Round/docs/GuardianBot_v4.2_sensor_test_guide.md` (the full module-by-module tests)
 - Phase A: each module alone on the bench (Dupont leads to Mega 1), tests A1–A13
-- Phase B: the same tests again through the perfboard (`hardware/prototype/perf_layout.pdf`, `perf_netlist.md`, `perf_wiring.md`), plus B1 link circuit with the ESP8266
+- Phase B: the same tests again through the perfboard (v4.5: `hardware/electronics_v4.5/`), plus B1 link circuit with the ESP8266
 - Phase C: real `mega_body` on Mega 1 + `mega_fake_brain` on Mega 2 (steps 1–11, wheels in the air first)
 - Phase S: ESP32-S3 N16R8 (S1 board, S2 OV7670, S3 test-bench page, S4 SG90 tilt servo on GPIO21, S5 link, S6 test bench on the robot, S7 brain dry run)
 - Results go in the **Results sheet** at the end of that guide. Record real measured numbers only; never fill in a result that was not reported.
@@ -16,8 +17,9 @@ Work in `Phase 02 - Final Round/`. Phase 01 is finished; do not change it.
 - Mega 1 (tape: robot) runs `mega_selftest`, later `mega_body`. Mega 2 (tape: fake brain / spare).
 - 1 × ESP8266 (stands in for the S3 in the link test), ESP32-S3 N16R8 + OV7670, SG90 tilt servo.
 - Only 2 of the 8 VL53L0X so far. Other sensors/actuators: GY-50 (L3G4200D, 0x69), OLED 128×32, 2 × HC-SR04,
-  QTR-8RC, 2 × TCS3200, N20 300 rpm encoder motors + DRV8833 (MC33926 for current sense in the N20 tester),
-  1×4 keypad, LEDs, buzzer, LM2596 5.0 V and HW-319 5.5 V bucks, 2S LiPo.
+  QTR-8RC, 2 × TCS3200, N20 encoder motors, 1×4 keypad, LEDs, buzzer, LM2596 5.0 V and HW-319 5.5 V bucks.
+- v4.5 uses: 12 V N20s on 2 × Pololu VNH5019 carriers (#1451), 3S LiPo, ONE HC-SR04 (front), ONE TCS3200 (floor).
+  The DRV8833, the back sonar, the front TCS3200 and the 7.4 V motor buck are no longer used.
 - SG90s: 3 needed (camera tilt, claw grip, claw lift). The M0170 gripper servos are no longer used (v4.3).
 
 ## v4.3 claw (added 30 Nov 2026)
@@ -37,21 +39,25 @@ Work in `Phase 02 - Final Round/`. Phase 01 is finished; do not change it.
   Webots can run headless in the cloud workspace (apt install of the R2025a .deb + xvfb-run).
 - Nothing printed or tested yet; tightest gaps: grip tab–LiPo 0.9 mm, lift horn–ledge 0.5 mm, grip case–rod base 0.4 mm.
 
-## v4.4 electronics (1 Dec 2026)
-- The team reports every electronics part bench-tested and working (numbers not yet in the results sheet:
-  never invent them).
-- Final wiring lives in `Phase 02 - Final Round/hardware/electronics_v4.4/` (README there):
-  `make_schematics.py` (5 sheets, matplotlib), `perf_deck_v44.py` (deck, imports the v4.2 placement from
-  `hardware/prototype/perf_layout.py`), `s3_carrier_v44.py` (5x7 cm S3 carrier), `perfroute.py` (router + drawings).
-  All read the pins from the firmware; rerun them after any pin change (they need matplotlib + shapely, which are
-  not on the Windows/VM side: run them in the cloud workspace and copy the outputs back).
-- v4.4 = 3S pack: third buck LM2596 #2 set to 7.4 V (BK7in R3C44-45, BK7out R5C46-47) feeds the DRV8833 (net VMOT).
-  The DRV8833 must never see VBAT (12.6 V > its 10.8 V max). `VBAT_LOW_MV` in mega_body.ino is still the 2S value 6800
-  (3S = 10200), not changed until the team confirms the pack.
-- Servo headers: GRIP = D45 (was SV_L), LIFT = D46 (was SV_R), TILT = S3 GPIO21 via the T21 pin.
-- S3 carrier: DevKitC-1 rows 10 holes apart (25.4 mm), J1 = front (all camera pins), J3 = rear (GPIO41/42/21).
-  LINK pin 1 stays empty; the S3 gets 5 V on PWR from the deck's S3PWR.
-- Versions website: `versions/v4.4_acrylic_3s/spec.yaml` (+ `gallery:` of the wiring pictures, shown on the card).
+## v4.5 electronics (current, 2 Dec 2026)
+- Wiring = `Phase 02 - Final Round/hardware/electronics_v4.5/` (README there): `make_schematics.py`, `perf_deck_v45.py`
+  (imports the header placement from `hardware/prototype/perf_layout.py`, now a library), `s3_carrier.py`, `perfroute.py`.
+  They read pins from the firmware; rerun after any pin change (need matplotlib + shapely: run in the cloud workspace).
+  Deck: 147 wires + 6 bridges; S3 carrier: 30 wires + 3 bridges. v4.4 files are in `versions/v4.4_acrylic_3s/archive/`.
+- Motor drivers: 2 × VNH5019. Left PWM D5, INA D7, INB D8, CS A3; right PWM D6, INA D4, INB D40, CS A4.
+  19.6 kHz PWM, brake on link loss. VIN straight from VBAT (3S) via VNHP_L / VNHP_R; 100 uF 25 V on each carrier.
+  EN/DIAG left open. Logic headers VNH_L (R3C34-39) and VNH_R (R3C20-25): VDD GND INA INB PWM CS.
+- Removed: back HC-SR04 (US_B; D40 reused for right INB, D11 free), front TCS3200 (D44, D51 free; brain
+  HAVE_FRONT_TCS = false), 7.4 V buck / VMOT. Slot pins are now only D8, D9, D10.
+- Battery low = 10.2 V (3S) in mega_body. Re-measure ENC_CPR / KFF / PWM_MIN for the 12 V N20s.
+- Servo headers: GRIP = D45, LIFT = D46, TILT = S3 GPIO21 via the T21 pin.
+- S3 carrier: DevKitC-1 rows 10 holes apart, J1 = front (camera pins), J3 = rear (GPIO41/42/21); LINK pin 1 empty,
+  5 V on PWR from S3PWR. OV7670 mounted upside down (VFLIP/HMIRROR on), camera wires soldered to its cut pins.
+- Body: `hardware/acrylic_v4.5/` (cut file, 3-D model, connector clearances). Back ToF on the centre line.
+- 1 Dec 2026: the team reported every electronics part bench-tested and working; numbers not yet in the results
+  sheet (never invent them).
+- 2 Dec 2026: `perf_layout.py` had a note pasted after every """ (commit f1fe78e) so it would not import;
+  restored (only that note removed, kept once at the top).
 
 ## Test firmware (all PlatformIO; open `Phase 02 - Final Round/GuardianBot.code-workspace`)
 | Folder (under `firmware/`) | Use |
@@ -61,7 +67,7 @@ Work in `Phase 02 - Final Round/`. Phase 01 is finished; do not change it.
 | `selftest/esp8266_link_test` | Level-shifter / link check (B1) |
 | `selftest/ov7670_mega_test` + `ov7670_grab.py` / `ov7670_live.py` | Camera alive-check on Mega 2 (A12) |
 | `selftest/n20_motor_test` + `n20_tester_gui.py` | N20 tester GUI (A13); results in `results/*.json` |
-| `selftest/esp32s3_selftest` | First S3 test: flash, PSRAM, camera, tilt servo, link loopback (new, not yet committed) |
+| `selftest/esp32s3_selftest` | First S3 test: flash, PSRAM, camera, tilt servo, link both directions (S5) |
 | `esp32s3_testbench` | Wi-Fi page (servo sliders = Grip / Lift) at http://192.168.4.1 (AP `GuardianBot-test`), bench only |
 | `mega_body`, `esp32s3_brain` | Competition firmware. Brain has no Wi-Fi (rule 4.2); re-flash it after using the test bench |
 
@@ -69,7 +75,7 @@ Pin map = `firmware/mega_body/pins.h`. Link = 250000 baud, Mega Serial2 (D16/D17
 Serial monitors at 115200.
 
 ## Safety rules to repeat to the user when relevant
-- Motors and servos never from the Mega's 5V: motors via DRV8833 + fuse from the battery, servos from the 5.5 V buck
+- Motors and servos never from the Mega's 5V: motors via the VNH5019s from the fused battery, servos from the 5.5 V buck
   (set it with a multimeter first). Always join battery GND to Mega GND. Unplug USB before rewiring.
 - S3 pins are 3.3 V only: anything from the Mega goes through the 1k8/3k3 divider. OV7670 on the S3's 3V3.
   Never use S3 GPIO 35/36/37, 19/20, 0/3/45/46.
@@ -83,8 +89,8 @@ Serial monitors at 115200.
   go into the firmware defaults and the results sheet.
 - Answer in plain, short English; the team is working at the bench.
 
-## State at the start of this session
-- Last commit: `1fcb05b` (28 Nov 2026). Simulation and Phases A–F of the sim test plan are done (`docs/TEST_PLAN.md`).
-- Uncommitted: sensor test guide (+ Phase S), firmware README, workspace, new `firmware/selftest/esp32s3_selftest/`,
-  `hardware/cad/draw_lift_options.py` and three new images in `docs/images/`, plus all the v4.3 claw work.
-- No bench results recorded yet in the results sheet.
+## State (2 Dec 2026)
+- Branch `feature/v4.5`, last commit `f1fe78e` + the perf_layout.py fix (uncommitted until pushed by the team).
+- Pushing to GitHub is blocked from the Claude VM: the team pushes from VS Code (`git push`).
+- On the VM side use `git -c core.autocrlf=true` (the Windows checkout is CRLF), or every file shows as changed.
+- `_to_delete/` folders hold leftovers moved there for the team to delete by hand.

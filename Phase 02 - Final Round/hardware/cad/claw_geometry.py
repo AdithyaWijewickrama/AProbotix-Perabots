@@ -20,10 +20,15 @@ Layout (all inside the 150 mm body, the piece stays in the rear pocket):
 """
 import math
 
+# v4.5d: the whole claw + lift moved back 4 mm (DX) to make room for the floor TCS3200 plugs in front of the carrier
+# (the piece now sits 4 mm further out of the 150 mm circle). Every x below is the v4.3 value + DX, except the
+# lift-holder tab, which stays in its v4.3 base slot (13.4..20) clear of the N20 bracket slot.
+DX = -4.0
+
 # ---------------------------------------------------------------- material, piece and lift
 T = 3.0                           # acrylic sheet (same as the decks)
 PIECE = 50.0
-STOP_X = -9.5                     # piece front face against the rear edges of the carrier plates
+STOP_X = -9.5 + DX                    # piece front face against the rear edges of the carrier plates
 PIECE_X = (STOP_X - PIECE, STOP_X)
 LIFT = 15.0
 CLEAR_UNDER_DECK = 67.0           # keep moving parts below this (PCB / perfboard underside is at 70, solder joints)
@@ -40,7 +45,7 @@ SG90_HORN_T = 1.6                              # horn thickness
 GEAR_M, GEAR_Z = 1.0, 12
 GEAR_PR = GEAR_M * GEAR_Z / 2                  # pitch radius 6 -> pivots 12 mm apart
 GEAR_OR = GEAR_PR + GEAR_M
-PIVOT_X = -1.5                                 # gear rim 1 mm in front of the piece, grip servo tab 0.9 mm from the LiPo
+PIVOT_X = -1.5 + DX                                # gear rim 1 mm in front of the piece, grip servo tab 0.9 mm from the LiPo
 PIVOTS = {"left": (PIVOT_X, GEAR_PR), "right": (PIVOT_X, -GEAR_PR)}
 
 PLATE_Z0 = 32.5                                # upper carrier plate underside = grip SG90 tab top
@@ -49,8 +54,8 @@ GEAR_Z0 = PLATE_Z0 + (SG90_H - SG90_TAB_Z) + SG90_SPLINE + SG90_HORN_T + 0.3   #
 GEAR_T = 2 * T                                 # two arm plates glued
 GEAR_Z1 = GEAR_Z0 + GEAR_T
 
-FIN_X = (-52.0, -6.0)                          # fin plate length along the piece side
-FIN_LOW_X = -20.0                              # in front of this the fin starts at z FIN_HIGH_Z0 (clears the N20 clamps when open)
+FIN_X = (-52.0 + DX, -6.0 + DX)                         # fin plate length along the piece side
+FIN_LOW_X = -20.0 + DX                             # in front of this the fin starts at z FIN_HIGH_Z0 (clears the N20 clamps when open)
 FIN_HIGH_Z0 = 31.0
 PAD_T = 1.5                                    # rubber strip (bicycle inner tube / craft foam) on the fin, rear part only
 FIN_IN, FIN_T = PIECE / 2, PAD_T + T           # pad face at y +-25, then the 3 mm fin plate
@@ -59,7 +64,7 @@ FIN_RELIEF = PAD_T                             # in front of the pads the fin st
 PAD_X = (FIN_X[0] + 2.0, FIN_LOW_X - 1.0)
 FIN_Z = (17.0, GEAR_Z1)                        # fin height (above the base top, up to the arm top)
 ROOT_HUB_R = 4.5                               # arm hub radius around the pivot (on top of the gear teeth)
-ROOT_PAD_X = (-14.0, -6.0)                     # the arm reaches along the fin here; the fin is glued into a slot in it
+ROOT_PAD_X = (-14.0 + DX, -6.0 + DX)                    # the arm reaches along the fin here; the fin is glued into a slot in it
 ROOT_PAD_OUT = 32.5                            # |y| of the arm pad's outer edge (3 mm of acrylic outside the fin slot)
 JAW_OPEN_DEG, JAW_SQUEEZE_DEG = 15.0, 2.0      # each jaw opens 15 deg; closes 2 deg past touch (pad squeeze)
 
@@ -74,8 +79,8 @@ GRIP_TAB_HOLE = (GRIP_SHAFT[0] - SG90_SHAFT_END + SG90_L / 2 + SG90_TAB_PITCH / 
 
 # ---------------------------------------------------------------- carrier plates, rods
 ROD_D = 3.0
-RODS = [(14.0, 17.8), (14.0, -17.8)]           # v4.3d: 0.7 mm in (was +-18.5): 3 mm of plate outside the holes
-PLATE_X = (STOP_X, 18.7)                       # both carrier plates; their rear edges are the piece stop
+RODS = [(14.0 + DX, 17.8), (14.0 + DX, -17.8)]           # v4.3d: 0.7 mm in (was +-18.5): 3 mm of plate outside the holes
+PLATE_X = (STOP_X, 18.7 + DX)                      # both carrier plates; their rear edges are the piece stop
                                                # v4.3d: front edge 18.7 (was 18.0): 3 mm of acrylic in front of the rod holes
 PLATE_Y = (-22.5, 22.5)                        # v4.3d: was +-22.0; 0.5 mm from the lift-horn plane (y -23)
 TAB_EAR_X1 = GRIP_TAB_HOLE[0] + 1.1 + 3.0      # v4.3d: upper plate ear over the front servo tab, 3 mm past its M2 hole
@@ -83,7 +88,7 @@ LOWER_PLATE_Z = (18.5, 18.5 + T)               # lower carrier plate; rests on t
 BUSH_OD = 7.0                                  # (clearance check: plate material round each rod)
 BUSH_Z = (LOWER_PLATE_Z[0], PLATE_Z0 + PLATE_T)
 STANDOFF_L = PLATE_Z0 - LOWER_PLATE_Z[1]       # 11 mm: M3 x 10 hex standoff + one M3 washer
-STANDOFFS = [(-5.0, -16.7), (-5.0, 16.7), (7.6, 16.7), (12.0, -10.0)]
+STANDOFFS = [(-5.0 + DX, -16.7), (-5.0 + DX, 16.7), (7.6 + DX, 16.7), (12.0 + DX, -10.0)]
 STANDOFF_D = [2.2, 2.2, 2.2, 2.2]              # v4.3d: M2 x 10 standoffs + M2 washer (M3 left < 3 mm of plate)
 STANDOFF_HEX = 4.0                              # v4.3d: M2 hex standoff
 STOP_FACES = [LOWER_PLATE_Z, (PLATE_Z0, PLATE_Z0 + PLATE_T)]
@@ -92,7 +97,7 @@ ROD_Z = (12.5, 69.0 - 3.0)                     # rod 53.5 mm: glued through the 
 SOCKET_Z = (15.5, 15.5 + T)                    # acrylic stop ring (OD 9.2, v4.3d) glued round each rod on the base = the down stop
 
 # ---------------------------------------------------------------- lift servo (right side, shaft along +y)
-LIFT_SHAFT = (14.6, 51.9)                      # (x, z) of the lift SG90 shaft
+LIFT_SHAFT = (14.6 + DX, 51.9)                     # (x, z) of the lift SG90 shaft
 LIFT_HORN_Y = (-25.0, -23.0)                   # horn plane
 LIFT_PIN_R, LIFT_PIN_D = 10.0, 3.0             # pin in the horn hole 10 mm from the shaft: M2 screw + 3 mm OD tube
 LIFT_PIN_Y = (-23.0, -19.5)
@@ -105,22 +110,22 @@ LIFT_TAB_HOLES_Z = ((LIFT_CASE_Z[0] + LIFT_CASE_Z[1]) / 2 - SG90_TAB_PITCH / 2,
                     (LIFT_CASE_Z[0] + LIFT_CASE_Z[1]) / 2 + SG90_TAB_PITCH / 2)
 # holder: one vertical 3 mm plate in the tab plane, going round the servo on the -x side (the LiPo is on the +x side)
 HOLDER_Y = (LIFT_TAB_Y, LIFT_TAB_Y + T)
-HOLDER_X = (10.5, LIFT_CASE_X[1] + 0.2)          # lower part (under the servo)
-HOLDER_SPINE_X = (4.0, LIFT_CASE_X[0] - 0.3)     # spine on the -x side, above the N20 (z 28)
+HOLDER_X = (10.5 + DX, max(LIFT_CASE_X[1] + 0.2, 20.0))   # v4.5d: reaches x 20 for the tab          # lower part (under the servo)
+HOLDER_SPINE_X = (4.0 + DX, LIFT_CASE_X[0] - 0.3)     # spine on the -x side, above the N20 (z 28)
 HOLDER_BAR_Z = (29.0, LIFT_CASE_Z[0] - 0.4)      # bar under the servo
 HOLDER_TOP_Z = 63.0                              # holder top edge; the bridge sits on it
-HOLDER_TOP_X = (HOLDER_SPINE_X[0], 24.5)
-HOLDER_TABS_X = [(13.4, 20.0)]                   # v4.3d: ONE tab into ONE base slot, 3 mm clear of the N20 bracket slot
+HOLDER_TOP_X = (HOLDER_SPINE_X[0], 24.5 + DX)
+HOLDER_TABS_X = [(13.4, 20.0)]                              # v4.3d: ONE tab into ONE base slot, 3 mm clear of the N20 bracket slot
 BRIDGE_Z = (HOLDER_TOP_Z, HOLDER_TOP_Z + T)
-HOLDER_TAB_TOP_X = (13.0, 23.0)                  # v4.3d: holder top tab into the bridge (was 19..23); it covers the
+HOLDER_TAB_TOP_X = (13.0 + DX, 23.0 + DX)                  # v4.3d: holder top tab into the bridge (was 19..23); it covers the
                                                  # upper SG90 tab hole, so that hole can open into the servo cut-out
 BRIDGE_WALL = 3.2                                 # acrylic left round the holder-tab slot in the bridge (>= sheet thickness)
 
 # ledge on the carrier, above the pin: two L-shaped plates (y-z) standing in slots in the upper plate
-LEDGE_X = (3.2, 9.2)
+LEDGE_X = (3.2 + DX, 9.2 + DX)
 # v4.3c: the two ledge plates now touch (one 6 mm slot in the upper carrier plate, glue them together); before
 # they stood 0.5 mm apart in two slots, leaving a 0.5 mm acrylic strip between the slots that breaks when cut.
-LEDGE_PLATES_X = [(3.2, 3.2 + T), (6.2, 6.2 + T)]   # v4.3d: 0.3 mm back, 3 mm from the rod hole
+LEDGE_PLATES_X = [(3.2 + DX, 3.2 + DX + T), (6.2 + DX, 6.2 + DX + T)]   # v4.3d: 0.3 mm back, 3 mm from the rod hole
 LEDGE_Y = (-22.5, -16.0)
 LEDGE_POST_Y = (-19.0, -16.0)
 LEDGE_Z0 = LIFT_SHAFT[1] - LIFT_PIN_R * math.sin(math.radians(LIFT_THETA)) + LIFT_PIN_D / 2   # underside, down

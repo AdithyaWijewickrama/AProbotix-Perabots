@@ -8,6 +8,10 @@ v4.5 is v4.4 with the new motor drive and two sensors removed:
 - **Back HC-SR04 removed:** its top-deck hanger slots are gone and USH is cut once (+1 spare).
 - **Back ToF moved to the back centre** (y 0, was y 30 beside the back sonar): the BTH slots in the top deck and the mid-deck notch moved with it, and the firmware's `config.h` is updated.
 - **Front TCS3200 removed:** TCSW and TCSG are gone, along with their base slots. The floor TCS3200 stays.
+- **v4.5d – floor TCS3200 and claw moved:** in v4.5c the TCS3200's screw holes cut into the claw-rod hole and the front-left ToF tab slot, and its front pin slot ran into the QTR screw slot. Now:
+  - the **floor TCS3200 sits at (21, −1), turned 90°**: its pin rows are at its left and right edges (y −16.5 and +14.5), held by **2 × M3 × 12 countersunk screws from the top** (countersink the 2 base holes by hand so the heads sit flush: the claw carrier comes down over one of them), W washers and nuts under the board;
+  - the **whole claw and lift sit 4 mm further back** (rods at x 10, piece stop at x −13.5), so the TCS plugs stand 1.2 mm in front of the carrier at every lift height. The lift-holder tab stays in its old base slot (x 13.4–20). The lower carrier plate is rounded round each rod so it still clears the N20 encoders (0.8 mm). The claw parts are the same shapes except the **lift holder** (its foot is longer) and the **lower carrier plate** (rounded rod corners): cut both again;
+  - the generator now also fails any hole or cut-out that overlaps another one or the edge (overlapping cuts merge into one hole, so the 3 mm web check could not see them).
 
 Wiring: `../electronics_v4.5/README.md`. Firmware: already updated (`firmware/README.md`).
 
@@ -19,7 +23,7 @@ The 3-D model has a 2.54 × 2.54 × 14 mm housing on 6 mm pins for every sensor 
 |---|---|---|
 | 7 base ToF | Header soldered on the **back**, plugs point into the robot. The 4 side boards stand and the plugs sit beside the 8 mm P40. The 3 front boards lie sideways and the plugs go through the P58 window. | `tof_mounting.png` |
 | Back ToF | Sideways on BTH; the plugs point in under the hanger (2 mm over the mid deck) | – |
-| **Floor TCS3200** (2 rows of 4, pins up) | Plugs go **up through 2 slots** in the base, 11 × 3.0 mm, either side of the sensor. **The sensor moved to (27, 31)** (was 12, 30), because its rear row of pins sat under the left N20. Its 2 M3 holes and lens window moved with it. Mount it with the pin rows at the robot's front and back. | base |
+| **Floor TCS3200** (2 rows of 4, pins up) | Plugs go **up through 2 slots** in the base, 11 × 3.0 mm, either side of the sensor. **v4.5d: the sensor sits at (21, −1), turned 90°**: mount it with the pin rows at the robot's **left and right** (slots at y −16.5 and +14.5). Countersunk M3 screws from the top. The plugs stand 1.2 mm in front of the claw carrier, and the board edge is 0.9 mm from the QTR plugs, so check your board is 33.5 mm or less. | base |
 | **QTR-8RC** (straight 11-pin header, already soldered, pins up) | Mount it with the header on its **rear** long edge. The 11 plugs go **up through a 29.5 × 3.4 slot** at x 39.9, which replaces the old 14 × 5 cable slot. | base |
 | **HC-SR04** (front) | **Bend its 4 pins 90° into the robot** (backwards), then plug in. The plugs lie flat behind the PCB at about 81 mm. Pointing straight down, they would sit on top of the front ToF board. | – |
 | **OV7670** (2 × 9 pins out of the back) | Mount the camera **upside down** (header at the top). Over the whole tilt range only 7 mm behind it stays clear, and a plug needs 16.5 mm. So **cut the pins to about 3 mm and solder the 18 wires (a ribbon) straight onto them**; the plugs go on at the S3 end. The CAM plate now stops 0.6 mm under the header and holds the board on its 2 lower M2 screws plus glue. The firmware already flips the picture (`CAM_VFLIP 1`, `CAM_HMIRROR 1` in `cam_ov7670.h`). Check it on the test page. | CAM |
@@ -123,10 +127,10 @@ Spares included: 1 × P40, P58, G40, G58, USH, CS, ARM and CAM.
 
 | ID | Qty (+spare) | Part | Goes |
 |---|---|---|---|
-| BASE | 1 | base deck: motor U-slots and engraved motor outlines, claw rod holes and lift-holder slots, 7 ToF post slots, QTR, caster, floor TCS, rod holes (v4.5: no front TCS wall slots) | z 13.5–16.5 |
+| BASE | 1 | base deck: motor U-slots and engraved motor outlines, claw rod holes (v4.5d: x 10) and lift-holder slot, 7 ToF post slots, QTR, caster, floor TCS (v4.5d: at (21, −1), turned 90°, 2 holes to countersink), rod holes (v4.5: no front TCS wall slots) | z 13.5–16.5 |
 | MID | 1 | mid deck under the 9 × 15 cm perfboard (repo `deck_mid_perf.dxf`). notch at the **back centre** (v4.5) for the back ToF board, joined to the repo cable slot; the old v4.2 hub hole is gone | underside 54.5 above the base top |
 | TOP | 1 | top deck: all repo holes, plus front-sonar-hanger and back-ToF-hanger slots, **2 engraved VNH5019 outlines + 2 wire slots (v4.5)**, 2 battery-tray column holes at (−40, 30) / (38, 30), and the battery-lead slot 18 × 9 at (−30, 42) | underside 89.5 above the base top |
-| CLAW | 1 set | the v4.3 claw, unchanged (`claw_parts_3mm.dxf`, bottom-left of the sheet); build it with `docs/GuardianBot_v4.3_claw_guide.md` | |
+| CLAW | 1 set | the v4.3 claw (`claw_parts_3mm.dxf`, bottom-left of the sheet), **4 mm further back (v4.5d)**; new **lift holder** and **lower carrier plate**, the rest unchanged; build it with `docs/GuardianBot_v4.3_claw_guide.md` | |
 | P40 + G40 | 4 (+1) | side ToF upright (8 wide, board **standing**, pins beside it; flip it over for lr) + gusset, sensor centre **40 mm** above the floor | base, at lf / lr / rf / rr |
 | P58 + G58 | 3 (+1) | front / ±45° ToF upright (27 wide, board **sideways**, pins through the window) + gusset, sensor centre **58 mm** | base, at front / fl / fr |
 | USH | 1 (+1) | HC-SR04 hanger, **front only**; cans **13 mm** below the top deck (z 93) | top deck, underside |
@@ -173,7 +177,7 @@ Glue with acrylic cement (solvent type) or thin superglue. **Dry-fit every joint
 4. **(v4.5: no front TCS3200.)**
 5. **Under the base.**
    - QTR-8RC in its end slots, 3–6 mm above the floor (nuts as spacers).
-   - Floor TCS3200 on 2 × M3 with W washers until the lens is 8 mm above the floor. The base underside is 13.5 mm up.
+   - Floor TCS3200 (v4.5d: turned 90°, pin rows left and right) on 2 × M3 × 12 **countersunk** screws from the top (countersink the 2 base holes first), with W washers until the lens is 8 mm above the floor, nuts under the board. The base underside is 13.5 mm up.
    - Ball caster with CS spacers until the base sits level.
 6. **Mid deck + perfboard.** Fit them on the 4 base rods, underside 54.5 above the base top. The back-centre notch must be at the back (v4.5).
 7. **Top deck: hangers.**
