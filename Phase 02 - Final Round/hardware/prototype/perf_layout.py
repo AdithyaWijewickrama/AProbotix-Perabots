@@ -1,4 +1,8 @@
 """
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+
 perf_layout.py - GuardianBot v4.2 prototype, PERFBOARD version (9 x 15 cm, 2.54 mm pads, no strips).
 
 The perfboard does the job of the PCB deck: it lies on the plastic mid deck and the Arduino Mega plugs onto it
@@ -13,6 +17,10 @@ Writes: perf_layout_top.png / perf_layout_bottom.png (enlarged), perf_layout.pdf
         perf_netlist.md (every wire, net by net).
 Run:  python perf_layout.py   (checks every pin, net and clearance first; stops on any error)
 """
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+
 import math
 import os
 import re
@@ -41,7 +49,15 @@ def hole_name(k, m):
 
 # ------------------------------------------------------------------ the Mega's pins on the board
 def mega_pins():
-    """name -> (k, m); off-grid pins get fractional m."""
+    """
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+name -> (k, m); off-grid pins get fractional m."""
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+
     out = {}
     for n, (u, v) in DD.MEGA_UV.items():
         x, y = 26.67 - v, 50.8 - u                     # upside-down mapping used by the PCB
@@ -72,7 +88,15 @@ PARTS = []
 
 
 def hdr(ref, k, m0, nets, note, along="m"):
-    """Straight male header. along='m': pins left -> right (m decreasing); along='k': front -> back (k decreasing)."""
+    """
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+Straight male header. along='m': pins left -> right (m decreasing); along='k': front -> back (k decreasing)."""
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+
     pins = [(k, m0 - i, n) if along == "m" else (k - i, m0, n) for i, n in enumerate(nets)]
     PARTS.append((ref, "hdr", pins, note))
 
@@ -151,8 +175,16 @@ SLOT = (-24.13 - 1.6, -24.13 + 1.6, Y0 + P * -6.2, Y0 + P * -1.8)   # x0, x1, y0
 
 
 def outline():
-    """Board shape: circle R_BOARD, |x| <= 45, |y| <= 62 (wires pass down beside it), notched for the gripper
+    """
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+Board shape: circle R_BOARD, |x| <= 45, |y| <= 62 (wires pass down beside it), notched for the gripper
     servos (they stand on the plastic deck at x < -35, |y| > 23)."""
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+
     from shapely.geometry import Point, box
     b = Point(0, 0).buffer(R_BOARD, 256).intersection(box(-45, -62, 45, 62))
     for s in (1, -1):
@@ -244,7 +276,15 @@ def netlist():
 
 
 def mst(pts):
-    """Prim's minimum spanning tree (Manhattan) -> list of (i, j)."""
+    """
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+Prim's minimum spanning tree (Manhattan) -> list of (i, j)."""
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+
     if len(pts) < 2:
         return []
     inn, edges = {0}, []
@@ -272,7 +312,15 @@ def net_colour(n):
 
 
 def draw(ax, side, scale_text=True, labels=True):
-    """side 'top' (seen from above) or 'bottom' (board flipped left-right: what you see when soldering)."""
+    """
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+side 'top' (seen from above) or 'bottom' (board flipped left-right: what you see when soldering)."""
+v4.5: this is now a LIBRARY. hardware/electronics_v4.5/perf_deck_v45.py imports its header placement (PARTS, MEGA_NET,
+check) and applies the v4.5 changes. Run on its own it still draws the old v4.2 board; those outputs (perf_layout.pdf,
+perf_netlist.md, ...) are archived in versions/v4.2_camera_tilt/archive/hardware/prototype/.
+
     import matplotlib.patches as mp
     s = -1 if side == "bottom" else 1
 

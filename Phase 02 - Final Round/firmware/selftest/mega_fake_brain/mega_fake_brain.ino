@@ -3,7 +3,7 @@
 //
 // Stands in for the ESP32-S3 until it arrives: talks to the REAL mega_body firmware over the link
 // (same protocol.h, 250000 baud), shows its telemetry and drives it from the Serial Monitor.
-// Wiring (3 + 1 wires), see docs/GuardianBot_v4.2_sensor_test_guide.md:
+// Wiring (3 + 1 wires), see versions/v4.2_camera_tilt/archive/docs/GuardianBot_v4.2_sensor_test_guide.md (Phase C):
 //   fake-brain TX2 (D16) -> robot LINK pin 4 (ESP_TX)   |  bench, no perfboard: -> robot Mega RX2 (D17)
 //   fake-brain RX2 (D17) <- robot LINK pin 3 (ESP_RX)   |  bench:              <- robot Mega TX2 (D16)
 //   fake-brain 3.3V      -> robot LINK pin 5 (+3V3)     |  bench: not needed

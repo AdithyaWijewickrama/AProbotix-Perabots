@@ -15,7 +15,7 @@ def circle(x, y, r):
 
 
 def robot_fixed():
-    """Robot parts near the claw (guardianbot_geometry.py, simulation/make_guardianbot.py, make_printed_parts.py)."""
+    """Robot parts near the claw (guardianbot_geometry.py, simulation/make_guardianbot.py, acrylic_v4.5/make_full_acrylic.py)."""
     out = []
     base = circle(0, 0, R).difference(sbox(-80, -31, -8, 31))
     for (x, y) in G.RODS:                                            # v4.3 holes in the base deck

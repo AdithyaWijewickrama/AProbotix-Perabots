@@ -45,7 +45,7 @@ static uint16_t camPID = 0;     // 0x76 for the OV7670 (VER 0x73)
 // Our own OV7670 setup, WRITE-ONLY, run right after esp_camera_init(). The library's OV7670 code reads registers
 // back (CLKRC, COM8, MVFP) with a repeated-start read that the OV7670 does not support: it gets garbage (0xA1),
 // divides the clock by 34 (2 frames/s) and the frames come out 160 x 96 ("cam_hal: FB-SIZE 30720 != 38400").
-// These are the settings proven on the Mega camera test (ov7670_mega_test, mode 1), with RGB565 colour output.
+// These are the settings proven on the Mega camera test (ov7670_mega_test, mode 1; archived in versions/v4.2), with RGB565 output.
 extern "C" int SCCB_Write(uint8_t slv_addr, uint8_t reg, uint8_t data);   // from the esp32-camera library
 // Frame rate: XCLK on the wire stays 10 MHz; the camera's PLL (DBLV) and divider (CLKRC) set the internal clock.
 inline void camSpeed(uint8_t a, int speed) {

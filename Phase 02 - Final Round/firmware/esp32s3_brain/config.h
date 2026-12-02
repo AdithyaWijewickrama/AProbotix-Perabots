@@ -25,8 +25,8 @@ static const float CAM_X = 0.062f, CAM_Z = 0.140f, CAM_PITCH = 0.50f;
 static float CAM_FOV = LENS_HFOV_DEF < 0.90f ? LENS_HFOV_DEF : 0.90f;
 
 // ---------------------------------------------------------------- camera tilt servo (Fix 4)
-// SG90 on the camera mast (v4.2: hardware/3d_prints camera_mast + camera_tilt_bracket), printed stops at -2 and +29 deg. Signal from S3 GPIO21 (3.3 V is enough
-// for the SG90), power from the +5V5 servo rail (Y-lead on the SERVO_L header). 0 = maze view (28.6 deg down);
+// SG90 on the acrylic camera mast (hardware/acrylic_v4.5: MAST + RIB + FOOT, tilt ARM), stop pins at -2 and +29 deg. Signal from S3 GPIO21 (3.3 V is enough
+// for the SG90), power from the +5V5 servo rail (deck header TILT). 0 = maze view (28.6 deg down);
 // the board look lifts it 14 deg so the camera sees the whole Section 3 board from the exit junction.
 #define TILT_PIN 21
 #define CAM_HI_W 96                 // board-look grid: same lens and crop as the 48 x 32 maze grid, twice the pixels

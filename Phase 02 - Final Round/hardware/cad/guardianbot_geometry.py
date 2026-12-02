@@ -1,14 +1,16 @@
 """
-guardianbot_geometry.py - single source of truth for GuardianBot v4.2 (final-round build; v4.2 adds the camera tilt servo).
+guardianbot_geometry.py - single source of truth for GuardianBot v4.5 (final-round build: v4.2 camera tilt, v4.4 acrylic decks,
+v4.5 3S battery + 2 x Pololu VNH5019 + 12 V N20, single sonar, single floor TCS3200).
 
-Built from the team's parts list (Nov 17; v4.1 Nov 19):
+Built from the team's parts list (Nov 17; v4.1 Nov 19; v4.5 Nov 30, see hardware/acrylic_v4.5/README.md):
   Arduino Mega 2560 (real-time I/O, mounted upside-down on the PCB mid deck)
   + ESP32-S3 N16R8 (brain, flat on the top deck) with an OV7670 camera on a front mast,
-  DRV8833 driver, 2 x N20 6 V 300 rpm encoder gear-motors with 43 mm wheels, 2S 7.4 V 1500 mAh LiPo,
-  8 x VL53L0X ToF (GY-VL53L0XV2), 2 x HC-SR04, 2 x TCS3200, Pololu QTR-8RC line array,
+  2 x Pololu VNH5019 drivers, 2 x N20 12 V 300 rpm encoder gear-motors with 43 mm wheels, 3S 11.1 V LiPo
+  (110 x 35 x 25 mm, on a tray 24 mm above the top deck), 8 x VL53L0/1XV2 ToF (25 x 10 mm boards),
+  1 x HC-SR04 (front), 1 x TCS3200 (floor), Pololu QTR-8RC line array,
   GY-50 L3G4200D gyro, 2 x Kpower M0170 servos (gripper), OLED 128x32 + 1x4 keypad.
 
-Used by: simulation/make_guardianbot.py (Webots PROTO), make_acrylic_dxf.py, make_printed_parts.py
+Used by: simulation/make_guardianbot.py (Webots PROTO) and cad/claw_check.py. (make_acrylic_dxf.py / make_printed_parts.py: archived with v4.2)
 Units: METRES, robot frame: origin on the floor under the axle centre, +x forward, +y left, +z up.
 """
 import math
@@ -19,10 +21,11 @@ WHEEL_R, WHEEL_W = 0.0215, 0.018   # N20 43 mm wheel
 TRACK_HALF = 0.062             # 124 mm track
 AXLE_Z = WHEEL_R
 
-# decks: acrylic base (motors, caster, QTR-8RC, floor TCS3200, 2S LiPo, side ToF);
-# PCB mid deck (all wiring, Mega upside-down on top, DRV8833 + gyro, bucks underneath, gripper servos);
-# acrylic top deck (camera mast, ESP32-S3 carrier, OLED, keypad, LEDs; HC-SR04 pair and back ToF underneath)
-BASE_Z0, BASE_Z1 = 0.0125, 0.0155      # 3 mm acrylic base: motors, caster, line array, TCS3200 floor, LiPo
+# decks: acrylic base (motors, caster, QTR-8RC, floor TCS3200, side ToF);
+# mid deck (all wiring, Mega upside-down on top, gyro, bucks underneath, gripper servos);
+# acrylic top deck (camera mast, ESP32-S3 carrier, OLED, keypad, LEDs, 2 x VNH5019; front HC-SR04 and back ToF
+# underneath; the 3S battery tray on 4 columns above it)
+BASE_Z0, BASE_Z1 = 0.0125, 0.0155      # 3 mm acrylic base: motors, caster, line array, TCS3200 floor
 MID_Z0, MID_Z1 = 0.0700, 0.0716        # 1.6 mm PCB mid deck (all wiring; Mega upside-down on top of it)
 TOP_Z0, TOP_Z1 = 0.1050, 0.1080        # 3 mm top deck
 MID_R = 0.072
@@ -46,26 +49,27 @@ TOP_STANDOFFS = [(0.040, 0.050), (0.040, -0.050), (-0.040, 0.050), (-0.040, -0.0
 # ---------------------------------------------------------------- sensors
 # VL53L0X time-of-flight (GY-VL53L0XV2, 25 deg cone, 30 mm .. ~1.2 m). (x, y, z, heading) of the sensor face.
 # Two per side (66 mm apart) so the robot can measure its angle to a maze wall and straighten itself.
-# Side sensors at z 40 mm also see the 50 mm game pieces; the front three hang under the PCB deck,
-# the back one hangs under the top deck (a 50 mm piece held in the pocket must not hide the wall behind).
+# Side sensors at z 40 mm also see the 50 mm game pieces; they stand upright (10 wide x 25 tall).
+# v4.5c: the front three hang under the mid deck at z 58 lying SIDEWAYS (25 wide x 10 tall), and the back one
+# hangs under the top deck at the back centre, z 81, also sideways (a held 50 mm piece must not hide the wall).
 TOF = {
-    "tof_front": (0.068, 0.0, 0.060, 0.0),
-    "tof_fl": (0.050, 0.046, 0.060, math.pi / 4),
-    "tof_fr": (0.050, -0.046, 0.060, -math.pi / 4),
+    "tof_front": (0.068, 0.0, 0.058, 0.0),
+    "tof_fl": (0.050, 0.046, 0.058, math.pi / 4),
+    "tof_fr": (0.050, -0.046, 0.058, -math.pi / 4),
     "tof_lf": (0.030, 0.064, 0.040, math.pi / 2),
     "tof_lr": (-0.036, 0.064, 0.040, math.pi / 2),
     "tof_rf": (0.030, -0.064, 0.040, -math.pi / 2),
     "tof_rr": (-0.036, -0.064, 0.040, -math.pi / 2),
-    "tof_back": (-0.066, 0.030, 0.090, math.pi),        # under the top deck, beside the back sonar (sees over a held piece)
+    "tof_back": (-0.066, 0.0, 0.081, math.pi),          # v4.5c: back centre under the top deck (sees over a held piece)
 }
-TOF_BOARD = (0.0025, 0.0107, 0.025)          # thickness, width, height of the GY-VL53L0XV2 board (upright)
+TOF_BOARD = (0.0025, 0.010, 0.025)           # thickness, width, height of the VL53L0/1XV2 board (upright; sensor at the centre)
+TOF_SIDEWAYS = ("tof_front", "tof_fl", "tof_fr", "tof_back")   # v4.5c: these lie sideways (25 wide x 10 tall)
 TOF_MIN, TOF_MAX = 0.03, 1.20
 SIDE_PAIR_DX = 0.066                         # distance between the two side sensors (wall-angle fix)
 
 # HC-SR04 hung under the top deck; (x, y, z, heading) of the transducer faces
-US = {                                          # 2 x HC-SR04 for long range (Section 1 obstacle field)
-    "us_front": (0.075, 0.0, 0.092, 0.0),
-    "us_back": (-0.075, 0.0, 0.092, math.pi),
+US = {                                          # 1 x HC-SR04 for long range (Section 1 obstacle field)
+    "us_front": (0.075, 0.0, 0.092, 0.0),       # v4.5: the back sonar was removed (firmware reports 2500 mm)
 }
 US_PCB = (0.0016, 0.045, 0.020)
 US_MIN, US_MAX = 0.02, 2.50
@@ -77,9 +81,8 @@ LINE_PITCH = 0.009525
 LINE_BOARD = (0.0127, 0.075, 0.0016)
 LINE_SENSOR_Z = 0.005                         # QTR works best 3-6 mm above the floor
 
-# TCS3200 colour sensors
-TCS_FLOOR = (0.012, 0.030, 0.008)            # facing down, under the base: tiles / red zones / pads
-TCS_FRONT = (0.071, 0.0, 0.028)              # facing forward at game-piece height: piece colour
+# TCS3200 colour sensor (v4.5: floor only; the front one was removed - piece colour comes from the camera)
+TCS_FLOOR = (0.027, 0.031, 0.008)            # facing down, under the base: tiles / red zones / pads (v4.5c: was 0.012, 0.030)
 
 # caster (metal ball caster under the front)
 CASTER_X = 0.060
@@ -126,13 +129,19 @@ S3_STANDOFF = 0.006                           # carrier sits on 6 mm nylon space
 S3_HEADER_H = 0.0085                          # female header height: S3 board bottom above the carrier
 CAM_NOISE = 0.05                              # OV7670: noisier and less colour-accurate than the OV2640
 
-# LiPo 2S 7.4 V 1500 mAh (XT60)
-BATTERY = ((0.038, 0.0), (0.034, 0.072, 0.019))
+# v4.5: LiPo 3S 11.1 V (XT60), 110 x 35 x 25 mm, strapped to a 3 mm acrylic tray 24 mm above the top deck
+# (hardware/acrylic_v4.5: battery x -45..65, y 28.5..63.5). BATTERY = ((x, y) centre, size), BATTERY_Z0 = its bottom.
+BATTERY = ((0.010, 0.046), (0.110, 0.035, 0.025))
+TRAY_LIFT, TRAY_T = 0.024, 0.003
+TRAY_XY = ((-0.052, 0.072), (0.021, 0.069))
+TRAY_COLS = [(-0.040, 0.050), (0.040, 0.050), (-0.040, 0.030), (0.038, 0.030)]
+BATTERY_Z0 = TOP_Z1 + TRAY_LIFT + TRAY_T
 
 # module footprints on the decks: name -> ((x, y), (size x, size y, height), deck)
 MODULES = {
     "mega": ((0.000, 0.000), (0.0533, 0.1016, 0.015), "mid_flip"),  # Arduino Mega, upside-down on the PCB deck
-    "drv8833": ((0.048, 0.036), (0.0127, 0.0203, 0.003), "mid"),     # Pololu DRV8833 carrier (wired to J16/J17)
+    "vnh_l": ((0.00705, 0.05145), (0.0381, 0.0279, 0.0076), "top"),  # v4.5: Pololu VNH5019 #1451, left motor
+    "vnh_r": ((0.00005, -0.05145), (0.0381, 0.0279, 0.0076), "top"), # v4.5: right motor (both flat on foam tape)
     "gyro": ((0.049, -0.022), (0.016, 0.022, 0.003), "mid"),         # GY-50 L3G4200D (foam tape, near the axle line)
     "buck5": ((0.036, 0.022), (0.043, 0.021, 0.014), "under_r"),     # LM2596 -> 5.0 V, stuck under the PCB deck
     "buck6": ((0.036, -0.022), (0.043, 0.021, 0.014), "under_r"),    # HW-319 -> 5.5 V servos, under the PCB deck

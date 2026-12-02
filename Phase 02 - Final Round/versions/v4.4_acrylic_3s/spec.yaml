@@ -23,52 +23,52 @@ sensors:
   - L3G4200D gyro
 pcb:
   type: 9 x 15 cm single-dot perfboard mid deck (Mega upside-down on long-pin headers) + 5 x 7 cm single-dot ESP32-S3 carrier; every wire routed between the pad rows
-  files: hardware/electronics_v4.4 (schematics PDF, perfboard deck + S3 carrier PDFs, step pictures, wire lists)
+  files: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4 (schematics PDF, perfboard deck + S3 carrier PDFs, step pictures, wire lists)
 simulation:
   result: claw and lift added to the Webots model (worlds/guardian_hw_test.wbt); no new full-mission judge run for v4.3 / v4.4 yet
 files:
-  - hardware/electronics_v4.4 (make_schematics.py, perf_deck_v44.py, s3_carrier_v44.py, perfroute.py)
-  - hardware/acrylic_v4.4 (GuardianBot_v4.4_acrylic_600x400.dxf, dimension PDF, 1:1 check prints)
+  - versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4 (make_schematics.py, perf_deck_v44.py, s3_carrier_v44.py, perfroute.py)
+  - versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4 (GuardianBot_v4.4_acrylic_600x400.dxf, dimension PDF, 1:1 check prints)
   - docs/GuardianBot_v4.3_claw_guide.md, hardware/cad/claw_*.py, hardware/acrylic/claw_parts_3mm.dxf
   - firmware/selftest/esp32s3_selftest (Phase S)
 gallery:
-  - {title: "v4.4 3-D model - whole robot (claw lifted, holding a piece)", file: hardware/acrylic_v4.4/3d/render_iso.png}
-  - {title: "v4.4 3-D model - rear", file: hardware/acrylic_v4.4/3d/render_iso_rear.png}
-  - {title: "Schematic 1 - power: 3S, fuse, switch, three bucks, battery sense", file: hardware/electronics_v4.4/schematic_1_power.png}
-  - {title: "Schematic 2 - Arduino Mega, every used pin", file: hardware/electronics_v4.4/schematic_2_mega.png}
-  - {title: "Schematic 3 - every module on the Mega", file: hardware/electronics_v4.4/schematic_3_modules.png}
-  - {title: "Schematic 4 - link level shifting, buzzer, LEDs", file: hardware/electronics_v4.4/schematic_4_deck_circuits.png}
-  - {title: "Schematic 5 - ESP32-S3, OV7670, tilt servo", file: hardware/electronics_v4.4/schematic_5_s3_camera.png}
-  - {title: "Perfboard deck - parts side", file: hardware/electronics_v4.4/deck_v44_top.png}
-  - {title: "Perfboard deck - step 1, power wiring (solder side)", file: hardware/electronics_v4.4/deck_v44_step1.png}
-  - {title: "Perfboard deck - step 2, I2C and XSHUT", file: hardware/electronics_v4.4/deck_v44_step2.png}
-  - {title: "Perfboard deck - step 3, motor driver and encoders", file: hardware/electronics_v4.4/deck_v44_step3.png}
-  - {title: "Perfboard deck - step 4, line, sonar, colour", file: hardware/electronics_v4.4/deck_v44_step4.png}
-  - {title: "Perfboard deck - step 5, keypad, LEDs, buzzer, servos, link", file: hardware/electronics_v4.4/deck_v44_step5.png}
-  - {title: "ESP32-S3 carrier - parts side", file: hardware/electronics_v4.4/s3_carrier_top.png}
-  - {title: "ESP32-S3 carrier - camera bus wiring (solder side)", file: hardware/electronics_v4.4/s3_carrier_step2.png}
+  - {title: "v4.4 3-D model - whole robot (claw lifted, holding a piece)", file: versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/3d/render_iso.png}
+  - {title: "v4.4 3-D model - rear", file: versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/3d/render_iso_rear.png}
+  - {title: "Schematic 1 - power: 3S, fuse, switch, three bucks, battery sense", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/schematic_1_power.png}
+  - {title: "Schematic 2 - Arduino Mega, every used pin", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/schematic_2_mega.png}
+  - {title: "Schematic 3 - every module on the Mega", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/schematic_3_modules.png}
+  - {title: "Schematic 4 - link level shifting, buzzer, LEDs", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/schematic_4_deck_circuits.png}
+  - {title: "Schematic 5 - ESP32-S3, OV7670, tilt servo", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/schematic_5_s3_camera.png}
+  - {title: "Perfboard deck - parts side", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/deck_v44_top.png}
+  - {title: "Perfboard deck - step 1, power wiring (solder side)", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/deck_v44_step1.png}
+  - {title: "Perfboard deck - step 2, I2C and XSHUT", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/deck_v44_step2.png}
+  - {title: "Perfboard deck - step 3, motor driver and encoders", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/deck_v44_step3.png}
+  - {title: "Perfboard deck - step 4, line, sonar, colour", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/deck_v44_step4.png}
+  - {title: "Perfboard deck - step 5, keypad, LEDs, buzzer, servos, link", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/deck_v44_step5.png}
+  - {title: "ESP32-S3 carrier - parts side", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/s3_carrier_top.png}
+  - {title: "ESP32-S3 carrier - camera bus wiring (solder side)", file: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/s3_carrier_step2.png}
   - {title: "v4.3 claw, lifted and closed", file: docs/images/claw_v43_iso_up_closed.png}
-  - {title: "v4.4 acrylic sheet", file: hardware/acrylic_v4.4/sheet_preview.png}
+  - {title: "v4.4 acrylic sheet", file: versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/sheet_preview.png}
 downloads:
-  - {name: "3-D model (GLB, opens in Windows 3D Viewer)", link: hardware/acrylic_v4.4/3d/GuardianBot_v4.4.glb}
-  - {name: "3-D model (STEP assembly, zip)", link: hardware/acrylic_v4.4/3d/GuardianBot_v4.4_assembly_STEP.zip}
-  - {name: "Schematics PDF (5 sheets)", link: hardware/electronics_v4.4/GuardianBot_v4.4_schematics.pdf}
-  - {name: "Perfboard deck PDF (incl. 1:1 pages)", link: hardware/electronics_v4.4/GuardianBot_v4.4_perfboard_deck.pdf}
-  - {name: "Deck wire list (154 wires)", link: hardware/electronics_v4.4/deck_v44_wires.md}
-  - {name: "ESP32-S3 carrier PDF", link: hardware/electronics_v4.4/GuardianBot_v4.4_S3_carrier.pdf}
-  - {name: "Carrier wire list (30 wires)", link: hardware/electronics_v4.4/s3_carrier_wires.md}
-  - {name: "Electronics README (build order)", link: hardware/electronics_v4.4/README.md}
-  - {name: "Acrylic cut file + assembly", link: hardware/acrylic_v4.4/README.md}
+  - {name: "3-D model (GLB, opens in Windows 3D Viewer)", link: versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/3d/GuardianBot_v4.4.glb}
+  - {name: "3-D model (STEP assembly, zip)", link: versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/3d/GuardianBot_v4.4_assembly_STEP.zip}
+  - {name: "Schematics PDF (5 sheets)", link: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/GuardianBot_v4.4_schematics.pdf}
+  - {name: "Perfboard deck PDF (incl. 1:1 pages)", link: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/GuardianBot_v4.4_perfboard_deck.pdf}
+  - {name: "Deck wire list (154 wires)", link: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/deck_v44_wires.md}
+  - {name: "ESP32-S3 carrier PDF", link: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/GuardianBot_v4.4_S3_carrier.pdf}
+  - {name: "Carrier wire list (30 wires)", link: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/s3_carrier_wires.md}
+  - {name: "Electronics README (build order)", link: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/README.md}
+  - {name: "Acrylic cut file + assembly", link: versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/README.md}
   - {name: "Claw guide (v4.3)", link: docs/GuardianBot_v4.3_claw_guide.md}
 tests:
   - name: 3-D assembly interference check (make_robot_3d.py)
-    result: 196 parts; 1 open clash - the 5 x 7 cm ESP32-S3 carrier overlaps the camera mast by ~10 mm (team decision, hardware/acrylic_v4.4/3d/README.md); TCS wall, mast rib, tray columns and buck positions fixed (v4.4b)
+    result: 196 parts; 1 open clash - the 5 x 7 cm ESP32-S3 carrier overlaps the camera mast by ~10 mm (team decision, versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/3d/README.md); TCS wall, mast rib, tray columns and buck positions fixed (v4.4b)
     status: info
-    link: hardware/acrylic_v4.4/3d/interference.txt
+    link: versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/3d/interference.txt
   - name: Bench test of every electronics part (sensor test guide, Phases A-C and S)
     result: team reports every part tested and working (1 Dec 2026); measured numbers still to be written into the results sheet
     status: pass
-    link: docs/GuardianBot_v4.2_sensor_test_guide.md
+    link: versions/v4.2_camera_tilt/archive/docs/GuardianBot_v4.2_sensor_test_guide.md
   - name: ESP32-S3 self-test and OV7670 on the S3 (Phase S)
     result: board, PSRAM and camera working on the S3 (own write-only OV7670 setup, CAM_SPEED 2)
     status: pass
@@ -76,11 +76,11 @@ tests:
   - name: Wiring generators - pins against the firmware, nets joined, holes and clearances
     result: 50 Mega pins and 17 S3 GPIO identical on schematics, deck and carrier; deck 154 wires + 6 bridges and carrier 30 wires + 3 bridges, every net joined
     status: pass
-    link: hardware/electronics_v4.4/README.md
+    link: versions/v4.4_acrylic_3s/archive/hardware/electronics_v4.4/README.md
   - name: Acrylic sheet checks (overlaps, thinnest web, sheet fit, 20 cm limit)
     result: 0 FAIL
     status: pass
-    link: hardware/acrylic_v4.4/checks.txt
+    link: versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/checks.txt
   - name: Claw clearance sweep (claw_check.py)
     result: no collisions in the model; tightest gaps 0.4-0.9 mm; not cut or built yet
     status: info

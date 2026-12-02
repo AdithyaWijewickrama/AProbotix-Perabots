@@ -78,8 +78,6 @@ OK    claw lift_bridge: every web and neck >= 3.0 mm (gear teeth excepted)
 OK    claw lift_stop_ring: every web and neck >= 3.0 mm (gear teeth excepted)
 OK    sheet: placed TRAY
 OK    sheet: placed MAST
-OK    sheet: placed CAM
-OK    sheet: placed CAM
 OK    sheet: placed USH
 OK    sheet: placed USH
 OK    sheet: placed P58
@@ -87,6 +85,8 @@ OK    sheet: placed P58
 OK    sheet: placed P58
 OK    sheet: placed P58
 OK    sheet: placed FS
+OK    sheet: placed CAM
+OK    sheet: placed CAM
 OK    sheet: placed BTH
 OK    sheet: placed FOOT
 OK    sheet: placed ARM

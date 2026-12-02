@@ -1,13 +1,11 @@
 {
   // Open this file in VS Code (File > Open Workspace from File...). Each firmware sketch is its own PlatformIO
   // project; pick one in the PlatformIO toolbar (bottom bar: "env:..."), then Build / Upload / Monitor.
-  // Guide: docs/GuardianBot_v4.2_sensor_test_guide.md, section 0.
+  // Guide: docs/GuardianBot_v4.5_test_guide.md (robot v4.5).
   "folders": [
     { "name": "GuardianBot (all files, docs)", "path": "." },
     { "name": "1 mega_selftest (Mega 1)", "path": "firmware/selftest/mega_selftest" },
     { "name": "2 mega_fake_brain (Mega 2)", "path": "firmware/selftest/mega_fake_brain" },
-    { "name": "3 esp8266_link_test", "path": "firmware/selftest/esp8266_link_test" },
-    { "name": "3b ov7670_mega_test (camera on Mega 2)", "path": "firmware/selftest/ov7670_mega_test" },
     { "name": "3c n20_motor_test (motor tester + GUI)", "path": "firmware/selftest/n20_motor_test" },
     { "name": "3d esp32s3_selftest (S3 first test)", "path": "firmware/selftest/esp32s3_selftest" },
     { "name": "4 mega_body (robot Mega)", "path": "firmware/mega_body" },

@@ -1,5 +1,5 @@
 // GuardianBot v4.5 - Arduino Mega 2560 pin map (the "body": all real-time I/O)
-// The Mega sits upside-down on the PCB mid deck (hardware/pcb_v4). Keep in sync with docs/GuardianBot_v4.2_build_guide.md
+// The Mega sits upside-down on the 9 x 15 cm perfboard mid deck (hardware/electronics_v4.5). Keep in sync with its README.
 #pragma once
 #include <stdint.h>
 
@@ -59,4 +59,4 @@ static const uint8_t PIN_KEY[4] = {47, 48, 49, 53};
 #define PIN_LED_BLUE  A1
 #define PIN_LED_GREEN A2
 #define PIN_BUZZER     9    // active buzzer via NPN
-#define PIN_VBAT      A0    // 20k / 10k divider from the switched battery (8.4 V -> 2.8 V)
+#define PIN_VBAT      A0    // 20k / 10k divider from the switched battery (3S 12.6 V -> 4.2 V)

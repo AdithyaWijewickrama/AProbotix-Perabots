@@ -1,5 +1,5 @@
 // =============================================================================
-// GuardianBot v4.1 - ESP32-S3 TEST BENCH firmware (web page over Wi-Fi)  -  NOT FOR COMPETITION RUNS
+// GuardianBot v4.5 - ESP32-S3 TEST BENCH firmware (web page over Wi-Fi)  -  NOT FOR COMPETITION RUNS
 //
 // Flash this instead of esp32s3_brain to test the robot from a phone or laptop:
 //   1. join the Wi-Fi network "GuardianBot-test" (password below)

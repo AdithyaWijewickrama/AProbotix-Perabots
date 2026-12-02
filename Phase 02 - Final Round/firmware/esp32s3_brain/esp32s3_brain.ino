@@ -1,5 +1,5 @@
 // =============================================================================
-// GuardianBot v4.2 - ESP32-S3 N16R8 "brain + eye" firmware (OV7670 camera on an SG90 tilt servo)
+// GuardianBot v4.5 - ESP32-S3 N16R8 "brain + eye" firmware (OV7670 camera on an SG90 tilt servo)
 // PeraBots 2026 University Category, Final Round - The Nine Seals of Pera
 //
 // One ESP32-S3 (dual core, 8 MB octal PSRAM) with an OV7670 camera on the mast is the whole brain:
@@ -1618,7 +1618,7 @@ void setup() {
   mazeInit(); gridInit(); s3Init();
   tiltSet(0);
   delay(500);
-  logf_("GuardianBot v4.2 brain ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot v4.5 brain ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

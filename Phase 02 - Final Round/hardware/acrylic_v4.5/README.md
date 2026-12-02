@@ -11,6 +11,20 @@ v4.5 is v4.4 with the new motor drive and two sensors removed:
 
 Wiring: `../electronics_v4.5/README.md`. Firmware: already updated (`firmware/README.md`).
 
+## Connectors: room for the Dupont plugs (v4.5c, checked in 3-D)
+
+The 3-D model has a 2.54 × 2.54 × 14 mm housing on 6 mm pins for every sensor connector. `3d/interference.txt` shows **0 clashes**.
+
+| Sensor | How it connects | Acrylic |
+|---|---|---|
+| 7 base ToF | Header soldered on the **back**, plugs point into the robot. The 4 side boards stand and the plugs sit beside the 8 mm P40. The 3 front boards lie sideways and the plugs go through the P58 window. | `tof_mounting.png` |
+| Back ToF | Sideways on BTH; the plugs point in under the hanger (2 mm over the mid deck) | – |
+| **Floor TCS3200** (2 rows of 4, pins up) | Plugs go **up through 2 slots** in the base, 11 × 3.0 mm, either side of the sensor. **The sensor moved to (27, 31)** (was 12, 30), because its rear row of pins sat under the left N20. Its 2 M3 holes and lens window moved with it. Mount it with the pin rows at the robot's front and back. | base |
+| **QTR-8RC** (straight 11-pin header, already soldered, pins up) | Mount it with the header on its **rear** long edge. The 11 plugs go **up through a 29.5 × 3.4 slot** at x 39.9, which replaces the old 14 × 5 cable slot. | base |
+| **HC-SR04** (front) | **Bend its 4 pins 90° into the robot** (backwards), then plug in. The plugs lie flat behind the PCB at about 81 mm. Pointing straight down, they would sit on top of the front ToF board. | – |
+| **OV7670** (2 × 9 pins out of the back) | Mount the camera **upside down** (header at the top). Over the whole tilt range only 7 mm behind it stays clear, and a plug needs 16.5 mm. So **cut the pins to about 3 mm and solder the 18 wires (a ribbon) straight onto them**; the plugs go on at the S3 end. The CAM plate now stops 0.6 mm under the header and holds the board on its 2 lower M2 screws plus glue. The firmware already flips the picture (`CAM_VFLIP 1`, `CAM_HMIRROR 1` in `cam_ov7670.h`). Check it on the test page. | CAM |
+| VNH5019, OLED, keypad, S3, Mega, gyro, servos | Wires soldered, or plugged into the perfboard; wire slots are in the decks. | – |
+
 ## v4.5b (1 Dec 2026): every part rechecked – the 3 mm rule, wiring space, real part sizes
 
 **Has v4.5 already been cut? Then cut v4.5b instead.** Many holes and slots moved by 1–11 mm.

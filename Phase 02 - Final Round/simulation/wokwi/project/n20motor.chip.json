@@ -1,11 +1,12 @@
 {
-  "name": "DRV8833 + N20",
-  "author": "AProbotix (GuardianBot v4)",
-  "pins": ["IN1", "IN2", "SLP", "GND", "", "ENC_A", "ENC_B", "VCC"],
+  "name": "VNH5019 + N20 12 V",
+  "author": "AProbotix (GuardianBot v4.5)",
+  "pins": ["PWM", "INA", "INB", "GND", "CS", "ENC_A", "ENC_B", "VCC"],
   "controls": [
-    { "id": "vbat_dV", "label": "Battery (0.1 V)", "type": "range", "min": 60, "max": 84, "step": 1 },
+    { "id": "vbat_dV", "label": "Battery (0.1 V, 3S)", "type": "range", "min": 96, "max": 126, "step": 1 },
     { "id": "load", "label": "Load (%)", "type": "range", "min": 0, "max": 100, "step": 5 },
     { "id": "cpr", "label": "Encoder counts per wheel turn (x4)", "type": "range", "min": 400, "max": 8000, "step": 20 },
+    { "id": "rpm", "label": "No-load rpm at 12 V (measure with the N20 tester)", "type": "range", "min": 50, "max": 1500, "step": 10 },
     { "id": "reverse", "label": "Encoder reversed (right wheel = 1)", "type": "range", "min": 0, "max": 1, "step": 1 }
   ]
 }

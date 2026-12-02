@@ -5,23 +5,23 @@
    "group": "Robot",
    "name": "whole robot v4.4 (claw lifted, holding a piece)",
    "kind": "glb",
-   "src": "hardware/acrylic_v4.4/3d/GuardianBot_v4.4.glb"
+   "src": "versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/3d/GuardianBot_v4.4.glb"
   }
  ],
  "files": [
   {
    "name": "GuardianBot_v4.4_assembly_STEP.zip",
-   "src": "hardware/acrylic_v4.4/3d/GuardianBot_v4.4_assembly_STEP.zip",
+   "src": "versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/3d/GuardianBot_v4.4_assembly_STEP.zip",
    "kb": 8346
   },
   {
    "name": "GuardianBot_v4.4_acrylic_600x400.dxf",
-   "src": "hardware/acrylic_v4.4/GuardianBot_v4.4_acrylic_600x400.dxf",
+   "src": "versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/GuardianBot_v4.4_acrylic_600x400.dxf",
    "kb": 530
   },
   {
    "name": "GuardianBot_v4.4_acrylic_DIMENSIONS.pdf",
-   "src": "hardware/acrylic_v4.4/GuardianBot_v4.4_acrylic_DIMENSIONS.pdf",
+   "src": "versions/v4.4_acrylic_3s/archive/hardware/acrylic_v4.4/GuardianBot_v4.4_acrylic_DIMENSIONS.pdf",
    "kb": 159
   }
  ]

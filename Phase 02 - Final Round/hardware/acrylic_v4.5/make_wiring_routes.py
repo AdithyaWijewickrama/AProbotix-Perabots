@@ -89,8 +89,10 @@ def main():
         a3.text(-25, s * 26, "N20 + encoder %s:\n6 wires up to the\nmid-deck slot" % ("L" if s > 0 else "R"),
                 fontsize=6, color=C["motor"], ha="center")
         route(a3, [(-46, s * 45), (-46, s * 34)], "sensor")
-    route(a3, [(45, 0), (35.5, 0), (40, 18), (62, 10)], "sensor", "QTR cable up\n(14 x 5 slot)", 48, -15)
-    route(a3, [(12, 30), (40, 18)], "sensor", "floor TCS", 20, 44)
+    route(a3, [(M.QTR_ROW_X, 0), (M.QTR_ROW_X + 6, 10), (62, 10)], "sensor", "QTR: 11 Dupont plugs up\nthrough the 29.5 x 3.4 slot", 48, -15)
+    for rx in M.TCS_ROWS_X:                                            # v4.5c: floor TCS plugs up through 2 slots
+        route(a3, [(rx, M.TCS_C[1]), (rx, M.TCS_C[1] - 8), (52, 12)], "sensor", None)
+    a3.text(M.TCS_C[0], M.TCS_C[1] + 9, "floor TCS: 2 x 4 plugs\nup through 2 slots", fontsize=6, color=C["sensor"], ha="center")
     route(a3, [(14, -30), (30, -40), (62, -10)], "servo", "lift + grip SG90:\nleave a 25 mm slack\nloop (lift moves 15)", 34, -56)
 
     # ---------------- side view

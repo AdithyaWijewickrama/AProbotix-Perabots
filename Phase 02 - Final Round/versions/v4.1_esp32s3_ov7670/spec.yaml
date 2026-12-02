@@ -25,7 +25,7 @@ sensors:
 pcb:
   type: same as v4.0 - round 144 mm PCB mid deck, 2 layers, all through-hole; the S3 uses the ESP32CAM link socket unchanged
   rules: 0.3 mm signal tracks (0.2-0.25 mm on a few), 0.6-0.8 mm power, 0.25 mm clearance (0.2 mm min), 1.0/0.6 mm vias, 1.0 mm pin holes; DRC 0 unconnected pads, 5 one-spoke GND thermal errors (see tests)
-  files: hardware/pcb_v4 (KiCad, Gerbers zip, toner-transfer PDFs, BOM, DRC report)
+  files: versions/v4.2_camera_tilt/archive/hardware/pcb_v4 (KiCad, Gerbers zip, toner-transfer PDFs, BOM, DRC report)
 budget:
   currency: LKR
   total: 15900
@@ -71,11 +71,11 @@ tests:
   - name: PCB deck design-rule check (KiCad DRC)
     result: 'same board as v4.0: 0 unconnected pads; 5 errors (Mega GND pads with 1 thermal spoke instead of 2), 77 warnings'
     status: partial
-    link: hardware/pcb_v4/guardianbot_v4_pcb_deck_drc.txt
+    link: versions/v4.2_camera_tilt/archive/hardware/pcb_v4/guardianbot_v4_pcb_deck_drc.txt
   - name: SPICE checks of the deck with the ESP32-S3
     result: 25/25 pass
     status: pass
-    link: hardware/spice/README.md
+    link: versions/v4.2_camera_tilt/archive/hardware/spice/README.md
   - name: Wokwi virtual Mega (S3 brain stub)
     result: chip unit tests and co-simulation pass
     status: pass

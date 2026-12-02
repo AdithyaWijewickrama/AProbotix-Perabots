@@ -35,7 +35,7 @@ cd hardware/cad
 python claw_check.py        # clearance sweep: lift 0-15 mm x jaw angle -2..15 deg, must say "no collisions"
 python make_claw_parts.py   # ../acrylic/claw_parts_3mm.dxf + ../acrylic/claw_3d/*.stl/.step  (pip install cadquery ezdxf shapely)
 python draw_claw.py         # the pictures above (--show: a 3-D window you can turn; --step: assembly STEP files)
-python make_acrylic_dxf.py  # base deck: rod holes and holder slots (they come from claw_geometry.py)
+cd ../acrylic_v4.5 && python make_full_acrylic.py   # v4.5 cut file: base rod holes + holder slot come from claw_geometry.py
 ```
 
 To look at it in 3-D without installing anything: open `hardware/acrylic/claw_3d/claw_v43_assembly_up_closed.step`

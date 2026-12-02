@@ -267,11 +267,18 @@ def base_deck():
     for s in (1, -1):
         p.cut(slot2d(60.0, s * 9.5, 7.0, M25, 90))                          # ball caster (14-24 mm hole spacing)
         p.cut(slot2d(45.0, s * 34.9, 4.0, 2.4, 90))                         # QTR-8RC end holes (Pololu: 2.75 in apart)
-    p.cut(slot2d(45.0 - 9.5, 0, 14.0, 5.0, 90))                            # QTR cable
-    tx, ty = 12.0, 30.0
+    # v4.5c: QTR-8RC straight 11-pin header (on the board's rear long edge, x 39.9) - the 11 Dupont plugs come up
+    #        through this slot (replaces the old 14 x 5 cable slot)
+    p.cut(rect(QTR_ROW_X - QTR_SLOT[1] / 2, -QTR_SLOT[0] / 2, QTR_ROW_X + QTR_SLOT[1] / 2, QTR_SLOT[0] / 2))
+    tx, ty = TCS_C
     for dx, dy in ((-11.0, -11.0), (11.0, 11.0)):
         p.hole(tx + dx, ty + dy, M3)                                        # floor TCS3200 (under the base)
     p.cut(rbox(tx, ty, 10.0, 5.0))                                          # lens window (v4.5b: 5 tall, 3 mm web)
+    # v4.5c: floor TCS3200 = 2 rows of 4 pins on its rear / front edges (x = 12 -+ 15.5), pins up: their Dupont
+    #        plugs come up through these slots.
+    for k, rx in enumerate(TCS_ROWS_X):
+        sl = rect(rx - TCS_SLOT[1] / 2, ty - TCS_SLOT[0] / 2, rx + TCS_SLOT[1] / 2, ty + TCS_SLOT[0] / 2)
+        p.cut(sl)
     for name in TOF:
         for s_ in tof_post_slots(name):
             p.cut(s_)                                                       # 7 ToF posts (tabs, glued)
@@ -490,7 +497,7 @@ def washer():
     return p
 
 
-# ------------------------------------------------------------------ camera mast (from make_printed_parts.camera_mast)
+# ------------------------------------------------------------------ camera mast (from the v4.2 printed camera_mast, archived)
 # mast frame: x = forward from the lens x (62), z up from the top-deck surface. Values from guardianbot_geometry.
 CAM_X, CAM_PITCH = 62.0, 0.50
 SG_L, SG_W = 22.8, 12.2
@@ -576,6 +583,10 @@ BW, BH = 34.0, 34.0                           # OV7670 board
 CP_W, CP_H = BW + 8.0, BH + 3.0               # camera plate 42 x 37 (v4.5b: 3 mm round the M2 holes) (wider than the repo's 38: room for the slot)
 Y_HORN = SG_Y0 + 22.7 + 4.0 + 1.5             # 14.2: arm plane starts at the horn face
 ARM_TAB_V = 5.5
+CP_BOT = -17.0 + 5.1 + 0.6                      # v4.5c: plate top edge at -CP_BOT = 11.3, 0.6 under the (upside-down) header
+QTR_ROW_X, QTR_SLOT = 45.0 - 6.35 + 1.27, (29.5, 3.4)   # v4.5c: QTR header row x 39.92; slot 29.5 x 3.4 (11 plugs)
+TCS_C = (27.0, 31.0)                         # v4.5c: floor TCS3200 centre (was 12, 30: its rear pin row was under the left N20)
+TCS_ROWS_X, TCS_SLOT = (TCS_C[0] - 15.48, TCS_C[0] + 15.48), (11.0, 3.0)   # v4.5c: floor TCS pin rows; slot 11 x 3.0 (2.54 plugs)
 
 
 def tilt_arm():
@@ -606,12 +617,15 @@ def tilt_arm():
 
 
 def camera_plate():
-    p = Part("CAM", rect(-CP_W / 2, -CP_H / 2, CP_W / 2, CP_H / 2), 2,
-             "camera plate: OV7670 on the front (4 x M2, 28 mm), arm tab in the slot at +y")
+    # v4.5c: the OV7670 is mounted UPSIDE DOWN: its 2 x 9 header (out of the BACK) runs along the top (v 11.9 .. 17),
+    #        the plate stops at v 11.3 and the Dupont plugs go on above it, clear of the tilt servo. The board sits on
+    #        its 2 lower M2 screws (+ glue). The firmware flips the picture (OV7670 MVFP register).
+    p = Part("CAM", rect(-CP_W / 2, -CP_H / 2, CP_W / 2, -CP_BOT), 2,
+             "camera plate: OV7670 UPSIDE DOWN on the front (2 x M2 at the bottom, 28 mm apart; its header passes over "
+             "the plate), arm tab in the slot at +y")
     p.cut(rbox(0, 0, 16.0, 16.0))
     for dy in (-14.0, 14.0):
-        for dz in (-14.0, 14.0):
-            p.hole(dy, dz, M2)
+        p.hole(dy, -14.0, M2)
     yc = Y_HORN + T / 2                                                        # 15.7: arm mid-plane, plate +y side
     p.cut(rbox(yc, 0, SLOT, 2 * ARM_TAB_V + 2 * TABCL))
     return p

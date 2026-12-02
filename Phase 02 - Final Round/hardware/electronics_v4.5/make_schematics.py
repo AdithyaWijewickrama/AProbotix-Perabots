@@ -1,7 +1,7 @@
 """
 make_schematics.py - GuardianBot v4.5 wiring schematics (every part of the robot's electronics), 5 sheets.
 
-Net names are the same as on the perfboard drawings (perf_deck_v45.py, s3_carrier_v44.py): a flag with the same
+Net names are the same as on the perfboard drawings (perf_deck_v45.py, s3_carrier.py): a flag with the same
 name on two sheets is the same wire. Pin numbers are read from the firmware and checked:
   firmware/mega_body/pins.h, firmware/esp32s3_brain/cam_ov7670.h, firmware/esp32s3_brain/config.h
 Writes: schematic_1_power.png ... schematic_5_s3_camera.png and GuardianBot_v4.5_schematics.pdf
@@ -578,7 +578,7 @@ def sheet_circuits(pdf):
 # ------------------------------------------------------------------ sheet 5: S3 + camera + tilt
 def sheet_s3(pdf):
     S = Sheet(5, "ESP32-S3 N16R8 (brain) + OV7670 camera + camera tilt servo",
-              "The S3 plugs face-up into the 5 x 7 cm carrier (s3_carrier_v44.py). Every S3 pin is 3.3 V only. "
+              "The S3 plugs face-up into the 5 x 7 cm carrier (s3_carrier.py). Every S3 pin is 3.3 V only. "
               "GPIO numbers from cam_ov7670.h and config.h.")
     inv = {v: k for k, v in S3.items()}
     cam_order = ["SIOD", "SIOC", "VSYNC", "HREF", "PCLK", "XCLK", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"]

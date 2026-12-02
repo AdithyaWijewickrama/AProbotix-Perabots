@@ -1,7 +1,7 @@
 """
 perfroute.py - wire router + drawings for single-dot (pad-per-hole) perfboards.
 
-Used by perf_deck_v44.py (the 9 x 15 cm mid deck under the Mega) and s3_carrier_v44.py (the ESP32-S3 carrier).
+Used by perf_deck_v45.py (the 9 x 15 cm mid deck under the Mega) and s3_carrier.py (the ESP32-S3 carrier).
 
 How the wires are laid out
     * Every wire is an insulated wire (or a bare tinned wire for very short runs) on the SOLDER side.

@@ -50,11 +50,11 @@ for m in (lm, rm):
     m.setVelocity(0)
 le, re_ = dev("left_wheel_sensor"), dev("right_wheel_sensor")
 imu, gyro = dev("imu"), dev("gyro")
-US = [dev(n) for n in ("us_front", "us_back")]
+US = [dev("us_front")]                       # v4.5: no back sonar (mega_body reports 2500 mm)
 TOF = [dev(n) for n in ("tof_front", "tof_fl", "tof_fr", "tof_lf", "tof_lr", "tof_rf", "tof_rr", "tof_back")]
 GS = [dev("gs%d" % i) for i in range(8)]
-tf, tx, cam = dev("tcs_floor"), dev("tcs_front"), dev("cam")
-for d in [le, re_, imu, gyro, tf, tx, cam] + US + TOF + GS:
+tf, cam = dev("tcs_floor"), dev("cam")       # v4.5: no front TCS3200 (mega_body reports zeros)
+for d in [le, re_, imu, gyro, tf, cam] + US + TOF + GS:
     d.enable(TS)
 gl, gr = dev("grip_left"), dev("grip_right")
 lift = dev("claw_lift")
@@ -203,7 +203,7 @@ def state_json():
     frgb, xrgb = tcs_rgb(t["tcsFloor"], cal["whiteF"]), tcs_rgb(t["tcsFront"], cal["whiteX"])
     r = st["routine"]
     return {"fw": "Webots simulation", "ms": t["ms"], "link": {"ok": True, "fps": 1000 // TS, "bad": 0, "age": 0},
-            "enc": t["enc"], "v": [int(v) for v in st["v"]], "yaw": t["yaw"], "gz": t["gz"], "vbat": 7400, "keys": 0,
+            "enc": t["enc"], "v": [int(v) for v in st["v"]], "yaw": t["yaw"], "gz": t["gz"], "vbat": 12000, "keys": 0,
             "flags": 0x0E, "us": t["us"], "tof": t["tof"], "line": t["line"], "tcsFloor": t["tcsFloor"],
             "tcsFront": t["tcsFront"], "floorRGB": frgb, "frontRGB": xrgb, "floorCls": classify(*frgb), "frontCls": classify(*xrgb),
             "cmd": st["cmd"], "cam": {"ok": True, "pid": 0x76, "fps": 1000 // (TS * 4)}, "psram": 8 << 20,
@@ -233,7 +233,7 @@ def log_csv():
            "q1,q2,q3,q4,q5,q6,q7,q8,fR,fG,fB,fC,xR,xG,xB,xC,vbat_mv,keys,flags,cmd_vl,cmd_vr,servo_l,servo_r"]
     for t, c in st["log"]:
         row = [t["ms"], *t["enc"], "%.2f" % t["yaw"], "%.2f" % t["gz"], *t["us"], *t["tof"], *t["line"], *t["tcsFloor"],
-               *t["tcsFront"], 7400, 0, 14, c["vl"], c["vr"], c["sl"], c["sr"]]
+               *t["tcsFront"], 12000, 0, 14, c["vl"], c["vr"], c["sl"], c["sr"]]
         out.append(",".join(str(x) for x in row))
     return "\n".join(out) + "\n"
 
@@ -338,10 +338,10 @@ while robot.step(TS) != -1:
     ticks = [int((le.getValue() - enc0[0]) / (2 * math.pi) * cpr), int((re_.getValue() - enc0[1]) / (2 * math.pi) * cpr)]
     tof_raw = [max(30, min(1200, int(d.getValue()))) for d in TOF]
     tele = {"ms": int(robot.getTime() * 1000), "enc": ticks, "yaw": math.degrees(yaw_u - yaw0), "gz": math.degrees(gyro.getValues()[2]),
-            "us": [min(2500, int(d.getValue())) for d in US], "tof": tof_raw,
+            "us": [min(2500, int(d.getValue())) for d in US] + [2500], "tof": tof_raw,
             "line": [int(2500 - 2.2 * max(0, min(1023, d.getValue()))) for d in GS]}
     if k % 3 == 0 or "tcsFloor" not in (st["tele"] or {}):
-        tele["tcsFloor"], tele["tcsFront"] = avg_rgb(tf), avg_rgb(tx)
+        tele["tcsFloor"], tele["tcsFront"] = avg_rgb(tf), [0, 0, 0, 0]
     else:
         tele["tcsFloor"], tele["tcsFront"] = st["tele"]["tcsFloor"], st["tele"]["tcsFront"]
     frame = grid = None

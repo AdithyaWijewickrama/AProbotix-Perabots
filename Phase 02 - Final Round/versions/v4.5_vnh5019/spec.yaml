@@ -23,7 +23,7 @@ sensors:
   - L3G4200D gyro
 pcb:
   type: 9 x 15 cm single-dot perfboard mid deck (Mega upside-down on long-pin headers) + 5 x 7 cm single-dot ESP32-S3 carrier (unchanged from v4.4)
-  files: hardware/electronics_v4.5 (schematics PDF, perfboard deck PDF, step pictures, wire list); S3 carrier in hardware/electronics_v4.4
+  files: hardware/electronics_v4.5 (schematics PDF, perfboard deck PDF, step pictures, wire list); S3 carrier (s3_carrier.py, GuardianBot_v4.5_S3_carrier.pdf) in the same folder
 simulation:
   result: no new full-mission judge run for v4.5 yet
 files:

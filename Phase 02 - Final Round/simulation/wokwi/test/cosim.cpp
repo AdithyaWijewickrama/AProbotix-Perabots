@@ -124,18 +124,21 @@ std::vector<Sonar> sonars;
 static uint64_t sim_ns() { return (uint64_t)(avr->cycle * 62.5); }
 
 // simavr does not drive the pins from phase-correct PWM (Arduino timers 3 / 4), so the PWM on the
-// DRV8833 inputs is made here from the timer registers: COM bits on -> 31.37 kHz, high while count < OCR.
-struct Pwm { const char *pin; int tccr, com_shift, ocr; int net = -1; bool on = false; };
-std::vector<Pwm> pwms = {{"5", 0x90, 6, 0x98}, {"6", 0xA0, 6, 0xA8}, {"7", 0xA0, 4, 0xAA}, {"8", 0xA0, 2, 0xAC}};
+// VNH5019 PWM inputs (v4.5: D5 = OC3A, D6 = OC4A) is made here from the timer registers: COM bits on,
+// phase correct with TOP = ICRn (408 -> 19.6 kHz), output high while count < OCRnA.
+struct Pwm { const char *pin; int tccr, com_shift, ocr, icr; int net = -1; bool on = false; };
+std::vector<Pwm> pwms = {{"5", 0x90, 6, 0x98, 0x96}, {"6", 0xA0, 6, 0xA8, 0xA6}};
 static void pwm_step() {
-  uint64_t c = avr->cycle % 510;                     // phase correct, 8 bit, no prescaler: up 0..255, down 255..0
-  int cnt = c < 255 ? (int)c : (int)(510 - c);
   for (auto &p : pwms) {
     if (p.net < 0) continue;
     bool on = (avr->data[p.tccr] >> p.com_shift) & 3;
     if (!on) { if (p.on) { p.on = false; } continue; }
     p.on = true;
-    int ocr = avr->data[p.ocr];
+    int top = avr->data[p.icr] | avr->data[p.icr + 1] << 8;
+    if (top < 1) top = 255;
+    uint64_t c = avr->cycle % (2 * (uint64_t)top);   // up 0..TOP, down TOP..0
+    int cnt = c < (uint64_t)top ? (int)c : (int)(2 * top - c);
+    int ocr = avr->data[p.ocr] | avr->data[p.ocr + 1] << 8;
     mcu_drive(p.net, cnt < ocr ? 1 : 0);
   }
 }
@@ -247,7 +250,7 @@ int main(int argc, char **argv) {
   avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_OUTPUT), on_uart0, nullptr);
   uart2_in = avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('2'), UART_IRQ_INPUT);
   avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('2'), UART_IRQ_OUTPUT), on_uart2, nullptr);
-  avr_raise_irq(avr_io_getirq(avr, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC0), 2467);   // battery 7.40 V through 20k/10k
+  avr_raise_irq(avr_io_getirq(avr, AVR_IOCTL_ADC_GETIRQ, ADC_IRQ_ADC0), 4000);   // battery 12.00 V (3S) through 20k/10k
   for (auto &p : pwms) { auto e = endpoint_net.find(std::string("mega:") + p.pin); if (e != endpoint_net.end()) p.net = e->second; }
   int brain = part_chip["brain"], gyro = part_chip["gyro"], qtr = part_chip["qtr"];
   set_attr(brain, "enable", 0);                       // first: Mega alone
@@ -264,13 +267,13 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 8; i++) tofs &= abs(last_t.tof[i] - want_tof[i]) <= 4;
   CHECK(tofs, "ToF in telemetry: %u %u %u %u %u %u %u %u (set 300 450 450 120 125 140 135 800)", last_t.tof[0], last_t.tof[1],
         last_t.tof[2], last_t.tof[3], last_t.tof[4], last_t.tof[5], last_t.tof[6], last_t.tof[7]);
-  CHECK(abs(last_t.us[0] - 600) < 15 && abs(last_t.us[1] - 900) < 20, "sonar front %u mm, back %u mm (set 600, 900)", last_t.us[0], last_t.us[1]);
+  CHECK(abs(last_t.us[0] - 600) < 15 && last_t.us[1] == 2500, "sonar front %u mm (set 600), back %u (v4.5: none fitted -> 2500)", last_t.us[0], last_t.us[1]);
   CHECK(last_t.line[3] > 2000 && last_t.line[4] > 2000 && last_t.line[0] < 400 && last_t.line[7] < 400,
         "QTR: %u %u %u %u %u %u %u %u (line under sensors 4 and 5)", last_t.line[0], last_t.line[1], last_t.line[2], last_t.line[3],
         last_t.line[4], last_t.line[5], last_t.line[6], last_t.line[7]);
-  CHECK(last_t.tcsFront[2] > 2 * last_t.tcsFront[0], "front TCS3200 sees the blue piece: R %u G %u B %u C %u", last_t.tcsFront[0],
-        last_t.tcsFront[1], last_t.tcsFront[2], last_t.tcsFront[3]);
-  CHECK(abs((int)last_t.vbat_mv - 7400) < 60, "battery %u mV (7.40 V)", last_t.vbat_mv);
+  CHECK(!last_t.tcsFront[0] && !last_t.tcsFront[1] && !last_t.tcsFront[2] && !last_t.tcsFront[3],
+        "front TCS3200 not fitted (v4.5): telemetry sends 0 0 0 0");
+  CHECK(abs((int)last_t.vbat_mv - 12000) < 90, "battery %u mV (12.00 V)", last_t.vbat_mv);
   CHECK(fabs(last_t.yaw) < 0.02, "yaw %.3f rad while still (gyro bias learned)", last_t.yaw);
 
   printf("Brain stub on: drive 250 mm/s straight\n");
