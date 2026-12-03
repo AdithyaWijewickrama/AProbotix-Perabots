@@ -86,17 +86,18 @@ def mirror_y(g):
 def arm(side):
     """Gear + arm plate (cut 2 per jaw, glued = 6 mm). Left one: the SG90 horn screws to it from below."""
     px, py = G.PIVOTS["left"]
+    PD = G.DX + G.PX                                                   # v4.6: the jaws moved back with the piece
     f0, f1 = G.FIN_PLATE_Y
     hub = circle(px, py, G.ROOT_HUB_R)
-    front = box(-9.0 + G.DX, f0 - 2.0, -6.0 + G.DX, G.ROOT_PAD_OUT)            # front block: inner lip in front of the piece
-    outer = box(G.ROOT_PAD_X[0], f1, -6.0 + G.DX, G.ROOT_PAD_OUT)        # outer strip along the fin
-    lip = box(-6.0 + G.DX, f0 - 2.0, -3.0 + G.DX, G.ROOT_PAD_OUT)                 # v4.3d: 3 mm past the fin slot (was a 1.85 mm neck)
+    front = box(-9.0 + PD, f0 - 2.0, -6.0 + PD, G.ROOT_PAD_OUT)            # front block: inner lip in front of the piece
+    outer = box(G.ROOT_PAD_X[0], f1, -6.0 + PD, G.ROOT_PAD_OUT)        # outer strip along the fin
+    lip = box(-6.0 + PD, f0 - 2.0, -3.0 + PD, G.ROOT_PAD_OUT)                 # v4.3d: 3 mm past the fin slot (was a 1.85 mm neck)
     body = unary_union([MultiPoint(list(hub.exterior.coords) + list(front.exterior.coords)).convex_hull, outer, lip])
-    body = body.difference(box(G.ROOT_PAD_X[0] - 1, f0, -6.0 + G.DX, f1))   # slot: the fin plate is glued in here
+    body = body.difference(box(G.ROOT_PAD_X[0] - 1, f0, -6.0 + PD, f1))   # slot: the fin plate is glued in here
     if side == "left":
         a = body.union(gear(px, py, -90.0))
         a = a.difference(hole(px, py, 5.6))                          # reach the horn's centre screw
-        ang = math.atan2((f0 + f1) / 2 - py, -7.5 + G.DX - px)
+        ang = math.atan2((f0 + f1) / 2 - py, -7.5 + PD - px)
         r = 8.0                                                        # v4.3d: ONE 1.2 mm pilot for the horn's own self-
         a = a.difference(hole(px + r * math.cos(ang), py + r * math.sin(ang), 1.2))   # tapping screw (+ the centre screw)
         return a

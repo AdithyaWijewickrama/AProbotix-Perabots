@@ -1,10 +1,10 @@
 """
-make_guardianbot.py - generates protos/GuardianBot.proto  (v4.5: 3S + 2 x VNH5019 + 12 V N20, one sonar, floor TCS only)
+make_guardianbot.py - generates protos/GuardianBot.proto  (v4.6 merged: battery between the decks, hand-drawn ToF stands)
 
 GuardianBot (v4.1 base design): 150 mm round differential-drive robot for PeraBots 2026, built from the
 team's own parts (Arduino Mega + ESP32-S3 N16R8 with OV7670, N20 encoder motors, 8 x VL53L0X,
 Pololu QTR-8RC, L3G4200D gyro) on a mid deck. v4.3: geared claw (SG90) on a 15 mm lift (SG90).
-v4.5: 3S LiPo on a tray above the top deck, 2 x Pololu VNH5019 + 12 V N20 300 rpm, front HC-SR04 only,
+v4.5: 3S LiPo (v4.6: between the mid and top decks, top deck 12.5 mm higher), 2 x Pololu VNH5019 + 12 V N20 300 rpm, front HC-SR04 only,
 floor TCS3200 only (the back sonar and the front TCS3200 were removed), front + back ToF boards sideways.
 Every part in the model is a real component from GuardianBot_BOM.md with its
 real size and position.  Dimensions come from ../hardware/cad/guardianbot_geometry.py,
@@ -463,15 +463,9 @@ def build():
     for s in (1, -1):
         vis.append(cyl((LINE_X, s * 0.026, (LINE_SENSOR_Z + 0.004 + BASE_Z0) / 2), 0.002,
                        BASE_Z0 - LINE_SENSOR_Z - 0.004, BRASS))
-    # v4.5: 3S battery strapped to an acrylic tray on 4 M3 columns, 24 mm above the top deck
-    (tx0, tx1), (ty0, ty1) = TRAY_XY
-    vis.append(box(((tx0 + tx1) / 2, (ty0 + ty1) / 2, TOP_Z1 + TRAY_LIFT + TRAY_T / 2), (tx1 - tx0, ty1 - ty0, TRAY_T), ACRYLIC))
-    for x, y in TRAY_COLS:
-        vis.append(cyl((x, y, TOP_Z1 + TRAY_LIFT / 2), 0.0025, TRAY_LIFT, BRASS))
+    # v4.6: 3S battery under the top deck, above the Mega (no tray)
     (bx, by), bs = BATTERY
     vis.append(box((bx, by, BATTERY_Z0 + bs[2] / 2), bs, LIPO))
-    for dx in (-0.030, 0.030):                                                                      # straps
-        vis.append(box((bx + dx, by, BATTERY_Z0 + bs[2] / 2), (0.010, bs[1] + 0.002, bs[2] + 0.001), pbr((0.1, 0.1, 0.1), 0.9)))
     vis.append(box((bx - bs[0] / 2 - 0.006, by - 0.010, BATTERY_Z0 + 0.006), (0.016, 0.008, 0.008), YELLOW))   # XT60
 
     # ToF brackets (printed), visual only
@@ -513,7 +507,7 @@ def build():
         dev.append(ground_sensor(i))
     dev.append(tcs3200("tcs_floor", TCS_FLOOR, "0 1 0 1.5708",
                        "TCS3200 #1 facing the floor: maze tiles, red zones, collection pads"))
-    # v4.2: OV7670 on a printed bracket on an SG90 tilt servo (versions/v4.2_camera_tilt/archive/hardware/cad/make_printed_parts.py: camera_mast,
+    # v4.2: OV7670 on a printed bracket on an SG90 tilt servo (hardware/cad/make_printed_parts.py: camera_mast,
     # camera_tilt_bracket). The mast plate and the servo are fixed; the bracket and the board tilt with the joint below.
     bw, bh, bt = OV7670_BOARD
     tpx, tpz = TILT_PIVOT
@@ -681,10 +675,10 @@ PROTO GuardianBot [
     boundingObject Group { children [ %s ] }
     physics Physics {
       density -1
-      # v4.5 estimate: v4.3 body 0.57 kg - 2S pack (0.08 kg) + 2 x VNH5019 + 3S pack 110 x 35 x 25 (~0.19 kg,
-      # typical 2200 mAh; WEIGH YOURS) + tray and columns (0.03 kg). The pack sits high and to the left.
-      mass 0.726
-      centerOfMass [ 0.008 0.014 0.078 ]
+      # v4.6 estimate: v4.5 0.726 kg - tray and columns (0.03 kg); the 3S pack (~0.19 kg, WEIGH YOURS) now sits
+      # between the decks at (0, 25, 103.5) mm instead of on the tray at (10, 46, 147.5); top-deck parts 12.5 mm up.
+      mass 0.696
+      centerOfMass [ 0.005 0.007 0.066 ]
     }
   }
 }

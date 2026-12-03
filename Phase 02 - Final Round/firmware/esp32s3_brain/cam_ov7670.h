@@ -31,13 +31,13 @@
 #define CAM_SWAP_BYTES 0        // 0: bytes already in order (S3 capture + our camSetup). 1 gave rainbow bands on the test page
 #endif
 #ifndef CAM_VFLIP
-#define CAM_VFLIP 1             // v4.5c: camera mounted UPSIDE DOWN (header at the top) -> flip + mirror = 180 deg; check on the test page
+#define CAM_VFLIP 0             // v4.6: camera UPRIGHT on the hand-drawn plate (header through its window); check on the test page
 #endif
 #ifndef CAM_SPEED
 #define CAM_SPEED 2             // 1: ~12 frames/s (PCLK 2.5 MHz)  2: ~24 (5 MHz, OK on 20 cm jumpers)  3: faster (10 MHz, needs the short ribbon)
 #endif
 #ifndef CAM_HMIRROR
-#define CAM_HMIRROR 1           // v4.5c: upside-down mount; set so the robot's left is on the LEFT of the picture
+#define CAM_HMIRROR 0           // v4.6: upright mount; set so the robot's left is on the LEFT of the picture
 #endif
 
 static uint16_t camPID = 0;     // 0x76 for the OV7670 (VER 0x73)

@@ -21,7 +21,7 @@
 #define LENS_HFOV_DEF 0.90f
 #endif
 static float LENS_HFOV = LENS_HFOV_DEF;   // test-bench calibration (flash "gb"/"lens") overrides it
-static const float CAM_X = 0.062f, CAM_Z = 0.140f, CAM_PITCH = 0.50f;
+static const float CAM_X = 0.062f, CAM_Z = 0.1525f, CAM_PITCH = 0.50f;   // v4.6: top deck 12.5 mm higher (was 0.140)
 static float CAM_FOV = LENS_HFOV_DEF < 0.90f ? LENS_HFOV_DEF : 0.90f;
 
 // ---------------------------------------------------------------- camera tilt servo (Fix 4)
@@ -34,7 +34,7 @@ static float CAM_FOV = LENS_HFOV_DEF < 0.90f ? LENS_HFOV_DEF : 0.90f;
 static float TILT_DEG_MAZE = 90.0f; // servo angle for the maze view: set it so the camera sits on its maze mark
 static float TILT_DIR = -1.0f;      // +1 or -1: the direction that lifts the camera
 static const float TILT_MAX = 0.506f, TILT_LOOK = 0.25f;   // rad: hard stop, board look
-static const float TILT_PX = 0.036f, TILT_PZ = 0.151f;      // servo shaft (tilt axis), robot frame (hardware/cad TILT_PIVOT)
+static const float TILT_PX = 0.036f, TILT_PZ = 0.1635f;     // servo shaft (tilt axis), robot frame (v4.6: +12.5 mm)
 
 // ---------------------------------------------------------------- drive (N20 6 V ~300 rpm on 2S via DRV8833)
 static const float R_WHEEL    = 0.0215f;   // 43 mm wheels
@@ -59,10 +59,10 @@ static const SensDef SENS[N_SENS] = {
   {0.068f, 0.0f, 0.0f, 1.20f, false},
   {0.050f, 0.046f, (float)M_PI_4, 1.20f, false},
   {0.050f, -0.046f, -(float)M_PI_4, 1.20f, false},
-  {0.030f, 0.064f, (float)M_PI_2, 1.20f, false},
-  {-0.036f, 0.064f, (float)M_PI_2, 1.20f, false},
-  {0.030f, -0.064f, -(float)M_PI_2, 1.20f, false},
-  {-0.036f, -0.064f, -(float)M_PI_2, 1.20f, false},
+  {0.030f, 0.062f, (float)M_PI_2, 1.20f, false},     // v4.6: side boards on the hand-drawn stands (2 mm in)
+  {-0.038f, 0.062f, (float)M_PI_2, 1.20f, false},    // v4.6: rear pair 2 mm further back
+  {0.030f, -0.062f, -(float)M_PI_2, 1.20f, false},
+  {-0.038f, -0.062f, -(float)M_PI_2, 1.20f, false},
   {-0.066f, 0.0f, (float)M_PI, 1.20f, false},    // v4.5: back ToF at the back centre
 };
 enum { US_FRONT = 0, US_BACK, TOF_FRONT, TOF_FL, TOF_FR, TOF_LF, TOF_LR, TOF_RF, TOF_RR, TOF_BACK };
@@ -71,7 +71,7 @@ static const float TOF_MAP_MAX = 0.80f;    // map only the first 80 cm (noise gr
 static const float US_MAP_MAX = 0.40f;
 static const float US_STOP = 0.035f;       // front bumper distances
 static const float TOF_STOP = 0.036f;
-static const float SIDE_PAIR_DX = 0.066f;  // tof_lf / tof_lr are 66 mm apart (wall-angle fix)
+static const float SIDE_PAIR_DX = 0.068f;  // tof_lf / tof_lr are 68 mm apart (v4.6; wall-angle fix)
 static const float TCS_FLOOR_X = 0.021f, TCS_FLOOR_Y = -0.001f;   // v4.5d floor TCS3200 position (robot frame; was 0.012, 0.030)
 
 // ---------------------------------------------------------------- line array (Pololu QTR-8RC)
@@ -91,7 +91,7 @@ static const float QTR_TIMEOUT_US = 2500.0f;   // decay time: white short, black
 static uint8_t GRIP_OPEN = 72, GRIP_CLOSED = 90;
 static uint8_t LIFT_DOWN = 38, LIFT_UP = 139;
 static int16_t TOF_OFF_MM[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // per-sensor offsets from the test bench (flash "tofo")
-static const float POCKET_OFF = 0.0385f;   // held piece centre behind the axle (v4.5d claw: stop face at x -13.5 mm, 4 mm further back)
+static const float POCKET_OFF = 0.0475f;   // held piece centre behind the axle (v4.6 claw: stop face at x -22.5 mm, jaws 9 mm back for the hand-drawn pocket)
 
 // ---------------------------------------------------------------- arena (world frame, metres)
 static const float START_X = 2.315f, START_Y = 0.125f;

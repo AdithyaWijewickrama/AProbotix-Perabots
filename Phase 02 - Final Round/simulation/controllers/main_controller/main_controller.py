@@ -65,15 +65,15 @@ SENS = {
     'tof_front': (0.068, 0.0, 0.0, 1.20),
     'tof_fl': (0.050, 0.046, PI / 4, 1.20),
     'tof_fr': (0.050, -0.046, -PI / 4, 1.20),
-    'tof_lf': (0.030, 0.064, HP, 1.20),
-    'tof_lr': (-0.036, 0.064, HP, 1.20),
-    'tof_rf': (0.030, -0.064, -HP, 1.20),
-    'tof_rr': (-0.036, -0.064, -HP, 1.20),
+    'tof_lf': (0.030, 0.062, HP, 1.20),
+    'tof_lr': (-0.038, 0.062, HP, 1.20),
+    'tof_rf': (0.030, -0.062, -HP, 1.20),
+    'tof_rr': (-0.038, -0.062, -HP, 1.20),
     'tof_back': (-0.066, 0.0, PI, 1.20),       # v4.5c: back centre (was y 0.030)
 }
 TOF_MAP_MAX = 0.80      # VL53L0X noise grows with range: map only the first 80 cm
 TOF_MIN = 0.031         # nearer than 3 cm reads 30 mm
-SIDE_PAIR_DX = 0.066    # tof_lf / tof_lr (and rf / rr) are 66 mm apart: wall-angle fix
+SIDE_PAIR_DX = 0.068    # tof_lf / tof_lr (and rf / rr) are 68 mm apart (v4.6): wall-angle fix
 DS_MAX = 2.49
 US_MAP_MAX = 0.40
 ds = {}
@@ -234,7 +234,7 @@ def stop_now(n=4):
         step()
 
 
-CAM_X, CAM_Z, CAM_P, CAM_FOV = 0.062 - PIV_X, 0.140, 0.50, 0.90
+CAM_X, CAM_Z, CAM_P, CAM_FOV = 0.062 - PIV_X, 0.1525, 0.50, 0.90   # v4.6: lens 12.5 mm higher
 _f = (CW / 2) / math.tan(CAM_FOV / 2)
 PIX = []                                # (byte index, ground x, ground y) for every 2nd pixel that sees the floor
 for v in range(1, CH, 2):
@@ -1065,7 +1065,7 @@ S3_ACC = 1.2                        # Fix 4: start-up acceleration on the lines,
 CARRY_V, CARRY_ACC = 0.16, 0.6         # Fix 4: gentler while the piece is in the gripper (it slips out above this)
 carrying = False
 S3_V = 0.25                         # Fix 4: line legs at 0.25 m/s (was 0.16); short moves near pieces stay slow
-POCKET_OFF = 0.0385                 # piece centre is 38.5 mm behind the axle (v4.5d: claw 4 mm further back)
+POCKET_OFF = 0.0475                 # piece centre is 47.5 mm behind the axle (v4.6: jaws 9 mm back for the hand-drawn pocket)
 LINE_X = 0.045                      # line array is 45 mm ahead of the axle
 GS_Y = [(i - (N_GS - 1) / 2) * 0.009525 for i in range(N_GS)]   # gs0 = right-most (Pololu QTR-8RC)
 GS_WHITE, GS_BLACK = 350.0, 0.0     # overwritten by calibrate_line()
@@ -1502,7 +1502,7 @@ def look_colour(pos):
 
 # ------------------------------------------------------------------ Fix 4: camera board look
 PIECE_H, PIECE_R = 0.05, 0.025
-TILT_PX, TILT_PZ = 0.036, 0.151          # v4.2: SG90 shaft (tilt axis), hardware/cad/guardianbot_geometry.py TILT_PIVOT
+TILT_PX, TILT_PZ = 0.036, 0.1635         # v4.6 (+12.5 mm); v4.2: SG90 shaft (tilt axis), hardware/cad/guardianbot_geometry.py TILT_PIVOT
 _lx, _lz = CAM_X - TILT_PX, CAM_Z - TILT_PZ
 LOOK_X = TILT_PX + _lx * math.cos(CAM_TILT_LOOK) - _lz * math.sin(CAM_TILT_LOOK)   # lens when tilted for the board look
 LOOK_Z = TILT_PZ + _lx * math.sin(CAM_TILT_LOOK) + _lz * math.cos(CAM_TILT_LOOK)

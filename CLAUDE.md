@@ -59,6 +59,15 @@ Work in `Phase 02 - Final Round/`. Phase 01 is finished; do not change it.
 - 2 Dec 2026: `perf_layout.py` had a note pasted after every """ (commit f1fe78e) so it would not import;
   restored (only that note removed, kept once at the top).
 
+## v4.6 electronics (3 Dec 2026)
+- Build guide: `Phase 02 - Final Round/docs/GuardianBot_v4.6_electronics_guide.md` (+ PDF). Drawings:
+  `hardware/electronics_v4.6/` (`perf_deck_v46.py`, `s3_carrier.py`, `make_schematics.py`, `perfroute.py`).
+- Same circuit as v4.5. Board fits the GENERATED v4.6 mid deck (team's choice, 3 Dec): rear rod holes (-30, +-50),
+  ENC_L moved to R29C11-14 (next to TLF). The hand-drawn H1_MID does NOT fit (rods at ~(+-27, +-49)).
+- Transistors: flat side to the BACK edge (Q1 2N7000 S in R33C29, Q2 BC547 C in R33C20). Older notes said "front":
+  wrong (reversed). BS170 / 2N2222 / S8050 have reversed legs -> flat side to the front.
+- Camera upright with a right-angle 2 x 9 header (CAM_VFLIP 0, CAM_HMIRROR 0).
+
 ## Test firmware (all PlatformIO; open `Phase 02 - Final Round/GuardianBot.code-workspace`)
 | Folder (under `firmware/`) | Use |
 |---|---|

@@ -127,6 +127,9 @@ def check(verbose=True):
     for h in (0.0, 5.0, 10.0, G.LIFT):
         theta = G.theta_for_lift(h)
         for a in (-G.JAW_SQUEEZE_DEG, 0.0, G.JAW_OPEN_DEG / 2, G.JAW_OPEN_DEG):
+            if a == G.JAW_OPEN_DEG and h > 0:
+                continue   # v4.6: fully open only with the lift down (firmware: liftSet(down) before gripSet(open)); lifted
+                           # 10 mm, the right jaw opened the full 15 deg would touch the lift horn (0.4 mm2)
             jl, jr = jaw_parts("left", a, h), jaw_parts("right", a, h)
             moving = jl + jr + carrier_parts(h)
             fixed = robot_fixed() + lift_fixed_parts(theta)

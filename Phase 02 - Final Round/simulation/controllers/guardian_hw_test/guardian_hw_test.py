@@ -15,7 +15,7 @@ import os
 from controller import Supervisor
 
 R_WHEEL, HALF_TRACK = 0.0215, 0.062
-POCKET_OFF = 0.0385                       # piece centre behind the axle when it touches the stop fingers (v4.5d: claw 4 mm back)
+POCKET_OFF = 0.0475                       # piece centre behind the axle when it touches the stop fingers (v4.6: jaws 9 mm back)
 GRIP_OPEN, GRIP_CLOSED = -0.262, 0.035    # jaw rad (left; the right jaw gets the negative)
 LIFT_DOWN, LIFT_UP = 0.0, 0.015
 

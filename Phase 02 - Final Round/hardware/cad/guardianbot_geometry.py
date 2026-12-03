@@ -27,12 +27,12 @@ AXLE_Z = WHEEL_R
 # underneath; the 3S battery tray on 4 columns above it)
 BASE_Z0, BASE_Z1 = 0.0125, 0.0155      # 3 mm acrylic base: motors, caster, line array, TCS3200 floor
 MID_Z0, MID_Z1 = 0.0700, 0.0716        # 1.6 mm PCB mid deck (all wiring; Mega upside-down on top of it)
-TOP_Z0, TOP_Z1 = 0.1050, 0.1080        # 3 mm top deck
+TOP_Z0, TOP_Z1 = 0.1175, 0.1205        # 3 mm top deck (v4.6: 12.5 mm higher, the 3S pack hangs under it)
 MID_R = 0.072
 TOP_R = 0.075
 
 # rear capture pocket + 2-servo gripper (each arm on its own M0170 servo, no linkage)
-POCKET_X = -0.008              # back-wall inner face
+POCKET_X = -0.02124            # v4.6: base pocket front edge, hand-drawn (was -0.008)
 POCKET_HW = 0.031              # base notch half width
 POCKET_IN_HW = 0.0275          # 55 mm throat: a 50 mm cube cannot twist
 POCKET_FLARE_X = -0.040
@@ -56,14 +56,14 @@ TOF = {
     "tof_front": (0.068, 0.0, 0.058, 0.0),
     "tof_fl": (0.050, 0.046, 0.058, math.pi / 4),
     "tof_fr": (0.050, -0.046, 0.058, -math.pi / 4),
-    "tof_lf": (0.030, 0.064, 0.040, math.pi / 2),
-    "tof_lr": (-0.036, 0.064, 0.040, math.pi / 2),
-    "tof_rf": (0.030, -0.064, 0.040, -math.pi / 2),
-    "tof_rr": (-0.036, -0.064, 0.040, -math.pi / 2),
+    "tof_lf": (0.030, 0.062, 0.040, math.pi / 2),       # v4.6: hand-drawn stands: faces 2 mm in, rear pair at x -38
+    "tof_lr": (-0.038, 0.062, 0.040, math.pi / 2),
+    "tof_rf": (0.030, -0.062, 0.040, -math.pi / 2),
+    "tof_rr": (-0.038, -0.062, 0.040, -math.pi / 2),
     "tof_back": (-0.066, 0.0, 0.081, math.pi),          # v4.5c: back centre under the top deck (sees over a held piece)
 }
 TOF_BOARD = (0.0025, 0.010, 0.025)           # thickness, width, height of the VL53L0/1XV2 board (upright; sensor at the centre)
-TOF_SIDEWAYS = ("tof_front", "tof_fl", "tof_fr", "tof_back")   # v4.5c: these lie sideways (25 wide x 10 tall)
+TOF_SIDEWAYS = ("tof_front", "tof_fl", "tof_fr")   # v4.5c: these lie sideways (25 wide x 10 tall); v4.6: the back one stands
 TOF_MIN, TOF_MAX = 0.03, 1.20
 SIDE_PAIR_DX = 0.066                         # distance between the two side sensors (wall-angle fix)
 
@@ -91,7 +91,7 @@ CASTER_BALL_R = 0.0063
 # Camera on a printed mast at the front of the top deck (v4.1: OV7670; v4.0 was an ESP32-CAM).
 # CAM = lens position (x, z) and the downward pitch (rad). CAM_FOV = horizontal field of view
 # after the brain crops its 160x120 frame to a 48x32 RGB565 grid (see firmware/esp32s3_brain/cam_ov7670.h).
-CAM_X, CAM_Z, CAM_PITCH = 0.062, 0.140, 0.50
+CAM_X, CAM_Z, CAM_PITCH = 0.062, 0.1525, 0.50      # v4.6: +12.5 mm (top deck raised)
 CAM_TILT_MAX = 0.506          # Fix 4: SG90/MG90S tilt servo lifts the camera up to 29 deg (hard stop) for the board look
 CAM_TILT_LOOK = 0.25          # Fix 4: board look from the exit junction (14 deg up); the image is self-calibrated on the grid lines
 CAM_FOV = 0.90
@@ -99,7 +99,7 @@ CAM_FOV = 0.90
 # horizontal (along y) at TILT_PIVOT, 26 mm behind and 11 mm above the lens; the servo sits in a window in the mast
 # plate. Maze view (servo 0) = CAM_PITCH down; the bracket's tail meets printed stops at -2 deg (no stall at 0) and
 # +29 deg. Tilting up by a moves the lens on a 28.2 mm arc around TILT_PIVOT (lens_at_tilt() below).
-TILT_PIVOT = (0.036, 0.151)
+TILT_PIVOT = (0.036, 0.1635)                       # v4.6: +12.5 mm
 SG90_BODY = (0.0228, 0.0122, 0.0227)    # L (along z here) x W (along x) x H (case height, along the shaft = y)
 SG90_TABS = (0.0322, 0.0025, 0.0159, 0.0278)   # tab length overall, tab thickness, tab plane above the case bottom, hole pitch
 SG90_SHAFT_END = 0.0059                 # output shaft centre from the near end of the case (along L)
@@ -129,13 +129,10 @@ S3_STANDOFF = 0.006                           # carrier sits on 6 mm nylon space
 S3_HEADER_H = 0.0085                          # female header height: S3 board bottom above the carrier
 CAM_NOISE = 0.05                              # OV7670: noisier and less colour-accurate than the OV2640
 
-# v4.5: LiPo 3S 11.1 V (XT60), 110 x 35 x 25 mm, strapped to a 3 mm acrylic tray 24 mm above the top deck
-# (hardware/acrylic_v4.5: battery x -45..65, y 28.5..63.5). BATTERY = ((x, y) centre, size), BATTERY_Z0 = its bottom.
-BATTERY = ((0.010, 0.046), (0.110, 0.035, 0.025))
-TRAY_LIFT, TRAY_T = 0.024, 0.003
-TRAY_XY = ((-0.052, 0.072), (0.021, 0.069))
-TRAY_COLS = [(-0.040, 0.050), (0.040, 0.050), (-0.040, 0.030), (0.038, 0.030)]
-BATTERY_Z0 = TOP_Z1 + TRAY_LIFT + TRAY_T
+# v4.6: LiPo 3S 11.1 V (XT60), 110 x 35 x 25 mm, between the mid and top decks (hardware/acrylic_v4.6).
+# BATTERY = ((x, y) centre, size), BATTERY_Z0 = its bottom.
+BATTERY = ((0.0, 0.025), (0.110, 0.035, 0.025))   # v4.6: UNDER the top deck, above the Mega (x -55..55, y 7.5..42.5)
+BATTERY_Z0 = 0.091                                  # bottom 91 mm, top 116 mm (velcro to the deck, foam on the Mega)
 
 # module footprints on the decks: name -> ((x, y), (size x, size y, height), deck)
 MODULES = {

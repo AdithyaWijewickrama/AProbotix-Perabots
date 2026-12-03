@@ -1,0 +1,101 @@
+OK    base: lift holder spine passes 2.5 mm above the right N20
+OK    base: 16 parts standing on the base checked for overlaps
+OK    base: tof_front acrylic inside the 150 mm circle
+OK    base: tof_fl acrylic inside the 150 mm circle
+OK    base: tof_fr acrylic inside the 150 mm circle
+OK    base: tof_lf acrylic inside the 150 mm circle
+OK    base: tof_lr acrylic inside the 150 mm circle (the sensor board sticks out 0.4 mm, as in the repo design)
+OK    base: tof_rf acrylic inside the 150 mm circle
+OK    base: tof_rr acrylic inside the 150 mm circle (the sensor board sticks out 0.4 mm, as in the repo design)
+OK    top: 19 items under / on the top deck checked for overlaps
+OK    battery inside the 150 mm circle
+OK    battery bottom 91.0: 2.8 mm above the Mega (88.2) for the 3 mm foam pad
+OK    battery clear of the sonar plate+PCB
+OK    battery clear of the sonar plugs
+OK    battery clear of the back ToF hanger
+OK    battery clear of the tilt slot
+OK    battery clear of the S3 wire slot
+OK    battery clear of the OLED slot
+OK    battery clear of the keypad slot
+OK    battery clear of the rods
+OK    battery clear of the vnh slot L
+OK    battery clear of the vnh slot R
+OK    height: mast top 179.3 mm (< 200)
+OK    top: VNH5019 L inside the deck (1 mm margin)
+OK    top: VNH5019 R inside the deck (1 mm margin)
+OK    mast rib top 36.0 under the lower stop pin (37.7)
+OK    back ToF: hanger and board pass through the mid-deck notch (1 mm clear)
+OK    back ToF: Dupont plugs pass through the mid-deck notch
+OK    back ToF: board bottom 68.5 clears a held piece (top ~66)
+OK    back ToF: hanger reaches z 67.2, below the mid deck
+OK    base: tof_lf Dupont plugs clear the tof_front upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_fl upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_fr upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_lf upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_lr upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_rf upright / gusset
+OK    base: tof_lf Dupont plugs clear the tof_rr upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_front upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_fl upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_fr upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_lf upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_lr upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_rf upright / gusset
+OK    base: tof_lr Dupont plugs clear the tof_rr upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_front upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_fl upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_fr upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_lf upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_lr upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_rf upright / gusset
+OK    base: tof_rf Dupont plugs clear the tof_rr upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_front upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_fl upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_fr upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_lf upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_lr upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_rf upright / gusset
+OK    base: tof_rr Dupont plugs clear the tof_rr upright / gusset
+OK    camera plate: arm slot web 3.80 mm
+OK    BASE: every web and neck >= 3.0 mm
+OK    BASE: no hole or cut-out overlaps another or the edge (39 of 39 separate)
+OK    TOP: every web and neck >= 3.0 mm
+OK    TOP: no hole or cut-out overlaps another or the edge (25 of 25 separate)
+OK    MID: every web and neck >= 3.0 mm
+OK    MID: no hole or cut-out overlaps another or the edge (17 of 17 separate)
+NOTE  S40: as drawn by hand - thinnest strip 1.45 mm (under the 3 mm rule, kept on purpose)
+OK    S40: no hole or cut-out overlaps another or the edge (2 of 2 separate)
+OK    P58: every web and neck >= 3.0 mm
+OK    P58: no hole or cut-out overlaps another or the edge (1 of 1 separate)
+OK    G58: every web and neck >= 3.0 mm
+OK    G58: no hole or cut-out overlaps another or the edge (0 of 0 separate)
+OK    USH: every web and neck >= 3.0 mm
+OK    USH: no hole or cut-out overlaps another or the edge (2 of 2 separate)
+NOTE  SBK: as drawn by hand - thinnest strip 1.45 mm (under the 3 mm rule, kept on purpose)
+OK    SBK: no hole or cut-out overlaps another or the edge (2 of 2 separate)
+OK    MAST: every web and neck >= 3.0 mm
+OK    MAST: no hole or cut-out overlaps another or the edge (2 of 2 separate)
+OK    RIB: every web and neck >= 3.0 mm
+OK    RIB: no hole or cut-out overlaps another or the edge (0 of 0 separate)
+OK    FOOT: every web and neck >= 3.0 mm
+OK    FOOT: no hole or cut-out overlaps another or the edge (2 of 2 separate)
+OK    ARM: every web and neck >= 3.0 mm
+OK    ARM: no hole or cut-out overlaps another or the edge (1 of 1 separate)
+NOTE  CAM: as drawn by hand - thinnest strip 0.98 mm (under the 3 mm rule, kept on purpose)
+OK    CAM: no hole or cut-out overlaps another or the edge (5 of 5 separate)
+OK    CS: every web and neck >= 3.0 mm
+OK    CS: no hole or cut-out overlaps another or the edge (2 of 2 separate)
+OK    W: every web and neck >= 3.0 mm
+OK    W: no hole or cut-out overlaps another or the edge (1 of 1 separate)
+OK    claw claw_arm_left: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_arm_right: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_fin_left: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_fin_right: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_carrier_upper: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_carrier_lower: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw claw_ledge: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw lift_holder: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw lift_bridge: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    claw lift_stop_ring: every web and neck >= 3.0 mm (gear teeth excepted)
+OK    sheet: all 53 pieces nested on 610 x 457, 2 mm apart
+OK    sheet: parts use x 0..239; a 369 x 457 mm strip on the right is left over

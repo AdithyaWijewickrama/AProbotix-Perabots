@@ -18,17 +18,18 @@ Our robot is **GuardianBot v4.5**: a 150 mm round robot, every structural part i
   - Floor TCS3200.
   - Pololu QTR-8RC line array.
   - L3G4200D gyro.
-- **Claw (v4.3):** a geared two-jaw grip on one SG90 plus a 15 mm rod lift on a second SG90, holding the piece in the rear pocket. Guide: [`docs/GuardianBot_v4.3_claw_guide.md`](docs/GuardianBot_v4.3_claw_guide.md).
+- **Claw (v4.3):** a geared two-jaw grip on one SG90 plus a 15 mm rod lift on a second SG90, holding the piece in the rear pocket (v4.6: jaws 9 mm further back for the hand-drawn pocket). Guide: [`docs/GuardianBot_v4.3_claw_guide.md`](docs/GuardianBot_v4.3_claw_guide.md).
 - **User interface:** 1 × 4 keypad, 128 × 32 OLED, 2 LEDs, buzzer.
 
-![GuardianBot v4.5](hardware/acrylic_v4.5/3d/render_iso.png)
+![GuardianBot v4.6](hardware/acrylic_v4.6/3d/render_iso.png)
 
 ## Start here
 
 | Step | Where |
 |---|---|
-| **Cut and assemble the body.** One 600 × 400 × 3 mm cut file with every part, a dimension PDF, 1:1 check prints, the assembly order, sensor mounting and connector room, and a 3-D model (GLB + STEP) with an interference check | **[`hardware/acrylic_v4.5/README.md`](hardware/acrylic_v4.5/README.md)** |
-| **Solder the electronics.** 5 schematic sheets; the 9 × 15 cm perfboard deck and the 5 × 7 cm ESP32-S3 carrier as numbered single-dot soldering steps with wire lists; power and "what plugs in where". All of it is generated from the firmware pin files | **[`hardware/electronics_v4.5/README.md`](hardware/electronics_v4.5/README.md)** |
+| **Cut and assemble the body (v4.6, merged with the hand-drawn design).** One 610 × 457 × 3 mm cut file with every part, a dimension PDF, 1:1 check prints and a 3-D model (GLB + STEP) with an interference check. The build steps are still in the v4.5 README | **[`hardware/acrylic_v4.6/README.md`](hardware/acrylic_v4.6/README.md)** |
+| The team's hand-drawn decks with every sensor mount moved to the firmware positions (not tested) | [`hardware/acrylic_v4.6_hand/README.md`](hardware/acrylic_v4.6_hand/README.md) |
+| **Solder and wire the electronics (v4.6).** Full guide: parts, cutting, soldering order, every lead, first power-up, troubleshooting (also as PDF). 5 schematic sheets; the 9 × 15 cm perfboard deck (fits the v4.6 mid deck) and the 5 × 7 cm ESP32-S3 carrier as numbered single-dot soldering steps with wire lists | **[`docs/GuardianBot_v4.6_electronics_guide.md`](docs/GuardianBot_v4.6_electronics_guide.md)**, drawings in [`hardware/electronics_v4.6/`](hardware/electronics_v4.6/README.md) |
 | **Check the bought parts.** The size the CAD uses for every module, and the caliper checklist | [`hardware/parts_dimensions.md`](hardware/parts_dimensions.md) |
 | **Test it.** Power-up, the Mega self-test, the N20 tester, the ESP32-S3 tests, the test bench and a brain dry run | **[`docs/GuardianBot_v4.5_test_guide.md`](docs/GuardianBot_v4.5_test_guide.md)** |
 | **Firmware** | [`firmware/README.md`](firmware/README.md) |
@@ -50,9 +51,13 @@ Our robot is **GuardianBot v4.5**: a 150 mm round robot, every structural part i
 | Folder | What is inside |
 |---|---|
 | `docs/` | Final-round rulebook (PDF and extracted text), the v4.5 test guide, the v4.3 claw guide, `TEST_PLAN.md`, images, rulebook figures, sample run logs |
-| `hardware/acrylic_v4.5/` | **The body**: cut file, part DXFs, dimension and check PDFs, `3d/` model, ToF mounting and wiring-route pictures, generators |
-| `hardware/electronics_v4.5/` | **The electronics**: schematics, perfboard deck, S3 carrier, wire lists, generators |
-| `hardware/acrylic/` | The v4.3 claw parts (`claw_parts_3mm.dxf`, `claw_3d/`), used by the v4.5 cut file and model |
+| `hardware/acrylic_v4.6/` | **The body (v4.6)**: cut file, part DXFs, dimension and check PDFs, `3d/` model, ToF mounting and wiring-route pictures, generators |
+| `hardware/acrylic_v4.6_hand/` | The hand-drawn decks (H3 base, H1 mid, H2 top) with the sensor mounts at the firmware positions |
+| `hardware/acrylic_v4.5/` | The v4.5 body (its README still has the build steps) |
+| `hardware/hand drawn acrylic/` | The team's own hand-drawn cut files (CorelDRAW) |
+| `hardware/electronics_v4.6/` | **The electronics (current)**: schematics, perfboard deck for the v4.6 mid deck, S3 carrier, wire lists, generators |
+| `hardware/electronics_v4.5/` | the v4.5 electronics (same circuit; rear rod holes at ±55) |
+| `hardware/acrylic/` | The v4.3 claw parts (`claw_parts_3mm.dxf`, `claw_3d/`; v4.6: jaws 9 mm back), used by the v4.6 cut file and model |
 | `hardware/cad/` | `claw_geometry.py` / `claw_acrylic.py` / `claw_check.py` / `make_claw_parts.py` / `draw_claw.py` (the claw); `guardianbot_geometry.py` (robot dimensions for the Webots model); `deck_v4/deck_design.py` (Mega footprint and deck rods, used by the electronics generators) |
 | `hardware/prototype/` | `perf_layout.py` (the perfboard header placement, imported by `electronics_v4.5/perf_deck_v45.py`) and `deck_mid_perf.dxf` (mid-deck outline, used by the cut file) |
 | `firmware/` | Robot firmware, self-tests, host check, SIL build |
@@ -66,13 +71,17 @@ Our robot is **GuardianBot v4.5**: a 150 mm round robot, every structural part i
 1. Open `simulation/worlds/perabots_arena.wbt` in Webots R2025a.
 2. Press run (fast mode recommended). The controller prints its progress and writes `simulation/controllers/main_controller/run_log.txt`.
 
-The robot model is regenerated from `hardware/cad/guardianbot_geometry.py` by `simulation/make_guardianbot.py`, and matches v4.5:
+The robot model is regenerated from `hardware/cad/guardianbot_geometry.py` by `simulation/make_guardianbot.py`, and matches v4.6:
 - back ToF at the back centre;
-- the 3 front ToF at 58 mm;
+- the 3 front ToF at 58 mm; side ToF at (30, ±62) and (−38, ±62);
+- the 3S pack between the mid and top decks, top deck 12.5 mm higher;
+- the held piece 47.5 mm behind the axle (`POCKET_OFF`);
 - no back sonar, no front colour sensor;
 - 12 V N20s.
 
-The last timed runs below were made with the v4.2 / v4.3 model and have not been repeated on the v4.5 model yet:
+v4.6 runs (fast mode, 3 Dec 2026): the Python controller completes the mission in about 100 s, the ESP32-S3 brain firmware (software-in-the-loop) in 114 s, and the claw self-test passes 10/10.
+
+Earlier timed runs with the v4.2 / v4.3 model, timed by the neutral judge:
 
 | Run (v4.2 / v4.3 model) | Section 1 | Maze done | END reached |
 |---|---|---|---|
@@ -89,11 +98,15 @@ The last timed runs below were made with the v4.2 / v4.3 model and have not been
 ## Regenerate files
 
 ```
-cd "Phase 02 - Final Round/hardware/acrylic_v4.5"
+cd "Phase 02 - Final Round/hardware/acrylic_v4.6"
 python make_full_acrylic.py     # cut file, parts/, checks.txt (pip install ezdxf shapely matplotlib numpy)
 python make_dimension_pdf.py    # dimension PDF
 python make_check_pdf.py        # 1:1 check prints
 python make_robot_3d.py         # 3d/: GLB, STEP, renders, interference.txt (pip install cadquery)
+python make_a3_print.py ours GuardianBot_v4.6_acrylic_610x457.dxf GuardianBot_v4.6_acrylic_1to1_A3.pdf   # A3 1:1 print
+
+cd ../acrylic_v4.6_hand
+python make_hand_decks.py       # hand-drawn decks with the sensors at the firmware positions
 
 cd ../electronics_v4.5
 python make_schematics.py; python perf_deck_v45.py; python s3_carrier.py

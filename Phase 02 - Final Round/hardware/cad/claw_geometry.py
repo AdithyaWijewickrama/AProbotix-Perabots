@@ -24,11 +24,15 @@ import math
 # (the piece now sits 4 mm further out of the 150 mm circle). Every x below is the v4.3 value + DX, except the
 # lift-holder tab, which stays in its v4.3 base slot (13.4..20) clear of the N20 bracket slot.
 DX = -4.0
+# v4.6: the hand-drawn rear pocket ends at x -21.2 (13 mm shallower), so everything that holds the piece (stop, gears,
+#       jaws, grip servo) moves a further PX back; the rods, lift servo, holder and ledge stay. The carrier plates get
+#       9 mm longer to reach back to the new stop. Piece front face 1.3 mm behind the pocket edge.
+PX = -9.0
 
 # ---------------------------------------------------------------- material, piece and lift
 T = 3.0                           # acrylic sheet (same as the decks)
 PIECE = 50.0
-STOP_X = -9.5 + DX                    # piece front face against the rear edges of the carrier plates
+STOP_X = -9.5 + DX + PX                    # piece front face against the rear edges of the carrier plates
 PIECE_X = (STOP_X - PIECE, STOP_X)
 LIFT = 15.0
 CLEAR_UNDER_DECK = 67.0           # keep moving parts below this (PCB / perfboard underside is at 70, solder joints)
@@ -45,7 +49,7 @@ SG90_HORN_T = 1.6                              # horn thickness
 GEAR_M, GEAR_Z = 1.0, 12
 GEAR_PR = GEAR_M * GEAR_Z / 2                  # pitch radius 6 -> pivots 12 mm apart
 GEAR_OR = GEAR_PR + GEAR_M
-PIVOT_X = -1.5 + DX                                # gear rim 1 mm in front of the piece, grip servo tab 0.9 mm from the LiPo
+PIVOT_X = -1.5 + DX + PX                                # gear rim 1 mm in front of the piece, grip servo tab 0.9 mm from the LiPo
 PIVOTS = {"left": (PIVOT_X, GEAR_PR), "right": (PIVOT_X, -GEAR_PR)}
 
 PLATE_Z0 = 32.5                                # upper carrier plate underside = grip SG90 tab top
@@ -54,8 +58,8 @@ GEAR_Z0 = PLATE_Z0 + (SG90_H - SG90_TAB_Z) + SG90_SPLINE + SG90_HORN_T + 0.3   #
 GEAR_T = 2 * T                                 # two arm plates glued
 GEAR_Z1 = GEAR_Z0 + GEAR_T
 
-FIN_X = (-52.0 + DX, -6.0 + DX)                         # fin plate length along the piece side
-FIN_LOW_X = -20.0 + DX                             # in front of this the fin starts at z FIN_HIGH_Z0 (clears the N20 clamps when open)
+FIN_X = (-52.0 + DX + PX, -6.0 + DX + PX)                         # fin plate length along the piece side
+FIN_LOW_X = -20.0 + DX + PX                             # in front of this the fin starts at z FIN_HIGH_Z0 (clears the N20 clamps when open)
 FIN_HIGH_Z0 = 31.0
 PAD_T = 1.5                                    # rubber strip (bicycle inner tube / craft foam) on the fin, rear part only
 FIN_IN, FIN_T = PIECE / 2, PAD_T + T           # pad face at y +-25, then the 3 mm fin plate
@@ -64,7 +68,7 @@ FIN_RELIEF = PAD_T                             # in front of the pads the fin st
 PAD_X = (FIN_X[0] + 2.0, FIN_LOW_X - 1.0)
 FIN_Z = (17.0, GEAR_Z1)                        # fin height (above the base top, up to the arm top)
 ROOT_HUB_R = 4.5                               # arm hub radius around the pivot (on top of the gear teeth)
-ROOT_PAD_X = (-14.0 + DX, -6.0 + DX)                    # the arm reaches along the fin here; the fin is glued into a slot in it
+ROOT_PAD_X = (-14.0 + DX + PX, -6.0 + DX + PX)                    # the arm reaches along the fin here; the fin is glued into a slot in it
 ROOT_PAD_OUT = 32.5                            # |y| of the arm pad's outer edge (3 mm of acrylic outside the fin slot)
 JAW_OPEN_DEG, JAW_SQUEEZE_DEG = 15.0, 2.0      # each jaw opens 15 deg; closes 2 deg past touch (pad squeeze)
 
