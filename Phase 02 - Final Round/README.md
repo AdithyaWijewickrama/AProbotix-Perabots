@@ -28,6 +28,7 @@ Our robot is **GuardianBot v4.5**: a 150 mm round robot, every structural part i
 | Step | Where |
 |---|---|
 | **Cut and assemble the body (v4.6, merged with the hand-drawn design).** One 610 × 457 × 3 mm cut file with every part, a dimension PDF, 1:1 check prints and a 3-D model (GLB + STEP) with an interference check. The build steps are still in the v4.5 README | **[`hardware/acrylic_v4.6/README.md`](hardware/acrylic_v4.6/README.md)** |
+| **Final cut:** the team's final hand-drawn design + front and back sonar hangers, nested on one 610 × 457 sheet | **[`hardware/final_cut/README.md`](hardware/final_cut/README.md)** |
 | The team's hand-drawn decks with every sensor mount moved to the firmware positions (not tested) | [`hardware/acrylic_v4.6_hand/README.md`](hardware/acrylic_v4.6_hand/README.md) |
 | **Solder and wire the electronics (v4.6).** Full guide: parts, cutting, soldering order, every lead, first power-up, troubleshooting (also as PDF). 5 schematic sheets; the 9 × 15 cm perfboard deck (fits the v4.6 mid deck) and the 5 × 7 cm ESP32-S3 carrier as numbered single-dot soldering steps with wire lists | **[`docs/GuardianBot_v4.6_electronics_guide.md`](docs/GuardianBot_v4.6_electronics_guide.md)**, drawings in [`hardware/electronics_v4.6/`](hardware/electronics_v4.6/README.md) |
 | **Check the bought parts.** The size the CAD uses for every module, and the caliper checklist | [`hardware/parts_dimensions.md`](hardware/parts_dimensions.md) |
@@ -52,6 +53,7 @@ Our robot is **GuardianBot v4.5**: a 150 mm round robot, every structural part i
 |---|---|
 | `docs/` | Final-round rulebook (PDF and extracted text), the v4.5 test guide, the v4.3 claw guide, `TEST_PLAN.md`, images, rulebook figures, sample run logs |
 | `hardware/acrylic_v4.6/` | **The body (v4.6)**: cut file, part DXFs, dimension and check PDFs, `3d/` model, ToF mounting and wiring-route pictures, generators |
+| `hardware/final_cut/` | **The final cut sheet**: the team's final drawing (`hand drawn acrylic/Latest Cut final.dxf`) + 2 sonar hangers, A3 1:1 print, generator |
 | `hardware/acrylic_v4.6_hand/` | The hand-drawn decks (H3 base, H1 mid, H2 top) with the sensor mounts at the firmware positions |
 | `hardware/acrylic_v4.5/` | The v4.5 body (its README still has the build steps) |
 | `hardware/hand drawn acrylic/` | The team's own hand-drawn cut files (CorelDRAW) |

@@ -16,7 +16,7 @@ The circuit is generated from the firmware pin files (`firmware/mega_body/pins.h
 | Schematics, 5 sheets | `hardware/electronics_v4.6/GuardianBot_v4.6_schematics.pdf` |
 | Deck: parts side | `hardware/electronics_v4.6/deck_v46_top.png` |
 | Deck: solder side, steps 1–5 | `hardware/electronics_v4.6/deck_v46_step1.png` … `deck_v46_step5.png` |
-| Deck: wire tick-list (147 wires) | `hardware/electronics_v4.6/deck_v46_wires.md` |
+| Deck: wire tick-list (96 wires + 24 bridges) | `hardware/electronics_v4.6/deck_v46_wires.md` |
 | Deck: everything + 1:1 pages to print | `hardware/electronics_v4.6/GuardianBot_v4.6_perfboard_deck.pdf` |
 | S3 carrier: pictures, tick-list, PDF | `hardware/electronics_v4.6/s3_carrier_*.png`, `s3_carrier_wires.md`, `GuardianBot_v4.6_S3_carrier.pdf` |
 | Where the wires run in the body | `hardware/acrylic_v4.6/wiring_routes.png` |
@@ -165,14 +165,15 @@ Solder the lowest parts first so the board sits flat:
 
 | Row | Headers (pin 1 first) |
 |---|---|
-| R1, front edge | TFL C11, TF C17, TFR C23, US_F C29, QTR C34 (11 pins) |
-| R3 | TCS_FLOOR C11 (8), VNH_R C20 (6), GYRO C29, VNH_L C34 (6), VNHP_L C41, VNHP_R C44 |
-| R5 | BAT C5, BK5in C8, BK6in C11, BK5out C14, BK6out C17, LEDS C34, OLED C38, S3PWR C43 |
-| C50, right edge (front → back) | TRF R5, TRR R11, TB R17 |
-| R29, rear row | **ENC_L C11 (4) and TLF C15 (5) stand right next to each other**, TLR C21, GRIP C27, TILT C31, T21 C34, LIFT C36, ENC_R C40 |
-| R31 | KEYPAD C21, BUZZ C27, LINK C30 |
+| R1, front edge | **SDA C11–C20 (10)**, **XSHUT C21–C28 (8)**, US_F C30 (2), QTR C36 (9) |
+| R2 | **SCL C11–C20 (10)**, right behind SDA |
+| R3 | **BUS C10 (6)**, TCS_FLOOR C17 (4), VNH_R C22 (4), VNH_L C36 (4), VNHP_L C41, VNHP_R C44 |
+| R5 | BAT C5, BK5in C8, BK6in C11, BK5out C14, BK6out C17, LEDS C34, S3PWR C43 |
+| R29, rear row | ENC_L C13 (2), GRIP C27, TILT C31, T21 C34, LIFT C36, ENC_R C42 (2) |
+| R31 | KEYPAD C22 (4), BUZZ C28 (1), LINK C30 (5) |
 
-- ENC_L moved one hole right in v4.6 to clear the left rear rod. Mark the gap between ENC_L and TLF with a pen so the encoder and ToF plugs don't get mixed up.
+- **SDA and SCL are two 10-pin rows, one behind the other.** Use a 2 × 10 header, or two 1 × 10. XSHUT (1 × 8) continues the SDA row with no gap, so mark the join between SDA and XSHUT with a pen.
+- The ToF, GYRO and OLED headers are gone. Their SDA / SCL go to the SDA / SCL rows and the ToF XSHUTs to the XSHUT row (5.5).
 - Keep every header straight and fully down: solder one pin, check it's square, then solder the rest.
 
 ### 3.5 The wires (solder side), 5 steps
@@ -189,8 +190,8 @@ Solder bridges (B1, B2, …) join two neighbouring pads with a blob of solder or
 
 | Step | Picture | What | Wires |
 |---|---|---|---|
-| 1 | `deck_v46_step1.png` | **power**: battery (incl. both VNH VIN), 5 V, 5.5 V, 3.3 V, GND | 72 + 2 bridges |
-| 2 | `deck_v46_step2.png` | **I2C** (SDA, SCL) and the 8 ToF **XSHUT** lines | 28 |
+| 1 | `deck_v46_step1.png` | **power**: battery (incl. both VNH VIN), 5 V, 5.5 V, 3.3 V, GND, and the **BUS** header to the base deck | 39 + 2 bridges |
+| 2 | `deck_v46_step2.png` | **I2C**: a solder bridge between every neighbouring pad of the SDA row and of the SCL row (9 + 9), one wire from each row to the Mega (D20, D21), and the 8 ToF **XSHUT** lines | 10 + 18 bridges |
 | 3 | `deck_v46_step3.png` | **two VNH5019** drivers (INA, INB, PWM, CS) and the **encoders** | 12 |
 | 4 | `deck_v46_step4.png` | **QTR-8RC**, front **sonar**, floor **TCS3200** | 15 |
 | 5 | `deck_v46_step5.png` | keypad, LEDs, buzzer, battery sense, servos, **link to the S3** | 20 + 4 bridges |
@@ -199,7 +200,7 @@ Use 22 AWG for the VBAT, GND, +5V and +5V5 wires in step 1 (thick colours in the
 
 **After every step (don't skip it):**
 1. Beep-test every wire of the step from pad to pad.
-2. Beep **VBAT**, **+5V**, **+5V5** and **+3V3** against **GND** and against each other: **no beep** allowed. VBAT is at BAT pin 1, +5V at any ToF header pin 1, +5V5 at GRIP pin 2, +3V3 at LINK pin 5.
+2. Beep **VBAT**, **+5V**, **+5V5** and **+3V3** against **GND** and against each other: **no beep** allowed. VBAT is at BAT pin 1, +5V at BUS pin 1, +5V5 at GRIP pin 2, +3V3 at LINK pin 5.
 3. Look for solder splashes between neighbouring pads, especially along the Mega rows.
 
 ![Step 1, power (solder side)](../hardware/electronics_v4.6/deck_v46_step1.png)
@@ -260,7 +261,8 @@ Each carrier gets three groups of wires:
 
 | Group | Wires | To |
 |---|---|---|
-| **Logic**: 6 Dupont leads | VDD, GND, INA, INB, PWM, CS | deck **VNH_L** (left motor) / **VNH_R** (right motor), same order, pin 1 = VDD |
+| **Logic**: 4 Dupont leads | INA, INB, PWM, CS | deck **VNH_L** (left motor) / **VNH_R** (right motor), same order, pin 1 = INA |
+| **Logic power**: 2 leads | VDD, GND | the **5V / GND bus on the base deck** |
 | **Power**: 2 × 22 AWG | VIN, GND | deck **VNHP_L** / **VNHP_R** (pin 1 = VIN = battery) |
 | **Motor** | OUTA, OUTB | the N20's two motor terminals |
 
@@ -276,31 +278,44 @@ Mega pins, for reference:
 | Left | D5 | D7 | D8 | A3 |
 | Right | D6 | D4 | D40 | A4 |
 
-### 5.4 Modules → deck headers (female–female Dupont)
+### 5.4 The 5 V / GND bus on the base deck
 
-Pin 1 is the header's **left** end seen from the top, robot facing away from you. For TRF, TRR and TB (on the right edge, running front to back), pin 1 is the **front** end.
+Every module's 5 V and GND are joined in parallel on a bus on the **base deck**, so the module headers on the mid deck carry **signals only**.
+
+- **Build the bus:** two strips on the base deck, +5V and GND. Use a piece of stripboard, or two rows of male header soldered together, with enough pins for every module plus the feed.
+- **Feed it from the mid deck** with header **BUS** (second front row, left of TCS_FLOOR): **+5V GND +5V GND +5V GND**. Run all **3 pairs** to the bus, so no single lead carries the whole current. Use 22 AWG or Dupont leads.
+- **Plug every module's VCC / VIN into +5V and its GND into GND on the bus.** That covers:
+  - the 8 ToF sensors, the QTR, the TCS3200, the sonar, the gyro, the OLED and both encoders;
+  - the VDD / GND of both VNH5019s;
+  - the keypad COM, the LEDs' common −, and the buzzer +.
+- **TCS3200:** connect **S0 to +5V and S1 to GND** on the bus (20 % output scale). On a board with **OE** instead of LED, connect OE to **GND**.
+- **Not on the bus:** the servos (GRIP, LIFT, TILT) stay on the deck's **+5V5** rail, and the ESP32-S3 keeps its own **S3PWR** and **LINK** leads. The battery and motor-driver VIN are unchanged.
+- Beep the bus +5V to GND before plugging anything in: **no beep**.
+
+### 5.5 Modules → deck headers (female–female Dupont)
+
+Pin 1 is the header's **left** end seen from the top, robot facing away from you. VCC / VIN and GND of every module go to the base-deck bus (5.4).
 
 | Module | Header | Pins in order |
 |---|---|---|
-| VL53L0X front / front-left / front-right | **TF / TFL / TFR** | VIN GND SDA SCL XSHUT |
-| VL53L0X left-front / left-rear | **TLF / TLR** | VIN GND SDA SCL XSHUT |
-| VL53L0X right-front / right-rear / back | **TRF / TRR / TB** | VIN GND SDA SCL XSHUT |
-| HC-SR04 (front only) | **US_F** | VCC TRIG ECHO GND |
-| QTR-8RC | **QTR** | VCC GND LEDON 1 2 3 4 5 6 7 8 (sensor 1 = right-most from behind) |
-| TCS3200, floor | **TCS_FLOOR** | VCC GND S0 S1 S2 S3 OUT LED (S0 and S1 are already set on the deck) |
-| GY-50 gyro | **GYRO** | VCC GND SDA SCL (lies flat, chip up) |
-| OLED 128 × 32 | **OLED** | VCC GND SDA SCL |
-| N20 encoder left / right | **ENC_L / ENC_R** | VCC GND A B |
+| Any VL53L0X, gyro, OLED: SDA / SCL | **SDA** row / **SCL** row (R1 / R2, C11–C20) | any free pin of the row; plug SDA and SCL of one device into the same column so they stay in pairs |
+| VL53L0X XSHUT | **XSHUT** (R1 C21–C28) | pin 1 front, 2 front-left, 3 front-right, 4 left-front, 5 left-rear, 6 right-front, 7 right-rear, 8 back |
+| HC-SR04 (front only) | **US_F** | TRIG ECHO |
+| QTR-8RC | **QTR** | LEDON 1 2 3 4 5 6 7 8 (sensor 1 = right-most from behind) |
+| TCS3200, floor | **TCS_FLOOR** | S2 S3 OUT LED (S0, S1 on the bus; see 5.4 for an OE board) |
+| GY-50 gyro | SDA / SCL rows | (lies flat, chip up) |
+| OLED 128 × 32 | SDA / SCL rows | |
+| N20 encoder left / right | **ENC_L / ENC_R** | A B |
 | SG90 claw grip | **GRIP** | brown red orange |
 | SG90 claw lift | **LIFT** | brown red orange |
 | SG90 camera tilt | **TILT** | brown red orange |
-| Keypad 1 × 4 | **KEYPAD** | COM K1 K2 K3 K4 |
-| Blue / green LED | **LEDS** | blue +, green +, common − (330 Ω are on the deck) |
-| Active buzzer | **BUZZ** | + − |
+| Keypad 1 × 4 | **KEYPAD** | K1 K2 K3 K4 (COM to the GND bus) |
+| Blue / green LED | **LEDS** | blue +, green + (common − to the GND bus; 330 Ω are on the deck) |
+| Active buzzer | **BUZZ** | − (buzzer + to the 5V bus) |
 
 Leave a **25 mm slack loop** in the GRIP and LIFT leads: the lift moves 15 mm.
 
-### 5.5 Deck ↔ S3 carrier (3 cables)
+### 5.6 Deck ↔ S3 carrier (3 cables)
 
 | Cable | From deck | To carrier | Notes |
 |---|---|---|---|
@@ -322,7 +337,7 @@ Do this one stage at a time, with the meter.
    - Switch off.
 2. **The bucks only (still no Mega, no modules).**
    - Plug in BK5in/out and BK6in/out, then switch on.
-   - Turn the trimmers until LM2596 = **5.00 V** (any ToF header pin 1 to GND) and HW-319 = **5.50 V** (GRIP pin 2 to GND).
+   - Turn the trimmers until LM2596 = **5.00 V** (BUS pin 1 to pin 2) and HW-319 = **5.50 V** (GRIP pin 2 to GND).
    - Switch off.
 3. **The Mega.**
    - Plug the Mega onto its headers (upside-down) and switch on.
@@ -375,7 +390,7 @@ Write the real numbers in that guide's results sheet.
 
 ## 9. Sign-off checklist
 
-- [ ] Deck: 147 wires + 6 bridges ticked, every step beep-tested, no rail shorted
+- [ ] Deck: 96 wires + 24 bridges ticked, every step beep-tested, no rail shorted
 - [ ] Carrier: 30 wires + 3 bridges ticked, 3V3 / 5V not shorted
 - [ ] Rod holes line up with the v4.6 mid deck: (40, ±50), (−30, ±50)
 - [ ] Bucks set: 5.00 V and 5.50 V, measured at the headers

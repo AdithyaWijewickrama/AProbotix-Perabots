@@ -110,6 +110,62 @@ PL.PARTS[:] = [(r, k, pins, {"Q1": "2N7000: S G D = C29 C30 C31 (FLAT SIDE TO TH
                 .get(r, note)) for r, k, pins, note in PL.PARTS]
 
 
+# ------------------------------------------------------------------ 5 V / GND bus on the base deck (4 Dec 2026)
+# Every module's 5 V and GND are joined in parallel on a bus on the BASE deck, so the module headers on this board
+# carry only their signal pins. The bus is fed from this board by ONE 6-pin header, BUS: +5V GND +5V GND +5V GND
+# (3 pairs of Dupont leads, so no single lead carries all the current). Headers on other supplies keep their power
+# pins: BAT, the bucks (BK5in/out, BK6in/out), VNHP_L/R (VBAT for the motor drivers), the servo headers (+5V5 rail),
+# and the two leads to the ESP32-S3 carrier (S3PWR, LINK), whose GND is the UART reference.
+BUS_REFS = ("TFL", "TF", "TFR", "US_F", "QTR", "TCS_FLOOR", "GYRO", "VNH_L", "VNH_R", "ENC_L", "ENC_R",
+            "TLF", "TLR", "TRF", "TRR", "TB", "OLED", "BUZZ", "KEYPAD", "LEDS")
+BUS_NOTES = {
+    "TFL": "ToF front-left: SDA SCL XSHUT", "TF": "ToF front: SDA SCL XSHUT", "TFR": "ToF front-right: SDA SCL XSHUT",
+    "TLF": "ToF left-front: SDA SCL XSHUT", "TLR": "ToF left-rear: SDA SCL XSHUT",
+    "TRF": "ToF right-front: SDA SCL XSHUT", "TRR": "ToF right-rear: SDA SCL XSHUT", "TB": "ToF back: SDA SCL XSHUT",
+    "US_F": "HC-SR04 front: TRIG ECHO", "QTR": "QTR-8RC: LEDON 1..8",
+    "TCS_FLOOR": "floor TCS3200: S2 S3 OUT LED (S0 to 5V, S1 to GND on the base bus; a board with OE instead of LED: OE to GND)",
+    "GYRO": "GY-50: SDA SCL", "VNH_L": "LEFT VNH5019 logic: INA INB PWM CS (EN/DIAG left open)",
+    "VNH_R": "RIGHT VNH5019 logic: INA INB PWM CS (EN/DIAG left open)",
+    "ENC_L": "left encoder: A B", "ENC_R": "right encoder: A B", "OLED": "OLED: SDA SCL",
+    "BUZZ": "active buzzer -: BUZ_K (buzzer + to the 5V bus)", "KEYPAD": "keypad: K1 K2 K3 K4 (COM to the GND bus)",
+    "LEDS": "blue LED +, green LED + (common - to the GND bus)"}
+for _r in BUS_REFS:
+    if _r not in [p[0] for p in PL.PARTS]:
+        raise SystemExit("bus: no header %s" % _r)
+PL.PARTS[:] = [(r, k, [p for p in pins if p[2] not in ("+5V", "GND")], BUS_NOTES[r]) if r in BUS_REFS
+               else (r, k, pins, note) for r, k, pins, note in PL.PARTS]
+BUS_K, BUS_M0 = 5, 9         # second front row, where the floor TCS header's 5V/GND pins were; one hole further
+#                               left would be too close to the front-left deck rod
+# the floor TCS header's 4 signal pins move two holes right, leaving one free hole each side (the right VNH header's
+# first 2 holes are free now)
+PL.PARTS[:] = [(r, k, [(kk, m - 2, n) for kk, m, n in pins] if r == "TCS_FLOOR" else pins, note)
+               for r, k, pins, note in PL.PARTS]
+PL.PARTS.append(("BUS", "hdr", [(BUS_K, BUS_M0 - i, n) for i, n in enumerate(["+5V", "GND"] * 3)],
+                 "to the BASE-deck 5V/GND bus: +5V GND +5V GND +5V GND (3 pairs, 22 AWG or doubled Dupont)"))
+
+
+# ------------------------------------------------------------------ one I2C block (6 Dec 2026)
+# All SDA and SCL leads plug into ONE block at the front: a row of 10 SDA pins and, right behind it, a row of 10 SCL
+# pins (8 ToF + gyro + OLED; any device into any pin). On the solder side each row is joined by solder bridges
+# between neighbouring pads, plus one wire from each row to the Mega (D20 SDA, D21 SCL). The 8 ToF XSHUT pins sit in
+# one row right next to the SDA row (XSHUT block), so a ToF's 3 signal leads plug in side by side. The ToF headers at the edges,
+# and the SDA/SCL pins of GYRO and OLED, are gone (GYRO and OLED had nothing else, so those headers go too).
+I2C_K, I2C_M0, I2C_N = 7, 8, 10         # SDA row: front row, from the old TFL pin 1 (one hole further left is too
+#                                         close to the front-left deck rod); SCL row one row behind
+XS_ORDER = ("F", "FL", "FR", "LF", "LR", "RF", "RR", "B")
+XS_K, XS_M0 = 7, -2                     # XSHUT row: front row, right after the SDA row; one free hole before US_F
+TOF_REFS = ("TFL", "TF", "TFR", "TLF", "TLR", "TRF", "TRR", "TB")
+PL.PARTS[:] = [(r, k, [p for p in pins if p[2] not in ("SDA", "SCL")], note) for r, k, pins, note in PL.PARTS
+               if r not in TOF_REFS]
+PL.PARTS[:] = [p for p in PL.PARTS if p[2]]          # GYRO and OLED are empty now
+PL.PARTS += [("SDA", "hdr", [(I2C_K, I2C_M0 - i, "SDA") for i in range(I2C_N)],
+              "I2C SDA block: 10 x SDA, joined by solder bridges (8 ToF, gyro, OLED: any pin)"),
+             ("SCL", "hdr", [(I2C_K - 1, I2C_M0 - i, "SCL") for i in range(I2C_N)],
+              "I2C SCL block: 10 x SCL, joined by solder bridges (8 ToF, gyro, OLED: any pin)"),
+             ("XSHUT", "hdr", [(XS_K, XS_M0 - i, "XS_" + s) for i, s in enumerate(XS_ORDER)],
+              "ToF XSHUT: F FL FR LF LR RF RR B (front, front-left, front-right, left-front, left-rear, right-front, "
+              "right-rear, back)")]
+
 STEPS = [
     ("power: battery (also the two VNH5019 VIN), 5 V, 5.5 V servo rail, 3.3 V, GND",
      ["VBAT", "GND", "+5V", "+5V5", "+3V3"]),
@@ -296,7 +352,9 @@ def main():
                    "against `firmware/mega_body/pins.h`) plus the v4.5 changes: two **Pololu VNH5019** carriers, "
                    "one per motor (logic headers **VNH_L** / **VNH_R**: VDD GND INA INB PWM CS; power headers "
                    "**VNHP_L** / **VNHP_R**: VIN GND from the 3S VBAT), no DRV8833, no 7.4 V buck, no back sonar, "
-                   "no front TCS3200; claw servo headers **GRIP** (D45) and **LIFT** (D46).",
+                   "no front TCS3200; claw servo headers **GRIP** (D45) and **LIFT** (D46). **4 Dec 2026:** every module's 5 V "
+                   "and GND come from the 5V/GND bus on the BASE deck, so the module headers carry signals only; the bus is "
+                   "fed by header **BUS** (+5V GND +5V GND +5V GND).",
                    "",
                    "- Holes: **R** = row from the FRONT edge, **C** = column from the LEFT edge, both counted on the "
                    "**top** (parts side). On the solder side left and right are swapped: work from the step pictures "
