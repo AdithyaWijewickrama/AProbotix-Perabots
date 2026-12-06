@@ -1,0 +1,4 @@
+# graphify: skip the archived earlier versions and generated/cache output
+versions/
+graphify-out/
+.pio/

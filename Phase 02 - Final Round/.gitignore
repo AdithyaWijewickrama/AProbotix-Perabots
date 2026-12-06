@@ -27,3 +27,6 @@ simulation/controllers/testbench_sim/cal.json
 # PlatformIO / VS Code build files
 .pio/
 firmware/**/.vscode/
+
+# graphify cache (graphify-out/ itself is committed)
+graphify-out/cache/

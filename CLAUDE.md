@@ -1,5 +1,8 @@
 # Context for Claude – AProbotix / PeraBots 2026
 
+**Start every session by reading [`HANDOFF.md`](HANDOFF.md)** (current state, open questions, git rules) and `Phase 02 - Final Round/graphify-out/GRAPH_REPORT.md` (the knowledge graph). This file below is older background.
+
+
 ## Current focus: HARDWARE TESTING (session started 30 Nov 2026)
 
 The robot is now **GuardianBot v4.5** (branch `feature/v4.5`). The work is bench-testing and building the real robot, not simulation.
