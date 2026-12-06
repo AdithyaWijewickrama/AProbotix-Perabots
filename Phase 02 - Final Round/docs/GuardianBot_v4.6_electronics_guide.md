@@ -16,7 +16,7 @@ The circuit is generated from the firmware pin files (`firmware/mega_body/pins.h
 | Schematics, 5 sheets | `hardware/electronics_v4.6/GuardianBot_v4.6_schematics.pdf` |
 | Deck: parts side | `hardware/electronics_v4.6/deck_v46_top.png` |
 | Deck: solder side, steps 1–5 | `hardware/electronics_v4.6/deck_v46_step1.png` … `deck_v46_step5.png` |
-| Deck: wire tick-list (96 wires + 24 bridges) | `hardware/electronics_v4.6/deck_v46_wires.md` |
+| Deck: wire tick-list (95 wires + 24 bridges) | `hardware/electronics_v4.6/deck_v46_wires.md` |
 | Deck: everything + 1:1 pages to print | `hardware/electronics_v4.6/GuardianBot_v4.6_perfboard_deck.pdf` |
 | S3 carrier: pictures, tick-list, PDF | `hardware/electronics_v4.6/s3_carrier_*.png`, `s3_carrier_wires.md`, `GuardianBot_v4.6_S3_carrier.pdf` |
 | Where the wires run in the body | `hardware/acrylic_v4.6/wiring_routes.png` |
@@ -167,7 +167,7 @@ Solder the lowest parts first so the board sits flat:
 |---|---|
 | R1, front edge | **SDA C11–C20 (10)**, **XSHUT C21–C28 (8)**, US_F C30 (2), QTR C36 (9) |
 | R2 | **SCL C11–C20 (10)**, right behind SDA |
-| R3 | **BUS C10 (6)**, TCS_FLOOR C17 (4), VNH_R C22 (4), VNH_L C36 (4), VNHP_L C41, VNHP_R C44 |
+| R3 | **BUS C10 (6)**, TCS_FLOOR C17 (3), VNH_R C22 (4), VNH_L C36 (4), VNHP_L C41, VNHP_R C44 |
 | R5 | BAT C5, BK5in C8, BK6in C11, BK5out C14, BK6out C17, LEDS C34, S3PWR C43 |
 | R29, rear row | ENC_L C13 (2), GRIP C27, TILT C31, T21 C34, LIFT C36, ENC_R C42 (2) |
 | R31 | KEYPAD C22 (4), BUZZ C28 (1), LINK C30 (5) |
@@ -193,7 +193,7 @@ Solder bridges (B1, B2, …) join two neighbouring pads with a blob of solder or
 | 1 | `deck_v46_step1.png` | **power**: battery (incl. both VNH VIN), 5 V, 5.5 V, 3.3 V, GND, and the **BUS** header to the base deck | 39 + 2 bridges |
 | 2 | `deck_v46_step2.png` | **I2C**: a solder bridge between every neighbouring pad of the SDA row and of the SCL row (9 + 9), one wire from each row to the Mega (D20, D21), and the 8 ToF **XSHUT** lines | 10 + 18 bridges |
 | 3 | `deck_v46_step3.png` | **two VNH5019** drivers (INA, INB, PWM, CS) and the **encoders** | 12 |
-| 4 | `deck_v46_step4.png` | **QTR-8RC**, front **sonar**, floor **TCS3200** | 15 |
+| 4 | `deck_v46_step4.png` | **QTR-8RC**, front **sonar**, floor **TCS3200** | 14 |
 | 5 | `deck_v46_step5.png` | keypad, LEDs, buzzer, battery sense, servos, **link to the S3** | 20 + 4 bridges |
 
 Use 22 AWG for the VBAT, GND, +5V and +5V5 wires in step 1 (thick colours in the picture), and 24 AWG solid core for everything else.
@@ -288,7 +288,7 @@ Every module's 5 V and GND are joined in parallel on a bus on the **base deck**,
   - the 8 ToF sensors, the QTR, the TCS3200, the sonar, the gyro, the OLED and both encoders;
   - the VDD / GND of both VNH5019s;
   - the keypad COM, the LEDs' common −, and the buzzer +.
-- **TCS3200:** connect **S0 to +5V and S1 to GND** on the bus (20 % output scale). On a board with **OE** instead of LED, connect OE to **GND**.
+- **TCS3200:** connect **S0 to +5V**, and **S1 and OE to GND** on the bus (20 % output scale; OE low = output on). The board has **no LED pin**: its white LEDs are always on. Mega D43 is not used.
 - **Not on the bus:** the servos (GRIP, LIFT, TILT) stay on the deck's **+5V5** rail, and the ESP32-S3 keeps its own **S3PWR** and **LINK** leads. The battery and motor-driver VIN are unchanged.
 - Beep the bus +5V to GND before plugging anything in: **no beep**.
 
@@ -302,7 +302,7 @@ Pin 1 is the header's **left** end seen from the top, robot facing away from you
 | VL53L0X XSHUT | **XSHUT** (R1 C21–C28) | pin 1 front, 2 front-left, 3 front-right, 4 left-front, 5 left-rear, 6 right-front, 7 right-rear, 8 back |
 | HC-SR04 (front only) | **US_F** | TRIG ECHO |
 | QTR-8RC | **QTR** | LEDON 1 2 3 4 5 6 7 8 (sensor 1 = right-most from behind) |
-| TCS3200, floor | **TCS_FLOOR** | S2 S3 OUT LED (S0, S1 on the bus; see 5.4 for an OE board) |
+| TCS3200, floor | **TCS_FLOOR** | S2 S3 OUT (S0, S1 and OE on the bus, see 5.4) |
 | GY-50 gyro | SDA / SCL rows | (lies flat, chip up) |
 | OLED 128 × 32 | SDA / SCL rows | |
 | N20 encoder left / right | **ENC_L / ENC_R** | A B |
@@ -390,7 +390,7 @@ Write the real numbers in that guide's results sheet.
 
 ## 9. Sign-off checklist
 
-- [ ] Deck: 96 wires + 24 bridges ticked, every step beep-tested, no rail shorted
+- [ ] Deck: 95 wires + 24 bridges ticked, every step beep-tested, no rail shorted
 - [ ] Carrier: 30 wires + 3 bridges ticked, 3V3 / 5V not shorted
 - [ ] Rod holes line up with the v4.6 mid deck: (40, ±50), (−30, ±50)
 - [ ] Bucks set: 5.00 V and 5.50 V, measured at the headers

@@ -94,7 +94,7 @@ Plug each module's leads as listed. "Mega Dxx" = a lead straight to that Mega he
 
 **QTR-8RC:** VCC → top + rail; GND → top - rail; LEDON → Mega **D38**; 1 → Mega **D22**; 2 → Mega **D23**; 3 → Mega **D24**; 4 → Mega **D25**; 5 → Mega **D26**; 6 → Mega **D27**; 7 → Mega **D28**; 8 → Mega **D29**
 
-**TCS3200 floor:** VCC → top + rail; GND → top - rail; S0 → top + rail; S1 → top - rail; S2 → Mega **D41**; S3 → Mega **D42**; OUT → Mega **D50**; LED → Mega **D43**
+**TCS3200 floor:** VCC → top + rail; GND → top - rail; S0 → top + rail; S1 → top - rail; S2 → Mega **D41**; S3 → Mega **D42**; OUT → Mega **D50**; OE → top - rail
 
 **N20 encoder left:** VCC → top + rail; GND → top - rail; A → Mega **D2**; B → Mega **D3**
 

@@ -37,7 +37,7 @@ for ref, kind, pins, note in PL.PARTS:
     if ref == "BAT":
         note = "from the 5 A fuse + switch (3S LiPo, 12.6 V full)"
     elif ref == "TCS_FLOOR":
-        note = "floor TCS3200: VCC GND S0 S1 S2 S3 OUT LED (the only colour sensor in v4.5)"
+        note = "floor TCS3200: VCC GND S0 S1 S2 S3 OUT (the only colour sensor; OE to GND, no LED pin)"
     elif ref == "SV_L":
         ref, note = "GRIP", "claw grip SG90: brown red orange (Mega D45)"
     elif ref == "SV_R":
@@ -72,7 +72,7 @@ _src = _src[:_a] + """    expect = {"PIN_ML_PWM": "ML_PWM", "PIN_ML_INA": "ML_IN
               "PIN_ENC_L_A": "ENC_LA", "PIN_ENC_L_B": "ENC_LB", "PIN_ENC_R_A": "ENC_RA", "PIN_ENC_R_B": "ENC_RB",
               "PIN_QTR_LEDON": "QTR_LED", "PIN_US_F_TRIG": "TRIG_F", "PIN_US_F_ECHO": "ECHO_F",
               "PIN_TCS_S2": "TCS_S2", "PIN_TCS_S3": "TCS_S3", "PIN_TCS_FLOOR_OUT": "TCS_OUT_FLOOR",
-              "PIN_TCS_FLOOR_LED": "TCS_LED_FLOOR", "PIN_SERVO_L": "SERVO_L", "PIN_SERVO_R": "SERVO_R",
+              "PIN_SERVO_L": "SERVO_L", "PIN_SERVO_R": "SERVO_R",
               "PIN_LED_BLUE": "LED_B", "PIN_LED_GREEN": "LED_G", "PIN_BUZZER": "BUZ", "PIN_VBAT": "VDIV"}
     for _gone in ("PIN_US_B_TRIG", "PIN_US_B_ECHO", "PIN_TCS_FRONT_OUT", "PIN_TCS_FRONT_LED", "PIN_DRV_SLEEP",
                   "PIN_AIN1", "PIN_AIN2", "PIN_BIN1", "PIN_BIN2"):
@@ -123,7 +123,7 @@ BUS_NOTES = {
     "TLF": "ToF left-front: SDA SCL XSHUT", "TLR": "ToF left-rear: SDA SCL XSHUT",
     "TRF": "ToF right-front: SDA SCL XSHUT", "TRR": "ToF right-rear: SDA SCL XSHUT", "TB": "ToF back: SDA SCL XSHUT",
     "US_F": "HC-SR04 front: TRIG ECHO", "QTR": "QTR-8RC: LEDON 1..8",
-    "TCS_FLOOR": "floor TCS3200: S2 S3 OUT LED (S0 to 5V, S1 to GND on the base bus; a board with OE instead of LED: OE to GND)",
+    "TCS_FLOOR": "floor TCS3200: S2 S3 OUT (S0 to 5V, S1 and OE to GND on the base bus; the board has no LED pin)",
     "GYRO": "GY-50: SDA SCL", "VNH_L": "LEFT VNH5019 logic: INA INB PWM CS (EN/DIAG left open)",
     "VNH_R": "RIGHT VNH5019 logic: INA INB PWM CS (EN/DIAG left open)",
     "ENC_L": "left encoder: A B", "ENC_R": "right encoder: A B", "OLED": "OLED: SDA SCL",
@@ -132,6 +132,11 @@ BUS_NOTES = {
 for _r in BUS_REFS:
     if _r not in [p[0] for p in PL.PARTS]:
         raise SystemExit("bus: no header %s" % _r)
+# The team's TCS3200 board has no LED pin, only OE (output enable, active LOW): OE goes to GND on the base bus, so the
+# floor TCS header loses its LED pin and Mega D43 (pins.h PIN_TCS_FLOOR_LED) is not wired. The firmware still drives
+# D43; with nothing on it that is harmless.
+PL.MEGA_NET.pop("D43", None)
+PL.PARTS[:] = [(r, k, [p for p in pins if p[2] != "TCS_LED_FLOOR"], note) for r, k, pins, note in PL.PARTS]
 PL.PARTS[:] = [(r, k, [p for p in pins if p[2] not in ("+5V", "GND")], BUS_NOTES[r]) if r in BUS_REFS
                else (r, k, pins, note) for r, k, pins, note in PL.PARTS]
 BUS_K, BUS_M0 = 5, 9         # second front row, where the floor TCS header's 5V/GND pins were; one hole further
@@ -176,7 +181,7 @@ STEPS = [
       "ENC_LA", "ENC_LB", "ENC_RA", "ENC_RB"]),
     ("line array, front sonar, floor colour sensor",
      ["QTR%d" % i for i in range(1, 9)] + ["QTR_LED", "TRIG_F", "ECHO_F", "TCS_S2", "TCS_S3",
-                                           "TCS_OUT_FLOOR", "TCS_LED_FLOOR"]),
+                                           "TCS_OUT_FLOOR"]),
     ("keypad, LEDs, buzzer, battery sense, servos, link to the S3",
      ["KEY1", "KEY2", "KEY3", "KEY4", "LED_B", "LED_BA", "LED_G", "LED_GA", "BUZ", "BUZ_B", "BUZ_K", "VDIV",
       "SERVO_L", "SERVO_R", "TILT_SIG", "MEGA_TX2", "MEGA_RX2", "ESP_RX", "ESP_TX"]),

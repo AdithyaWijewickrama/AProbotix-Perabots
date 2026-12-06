@@ -95,7 +95,7 @@ MODULES = [
     ("HC-SR04 front", [("VCC", "+5V"), ("TRIG", "TRIG_F"), ("ECHO", "ECHO_F"), ("GND", "GND")]),
     ("QTR-8RC", [("VCC", "+5V"), ("GND", "GND"), ("LEDON", "QTR_LED")] + [(str(i), "QTR%d" % i) for i in range(1, 9)]),
     ("TCS3200 floor", [("VCC", "+5V"), ("GND", "GND"), ("S0", "+5V"), ("S1", "GND"), ("S2", "TCS_S2"),
-                       ("S3", "TCS_S3"), ("OUT", "TCS_OUT_FLOOR"), ("LED", "TCS_LED_FLOOR")]),
+                       ("S3", "TCS_S3"), ("OUT", "TCS_OUT_FLOOR"), ("OE", "GND")]),
     ("N20 encoder left", [("VCC", "+5V"), ("GND", "GND"), ("A", "ENC_LA"), ("B", "ENC_LB")]),
     ("N20 encoder right", [("VCC", "+5V"), ("GND", "GND"), ("A", "ENC_RA"), ("B", "ENC_RB")]),
     ("VNH5019 left (logic)", [("VDD", "+5V"), ("GND", "GND"), ("INA", "ML_INA"), ("INB", "ML_INB"),

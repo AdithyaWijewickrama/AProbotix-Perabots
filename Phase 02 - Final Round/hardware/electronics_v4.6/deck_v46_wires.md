@@ -103,7 +103,7 @@ Made by `perf_deck_v46.py` from the v4.2 placement (`hardware/prototype/perf_lay
 | ☐ | 60 | MR_INB | VNH_R.2 **R3C23** | Mega D40 **R17C45** | 110 | blue / any |
 | ☐ | 61 | MR_PWM | VNH_R.3 **R3C24** | Mega D6 **R26C27** | 100 | blue / any |
 
-## Step 4 – line array, front sonar, floor colour sensor (15 wires)
+## Step 4 – line array, front sonar, floor colour sensor (14 wires)
 
 | ✓ | No. | Net | From | To | Cut (mm) | Wire |
 |---|---|---|---|---|---|---|
@@ -117,11 +117,10 @@ Made by `perf_deck_v46.py` from the v4.2 placement (`hardware/prototype/perf_lay
 | ☐ | 69 | QTR7 | QTR.8 **R1C43** | Mega D28 **R23C45** | 110 | blue / any |
 | ☐ | 70 | QTR8 | QTR.9 **R1C44** | Mega D29 **R23C46** | 90 | blue / any |
 | ☐ | 71 | QTR_LED | QTR.1 **R1C36** | Mega D38 **R18C45** | 115 | blue / any |
-| ☐ | 72 | TCS_LED_FLOOR | TCS_FLOOR.4 **R3C20** | Mega D43 **R15C46** | 215 | blue / any |
-| ☐ | 73 | TCS_OUT_FLOOR | TCS_FLOOR.3 **R3C19** | Mega D50 **R11C45** | 120 | blue / any |
-| ☐ | 74 | TCS_S2 | TCS_FLOOR.1 **R3C17** | Mega D41 **R17C46** | 155 | blue / any |
-| ☐ | 75 | TCS_S3 | TCS_FLOOR.2 **R3C18** | Mega D42 **R15C45** | 115 | blue / any |
-| ☐ | 76 | TRIG_F | US_F.1 **R1C30** | Mega D39 **R18C46** | 100 | blue / any |
+| ☐ | 72 | TCS_OUT_FLOOR | TCS_FLOOR.3 **R3C19** | Mega D50 **R11C45** | 120 | blue / any |
+| ☐ | 73 | TCS_S2 | TCS_FLOOR.1 **R3C17** | Mega D41 **R17C46** | 125 | blue / any |
+| ☐ | 74 | TCS_S3 | TCS_FLOOR.2 **R3C18** | Mega D42 **R15C45** | 195 | blue / any |
+| ☐ | 75 | TRIG_F | US_F.1 **R1C30** | Mega D39 **R18C46** | 100 | blue / any |
 
 ## Step 5 – keypad, LEDs, buzzer, battery sense, servos, link to the S3 (20 wires, 4 solder bridges)
 
@@ -131,25 +130,25 @@ Made by `perf_deck_v46.py` from the v4.2 placement (`hardware/prototype/perf_lay
 | ☐ | B22 | TILT_SIG | TILT.3 **R29C33** | T21.1 **R29C34** | – | solder bridge (blob of solder or a bit of a cut-off lead) |
 | ☐ | B23 | VDIV | R1.2 **R5C23** | R2.1 **R5C24** | – | solder bridge (blob of solder or a bit of a cut-off lead) |
 | ☐ | B24 | VDIV | R2.1 **R5C24** | C4.1 **R6C24** | – | solder bridge (blob of solder or a bit of a cut-off lead) |
-| ☐ | 77 | BUZ | R9.1 **R32C20** | Mega D9 **slot** | 75 | blue / any |
-| ☐ | 78 | BUZ_B | R9.2 **R32C23** | Q2.2 **R33C21** | 20 | blue / any |
-| ☐ | 79 | BUZ_K | BUZZ.1 **R31C28** | Q2.1 **R33C20** | 65 | blue / any |
-| ☐ | 80 | ESP_RX | R3.2 **R33C27** | R4.1 **R34C24** | 25 | blue / any |
-| ☐ | 81 | ESP_RX | LINK.3 **R31C32** | R3.2 **R33C27** | 45 | blue / any |
-| ☐ | 82 | ESP_TX | LINK.4 **R31C33** | Q1.1 **R33C29** | 30 | blue / any |
-| ☐ | 83 | KEY1 | KEYPAD.1 **R31C22** | Mega D47 **R13C46** | 190 | blue / any |
-| ☐ | 84 | KEY2 | KEYPAD.2 **R31C23** | Mega D48 **R12C45** | 270 | blue / any |
-| ☐ | 85 | KEY3 | KEYPAD.3 **R31C24** | Mega D49 **R12C46** | 225 | blue / any |
-| ☐ | 86 | KEY4 | KEYPAD.4 **R31C25** | Mega D53 **R10C46** | 140 | blue / any |
-| ☐ | 87 | LED_B | R7.1 **R5C29** | Mega A1 **R7C29** | 25 | blue / any |
-| ☐ | 88 | LED_BA | R7.2 **R5C32** | LEDS.1 **R5C34** | 20 | blue / any |
-| ☐ | 89 | LED_G | R8.1 **R6C30** | Mega A2 **R7C30** | 20 | blue / any |
-| ☐ | 90 | LED_GA | R8.2 **R6C33** | LEDS.2 **R5C35** | 20 | blue / any |
-| ☐ | 91 | MEGA_RX2 | Q1.3 **R33C31** | R6.1 **R32C32** | 20 | blue / any |
-| ☐ | 92 | MEGA_RX2 | R6.1 **R32C32** | Mega D17 **R26C38** | 45 | blue / any |
-| ☐ | 93 | MEGA_TX2 | R3.1 **R33C24** | Mega D16 **R26C37** | 85 | blue / any |
-| ☐ | 94 | SERVO_L | GRIP.3 **R29C29** | Mega D45 **R14C46** | 95 | blue / any |
-| ☐ | 95 | SERVO_R | LIFT.3 **R29C38** | Mega D46 **R13C45** | 75 | blue / any |
-| ☐ | 96 | VDIV | C4.1 **R6C24** | Mega A0 **R7C28** | 35 | blue / any |
+| ☐ | 76 | BUZ | R9.1 **R32C20** | Mega D9 **slot** | 75 | blue / any |
+| ☐ | 77 | BUZ_B | R9.2 **R32C23** | Q2.2 **R33C21** | 20 | blue / any |
+| ☐ | 78 | BUZ_K | BUZZ.1 **R31C28** | Q2.1 **R33C20** | 65 | blue / any |
+| ☐ | 79 | ESP_RX | R3.2 **R33C27** | R4.1 **R34C24** | 25 | blue / any |
+| ☐ | 80 | ESP_RX | LINK.3 **R31C32** | R3.2 **R33C27** | 45 | blue / any |
+| ☐ | 81 | ESP_TX | LINK.4 **R31C33** | Q1.1 **R33C29** | 30 | blue / any |
+| ☐ | 82 | KEY1 | KEYPAD.1 **R31C22** | Mega D47 **R13C46** | 260 | blue / any |
+| ☐ | 83 | KEY2 | KEYPAD.2 **R31C23** | Mega D48 **R12C45** | 240 | blue / any |
+| ☐ | 84 | KEY3 | KEYPAD.3 **R31C24** | Mega D49 **R12C46** | 180 | blue / any |
+| ☐ | 85 | KEY4 | KEYPAD.4 **R31C25** | Mega D53 **R10C46** | 215 | blue / any |
+| ☐ | 86 | LED_B | R7.1 **R5C29** | Mega A1 **R7C29** | 25 | blue / any |
+| ☐ | 87 | LED_BA | R7.2 **R5C32** | LEDS.1 **R5C34** | 20 | blue / any |
+| ☐ | 88 | LED_G | R8.1 **R6C30** | Mega A2 **R7C30** | 20 | blue / any |
+| ☐ | 89 | LED_GA | R8.2 **R6C33** | LEDS.2 **R5C35** | 20 | blue / any |
+| ☐ | 90 | MEGA_RX2 | Q1.3 **R33C31** | R6.1 **R32C32** | 20 | blue / any |
+| ☐ | 91 | MEGA_RX2 | R6.1 **R32C32** | Mega D17 **R26C38** | 45 | blue / any |
+| ☐ | 92 | MEGA_TX2 | R3.1 **R33C24** | Mega D16 **R26C37** | 85 | blue / any |
+| ☐ | 93 | SERVO_L | GRIP.3 **R29C29** | Mega D45 **R14C46** | 95 | blue / any |
+| ☐ | 94 | SERVO_R | LIFT.3 **R29C38** | Mega D46 **R13C45** | 75 | blue / any |
+| ☐ | 95 | VDIV | C4.1 **R6C24** | Mega A0 **R7C28** | 40 | blue / any |
 
-Total: **96 wires** (about 6.9 m of wire, cut lengths include 6 mm stripped at each end) and **24 solder bridges**.
+Total: **95 wires** (about 6.8 m of wire, cut lengths include 6 mm stripped at each end) and **24 solder bridges**.
