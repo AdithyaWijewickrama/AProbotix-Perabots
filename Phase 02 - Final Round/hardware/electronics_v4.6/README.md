@@ -11,9 +11,11 @@ This folder is the v4.5 circuit (two Pololu VNH5019 drivers, 12 V N20 motors, 3S
 | The two rear rod holes move from (−30, ±55) to **(−30, ±50)** | The v4.6 mid deck moved its rear rods (`ROD_R` in `acrylic_v4.6/make_full_acrylic.py`) to clear the side ToF stands |
 | **ENC_L** moves one hole right: **R29C11–C14** (was C10–C13). It now stands right next to TLF | The new left rear rod was 4.4 mm from ENC_L pin 1; the minimum is 4.8 mm |
 | **Transistors: flat side to the BACK edge** (marked with a red bar on `deck_v46_top.png`) | Q1's S is in C29 and Q2's C is in C20. Read with the flat side facing you, a 2N7000 is S G D and a BC547 is C B E, so with the flat side to the front (the old v4.2–v4.5 note) both go in backwards |
+| **5 V / GND bus on the base deck (4 Dec 2026).** Module headers carry **signals only**; their VCC/VIN and GND (8 ToF, QTR, TCS3200 incl. S0/S1, sonar, gyro, OLED, encoders, both VNH5019 VDD/GND, keypad COM, LED common −, buzzer +) plug into a bus on the base deck. New header **BUS** (second front row, left of TCS_FLOOR): **+5V GND +5V GND +5V GND**, 3 pairs to the bus. TCS_FLOOR's 4 signal pins moved 2 holes right. Servos (+5V5), S3PWR/LINK, BAT, bucks and VNHP keep their power pins | Every module's 5 V and GND are joined in parallel on the base deck, so they don't each need a pair of deck pins |
+| **One I2C block (6 Dec 2026).** All SDA / SCL leads plug into two 10-pin rows at the front: **SDA R1 C11–C20** and **SCL R2 C11–C20** (8 ToF + gyro + OLED, any pin). Each row is joined by solder bridges (9 + 9) plus one wire to the Mega (D20 / D21). The 8 ToF XSHUTs are one row, **XSHUT R1 C21–C28**. The edge ToF headers (TF … TB), GYRO and OLED headers are gone | One straight solder run per I2C line instead of 10 wires each, and every ToF plugs in at the front |
 | Camera: upright on the hand-drawn plate with a **right-angle 2 × 9 header**; plain 18-wire Dupont ribbon | v4.6 camera plate (`CAM_VFLIP 0`, `CAM_HMIRROR 0` in the firmware) |
 
-The circuit and wire count are the same as v4.5: the deck has 147 wires + 6 bridges, the S3 carrier 30 wires + 3 bridges.
+With the base-deck bus and the I2C block the deck has **96 wires + 24 bridges** (was 147 + 6); the S3 carrier is unchanged, 30 wires + 3 bridges. See section 5.4 of the build guide for the bus.
 
 ## Files
 
@@ -26,6 +28,7 @@ The circuit and wire count are the same as v4.5: the deck has 147 wires + 6 brid
 | `deck_v46_bottom_all.png` | every wire at once, for checking |
 | **`deck_v46_wires.md`** | tick-list: number, net, from / to (part pin and hole), cut length, colour |
 | **`GuardianBot_v4.6_S3_carrier.pdf`**, `s3_carrier_*.png`, **`s3_carrier_wires.md`** | the 5 × 7 cm ESP32-S3 carrier, 3 steps |
+| **`breadboard_v46.md`**, `breadboard_v46.png` / `.pdf` | **Test version on a breadboard**: the Mega circuit on one full-size breadboard (rails, I2C bus, battery divider, LED resistors, buzzer transistor, S3 level shifting); every other module lead goes straight to its Mega pin. Checked against the deck netlist by `breadboard_v46.py` |
 | `perf_deck_v46.py`, `s3_carrier.py`, `make_schematics.py`, `perfroute.py` | the generators (`pip install matplotlib shapely`). `perf_deck_v46.py` takes the header placement from `../prototype/perf_layout.py` |
 
 Hole names: **R** = row from the front edge, **C** = column from the left edge, both counted on the **top** (parts side). The step pictures are the solder side (mirrored).
@@ -37,6 +40,7 @@ cd "Phase 02 - Final Round/hardware/electronics_v4.6"
 python make_schematics.py
 python perf_deck_v46.py
 python s3_carrier.py
+python breadboard_v46.py
 ```
 
 If you build on the team's **hand-drawn mid deck** (`hardware/acrylic_v4.6_hand/H1_MID.dxf`), this board does **not** fit as it is. That deck's rod holes are at about (±27, ±49), on the Mega's corners. Its holes would have to move to (40, ±50) / (−30, ±50), or the board needs a new layout.

@@ -423,21 +423,23 @@ def sheet_mega(pdf):
 # ------------------------------------------------------------------ sheet 3: modules on the Mega
 def sheet_modules(pdf):
     S = Sheet(3, "modules wired to the Mega (Dupont leads to the deck headers)",
-              "[Deck header name]; the first pin listed is header pin 1. Flags join the Mega pins on sheet 2 "
-              "and the power rails on sheet 1.")
-    tof = [("front", "F", "TF"), ("front-left 45", "FL", "TFL"), ("front-right 45", "FR", "TFR"),
-           ("left-front", "LF", "TLF"), ("left-rear", "LR", "TLR"), ("right-front", "RF", "TRF"),
-           ("right-rear", "RR", "TRR"), ("back", "B", "TB")]
+              "[Deck header]. VCC/VIN and GND go to the 5V/GND bus on the BASE deck (fed by deck header BUS); "
+              "deck headers carry signals only. Flags: Mega pins sheet 2, rails sheet 1.")
+    tof = [("front", "F", "XSHUT 1"), ("front-left 45", "FL", "XSHUT 2"), ("front-right 45", "FR", "XSHUT 3"),
+           ("left-front", "LF", "XSHUT 4"), ("left-rear", "LR", "XSHUT 5"), ("right-front", "RF", "XSHUT 6"),
+           ("right-rear", "RR", "XSHUT 7"), ("back", "B", "XSHUT 8")]
     for i, (nm, s, h) in enumerate(tof):
         S.block(27 + i * 49.5, 256, 20, "VL53L0X %s\n[%s]" % (nm, h),
                 left=[("VIN", "+5V"), ("GND", "GND"), ("SDA", "SDA"), ("SCL", "SCL"), ("XSHUT", "XS_" + s)],
                 namefs=7)
+    S.text((14, 228), "SDA / SCL of every ToF, the gyro and the OLED plug into the deck's SDA row and SCL row "
+                      "(R1 / R2, C11-C20, any pin; each row is joined by solder bridges).", fs=7, color="#555")
     S.text((14, 222), "8 x VL53L0X on one I2C bus: the Mega wakes them one by one with XSHUT and gives each a new "
                       "address (0x30-0x37). Sensor heights (v4.6): front three 58 mm, sides 40 mm, back 81 mm (hangs from the top deck).",
            fs=7, color="#555")
-    row2 = [("GY-50 L3G4200D\n[GYRO]", [("VCC", "+5V"), ("GND", "GND"), ("SDA", "SDA"), ("SCL", "SCL")],
+    row2 = [("GY-50 L3G4200D\n[SDA/SCL rows]", [("VCC", "+5V"), ("GND", "GND"), ("SDA", "SDA"), ("SCL", "SCL")],
              "0x69 (SDO high)\nflat, chip up"),
-            ("OLED 128x32\n[OLED]", [("VCC", "+5V"), ("GND", "GND"), ("SDA", "SDA"), ("SCL", "SCL")], "SSD1306, 0x3C"),
+            ("OLED 128x32\n[SDA/SCL rows]", [("VCC", "+5V"), ("GND", "GND"), ("SDA", "SDA"), ("SCL", "SCL")], "SSD1306, 0x3C"),
             ("HC-SR04 front\n[US_F]", [("VCC", "+5V"), ("TRIG", "TRIG_F"), ("ECHO", "ECHO_F"), ("GND", "GND")], None),
             ("N20 encoder left\n[ENC_L]", [("VCC", "+5V"), ("GND", "GND"), ("A", "ENC_LA"), ("B", "ENC_LB")],
              "wheel forward =\ncount up"),
@@ -561,12 +563,13 @@ def sheet_circuits(pdf):
         S.led((222, y), (240, y), "%s LED" % cname)
         S.line([(240, y), (248, y)])
         S.gnd((248, y))
-    S.text((165, 64), "[LEDS] header: pin 1 = blue +, pin 2 = green +, pin 3 = common -.\nThe resistors are on the deck.",
+    S.text((165, 64), "[LEDS] header: pin 1 = blue +, pin 2 = green +;\ncommon - to the GND bus on the base deck. The resistors are on the deck.",
            fs=7.5, color="#555")
     # also on the deck
     S.text((300, 150), "Also on the deck", fs=10, weight="bold")
     S.text((300, 140),
-           "-  TCS3200 S0 -> +5V, S1 -> GND (wired at both TCS headers)\n"
+           "-  BUS: +5V GND +5V GND +5V GND -> the 5V/GND bus on the\n   base deck (every module's VCC and GND plug in there)\n"
+           "-  TCS3200 S0 -> +5V, S1 -> GND (on the base-deck bus)\n"
            "-  T21 (1 pin) is joined to TILT pin 3; one Dupont lead\n   goes to the S3 carrier's T21 pin (GPIO21)\n"
            "-  S3PWR (5V, GND) -> 2-wire lead -> carrier PWR\n"
            "-  LINK pin 1 (5V) stays empty; pins 2-5 -> carrier LINK\n"

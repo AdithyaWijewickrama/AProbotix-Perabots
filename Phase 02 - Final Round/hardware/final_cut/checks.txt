@@ -1,0 +1,9 @@
+OK    top deck: sonar slot at (69.5, -9.0) is 3.1 mm from the nearest hand-drawn cut / the rim
+OK    top deck: sonar slot at (69.5, -0.0) is 3.9 mm from the nearest hand-drawn cut / the rim
+OK    top deck: sonar slot at (69.5, 9.0) is 3.1 mm from the nearest hand-drawn cut / the rim
+OK    top deck: sonar slot at (-69.5, 9.0) is 3.1 mm from the nearest hand-drawn cut / the rim
+OK    top deck: sonar slot at (-69.5, -0.0) is 3.9 mm from the nearest hand-drawn cut / the rim
+OK    top deck: sonar slot at (-69.5, -9.0) is 3.1 mm from the nearest hand-drawn cut / the rim
+OK    sheet: all 37 pieces nested on 610 x 457, 2 mm apart (35 hand, 2 sonar hangers, 0 claw)
+OK    sheet: parts use x 0..217; a 391 x 457 mm strip on the right is left over
+OK    sheet: exact check - 0 pairs closer than 2 mm, all inside the margin: True
