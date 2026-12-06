@@ -46,7 +46,7 @@ def mega_pins():
         p(d["PIN_QTR_LEDON"]): "QTR_LED",
         p(d["PIN_US_F_TRIG"]): "TRIG_F", p(d["PIN_US_F_ECHO"]): "ECHO_F",
         p(d["PIN_TCS_S2"]): "TCS_S2", p(d["PIN_TCS_S3"]): "TCS_S3",
-        p(d["PIN_TCS_FLOOR_OUT"]): "TCS_OUT_FLOOR", p(d["PIN_TCS_FLOOR_LED"]): "TCS_LED_FLOOR",
+        p(d["PIN_TCS_FLOOR_OUT"]): "TCS_OUT_FLOOR",   # D43 (PIN_TCS_FLOOR_LED): not wired, the board has OE
         p(d["PIN_SERVO_L"]): "SERVO_L", p(d["PIN_SERVO_R"]): "SERVO_R",
         p(d["PIN_LED_BLUE"]): "LED_B", p(d["PIN_LED_GREEN"]): "LED_G", p(d["PIN_BUZZER"]): "BUZ",
         p(d["PIN_VBAT"]): "VDIV",
@@ -400,7 +400,7 @@ def sheet_mega(pdf):
                "ENC_LA ENC_LB ENC_RA ENC_RB -> N20 encoders"),
               ("I2C bus (sheet 3)", "SDA SCL -> 8 x VL53L0X, GY-50 (0x69), OLED (0x3C)\nXS_F ... XS_B -> ToF XSHUT"),
               ("Floor and range sensors (sheet 3)", "QTR1-8, QTR_LED -> QTR-8RC\nTRIG_F ECHO_F -> HC-SR04 front\n"
-               "TCS_S2 TCS_S3 TCS_OUT_FLOOR TCS_LED_FLOOR -> floor TCS3200"),
+               "TCS_S2 TCS_S3 TCS_OUT_FLOOR -> floor TCS3200 (D43 not used)"),
               ("Claw servos (sheet 3)", "SERVO_L -> GRIP SG90\nSERVO_R -> LIFT SG90"),
               ("User interface (sheets 3, 4)", "KEY1-4 -> keypad\nLED_B LED_G -> 330 R -> LEDs\nBUZ -> 1 k -> BC547 -> buzzer"),
               ("Battery (sheet 1)", "VDIV -> 20 k / 10 k divider"),
@@ -456,8 +456,8 @@ def sheet_modules(pdf):
     for i, (nm, w_, h) in enumerate((("floor", "FLOOR", "TCS_FLOOR"),)):
         S.block(98 + i * 64, 140, 20, "TCS3200 %s\n[%s]" % (nm, h),
                 left=[("VCC", "+5V"), ("GND", "GND"), ("S0", "+5V"), ("S1", "GND"), ("S2", "TCS_S2"),
-                      ("S3", "TCS_S3"), ("OUT", "TCS_OUT_" + w_), ("LED", "TCS_LED_" + w_)],
-                note="S0 high + S1 low = 20 % scale\n(v4.5: no front TCS3200)", namefs=7)
+                      ("S3", "TCS_S3"), ("OUT", "TCS_OUT_" + w_), ("OE", "GND")],
+                note="S0 high + S1 low = 20 % scale\nOE low = output on (no LED pin)", namefs=7)
     import math
     for i, (sd, nm, hl, hp) in enumerate((("ML", "left", "VNH_L", "VNHP_L"), ("MR", "right", "VNH_R", "VNHP_R"))):
         pins, (bx, by, bw, bh) = S.block(170 + i * 92, 140, 30, "Pololu VNH5019 %s\n[%s + %s]" % (nm, hl, hp),

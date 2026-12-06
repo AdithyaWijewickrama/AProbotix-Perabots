@@ -45,7 +45,7 @@ static const uint8_t PIN_XSHUT[8] = {30, 31, 32, 33, 34, 35, 36, 37};
 #define PIN_TCS_S2    41
 #define PIN_TCS_S3    42
 #define PIN_TCS_FLOOR_OUT 50  // PB3 / PCINT3
-#define PIN_TCS_FLOOR_LED 43
+#define PIN_TCS_FLOOR_LED 43   // v4.6: NOT WIRED. The team's board has OE (tied to GND) instead of LED; LEDs always on
 
 // ---- v4.3 claw servos (SG90 on the 5.5 V servo rail): L = grip (left jaw), R = lift
 #define PIN_SERVO_L   45
