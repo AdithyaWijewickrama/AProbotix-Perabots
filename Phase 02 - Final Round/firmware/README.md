@@ -38,7 +38,7 @@ Older firmware is recorded in `versions/`: v4.0 (ESP32-CAM brain) in `versions/v
 - **Camera tilt servo (Fix 4):** SG90 / MG90S signal on ESP32-S3 **GPIO21** (LEDC 50 Hz), power from the +5V5 servo rail. `config.h`: `TILT_DEG_MAZE` (servo angle for the maze view) and `TILT_DIR` (which way lifts the camera). In Section 3 the brain lifts the camera 14° at the exit junction and reads the whole board (96 × 64 grid); without the servo it falls back to the ToF inspection.
 - **Level shifting on the PCB deck:**
   - A 1k8/3k3 divider takes Mega TX down to 3.2 V.
-  - A 2N7000 with two 10 k pull-ups takes ESP TX up to 5 V. The 3.3 V comes from the S3 board's own regulator (5th wire of the link cable).
+  - A BC547 in common base takes ESP TX up to 5 V: emitter = ESP TX, base = 10 k to 3.3 V, collector = Mega RX2 with a 10 k pull-up to 5 V (the 2N7000 was not available). The 3.3 V comes from the S3 board's own regulator (5th wire of the link cable).
 - **Frame format:** `A5 5A type len payload sum8`.
 - **Telemetry** (`T`, Mega → ESP, every 20 ms):
   - time

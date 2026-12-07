@@ -16,7 +16,7 @@ The circuit is generated from the firmware pin files (`firmware/mega_body/pins.h
 | Schematics, 5 sheets | `hardware/electronics_v4.6/GuardianBot_v4.6_schematics.pdf` |
 | Deck: parts side | `hardware/electronics_v4.6/deck_v46_top.png` |
 | Deck: solder side, steps 1–5 | `hardware/electronics_v4.6/deck_v46_step1.png` … `deck_v46_step5.png` |
-| Deck: wire tick-list (95 wires + 24 bridges) | `hardware/electronics_v4.6/deck_v46_wires.md` |
+| Deck: wire tick-list (95 wires + 23 bridges) | `hardware/electronics_v4.6/deck_v46_wires.md` |
 | Deck: everything + 1:1 pages to print | `hardware/electronics_v4.6/GuardianBot_v4.6_perfboard_deck.pdf` |
 | S3 carrier: pictures, tick-list, PDF | `hardware/electronics_v4.6/s3_carrier_*.png`, `s3_carrier_wires.md`, `GuardianBot_v4.6_S3_carrier.pdf` |
 | Where the wires run in the body | `hardware/acrylic_v4.6/wiring_routes.png` |
@@ -35,14 +35,13 @@ The circuit is generated from the firmware pin files (`firmware/mega_body/pins.h
 | M3 × 11 mm spacers + M3 screws | 4 | the 4 Mega holes | |
 | Straight male headers (1×40 strips, break to length) | **132 pins** | see 1.4 | 1 × 1-pin, 9 × 2, 4 × 3, 5 × 4, 10 × 5, 2 × 6, 1 × 8, 1 × 11 |
 | Resistor 20 kΩ ¼ W | 1 | R1, R5C20 | battery sense |
-| Resistor 10 kΩ | 3 | R2 R5C24, R5 R34C29, R6 R32C32 | battery sense; link pull-ups |
+| Resistor 10 kΩ | 3 | R2 R5C24, R5 R34C29, R6 R32C32 | battery sense; R5 = Q1 base resistor, R6 = RX2 pull-up |
 | Resistor 330 Ω | 2 | R7 R5C29, R8 R6C30 | LEDs |
 | Resistor 1 kΩ | 1 | R9 R32C20 | buzzer transistor base |
 | Resistor 1.8 kΩ | 1 | R3 R33C24 | link divider |
 | Resistor 3.3 kΩ | 1 | R4 R34C24 | link divider |
 | Ceramic capacitor 100 nF | 2 | C4 R6C24, C5 R34C34 | |
-| 2N7000 (or BS170, legs reversed) | 1 | Q1 R33C29 | link level shifter, flat side to the BACK |
-| BC547 (or 2N2222 / S8050, legs reversed) | 1 | Q2 R33C20 | buzzer driver, flat side to the BACK |
+| BC547 (or 2N2222 / S8050, legs reversed) | **2** | Q1 R33C29, Q2 R33C20 | Q1 = link level shifter (common base), Q2 = buzzer driver; both flat side to the BACK |
 
 ### 1.2 On the S3 carrier (5 × 7 cm single-dot perfboard, 18 × 24 holes)
 
@@ -112,7 +111,7 @@ The circuit is generated from the firmware pin files (`firmware/mega_body/pins.h
   - Never USB and battery together with a normal cable: on this deck the Mega's 5V pin **is** the +5V rail. Use a **data-only** USB cable (red wire cut) when the battery is on.
   - Unplug the carrier's PWR 5 V lead whenever the S3 is on USB.
   - Wheels in the air for the first run of any motor test.
-- The S3 pins are **3.3 V only**. The deck already has the divider (Mega → S3) and the 2N7000 shifter (S3 → Mega). Never wire a Mega pin straight to an S3 pin.
+- The S3 pins are **3.3 V only**. The deck already has the divider (Mega → S3) and the BC547 shifter (S3 → Mega). Never wire a Mega pin straight to an S3 pin.
 
 ---
 
@@ -155,11 +154,14 @@ Solder the lowest parts first so the board sits flat:
    Lay them flat; positions are in the table in 1.1 and on `deck_v46_top.png`. Resistors have no polarity.
 2. **Capacitors** C4 and C5, 100 nF (no polarity).
 3. **Transistors: FLAT SIDE TOWARDS THE BACK EDGE** (the red bar on `deck_v46_top.png`):
-   - **Q1 2N7000** at R33: **S in C29, G in C30, D in C31**. A 2N7000 read with its flat side facing you is S G D, left to right, so the flat side must face the back.
-     - A **BS170** is D G S: put it in **flat side to the front**, so its S still lands in C29.
-   - **Q2 BC547** at R33: **C in C20, B in C21, E in C22** (C B E with the flat side facing you).
-     - A **2N2222 or S8050** is E B C: put it in **flat side to the front**.
-   - **Correction:** the v4.2–v4.5 notes said "flat side to the front", which puts both transistors in backwards. If you already soldered them that way, turn them round. Then the link (step S5) and the buzzer will work.
+   Both transistors are **BC547**. A BC547 read with its flat side facing you is C B E, left to right, so on the deck the flat side faces the back.
+   - **Q1 BC547 (link level shifter)** at R33: **C in C29, B in C30, E in C31**.
+     - The 2N7000 that was planned here was not available. The BC547 works in **common base**: the emitter goes to the S3's TX, the base to 3.3 V through R5 (10 k), and the collector to Mega RX2 with R6 (10 k) to 5 V.
+     - When the S3 sends 0 the transistor turns on and pulls RX2 low. When it sends 1 (3.3 V) the transistor is off and R6 pulls RX2 up to 5 V.
+     - The signal is not inverted, and it is fast enough for 250 000 baud.
+   - **Q2 BC547 (buzzer driver)** at R33: **C in C20, B in C21, E in C22**.
+   - A **2N2222 or S8050** is E B C: put it in **flat side to the front** (either place).
+   - Older notes said "flat side to the front" for the BC547, which is backwards. Follow the red bar on `deck_v46_top.png`.
 
 ### 3.4 The headers (top side)
 
@@ -190,11 +192,11 @@ Solder bridges (B1, B2, …) join two neighbouring pads with a blob of solder or
 
 | Step | Picture | What | Wires |
 |---|---|---|---|
-| 1 | `deck_v46_step1.png` | **power**: battery (incl. both VNH VIN), 5 V, 5.5 V, 3.3 V, GND, and the **BUS** header to the base deck | 39 + 2 bridges |
+| 1 | `deck_v46_step1.png` | **power**: battery (incl. both VNH VIN), 5 V, 5.5 V, 3.3 V, GND, and the **BUS** header to the base deck | 38 + 2 bridges |
 | 2 | `deck_v46_step2.png` | **I2C**: a solder bridge between every neighbouring pad of the SDA row and of the SCL row (9 + 9), one wire from each row to the Mega (D20, D21), and the 8 ToF **XSHUT** lines | 10 + 18 bridges |
 | 3 | `deck_v46_step3.png` | **two VNH5019** drivers (INA, INB, PWM, CS) and the **encoders** | 12 |
 | 4 | `deck_v46_step4.png` | **QTR-8RC**, front **sonar**, floor **TCS3200** | 14 |
-| 5 | `deck_v46_step5.png` | keypad, LEDs, buzzer, battery sense, servos, **link to the S3** | 20 + 4 bridges |
+| 5 | `deck_v46_step5.png` | keypad, LEDs, buzzer, battery sense, servos, **link to the S3** | 21 + 3 bridges |
 
 Use 22 AWG for the VBAT, GND, +5V and +5V5 wires in step 1 (thick colours in the picture), and 24 AWG solid core for everything else.
 
@@ -375,14 +377,14 @@ Write the real numbers in that guide's results sheet.
 
 | Symptom | Check |
 |---|---|
-| Something gets hot at switch-on | Switch off at once. Beep VBAT / +5V / +5V5 to GND. Check the 470 µF / 100 µF polarity and the transistors (flat side to the BACK for the 2N7000 and BC547) |
+| Something gets hot at switch-on | Switch off at once. Beep VBAT / +5V / +5V5 to GND. Check the 470 µF / 100 µF polarity and the transistors (both BC547s flat side to the BACK) |
 | A rail reads wrong | The buck was not set before connecting, or BKxin / BKxout are swapped |
 | Nothing on I2C | SDA / SCL swapped at a header, no common GND, or one module kills the bus: unplug them one by one |
 | One ToF missing | Its XSHUT lead (D30–D37) or its plug. On the rear row, check you didn't plug a ToF into ENC_L by mistake |
 | Motor doesn't turn, CS reads 0 | VIN missing on VNHP, INA / INB / PWM leads swapped, or EN/DIAG pulled low (leave them open) |
 | Wheel turns backwards | Swap that motor's OUTA / OUTB |
 | Mega resets when a servo or motor starts | A servo on +5V instead of +5V5, or a missing GND lead |
-| S3 link: nothing or errors | LINK cable not straight (pin 3 = GPIO41, 4 = GPIO42), +3V3 missing on LINK pin 5, **Q1 turned the wrong way** (2N7000 flat side must face the back: S in C29), R3 / R4 values |
+| S3 link: nothing or errors | LINK cable not straight (pin 3 = GPIO41, 4 = GPIO42), +3V3 missing on LINK pin 5, **Q1 turned the wrong way** (BC547 flat side must face the back: C in C29, E in C31), R5 not on Q1's base (C30), R3 / R4 values |
 | Camera: no PID | SIOC / SIOD swapped, R10 / R11 missing, XCLK (GPIO15) open, camera not on 3V3 |
 | Readings jump | A loose Dupont lead: press each plug and watch the numbers |
 
@@ -390,12 +392,12 @@ Write the real numbers in that guide's results sheet.
 
 ## 9. Sign-off checklist
 
-- [ ] Deck: 95 wires + 24 bridges ticked, every step beep-tested, no rail shorted
+- [ ] Deck: 95 wires + 23 bridges ticked, every step beep-tested, no rail shorted
 - [ ] Carrier: 30 wires + 3 bridges ticked, 3V3 / 5V not shorted
 - [ ] Rod holes line up with the v4.6 mid deck: (40, ±50), (−30, ±50)
 - [ ] Bucks set: 5.00 V and 5.50 V, measured at the headers
 - [ ] 470 µF on each buck output, 100 µF on each VNH5019, + to +
-- [ ] Q1 2N7000 and Q2 BC547 flat side to the BACK edge
+- [ ] Q1 and Q2 (both BC547) flat side to the BACK edge
 - [ ] EN/DIAG left open on both VNH5019s
 - [ ] Battery: fuse and switch in the + lead, pack clamped, balance lead free
 - [ ] Servo leads with a slack loop; motor and encoder leads tied clear of the wheels

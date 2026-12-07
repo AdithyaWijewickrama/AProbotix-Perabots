@@ -71,6 +71,10 @@ Work in `Phase 02 - Final Round/`. Phase 01 is finished; do not change it.
   wrong (reversed). BS170 / 2N2222 / S8050 have reversed legs -> flat side to the front.
 - Camera upright with a right-angle 2 x 9 header (CAM_VFLIP 0, CAM_HMIRROR 0).
 
+- 7 Dec 2026: NO 2N7000 on hand. Q1 (S3 TX -> Mega RX2) is a BC547 in COMMON BASE: E = ESP_TX (C31), B = Q1_B (C30)
+  -> R5 10 k -> +3V3, C = MEGA_RX2 (C29) with R6 10 k to +5V. Both BC547s flat side to the BACK. The old ESP_TX
+  pull-up is gone (R5 is the base resistor). Breadboard: Q1 C/B/E in columns 33/34/35, R5 34 -> 37 (3V3 strip).
+
 ## Test firmware (all PlatformIO; open `Phase 02 - Final Round/GuardianBot.code-workspace`)
 | Folder (under `firmware/`) | Use |
 |---|---|

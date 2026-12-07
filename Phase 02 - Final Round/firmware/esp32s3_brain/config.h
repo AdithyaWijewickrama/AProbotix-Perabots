@@ -6,7 +6,7 @@
 
 // ---------------------------------------------------------------- link to the Mega (UART2 of the S3)
 #define LINK_RX_PIN 41          // <- Mega TX2 (1k8/3k3 divider on the PCB deck, "BRAIN" socket pin 3)
-#define LINK_TX_PIN 42          // -> Mega RX2 (2N7000 shifter on the PCB deck, "BRAIN" socket pin 4)
+#define LINK_TX_PIN 42          // -> Mega RX2 (BC547 common-base shifter on the deck, "BRAIN" socket pin 4)
 #define LINK_BAUD   250000UL
 #ifndef STEP_S
 #define STEP_S      0.020f      // one telemetry frame = one control step (50 Hz)

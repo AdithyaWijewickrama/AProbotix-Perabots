@@ -37,18 +37,18 @@ Only shared things go on the breadboard: the rails, the I2C bus and the small de
 | Q2 | BC547 | BUZ_K → column 18, row a-e, BUZ_B → column 19, row a-e, GND → column 20, row a-e |
 | R3 | 1.8k | MEGA_TX2 → column 25, row a-e, ESP_RX → column 29, row a-e |
 | R4 | 3.3k | ESP_RX → column 29, row a-e, GND → top - rail |
-| Q1 | 2N7000 | ESP_TX → column 33, row a-e, +3V3 → column 34, row a-e, MEGA_RX2 → column 35, row a-e |
-| R5 | 10k | ESP_TX → column 33, row a-e, +3V3 → column 34, row a-e |
-| R6 | 10k | MEGA_RX2 → column 35, row a-e, +5V → top + rail |
-| C5 | 100nF | +3V3 → column 34, row a-e, GND → top - rail |
+| Q1 | BC547 | MEGA_RX2 → column 33, row a-e, Q1_B → column 34, row a-e, ESP_TX → column 35, row a-e |
+| R5 | 10k | Q1_B → column 34, row a-e, +3V3 → column 37, row a-e |
+| R6 | 10k | MEGA_RX2 → column 33, row a-e, +5V → top + rail |
+| C5 | 100nF | +3V3 → column 37, row a-e, GND → top - rail |
 | R1 | 20k | VBAT → column 3, row f-j, VDIV → column 7, row f-j |
 | R2 | 10k | VDIV → column 7, row f-j, GND → bottom - rail |
 | C4 | 100nF | VDIV → column 7, row f-j, GND → bottom - rail |
 | R7 | 330R | LED_B → column 12, row f-j, LED_BA → column 16, row f-j |
 | R8 | 330R | LED_G → column 20, row f-j, LED_GA → column 24, row f-j |
 
-- Q1 (2N7000) and Q2 (BC547): **flat side facing you (row e)**, legs left → right as listed. A BS170 is D G S and a 2N2222 / S8050 is E B C: turn those round.
-- R5 stands up between columns 33 and 34 (both legs in row a–e, one per column).
+- Q1 and Q2 are both **BC547**: **flat side facing you (row e)**, legs C B E left → right as listed. A 2N2222 / S8050 is E B C: turn those round.
+- R5 lies flat from column 34 (Q1 base) to column 37 (3.3 V strip).
 
 ## 3. Mega → breadboard jumpers
 
@@ -61,7 +61,7 @@ Only shared things go on the breadboard: the rails, the I2C bus and the small de
 | D21 | SCL | column 6, row a-e |
 | D9 | BUZ | column 14, row a-e |
 | D16 | MEGA_TX2 | column 25, row a-e |
-| D17 | MEGA_RX2 | column 35, row a-e |
+| D17 | MEGA_RX2 | column 33, row a-e |
 | A0 | VDIV | column 7, row f-j |
 | A1 | LED_B | column 12, row f-j |
 | A2 | LED_G | column 20, row f-j |
@@ -116,7 +116,7 @@ Plug each module's leads as listed. "Mega Dxx" = a lead straight to that Mega he
 
 **active buzzer:** + → top + rail; - → breadboard column 18, row a-e
 
-**ESP32-S3 carrier (LINK):** RX (GPIO44) → breadboard column 29, row a-e; TX (GPIO43) → breadboard column 33, row a-e; 3V3 → breadboard column 34, row a-e; GND → top - rail
+**ESP32-S3 carrier (LINK):** RX (GPIO41) → breadboard column 29, row a-e; TX (GPIO42) → breadboard column 35, row a-e; 3V3 → breadboard column 37, row a-e; GND → top - rail
 
 **battery sense (battery +):** + → breadboard column 3, row f-j
 
