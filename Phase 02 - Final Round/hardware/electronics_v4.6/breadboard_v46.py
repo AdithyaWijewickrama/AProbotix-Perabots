@@ -44,9 +44,10 @@ strip("T", [19], "BUZ_B")
 strip("T", [20], "GND")                # Q2 emitter -> jumper to the top - rail
 strip("T", [25], "MEGA_TX2")
 strip("T", [29], "ESP_RX")
-strip("T", [33], "ESP_TX")
-strip("T", [34], "+3V3")
-strip("T", [35], "MEGA_RX2")
+strip("T", [33], "MEGA_RX2")          # Q1 BC547 collector (+ R6 pull-up to 5 V)
+strip("T", [34], "Q1_B")              # Q1 base (R5 10 k to 3.3 V)
+strip("T", [35], "ESP_TX")            # Q1 emitter <- S3 TX (GPIO42)
+strip("T", [37], "+3V3")
 strip("B", [3], "VBAT")
 strip("B", [7], "VDIV")
 strip("B", [12], "LED_B")
@@ -65,10 +66,10 @@ PLACE = {
     "Q2": [("T", 18), ("T", 19), ("T", 20)],            # BC547 C B E, flat side facing row e (you)
     "R3": [("T", 25), ("T", 29)],
     "R4": [("T", 29), "T-"],
-    "Q1": [("T", 33), ("T", 34), ("T", 35)],            # 2N7000 S G D, flat side facing row e (you)
-    "R5": [("T", 33), ("T", 34)],                        # stand it up (hairpin) between columns 33 and 34
-    "R6": [("T", 35), "T+"],
-    "C5": [("T", 34), "T-"],
+    "Q1": [("T", 33), ("T", 34), ("T", 35)],            # BC547 C B E (common base), flat side facing row e (you)
+    "R5": [("T", 34), ("T", 37)],                        # 10 k base resistor: Q1 base -> 3.3 V strip
+    "R6": [("T", 33), "T+"],
+    "C5": [("T", 37), "T-"],
     "R1": [("B", 3), ("B", 7)],
     "R2": [("B", 7), "B-"],
     "C4": [("B", 7), "B-"],
@@ -78,7 +79,7 @@ PLACE = {
 
 # Mega pin -> where its jumper goes (only pins whose net lives on the breadboard)
 MEGA_JUMP = {"5V1": "T+", "GND2": "T-", "GND3": "B-", "D20": ("T", 1), "D21": ("T", 6), "D9": ("T", 14),
-             "D16": ("T", 25), "D17": ("T", 35), "A0": ("B", 7), "A1": ("B", 12), "A2": ("B", 20)}
+             "D16": ("T", 25), "D17": ("T", 33), "A0": ("B", 7), "A1": ("B", 12), "A2": ("B", 20)}
 
 # modules: (name, [(module pin, net)]) - a net on the breadboard plugs in there, any other net goes to its Mega pin
 MODULES = [
@@ -108,7 +109,7 @@ MODULES = [
     ("blue LED", [("+ (long leg)", "LED_BA"), ("- (short leg)", "GND")]),
     ("green LED", [("+ (long leg)", "LED_GA"), ("- (short leg)", "GND")]),
     ("active buzzer", [("+", "+5V"), ("-", "BUZ_K")]),
-    ("ESP32-S3 carrier (LINK)", [("RX (GPIO44)", "ESP_RX"), ("TX (GPIO43)", "ESP_TX"), ("3V3", "+3V3"),
+    ("ESP32-S3 carrier (LINK)", [("RX (GPIO41)", "ESP_RX"), ("TX (GPIO42)", "ESP_TX"), ("3V3", "+3V3"),
                                  ("GND", "GND")]),
     ("battery sense (battery +)", [("+", "VBAT")]),
 ]
@@ -233,9 +234,9 @@ def write_md(mega_of, path):
         legs = ", ".join("%s → %s" % (n, where(p)) for (k, m, n), p in zip(deck[ref], places))
         val = notes[ref].split(":")[0].split(" (")[0]
         L.append("| %s | %s | %s |" % (ref, val, legs))
-    L += ["", "- Q1 (2N7000) and Q2 (BC547): **flat side facing you (row e)**, legs left → right as listed. "
-          "A BS170 is D G S and a 2N2222 / S8050 is E B C: turn those round.",
-          "- R5 stands up between columns 33 and 34 (both legs in row a–e, one per column).", "",
+    L += ["", "- Q1 and Q2 are both **BC547**: **flat side facing you (row e)**, legs C B E left → right as listed. "
+          "A 2N2222 / S8050 is E B C: turn those round.",
+          "- R5 lies flat from column 34 (Q1 base) to column 37 (3.3 V strip).", "",
           "## 3. Mega → breadboard jumpers", "", "| Mega pin | Net | To |", "|---|---|---|"]
     nice = {"5V1": "5V (power header)", "GND2": "GND (power header)", "GND3": "GND (power header, 2nd)"}
     for pin, p in MEGA_JUMP.items():
@@ -352,7 +353,7 @@ def draw(mega_of, png, pdf):
     for n, (half, col) in (("SDA", ("T", 1)), ("SCL", ("T", 6))):
         ax.text(col * P + 4.5, -10.0 * P + 0.5, "%s: 8 ToF + gyro + OLED\nplug in any free hole of columns %d-%d"
                 % (n, col, col + 3), fontsize=6.5, color=COLS[n])
-    ax.text(33 * P, -9.6 * P, "S3 RX → col 29   S3 TX → col 33   S3 3V3 → col 34", fontsize=6.5, color="#e377c2")
+    ax.text(33 * P, -9.6 * P, "S3 RX (GPIO41) → col 29   S3 TX (GPIO42) → col 35   S3 3V3 → col 37", fontsize=6.5, color="#e377c2")
     ax.text(18 * P, -9.6 * P, "buzzer − → col 18, + → top + rail", fontsize=6.5)
     ax.text(3 * P, -16.9 * P, "battery + → col 3", fontsize=6.5, color=COLS["VBAT"])
     ax.text(16 * P, -16.9 * P, "blue LED + → col 16, − → bottom − rail     green LED + → col 24, − → bottom − rail",

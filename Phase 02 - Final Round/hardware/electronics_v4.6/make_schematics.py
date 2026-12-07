@@ -269,6 +269,23 @@ class Sheet:
         self.line([(x + 8, y - 4), (x + 8, y - 8)])
         return (x + 8, y + 8), (x + 8, y - 8)
 
+    def npn_cb(self, c):
+        """NPN drawn for COMMON BASE: base plate horizontal with the base lead UP, emitter to the LEFT (arrow out),
+        collector to the RIGHT. Returns (emitter end, base top, collector end)."""
+        x, y = c
+        self.ax.add_patch(mp.Circle((x, y - 1.2), 5.2, fc="white", ec="#222", lw=1, zorder=1))
+        self.line([(x - 3.2, y), (x + 3.2, y)], None, lw=1.8)            # base plate
+        self.line([(x, y), (x, y + 7)])                                   # base lead
+        self.line([(x - 1.4, y), (x - 4.2, y - 3.6)])                     # emitter
+        self.ax.annotate("", xy=(x - 4.2, y - 3.6), xytext=(x - 2.6, y - 1.6),
+                         arrowprops=dict(arrowstyle="-|>", lw=0.9, color="#222", mutation_scale=7))
+        self.line([(x - 4.2, y - 3.6), (x - 9, y - 3.6)])
+        self.line([(x + 1.4, y), (x + 4.2, y - 3.6), (x + 9, y - 3.6)])  # collector
+        self.text((x - 6, y - 5.2), "E", fs=6, ha="center", va="top", color="#555")
+        self.text((x + 6, y - 5.2), "C", fs=6, ha="center", va="top", color="#555")
+        self.text((x + 1.2, y + 4.5), "B", fs=6, ha="left", va="center", color="#555")
+        return (x - 9, y - 3.6), (x, y + 7), (x + 9, y - 3.6)
+
     def nmos(self, c):
         """N-channel MOSFET, channel horizontal at c; returns (source left end, gate top, drain right end)"""
         x, y = c
@@ -363,7 +380,7 @@ def sheet_power(pdf):
     S.text((14, 74),
            "Notes\n"
            "-  +3V3 is made by the ESP32-S3 board's own regulator; there is no 3.3 V regulator on the deck. "
-           "It feeds the OV7670 and its two 4.7 k pull-ups (sheet 5),\n   the 2N7000 gate, R5 and C5 (sheet 4).\n"
+           "It feeds the OV7670 and its two 4.7 k pull-ups (sheet 5),\n   the BC547 shifter's base resistor R5 and C5 (sheet 4).\n"
            "-  Mount the bucks under the mid deck with foam tape. Solder C1 / C2 straight onto the buck OUTPUT terminals. "
            "Put a 100 uF 25 V (or more) across each VNH5019 VIN / GND (the carrier only has small ceramics).\n"
            "-  On the deck the Mega's 5V pin IS the +5V rail (no diode). With the battery switched on, connect a PC only with the "
@@ -404,7 +421,7 @@ def sheet_mega(pdf):
               ("Claw servos (sheet 3)", "SERVO_L -> GRIP SG90\nSERVO_R -> LIFT SG90"),
               ("User interface (sheets 3, 4)", "KEY1-4 -> keypad\nLED_B LED_G -> 330 R -> LEDs\nBUZ -> 1 k -> BC547 -> buzzer"),
               ("Battery (sheet 1)", "VDIV -> 20 k / 10 k divider"),
-              ("Link to the S3 (sheet 4)", "MEGA_TX2 -> 1k8 / 3k3 -> ESP_RX\nMEGA_RX2 <- 2N7000 <- ESP_TX\n250000 baud 8N1")]
+              ("Link to the S3 (sheet 4)", "MEGA_TX2 -> 1k8 / 3k3 -> ESP_RX\nMEGA_RX2 <- BC547 (common base) <- ESP_TX\n250000 baud 8N1")]
     S.text((300, 250), "What the flags go to", fs=10, weight="bold")
     y = 241
     for g, s in groups:
@@ -505,27 +522,26 @@ def sheet_circuits(pdf):
     S.line([(82, 225), (100, 225)])
     S.flag((100, 225), "R", "ESP_RX", fs=7)
     S.text((20, 180), "ESP_RX -> LINK pin 3 -> S3 GPIO41\n5.0 V x 3.3 / (1.8 + 3.3) = 3.24 V", fs=7.5, color="#555")
-    # S3 TX -> Mega RX: 2N7000
-    S.text((165, 255), "ESP32-S3 TX -> Mega RX2 (2N7000 level shifter)", fs=10, weight="bold")
-    s, g, dd = S.nmos((230, 215))
-    S.line([s, (212, s[1])])
-    S.dot((212, s[1]))
-    S.line([(212, s[1]), (196, s[1])])
-    S.flag((196, s[1]), "L", "ESP_TX", fs=7)
-    S.res((212, s[1]), (212, 238), "R5\n10 k", side=-1)
-    S.flag((212, 238), "U", "+3V3", fs=7)
-    S.line([g, (230, 230)])
-    S.flag((230, 230), "U", "+3V3", fs=7)
-    S.line([dd, (250, dd[1])])
-    S.dot((250, dd[1]))
-    S.res((250, dd[1]), (250, 238), "R6\n10 k", side=1)
-    S.flag((250, 238), "U", "+5V", fs=7)
-    S.line([(250, dd[1]), (266, dd[1])])
-    S.flag((266, dd[1]), "R", "MEGA_RX2", fs=7)
-    S.text((230, 203), "Q1  2N7000", fs=7.5, ha="center")
+    # S3 TX -> Mega RX: BC547, common base (the 2N7000 was not available, 7 Dec 2026)
+    S.text((165, 255), "ESP32-S3 TX -> Mega RX2 (BC547 common-base level shifter)", fs=10, weight="bold")
+    e, b, cc = S.npn_cb((230, 207))
+    S.line([e, (200, e[1])])
+    S.flag((200, e[1]), "L", "ESP_TX", fs=7)
+    S.res(b, (230, 236), "R5\n10 k", side=-1)
+    S.text((226, 217), "Q1_B", fs=6, ha="right", color="#555")
+    S.flag((230, 236), "U", "+3V3", fs=7)
+    S.line([cc, (250, cc[1])])
+    S.dot((250, cc[1]))
+    S.res((250, cc[1]), (250, 230), "R6\n10 k", side=1)
+    S.flag((250, 230), "U", "+5V", fs=7)
+    S.line([(250, cc[1]), (266, cc[1])])
+    S.flag((266, cc[1]), "R", "MEGA_RX2", fs=7)
+    S.text((230, 192), "Q1  BC547", fs=7.5, ha="center")
     S.text((165, 180), "ESP_TX = LINK pin 4 = S3 GPIO42.  +3V3 = LINK pin 5 (from the S3's regulator).\n"
-                       "2N7000 legs, flat side towards you: S G D. On the deck: FLAT SIDE TO THE BACK edge (S in C29).  BS170 = D G S: flat side to the front.\n"
-                       "S3 sends 0: Q1 on, RX2 pulled to 0.  S3 sends 1 (3.3 V): Q1 off, R6 pulls RX2 to 5 V.",
+                       "S3 sends 0: base-emitter conducts, Q1 on, RX2 pulled to about 0.2 V.  S3 sends 1 (3.3 V): Vbe = 0, Q1 off, "
+                       "R6 pulls RX2 to 5 V.\nNot inverted. S3 off / resetting: TX floats, no emitter current, RX2 idles high.\n"
+                       "BC547 legs, flat side towards you: C B E. On the deck: FLAT SIDE TO THE BACK edge (C in C29, E in C31).\n"
+                       "2N2222 / S8050 are E B C: flat side to the front.",
            fs=7.5, color="#555")
     S.flag((350, 238), "U", "+3V3", fs=7)
     S.cap((350, 238), (350, 205), "C5  100 nF", side=1)

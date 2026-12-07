@@ -101,13 +101,30 @@ PL.PARTS[:] = [(r, k, [(kk, m - 1, n) for kk, m, n in pins] if r == "ENC_L" else
                for r, k, pins, note in PL.PARTS]
 
 
-# ------------------------------------------------------------------ transistor orientation (corrected 3 Dec 2026)
-# Q1 S/G/D sit in C29/C30/C31 and Q2 C/B/E in C20/C21/C22 (left to right, top view). A TO-92 read with its flat
-# side facing you is S G D (2N7000) / C B E (BC547) left to right, so the FLAT SIDE MUST FACE THE BACK EDGE.
-# (The v4.2 - v4.5 notes said "flat side to the front", which puts both transistors in reversed.)
-PL.PARTS[:] = [(r, k, pins, {"Q1": "2N7000: S G D = C29 C30 C31 (FLAT SIDE TO THE BACK edge; a BS170 is D G S: flat side to the front)",
-                             "Q2": "BC547: C B E = C20 C21 C22 (FLAT SIDE TO THE BACK edge; 2N2222 / S8050 are E B C: flat side to the front)"}
-                .get(r, note)) for r, k, pins, note in PL.PARTS]
+# ------------------------------------------------------------------ transistors: two BC547 (7 Dec 2026)
+# The 2N7000 was not available, so Q1 (S3 TX -> Mega RX2 level shifter) is a BC547 too, wired COMMON-BASE:
+#   emitter = ESP_TX (S3 GPIO42), base = Q1_B -> R5 10 k -> +3V3, collector = MEGA_RX2 (R6 10 k pull-up to +5V).
+#   S3 sends 0 -> base-emitter conducts -> transistor on -> RX2 pulled low (about 0.2 V).
+#   S3 sends 1 (3.3 V) -> Vbe = 0 -> off -> R6 pulls RX2 to 5 V. Not inverted; fast enough for 250000 baud.
+#   While the S3 is off or resetting its TX floats: no emitter current, the transistor stays off, RX2 idles high,
+#   so the old ESP_TX pull-up is not needed and R5 becomes the base resistor (same holes, same part count).
+# Both BC547s: C B E in the left / middle / right hole (top view), so the FLAT SIDE FACES THE BACK EDGE.
+#   Q1: C = C29 (MEGA_RX2), B = C30, E = C31 (ESP_TX).   Q2: C = C20 (BUZ_K), B = C21, E = C22 (GND).
+#   (2N2222 / S8050 are E B C: flat side to the front.)
+def _q1_bc547(r, k, pins, note):
+    if r == "Q1":
+        (k1, m1, _), (k2, m2, _), (k3, m3, _) = pins
+        return (r, k, [(k1, m1, "MEGA_RX2"), (k2, m2, "Q1_B"), (k3, m3, "ESP_TX")],
+                "BC547 (common base): C B E = C29 C30 C31 (FLAT SIDE TO THE BACK edge; 2N2222 / S8050 are E B C: flat side to the front)")
+    if r == "R5":
+        (k1, m1, _), (k2, m2, n2) = pins
+        return (r, k, [(k1, m1, "Q1_B"), (k2, m2, n2)], "10k: Q1 base resistor to +3V3")
+    if r == "Q2":
+        return (r, k, pins, "BC547: C B E = C20 C21 C22 (FLAT SIDE TO THE BACK edge; 2N2222 / S8050 are E B C: flat side to the front)")
+    return (r, k, pins, note)
+
+
+PL.PARTS[:] = [_q1_bc547(*p) for p in PL.PARTS]
 
 
 # ------------------------------------------------------------------ 5 V / GND bus on the base deck (4 Dec 2026)
@@ -184,7 +201,7 @@ STEPS = [
                                            "TCS_OUT_FLOOR"]),
     ("keypad, LEDs, buzzer, battery sense, servos, link to the S3",
      ["KEY1", "KEY2", "KEY3", "KEY4", "LED_B", "LED_BA", "LED_G", "LED_GA", "BUZ", "BUZ_B", "BUZ_K", "VDIV",
-      "SERVO_L", "SERVO_R", "TILT_SIG", "MEGA_TX2", "MEGA_RX2", "ESP_RX", "ESP_TX"]),
+      "SERVO_L", "SERVO_R", "TILT_SIG", "MEGA_TX2", "MEGA_RX2", "ESP_RX", "ESP_TX", "Q1_B"]),
 ]
 
 
