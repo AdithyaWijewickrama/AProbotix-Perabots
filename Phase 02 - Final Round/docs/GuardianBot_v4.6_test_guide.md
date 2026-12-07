@@ -1,0 +1,237 @@
+# GuardianBot v4.6 – full test guide (everything connected)
+
+Use this after the deck, the S3 carrier and every module are wired (`docs/GuardianBot_v4.6_electronics_guide.md`).
+It replaces the v4.5 test guide for v4.6. What changed since v4.5:
+
+- **Link shifter:** a BC547 common-base transistor (Q1), not a 2N7000.
+- **Floor TCS3200:** OE is tied to GND, and there is no LED pin (D43 is not wired; its LEDs are always on).
+- **Camera:** mounted upright (`CAM_VFLIP 0`, `CAM_HMIRROR 0`).
+- **Claw limits:** GRIP 0–35 (35 = open, 0 = closed), LIFT 0–20 (0 = down, 20 = up). The Mega clamps every command to these.
+- **Gyro:** has its own test and calibration sketch, `firmware/selftest/l3g4200d_test`.
+
+Work top to bottom. Don't skip a stage: each one assumes the one before it passed. Write the numbers in the results sheet at the end.
+
+**Safety, every time:**
+- Wheels in the air for every motor test (a box under the base).
+- Battery switch **off** while you plug or unplug anything.
+- Never power the Mega from USB while the battery switch is on. After the first upload, use a **data-only** USB cable.
+- Unplug the S3's **PWR** 5 V lead while the S3 is on USB.
+- Keep a hand on the battery switch the first time the motors or servos move.
+- Take the claw horns off for the first servo test.
+
+---
+
+## 0. Tools
+
+- Multimeter (beep, DC V)
+- 3S LiPo, charged (12.0–12.6 V), with the 5 A fuse and switch
+- USB cables: one for the Mega (data-only), one for the S3
+- White paper, black tape, red / green / blue paper
+- A box for distance tests, a ruler, a tape measure
+- A turntable for the gyro: lazy susan, office-chair seat or rotating plate
+- PC with PlatformIO (VS Code) and Python 3 + `pyserial`
+
+---
+
+## 1. Cold checks (battery off, nothing powered)
+
+1. **Look:** no solder bridges, no loose strands, the electrolytics and the two BC547s the right way (both BC547s **flat side to the back edge**).
+2. **Beep test** (meter on continuity, battery unplugged): none of these must beep against each other:
+   - VBAT (BAT pin 1)
+   - +5V (BUS pin 1)
+   - +5V5 (GRIP pin 2)
+   - +3V3 (LINK pin 5)
+   - GND (BUS pin 2)
+3. **Beep the GND:** BAT pin 2, BUS pin 2, a VNHP pin 2 and the Mega's GND pin must all beep together.
+
+**Pass:** no rail shorted to GND or to another rail; all GNDs joined.
+
+---
+
+## 2. Power-up, a stage at a time
+
+If anything gets hot, smells or a voltage is wrong: **switch off at once** and find the cause before going on.
+
+| Stage | Plugged in | Switch on and measure | Pass |
+|---|---|---|---|
+| 2.1 | Battery harness only | VBAT at BAT and at VNHP_L / VNHP_R pin 1 | 9.6–12.6 V |
+| 2.2 | + both bucks | turn the trimmers: LM2596 at BUS pin 1–2; HW-319 at GRIP pin 2 to GND | **5.00 V** and **5.50 V** |
+| 2.3 | + the Mega (upside-down) | Mega power LED on; +5V | still about 5.0 V |
+| 2.4 | + the S3 on its carrier, PWR plugged in, LINK plugged in | +3V3 at LINK pin 5 | 3.2–3.4 V; the S3's power LED on |
+
+Upload `firmware/selftest/mega_selftest` to the Mega **with the battery off** (USB only, S3 PWR unplugged). From here on, use the data-only cable with the battery on.
+
+---
+
+## 3. Mega self-test (`firmware/selftest/mega_selftest`, 115200 baud)
+
+Open the serial monitor at **115200**, type a test number and press **Enter**. Enter again stops a running test.
+
+Plug in the modules **one group at a time** (battery off), then run that group's tests:
+1. I2C (ToF, gyro, OLED)
+2. sonar, QTR, TCS
+3. encoders
+4. VNH5019 logic, then their VIN (**logic before VIN**)
+5. servos
+6. keypad, LEDs, buzzer
+
+| # | Test | Pins | Do | Pass |
+|---|---|---|---|---|
+| 1 | I2C scan | SDA D20, SCL D21 | type 1 | `0x29` (ToF, before addressing), `0x69` (gyro), `0x3C` (OLED). Nothing else, no hang |
+| 2 | 8 × VL53L0X | XSHUT D30–D37 | put a box in front of each sensor at 100 mm, then 300 mm | all 8 get their own address (0x30–0x37); each reads within ±15 mm. The order is front, FL, FR, LF, LR, RF, RR, back. If two swap, swap their XSHUT leads |
+| 3 | Gyro GY-50 | I2C 0x69 | robot still, then turn it 90° left by hand | bias steady; the 90° turn reads 85–95°, positive for left. Full calibration is in section 4 |
+| 4 | OLED 128 × 32 | I2C 0x3C | type 4 | the test text shows |
+| 5 | HC-SR04, front only | TRIG D39, ECHO D10 | box at 200 mm in front | reads 190–210 mm; more than half the pings echo |
+| 6 | QTR-8RC | D22–D29, LEDON D38 | robot on white, then each sensor over black tape | white: all 8 short (100–600 µs); black: long. Sensor 1 = right-most from behind |
+| 7 | TCS3200, floor only | S2 D41, S3 D42, OUT D50 | white, then red, then green paper under it | clear > 50 on white; red / green paper shows `red?` / `green?`. The test also drives D43 (`LED D43`); ignore that, nothing is on it |
+| 8 | Encoders, by hand | left D2 / D3, right D18 / D19 | turn each wheel forward 10 turns by hand | both count **up** going forward; 10 turns is roughly 10 × `ENC_CPR`. Counts down: swap that encoder's A and B leads |
+| 9 | Motors, **wheels in the air** | left PWM D5, INA D7, INB D8, CS A3; right PWM D6, INA D4, INB D40, CS A4 | type 9, hand on the switch | each wheel 2 s forward then 2 s back; its encoder counts the right way; `CS ~… mA` shows a current. Wheel turns the wrong way: swap that motor's OUTA and OUTB at the VNH5019 |
+| 10 | Servos (+5V5 rail) | GRIP D45, LIFT D46 | horns off the first time, then on | GRIP sweeps 0 ↔ 35, LIFT 0 ↔ 20, smooth, no buzzing at the ends. With the horns on: GRIP 35 = open, 0 = closed; LIFT 0 = down, 20 = up. The "spare" sweep on D12 is for the bench only; nothing is on it on the robot |
+| 11 | Keypad | K1–K4 = D47, D48, D49, D53 | press each key | each key shows, once per press |
+| 12 | LEDs + buzzer | blue A1, green A2, buzzer D9 | type 12 | both LEDs light; the buzzer beeps |
+| 13 | Battery | A0 (20 k / 10 k) | meter on BAT at the same time | **9.0–12.8 V**, within 0.1 V of the meter |
+| 14 | Link echo | Serial2 D16 / D17 | used with the S3 link test (section 6, S5) | – |
+
+---
+
+## 4. Gyro calibration (`firmware/selftest/l3g4200d_test`, 115200 baud)
+
+The gyro is on the robot's I2C bus, so upload this sketch to the **Mega** (PlatformIO env `l3g4200d_test`). Leave it powered for **2 minutes** first, so the chip warms up.
+
+1. **Test 7**, self-test: **pass**.
+2. **Test 2**, bias and noise, robot dead still: bias under 300 counts, noise under 45 counts. Then **test 8** to save.
+3. **Test 5**, scale:
+   - Put the robot **flat** on the turntable, with a tape mark.
+   - Give the USB cable plenty of slack.
+   - Type 2 (turns), press Enter, turn **2 full turns left only**, slowly and steadily, stop on the mark, press Enter.
+   - **Pass:** within 2 % of 720°. If it's more than 2 % off, copy the printed `GYRO_SCALE` line into `firmware/mega_body/mega_body.ino`.
+4. **Test 4**, 90° turn: reads 88–92°.
+5. **Test 6**, drift, robot still for 60 s: under 2 °/min after the warm-up. The robot re-learns the bias whenever it stands still, so small drift is fine.
+6. **Test 8**: save.
+
+Upload `mega_selftest` or `mega_body` again afterwards.
+
+---
+
+## 5. Motor numbers (`ENC_CPR`, `KFF`, `PWM_MIN`)
+
+`firmware/mega_body/mega_body.ino` still has the old motors' values (`ENC_CPR 2800`, `KFF 0.33`, `PWM_MIN 18`), and `firmware/esp32s3_brain/config.h` has `ENC_CPR 2800`. **Measure them; don't guess them.**
+
+1. Use the tester in `firmware/selftest/n20_motor_test` with its own **MC33926** carrier, on the 3S pack through the fuse and switch. The robot's VNH5019s are not a tester option. Wiring: `docs/images/n20_motor_tester_mc33926_schematic.png`.
+2. `pip install pyserial`, then `python n20_tester_gui.py`. Pick:
+   - the port and driver **MC33926**;
+   - the channel and motor name;
+   - the battery voltage;
+   - **Max % = 95**.
+3. Run tests 1–5 on each motor: encoder, speed sweep, step, torque (wheel radius 21.5 mm), steadiness.
+4. **Compare motors** gives `ENC_CPR`, `PWM_MIN` and `KFF`. Put `ENC_CPR` in **both** files, then upload again.
+
+(The test bench's **Drive 1 m** in section 7 checks `ENC_CPR` on the robot itself.)
+
+---
+
+## 6. ESP32-S3 and camera (`firmware/selftest/esp32s3_selftest`, 115200 baud)
+
+S3 pins are **3.3 V only**. Upload with PlatformIO (16 MB flash, OPI PSRAM are set in `platformio.ini`), **S3 PWR unplugged** while on USB.
+
+Keys in the monitor:
+- **i** info; **p** PSRAM test
+- **c** camera; **s** signal check; **r** register check; **d** fix attempt; **f** clock speed step
+- **t** tilt servo
+- **l** loopback; **m** listen to the Mega
+- **?** help
+
+| Step | Do | Pass |
+|---|---|---|
+| S1 board | **i**, then **p** | `flash 16 MB PASS`, `PSRAM 8 MB PASS`, PSRAM test 0 bad |
+| S2 camera | **c** | `PID 0x76 PASS`; the text picture changes when you move your hand; red / green / blue paper gives the highest number in `average R G B`. No picture: **s**, then **r** |
+| S3 tilt | **t** (tilt SG90 on T21 = GPIO21, powered from +5V5) | 90° → 60° → 120° → 90°, smooth; the camera wires don't pull or catch over the whole range |
+| S4 loopback | unplug LINK, jumper the carrier's GPIO42 to GPIO41, press **l** | 2000 of 2000 |
+| S5 link through the BC547 | remove the jumper, plug LINK back in. Upload **`mega_body`** to the Mega and switch the battery on. The S3 stays on USB with **PWR unplugged**. Press **m** for 10 s while you press K1–K4 and turn a wheel by hand | about 50 messages/s, 0 bad, at most 2 lost, every key `yes`, `wheel turned: yes`. The Mega's blue LED blinks and its OLED shows `S3 LINK OK` |
+
+**If S5 fails** (S4 passed):
+- Meter, Mega running `mega_body` and the S3 running, both idle: Mega **D17** (RX2) ≈ **5 V**; S3 **GPIO41** ≈ **3.2 V**.
+- D17 stuck near 0 V, or data garbled: check Q1 is flat side to the back (E at C31, B at C30, C at C29) and that R6 (10 k to +5V) is there.
+- D17 always 5 V and no data: Q1's base (C30) is not at 3.3 V through R5, or ESP_TX isn't reaching Q1's emitter (R33 C31).
+- GPIO41 at 5 V: **stop**, the TX2 divider is wrong (1k8 / 3k3).
+- Nothing at all: the LINK cable is crossed. Pin 1 is empty at both ends; 3 = ESP_RX (GPIO41), 4 = ESP_TX (GPIO42).
+
+---
+
+## 7. The whole robot, on the test bench page
+
+1. Mega: upload **`mega_body`**.
+2. S3: upload **`esp32s3_testbench`**.
+3. Join Wi-Fi **GuardianBot-test** (password `aprobotix26`) and open **http://192.168.4.1**.
+
+**Wheels in the air first.**
+
+| Tab | Check | Pass |
+|---|---|---|
+| Sensors | all 8 ToF on the radar, front sonar, QTR bars, floor colour, gyro heading, encoders, battery | every value moves when you move something in front of it; the back sonar always reads 2500 (none fitted) |
+| Camera | live picture | **the right way up and not mirrored**: the floor at the bottom, the robot's left on the left. If not, change `CAM_VFLIP` / `CAM_HMIRROR` **in both** `cam_ov7670.h` copies (test bench and brain) |
+| Drive | joystick | forward = both wheels forward; left = turns left. Close the page: the wheels stop (VNH brake) within 0.3 s |
+| Claw | sliders | GRIP stops at 0 and 35, LIFT at 0 and 20, even if you try further; the claw closes on a piece at 0 and lifts at 20 |
+
+Then **on the floor**, Calibrate tab, in this order:
+1. **Drive 1 m:** mark the floor, Run, measure the real distance, type it, **Compute + save**. Put the new `ENC_CPR` in `mega_body.ino` and `config.h` too.
+2. **Spin 360°:** it should end within ±5° of the start.
+3. **Claw angles:** check open / closed / down / up with a real piece.
+4. **ToF offsets:** box at a known distance in front of each sensor.
+5. **Camera white balance:** white paper under the camera.
+
+Everything is saved in the S3's flash, and the brain loads it.
+
+---
+
+## 8. Brain dry run
+
+1. Upload **`esp32s3_brain`** to the S3. Always upload it again after using the test bench: Wi-Fi is off in the brain (rule 4.2).
+2. The log shows `GuardianBot v4.5 brain ready - K1 start, K3 Section 3 restart, K4 white balance` (the "v4.5" text is unchanged; it's the v4.6 robot).
+3. **Wheels in the air:** **K4** on white paper, then **K1**. The wheels turn and the log shows the readings.
+4. **On the floor at START:** **K1**. Watch Section 1, and stop with the switch.
+
+**Pass:** no link errors; the start position it reports (from the back ToF and the front sensors) is close to where the robot really is; it drives straight and turns the right way.
+
+---
+
+## Results sheet
+
+| Part | Result | Numbers |
+|---|---|---|
+| 1 Cold checks (no shorts, GNDs joined) | | |
+| 2 VBAT / 5.00 V / 5.50 V / 3V3 / GPIO41 idle | | … / … / … / … / … V |
+| 3.1 I2C (0x29, 0x69, 0x3C) | | |
+| 3.2 ToF × 8 (front, FL, FR, LF, LR, RF, RR, back) | | 100 mm …, 300 mm … |
+| 3.3 Gyro quick check | | 90° reads … |
+| 3.4 OLED | | |
+| 3.5 Sonar front | | 200 mm reads … |
+| 3.6 QTR-8RC | | white …, black … µs |
+| 3.7 TCS3200 floor | | white R G B C … |
+| 3.8 Encoders L / R | | counts / 10 turns … / … |
+| 3.9 VNH5019 + motor L / R (both ways, CS) | | … / … mA |
+| 3.10 GRIP 0–35 / LIFT 0–20 | | |
+| 3.11 Keypad, 3.12 LEDs + buzzer | | |
+| 3.13 Battery A0 vs meter | | … V / … V |
+| 4 Gyro: self-test, bias, noise, scale, 90°, drift | | GYRO_SCALE …, drift … °/min |
+| 5 N20 tester: ENC_CPR / PWM_MIN / KFF | | … / … / … |
+| 6 S1–S5 (board, camera, tilt, loopback, link) | | msg/s …, bad …, lost … |
+| 7 Test bench + calibration | | ENC_CPR …, spin …°, ToF offsets … |
+| 8 Brain dry run | | |
+
+## When something fails
+
+- **Nothing on I2C, or the scan hangs:**
+  - SDA / SCL swapped;
+  - a module without GND on the bus;
+  - one module killing the bus: unplug them one at a time.
+- **A ToF missing in test 2:** its XSHUT lead (XSHUT header R1 C21–C28 → D30–D37), or its plug isn't fully on.
+- **Motor doesn't turn and CS reads 0:**
+  - no VIN on VNHP;
+  - INA / INB / PWM leads in the wrong order (pin 1 = INA);
+  - VDD / GND of that carrier not on the bus;
+  - EN/DIAG pulled low (leave them unconnected).
+- **The Mega resets when a motor or servo starts:** a missing GND lead, or a servo on +5V instead of +5V5.
+- **Servo buzzes at an end:** the horn is one spline off. Move it, don't change the limits.
+- **Readings jump:** a loose Dupont lead. Press each connector while you watch the numbers.
+- **The S3 resets when the tilt servo moves:** the tilt SG90 must be on +5V5, not the S3's 3V3 / 5V.

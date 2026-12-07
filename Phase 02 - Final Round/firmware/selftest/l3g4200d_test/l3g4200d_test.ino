@@ -118,15 +118,18 @@ bool stopRequested() {
 }
 
 long readNumber(long def) {
-  String s = "";
+  // digits only; Backspace / Delete removes the last digit (a corrected "9" -> "4" used to read as 9)
+  char buf[8];
+  uint8_t n = 0;
   while (true) {
     while (!Serial.available()) {}
     char c = Serial.read();
-    if (c == '\n' || c == '\r') { if (s.length()) break; else continue; }
-    s += c;
+    if (c == '\n' || c == '\r') { if (n) break; else continue; }
+    if (c == 8 || c == 127) { if (n) n--; continue; }
+    if (c >= '0' && c <= '9' && n < sizeof(buf) - 1) buf[n++] = c;
   }
-  s.trim();
-  return s.length() ? s.toInt() : def;
+  buf[n] = 0;
+  return n ? atol(buf) : def;
 }
 
 void waitEnter() {
@@ -140,6 +143,8 @@ void waitEnter() {
   delay(20);
   while (Serial.available()) Serial.read();
 }
+
+void readMean(float m[3], int n);
 
 bool needGyro() {
   if (!found) Serial.println(F("Gyro not found: run test 1 first (check the wiring)."));
@@ -189,8 +194,9 @@ void testFind() {
 // ---------------------------------------------------------------- 2: bias and noise
 void testBias() {
   if (!needGyro()) return;
-  Serial.println(F("\n--- 2. Bias + noise: put the gyro on the table, don't touch it. Measuring 5 s ... ---"));
-  const int N = 1000;
+  Serial.println(F("\n--- 2. Bias + noise: put the gyro on the table, don't touch it. Measuring 10 s ... ---"));
+  Serial.println(F("  (power it 2 minutes first: the bias moves while the chip warms up)"));
+  const int N = 2000;
   double s[3] = {0, 0, 0}, ss[3] = {0, 0, 0};
   int16_t mn[3] = {32767, 32767, 32767}, mx[3] = {-32768, -32768, -32768};
   int16_t v[3];
@@ -216,12 +222,12 @@ void testBias() {
     Serial.print(m * MDPS_500 / 1000.0, 2); Serial.print(F(" deg/s, noise "));
     Serial.print(sd, 1); Serial.print(F(" counts = ")); Serial.print(sd * MDPS_500 / 1000.0, 3);
     Serial.print(F(" deg/s, min ")); Serial.print(mn[k]); Serial.print(F(" max ")); Serial.println(mx[k]);
-    if (fabs(m) > 300 || sd > 15) ok = false;
+    if (fabs(m) > 300 || sd > 45) ok = false;
   }
   cal.tempAtCal = readTemp();
   Serial.print(F("  samples ")); Serial.print(got); Serial.print(F(", temperature reading ")); Serial.println(cal.tempAtCal);
-  Serial.println(ok ? F("  PASS (bias under 300 counts, noise under 15 counts on every axis)")
-                    : F("  FAIL: bias over 300 counts or noise over 15 counts. Was it moving? Repeat on a solid table."));
+  Serial.println(ok ? F("  PASS (bias under 300 counts, noise under 45 counts = 0.8 deg/s on every axis; a GY-50 is typically 25-35)")
+                    : F("  FAIL: bias over 300 counts or noise over 45 counts. Was it moving? Repeat on a solid table, away from fans."));
   Serial.println(F("  The new bias is in use now. Test 8 saves it."));
 }
 
@@ -283,9 +289,9 @@ void testScale() {
   if (!needGyro()) return;
   Serial.println(F("\n--- 5. Scale calibration ---"));
   Serial.println(F("  Run test 2 first if you haven't (it sets the bias)."));
-  Serial.print(F("  How many full turns will you make? (1-10, Enter = 3): "));
-  long n = readNumber(3);
-  if (n < 1 || n > 10) n = 3;
+  Serial.print(F("  How many full turns will you make? (1-10, Enter = 2): "));
+  long n = readNumber(2);
+  if (n < 1 || n > 10) n = 2;
   Serial.println(n);
   Serial.println(F("  Put a tape mark on the table and on the board (or turn it on a lazy susan / office chair)."));
   Serial.println(F("  Press Enter, turn it LEFT (anticlockwise) exactly that many turns at a steady speed,"));
@@ -295,16 +301,22 @@ void testScale() {
   float saveScale = cal.scaleZ;
   cal.scaleZ = MDPS_500 / 1000.0f;                 // measure against the datasheet value
   int16_t v[3];
-  double sumCounts = 0;
+  double sumCounts = 0, sumAbsZ = 0, sumAbsXY = 0, maxAng = 0, minAng = 0;
   long clipped = 0;
   uint32_t last = millis();
   while (!stopRequested()) {
     if (!nextSample(v)) continue;
-    sumCounts += (v[2] - cal.bias[2]);
+    double z = v[2] - cal.bias[2];
+    sumCounts += z;
+    sumAbsZ += fabs(z);
+    sumAbsXY += fabs(v[0] - cal.bias[0]) + fabs(v[1] - cal.bias[1]);
+    double a = sumCounts * cal.scaleZ / ODR_HZ;
+    if (a > maxAng) maxAng = a;
+    if (a < minAng) minAng = a;
     if (v[2] > 28000 || v[2] < -28000) clipped++;
     if (millis() - last > 500) {
       last = millis();
-      Serial.print(F("  ")); Serial.print(sumCounts * cal.scaleZ / ODR_HZ, 0); Serial.println(F(" deg"));
+      Serial.print(F("  ")); Serial.print(a, 0); Serial.println(F(" deg"));
     }
   }
   double degData = sumCounts * (MDPS_500 / 1000.0) / ODR_HZ;
@@ -312,8 +324,24 @@ void testScale() {
   Serial.print(F("  datasheet scale says ")); Serial.print(degData, 1);
   Serial.print(F(" deg, the real turn was ")); Serial.print(degTrue, 0); Serial.println(F(" deg"));
   if (clipped) { Serial.println(F("  FAIL: you turned faster than 500 deg/s, repeat slower")); cal.scaleZ = saveScale; return; }
+  if (sumAbsXY > sumAbsZ * 0.5) {
+    Serial.println(F("  FAIL: the board tilted / wobbled a lot (big X and Y rates). Tape it FLAT on a turntable,"));
+    Serial.println(F("  lazy susan or office chair seat and turn only that, round its vertical axis."));
+    cal.scaleZ = saveScale;
+    return;
+  }
+  // back and forth: the angle went more than 60 deg past where it ended, in either direction
+  if (maxAng - (degData > 0 ? degData : 0) > 60 || (degData < 0 ? degData : 0) - minAng > 60) {
+    Serial.print(F("  FAIL: it turned back the other way (went up to ")); Serial.print(maxAng, 0);
+    Serial.print(F(" / down to ")); Serial.print(minAng, 0);
+    Serial.println(F(" deg). Turn in ONE direction only, LEFT, no going back."));
+    Serial.println(F("  Tip: 1 or 2 turns are enough; give the USB cable slack so it doesn't pull it back."));
+    cal.scaleZ = saveScale;
+    return;
+  }
   if (fabs(degData) < degTrue * 0.5) {
-    Serial.println(F("  FAIL: far too small. Turned the wrong way (right = negative) or the board is not flat."));
+    Serial.println(F("  FAIL: far too small. Turned the wrong way (right = negative), fewer turns than you typed,"));
+    Serial.println(F("  or the board is not flat."));
     cal.scaleZ = saveScale;
     return;
   }
@@ -331,7 +359,12 @@ void testScale() {
 // ---------------------------------------------------------------- 6: drift
 void testDrift() {
   if (!needGyro()) return;
-  Serial.println(F("\n--- 6. Drift: 60 s, don't touch it (Enter = stop early) ---"));
+  Serial.println(F("\n--- 6. Drift: don't touch it. 10 s to measure the bias now, then 60 s (Enter = stop early) ---"));
+  float m[3];
+  readMean(m, 2000);                              // the bias of THIS moment (it moves while the chip warms up)
+  for (int k = 0; k < 3; k++) cal.bias[k] = m[k];
+  Serial.print(F("  bias now X Y Z: ")); Serial.print(m[0], 1); Serial.print(' '); Serial.print(m[1], 1);
+  Serial.print(' '); Serial.print(m[2], 1); Serial.println(F(" counts (in use from now on)"));
   int16_t v[3];
   float ang = 0;
   uint32_t t0 = millis(), last = t0;

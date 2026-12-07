@@ -20,7 +20,7 @@ The circuit is generated from the firmware pin files (`firmware/mega_body/pins.h
 | Deck: everything + 1:1 pages to print | `hardware/electronics_v4.6/GuardianBot_v4.6_perfboard_deck.pdf` |
 | S3 carrier: pictures, tick-list, PDF | `hardware/electronics_v4.6/s3_carrier_*.png`, `s3_carrier_wires.md`, `GuardianBot_v4.6_S3_carrier.pdf` |
 | Where the wires run in the body | `hardware/acrylic_v4.6/wiring_routes.png` |
-| Tests after the build | `docs/GuardianBot_v4.5_test_guide.md` (still valid for v4.6) |
+| Tests after the build | `docs/GuardianBot_v4.6_test_guide.md` |
 
 ---
 
@@ -362,7 +362,7 @@ Do this one stage at a time, with the meter.
 
 ## 7. Tests
 
-Follow `docs/GuardianBot_v4.5_test_guide.md`. It is unchanged for v4.6, except that the camera is now **upright** (`CAM_VFLIP 0`, `CAM_HMIRROR 0`, already set):
+Follow `docs/GuardianBot_v4.6_test_guide.md` (cold checks, staged power-up, `mega_selftest` 1–14, gyro calibration, N20 numbers, S3 S1–S5 with the BC547 link, test bench, brain dry run). In short:
 
 - section 2, `mega_selftest` tests 1–14;
 - section 3, the N20 tester: measure `ENC_CPR`, `KFF` and `PWM_MIN` for the 12 V motors;
