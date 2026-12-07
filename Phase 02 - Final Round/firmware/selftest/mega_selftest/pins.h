@@ -60,3 +60,10 @@ static const uint8_t PIN_KEY[4] = {47, 48, 49, 53};
 #define PIN_LED_GREEN A2
 #define PIN_BUZZER     9    // active buzzer via NPN
 #define PIN_VBAT      A0    // 20k / 10k divider from the switched battery (3S 12.6 V -> 4.2 V)
+
+// ---- claw servo limits (7 Dec 2026, measured by the team). The Mega never drives a servo outside these, whatever
+//      the brain or the test page asks. GRIP: 35 = open, 0 = closed (holding the piece). LIFT: 0 = down, 20 = up.
+#define GRIP_MIN_DEG   0
+#define GRIP_MAX_DEG  35
+#define LIFT_MIN_DEG   0
+#define LIFT_MAX_DEG  20

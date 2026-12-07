@@ -19,7 +19,7 @@
 
 static const uint32_t LINK_BAUD = 250000UL;   // = pins.h LINK_BAUD
 static const float ENC_CPR = 2800.0f, WHEEL_D = 43.0f, MM_PER_TICK = PI * WHEEL_D / ENC_CPR;
-static const uint8_t GRIP_OPEN = 72, GRIP_CLOSED = 90, LIFT_DOWN = 38, LIFT_UP = 139;   // v4.3 claw: L = grip, R = lift
+static const uint8_t GRIP_OPEN = 35, GRIP_CLOSED = 0, LIFT_DOWN = 0, LIFT_UP = 20;     // claw limits 7 Dec 2026: L = grip, R = lift
 
 Command cmd = {0, 0, GRIP_CLOSED, LIFT_DOWN, 0, 0};
 Telemetry tele;

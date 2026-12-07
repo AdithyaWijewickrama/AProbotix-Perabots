@@ -46,7 +46,7 @@ Preferences prefs;
 // ---------------------------------------------------------------- calibration (shared with the brain)
 struct Cal {
   float cpr = 2800, lens = 0.90f;
-  uint8_t grip[4] = {72, 90, 38, 139};   // v4.3 claw: grip open, grip closed, lift down, lift up
+  uint8_t grip[4] = {35, 0, 0, 20};      // claw: grip open, grip closed, lift down, lift up (7 Dec 2026 limits)
   int16_t tofo[8] = {0, 0, 0, 0, 0, 0, 0, 0};
   float whiteF[3] = {300, 300, 300}, whiteX[3] = {300, 300, 300};
   CamGain cam;
@@ -308,8 +308,8 @@ void hState() {
 void hCmd() {
   webVL = constrain(argi("vl", 0), -V_LIMIT, V_LIMIT);
   webVR = constrain(argi("vr", 0), -V_LIMIT, V_LIMIT);
-  cmd.servoL = constrain(argi("sl", cmd.servoL), 0, 180);
-  cmd.servoR = constrain(argi("sr", cmd.servoR), 0, 180);
+  cmd.servoL = constrain(argi("sl", cmd.servoL), 0, 35);    // grip 0..35 (35 = open, 0 = closed)
+  cmd.servoR = constrain(argi("sr", cmd.servoR), 0, 20);    // lift 0..20 (0 = down, 20 = up)
   if (routine != R_WB) cmd.out = argi("out", cmd.out) & 0x1F;
   webCmdMs = millis();
   if ((webVL || webVR) && routine != R_NONE) stopRoutine("stopped: you took over the wheels");
@@ -361,7 +361,7 @@ void hSet() {
   String k = web.arg("key");
   if (k == "cpr") cal.cpr = constrain(web.arg("val").toFloat(), 100.0f, 20000.0f);
   else if (k == "lens") cal.lens = constrain(web.arg("val").toFloat(), 0.2f, 2.5f);
-  else if (k == "grip") { int i = argi("i", -1); if (i >= 0 && i < 4) cal.grip[i] = constrain(argi("val", 90), 0, 180); }
+  else if (k == "grip") { int i = argi("i", -1); if (i >= 0 && i < 4) cal.grip[i] = constrain(argi("val", 0), 0, i < 2 ? 35 : 20); }
   else { web.send(400, "text/plain", "unknown key"); return; }
   calSave();
   web.send(200, "text/plain", "saved");

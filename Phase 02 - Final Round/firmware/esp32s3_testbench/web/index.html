@@ -101,8 +101,8 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       Moving the joystick during Drive 1 m or Spin 360° stops that routine.</div>
     </div>
     <div class="card"><h3>Claw servos</h3>
-      <div class="row"><label style="width:60px">Grip</label><input type="range" id="sl" min="0" max="180" value="90"><b id="slv">90</b></div>
-      <div class="row"><label style="width:60px">Lift</label><input type="range" id="sr" min="0" max="180" value="90"><b id="srv">90</b></div>
+      <div class="row"><label style="width:60px">Grip</label><input type="range" id="sl" min="0" max="35" value="0"><b id="slv">0</b></div>
+      <div class="row"><label style="width:60px">Lift</label><input type="range" id="sr" min="0" max="20" value="0"><b id="srv">0</b></div>
       <h3 style="margin-top:14px">Outputs</h3>
       <div class="row" id="outs"></div>
       <h3 style="margin-top:14px">Odometry</h3>
@@ -145,10 +145,10 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       <div class="row"><button class="b pri" type="button" data-run="spin360">Spin 360°</button></div>
       <div class="msg" id="r-spin360">-</div></div>
     <div class="card"><h3>3. Claw angles</h3>
-      <p class="note">Move a slider, then save. Grip open = jaws 15° apart from the piece; grip closed = holding a 50 mm cube firmly (about 2° past touching). Lift down = carrier resting on its rod stops with the pin just clear; lift up = 15 mm (never past the top stop).</p>
-      <div class="row"><label style="width:60px">Grip</label><input type="range" id="gl" min="0" max="180" value="90"><b id="glv">90</b></div>
+      <p class="note">Limits: grip 0–35° (35 = open, 0 = closed), lift 0–20° (0 = down, 20 = up); the Mega never goes past them. Move a slider, then save. Grip open = jaws 15° apart from the piece; grip closed = holding a 50 mm cube firmly (about 2° past touching). Lift down = carrier resting on its rod stops with the pin just clear; lift up = 15 mm (never past the top stop).</p>
+      <div class="row"><label style="width:60px">Grip</label><input type="range" id="gl" min="0" max="35" value="35"><b id="glv">35</b></div>
       <div class="row"><button class="b" data-grip="0" type="button">Save grip OPEN</button><button class="b" data-grip="1" type="button">Save grip CLOSED</button></div>
-      <div class="row"><label style="width:60px">Lift</label><input type="range" id="gr" min="0" max="180" value="90"><b id="grv">90</b></div>
+      <div class="row"><label style="width:60px">Lift</label><input type="range" id="gr" min="0" max="20" value="0"><b id="grv">0</b></div>
       <div class="row"><button class="b" data-grip="2" type="button">Save lift DOWN</button><button class="b" data-grip="3" type="button">Save lift UP</button></div>
       <div class="kv" id="gripnow"></div></div>
     <div class="card"><h3>4. ToF offsets</h3>

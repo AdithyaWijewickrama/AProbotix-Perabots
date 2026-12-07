@@ -26,18 +26,16 @@ TELE = struct.Struct('<Iiiff2H8H8H4H4HHBBB')     # firmware/mega_body/protocol.h
 CMD = struct.Struct('<hhBBBB')
 ENC_CPR, R_WHEEL = 2800.0, 0.0215
 # ---- v4.3 claw: servo degrees -> model (same defaults as esp32s3_brain/config.h)
-GRIP_OPEN_DEG, GRIP_CLOSED_DEG, LIFT_DOWN_DEG, LIFT_UP_DEG = 72, 90, 38, 139
+GRIP_OPEN_DEG, GRIP_CLOSED_DEG, LIFT_DOWN_DEG, LIFT_UP_DEG = 35, 0, 0, 20   # 7 Dec 2026 limits
 JAW_OPEN_RAD, JAW_CLOSED_RAD = -0.262, 0.035
 
 
 def claw_from_servos(sl, sr, g=(GRIP_OPEN_DEG, GRIP_CLOSED_DEG, LIFT_DOWN_DEG, LIFT_UP_DEG)):
-    """(left jaw rad, lift m) from the grip servo (L) and lift servo (R) angles. The lift pin is 10 mm from the
-    lift servo shaft: lift = 7.5 mm + 10 mm * sin(angle - mid), mid = halfway between the saved DOWN and UP."""
+    """(left jaw rad, lift m) from the grip servo (L) and lift servo (R) angles. Both are linear between the saved
+    end points (7 Dec 2026: the lift servo only travels 0..20 deg, so DOWN..UP maps straight to 0..15 mm)."""
     f = max(0.0, min(1.0, (sl - g[0]) / float(g[1] - g[0] or 1)))
     jaw = JAW_OPEN_RAD + f * (JAW_CLOSED_RAD - JAW_OPEN_RAD)
-    mid = (g[2] + g[3]) / 2.0
-    sgn = 1.0 if g[3] >= g[2] else -1.0
-    h = 0.0075 + 0.010 * math.sin(math.radians(max(-90.0, min(90.0, sgn * (sr - mid)))))
+    h = 0.015 * (sr - g[2]) / float(g[3] - g[2] or 1)
     return jaw, max(0.0, min(0.015, h))
 
 robot = Robot()

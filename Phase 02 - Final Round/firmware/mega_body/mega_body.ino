@@ -45,6 +45,9 @@ static const uint16_t VBAT_LOW_MV = 10200;   // 3S: 3.4 V/cell under load
 
 // ----------------------------------------------------------------- state
 Servo servoL, servoR;
+// claw servos only move inside the team's measured limits (pins.h): grip 0..35, lift 0..20
+uint8_t gripDeg(uint8_t a) { return a > GRIP_MAX_DEG ? GRIP_MAX_DEG : (a < GRIP_MIN_DEG ? GRIP_MIN_DEG : a); }
+uint8_t liftDeg(uint8_t a) { return a > LIFT_MAX_DEG ? LIFT_MAX_DEG : (a < LIFT_MIN_DEG ? LIFT_MIN_DEG : a); }
 VL53L0X tof[8];
 SSD1306AsciiWire oled;
 volatile int32_t encL = 0, encR = 0;
@@ -330,7 +333,7 @@ void setup() {
   pinMode(PIN_LED_BLUE, OUTPUT); pinMode(PIN_LED_GREEN, OUTPUT); pinMode(PIN_BUZZER, OUTPUT);
   servoL.attach(PIN_SERVO_L, 500, 2500);
   servoR.attach(PIN_SERVO_R, 500, 2500);
-  servoL.write(cmd.servoL); servoR.write(cmd.servoR);
+  servoL.write(gripDeg(cmd.servoL)); servoR.write(liftDeg(cmd.servoR));
 
   Wire.begin();
   Wire.setClock(400000);
@@ -441,8 +444,8 @@ void loop() {
     digitalWrite(PIN_TCS_FLOOR_LED, (!alive || (cmd.out & OUT_TCS_FLOOR)) ? HIGH : LOW);
     bool lowBeep = lowBatSince && nowMs - lowBatSince > 2000 && (nowMs / 250) % 8 == 0;
     digitalWrite(PIN_BUZZER, ((cmd.out & OUT_BUZZER) && alive) || lowBeep ? HIGH : LOW);
-    servoL.write(cmd.servoL);
-    servoR.write(cmd.servoR);
+    servoL.write(gripDeg(cmd.servoL));
+    servoR.write(liftDeg(cmd.servoR));
     sendTelemetry();
     if (nowMs % 500 < 20) oledDirty = true;        // refresh the battery line twice a second
     oledShow();

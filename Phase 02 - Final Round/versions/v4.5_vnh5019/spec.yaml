@@ -2,7 +2,7 @@ id: v4.5
 name: GuardianBot v4.5 - two VNH5019 motor drivers, 12 V N20 on the 3S, no back sonar, no front colour sensor
 tag: none yet (branch feature/v4.2)
 date: 2026-12-01
-status: latest (v4.5b: 3 mm web rule, S3 carrier 11 mm back, OLED front right, 14 x 6 VNH wire slots, no interference) - drawn and checked (firmware host-compiles, deck and schematics regenerated from pins.h, cut file 0 FAIL, 3-D model with no new clashes); not built yet
+status: "latest (v4.5b: 3 mm web rule, S3 carrier 11 mm back, OLED front right, 14 x 6 VNH wire slots, no interference) - drawn and checked (firmware host-compiles, deck and schematics regenerated from pins.h, cut file 0 FAIL, 3-D model with no new clashes); not built yet"
 summary: v4.4 with the motor drive changed to two Pololu VNH5019 carriers (one per 12 V N20, VIN straight from the 3S, 19.6 kHz PWM on Timer3/4, current sense on A3/A4), so the DRV8833 and the 7.4 V motor buck are gone. The back HC-SR04 and the front TCS3200 are removed (protocol unchanged; the brain skips the front colour look). The VNH5019s lie flat on the top deck, the left one under the battery tray. The back ToF moved to the back centre (the back sonar used to be there). If the v4.4 sheet is already cut, nothing needs recutting - mark the two outlines and make two wire slots.
 body:
   shape: round 150 mm, three 3 mm acrylic decks + 9 x 15 cm single-dot perfboard mid deck, rear pocket with the lift claw, acrylic camera mast with the SG90 tilt servo, 3S pack on a raised tray

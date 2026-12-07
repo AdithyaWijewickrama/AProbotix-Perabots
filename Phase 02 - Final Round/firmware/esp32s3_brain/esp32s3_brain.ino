@@ -1582,7 +1582,14 @@ void loadCalibration() {
   prefs.begin("gb", true);
   float cpr = prefs.getFloat("cpr", 0), lens = prefs.getFloat("lens", 0);
   uint8_t grip[4];
-  if (prefs.getBytes("grip", grip, 4) == 4) { GRIP_OPEN = grip[0]; GRIP_CLOSED = grip[1]; LIFT_DOWN = grip[2]; LIFT_UP = grip[3]; }
+  if (prefs.getBytes("grip", grip, 4) == 4) {
+    if (grip[0] <= GRIP_LIMIT && grip[1] <= GRIP_LIMIT && grip[2] <= LIFT_LIMIT && grip[3] <= LIFT_LIMIT) {
+      GRIP_OPEN = grip[0]; GRIP_CLOSED = grip[1]; LIFT_DOWN = grip[2]; LIFT_UP = grip[3];
+    } else {
+      logf_("calibration: saved grip/lift %u %u %u %u outside the limits (grip 0-%u, lift 0-%u): using the defaults",
+            grip[0], grip[1], grip[2], grip[3], GRIP_LIMIT, LIFT_LIMIT);
+    }
+  }
   prefs.getBytes("tofo", TOF_OFF_MM, sizeof(TOF_OFF_MM));
   prefs.end();
   if (cpr > 100) ENC_CPR = cpr;

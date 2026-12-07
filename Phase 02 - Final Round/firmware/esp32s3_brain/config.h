@@ -88,8 +88,11 @@ static const float QTR_TIMEOUT_US = 2500.0f;   // decay time: white short, black
 // carrier ledge, 15 mm). Set all four on the test bench (Calibrate tab, flash "grip" = open, closed, down, up).
 // Grip: about 15 deg between open and touching the piece; CLOSED is ~2 deg past touch (pad squeeze).
 // Lift: DOWN a few deg past the point where the carrier sits on its rod stops (pin drops clear), UP = 15 mm.
-static uint8_t GRIP_OPEN = 72, GRIP_CLOSED = 90;
-static uint8_t LIFT_DOWN = 38, LIFT_UP = 139;
+// 7 Dec 2026: the team's measured servo limits (the Mega clamps to them too, pins.h GRIP_/LIFT_MIN/MAX_DEG):
+//   grip 0..35 deg (35 = open, 0 = closed), lift 0..20 deg (0 = down, 20 = up).
+static uint8_t GRIP_OPEN = 35, GRIP_CLOSED = 0;
+static uint8_t LIFT_DOWN = 0, LIFT_UP = 20;
+static const uint8_t GRIP_LIMIT = 35, LIFT_LIMIT = 20;   // saved values above these are ignored (old v4.3 calibration)
 static int16_t TOF_OFF_MM[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // per-sensor offsets from the test bench (flash "tofo")
 static const float POCKET_OFF = 0.0475f;   // held piece centre behind the axle (v4.6 claw: stop face at x -22.5 mm, jaws 9 mm back for the hand-drawn pocket)
 
