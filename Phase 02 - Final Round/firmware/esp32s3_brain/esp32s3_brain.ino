@@ -41,6 +41,16 @@
 
 HardwareSerial Link(2);
 void show(const char *l1, const char *l2);
+#ifdef WEB_DEBUG
+// test build only (web_debug.h): Wi-Fi page with the Section 1 map, path, sensors and log
+void webLog(const char *s); void webPoll(); void webSetState(const char *s); void webBegin();
+bool webRunning = false; uint32_t lastTeleMs = 0;
+int webLegs = 0, webReplans = 0, webSpins = 0;
+volatile bool webStartReq = false, webStopReq = false;
+bool webS1Only = true;                         // stop after Section 1 (do not go on into the maze)
+#define WEB_LINK_OK() (millis() - lastTeleMs < 400)   // a macro, not a function: a function here would make the
+                                                      // .ino converter put every prototype above the struct types
+#endif
 #ifdef SIL
 HardwareSerial CamPipe(3);       // software-in-the-loop: Webots camera frames arrive on a pipe
 #endif
@@ -157,6 +167,9 @@ void logf_(const char *fmt, ...) {
   char buf[200];
   va_list ap; va_start(ap, fmt); vsnprintf(buf, sizeof(buf), fmt, ap); va_end(ap);
   Serial.printf("[%7.2f] %s\n", tSim, buf);
+#ifdef WEB_DEBUG
+  webLog(buf);
+#endif
 }
 
 // ============================================================ link
@@ -212,8 +225,15 @@ void step() {
   out.ctl = 0;
   if (!readTelemetry(200)) {
     logf_("link lost - waiting for the Mega");
+#ifdef WEB_DEBUG
+    while (!readTelemetry(1000)) { sendCommand(); webPoll(); }
+#else
     while (!readTelemetry(1000)) sendCommand();
+#endif
   }
+#ifdef WEB_DEBUG
+  lastTeleMs = millis();
+#endif
   tSim += STEP_S;
   float y2 = wrapA(tele.yaw + yawOff);
   if (!firstStep) {
@@ -229,6 +249,9 @@ void step() {
   for (int i = 0; i < 8; i++) D[TOF_FRONT + i] = (tele.tof[i] + (tele.tof[i] < 1200 ? TOF_OFF_MM[i] : 0)) / 1000.0f;
   for (int i = 0; i < N_GS; i++) GSV[i] = QTR_TIMEOUT_US - tele.line[i];      // white high, black low
   camPoll();
+#ifdef WEB_DEBUG
+  webPoll();
+#endif
 }
 
 float gyroZ() { return tele.gz; }
@@ -238,9 +261,12 @@ float rngMax(int n) { return SENS[n].maxr - 0.005f; }
 void wheels(float a, float b) {          // wheel linear speeds m/s with cap and slew
   float big = fmaxf(fabsf(a), fabsf(b));
   if (big > WHEEL_VMAX) { a *= WHEEL_VMAX / big; b *= WHEEL_VMAX / big; }
-  float dv = WHEEL_ACC * STEP_S;
-  a = clampf(a, lastL - dv, lastL + dv);
-  b = clampf(b, lastR - dv, lastR + dv);
+  // v4.6e: speeding up is limited to WHEEL_ACC, slowing down to WHEEL_BRK (both web sliders)
+  float up = WHEEL_ACC * STEP_S, dn = WHEEL_BRK * STEP_S;
+  float dA = (fabsf(a) > fabsf(lastL) && a * lastL >= 0) ? up : dn;
+  float dB = (fabsf(b) > fabsf(lastR) && b * lastR >= 0) ? up : dn;
+  a = clampf(a, lastL - dA, lastL + dA);
+  b = clampf(b, lastR - dB, lastR + dB);
   lastL = a; lastR = b;
 }
 void setVW(float v, float w) {
@@ -266,9 +292,15 @@ void turnTo(float target, float tol = 0.02f) {
     step();
     if (senseHook) senseHook();
     float e = wrapA(target - yaw);
+#ifdef SIL
     if (fabsf(e) < tol && fabsf(gyroZ()) < 0.3f) break;
+#else
+    float tl = fmaxf(tol, TURN_TOL_MIN);
+    if (fabsf(e) < tl && fabsf(gyroZ()) < 0.15f) break;
+#endif
     if (++n > 600) break;                                  // 8-10 s safety
     float w;
+#ifdef SIL
     if (carrying)    // v4.3: the claw holds the piece by pad friction only: gentle spin-up, lower top speed
       w = fminf(fminf(CARRY_W, sqrtf(2 * CARRY_WACC * fabsf(e))), wPrev + CARRY_WACC * STEP_S);
     else
@@ -276,6 +308,18 @@ void turnTo(float target, float tol = 0.02f) {
     w = fmaxf(w, 0.5f);
     wPrev = w;
     setVW(0, e > 0 ? w : -w);
+#else
+    // real robot: proportional on the error a lag ahead, gentle spin-up (and the carry limits when holding a piece)
+    float ep = e - gyroZ() * TURN_LEAD;
+    w = clampf(TURN_KP * ep, -TURN_WCAP, TURN_WCAP);
+    if (carrying) w = clampf(w, -CARRY_W, CARRY_W);
+    if (fabsf(e) >= tl && fabsf(w) < TURN_WMIN) w = (e > 0 ? TURN_WMIN : -TURN_WMIN);
+    if (fabsf(e) < tl) w = 0;
+    float acc = (carrying ? fminf(CARRY_WACC, TURN_ACC) : TURN_ACC) * STEP_S;  // spin-up limit, rad/s per step
+    w = clampf(w, wPrev - acc, wPrev + acc);
+    wPrev = w;
+    setVW(0, w);
+#endif
   }
   fullStop();
 }
@@ -703,6 +747,8 @@ void runMaze() {
 #define NY 68
 static const float R_HARD = 0.086f, R_INF = 0.096f, R_SOFT = 0.14f;   // 75 mm body + grid margin
 uint8_t occ[NX * NY], wallCell[NX * NY];       // 8 KB each: internal RAM
+uint8_t hitC[NX * NY];                         // v4.6d: how often a cell was seen (2 = obstacle, carved back to 0 = free)
+bool clearDirty = false;                       // v4.6d: a cell was freed -> clearD must be rebuilt
 float cellX(int k);
 float cellY(int k);
 float *clearD;                                 // 33 KB  (PSRAM)
@@ -710,20 +756,45 @@ bool newObs = false;
 struct Off { int8_t di, dj; float dd; };
 Off offs[300]; int nOff = 0;
 
-void mark(int i, int j) {
-  if (i < 0 || i >= NX || j < 0 || j >= NY || occ[j * NX + i]) return;
-  occ[j * NX + i] = 1; newObs = true;
+void stamp(int i, int j) {
   for (int k = 0; k < nOff; k++) {
     int a = i + offs[k].di, b = j + offs[k].dj;
     if (a >= 0 && a < NX && b >= 0 && b < NY && offs[k].dd < clearD[b * NX + a]) clearD[b * NX + a] = offs[k].dd;
   }
+}
+void mark(int i, int j) {
+  if (i < 0 || i >= NX || j < 0 || j >= NY || occ[j * NX + i]) return;
+  occ[j * NX + i] = 1; hitC[j * NX + i] = 4; newObs = true;
+  stamp(i, j);
+}
+// v4.6d: one sensor hit is not an obstacle yet - a cell needs 2 hits (a single noisy ToF/sonar reading
+// used to close a gap for good, team test 8 Dec)
+void hit(int i, int j) {
+  if (i < 0 || i >= NX || j < 0 || j >= NY) return;
+  int k = j * NX + i;
+  if (occ[k]) { if (hitC[k] < 4) hitC[k]++; return; }
+  if (++hitC[k] >= 2) mark(i, j);
+}
+// v4.6d: a ToF beam that reached further shows the cells before its hit are free: wear them down
+// (a box ghost-placed into a gap by the 25 deg beam is removed once a beam looks straight through the gap)
+void carve(int i, int j) {
+  if (i < 0 || i >= NX || j < 0 || j >= NY) return;
+  int k = j * NX + i;
+  if (wallCell[k] || !hitC[k]) return;
+  hitC[k]--;
+  if (occ[k] && hitC[k] == 0) { occ[k] = 0; clearDirty = true; }
+}
+void rebuildClear() {
+  for (int k = 0; k < NX * NY; k++) clearD[k] = 9.0f;
+  for (int k = 0; k < NX * NY; k++) if (occ[k]) stamp(k % NX, k / NX);
+  clearDirty = false;
 }
 void markRect(float x0, float y0, float x1, float y1) {
   for (int j = max(0, (int)(y0 / G)); j <= min(NY - 1, (int)(y1 / G)); j++)
     for (int i = max(0, (int)(x0 / G)); i <= min(NX - 1, (int)(x1 / G)); i++) mark(i, j);
 }
 void gridInit() {
-  memset(occ, 0, sizeof(occ));
+  memset(occ, 0, sizeof(occ)); memset(hitC, 0, sizeof(hitC));
   for (int k = 0; k < NX * NY; k++) clearD[k] = 9.0f;
   nOff = 0;
   for (int dj = -8; dj <= 8; dj++) for (int di = -8; di <= 8; di++) {
@@ -738,12 +809,8 @@ void gridInit() {
 // drop sensed obstacles within rad (arena walls stay) and rebuild the clearance map
 void forgetNear(float rad) {
   for (int k = 0; k < NX * NY; k++)
-    if (occ[k] && !wallCell[k] && hypotf(cellX(k) - px, cellY(k) - py) < rad) occ[k] = 0;
-  static uint8_t keep[NX * NY];
-  memcpy(keep, occ, sizeof(occ));
-  memset(occ, 0, sizeof(occ));
-  for (int k = 0; k < NX * NY; k++) clearD[k] = 9.0f;
-  for (int k = 0; k < NX * NY; k++) if (keep[k]) mark(k % NX, k / NX);
+    if (!wallCell[k] && hypotf(cellX(k) - px, cellY(k) - py) < rad) { occ[k] = 0; hitC[k] = 0; }
+  rebuildClear();
   newObs = true;
 }
 
@@ -755,9 +822,15 @@ void s1Sense() {
 #endif
   for (int n = 0; n < N_SENS; n++) {
     float d = D[n];
-    if (d >= rngMax(n) || (SENS[n].sonar && d > US_MAP_MAX)) continue;
-    if (!SENS[n].sonar && d > TOF_MAP_MAX) continue;     // ToF: noisy far away
+    if (d <= TOF_MIN && !SENS[n].sonar) continue;
     float ox, oy, a; ray(n, ox, oy, a);
+    // v4.6d: free space along a valid ToF beam (not sonar: its 30 deg cone sees past box corners)
+    if (!SENS[n].sonar && d < rngMax(n)) {
+      float lim = fminf(d - 0.05f, S1_TOF_MAP);
+      for (float t = 0.03f; t < lim; t += 0.015f) carve((int)((ox + t * cosf(a)) / G), (int)((oy + t * sinf(a)) / G));
+    }
+    if (d >= rngMax(n) || (SENS[n].sonar && d > S1_US_MAP)) continue;
+    if (!SENS[n].sonar && d > S1_TOF_MAP) continue;      // v4.6d: 45 cm (the 25 deg beam is +-10 cm wide there)
     float hx = ox + d * cosf(a), hy = oy + d * sinf(a);
     if (fix && d > TOF_MIN && axisSens(n)) {
       const float faces[4] = {0.006f, S1_W - 0.006f, 0.006f, S1_H - 0.006f};
@@ -769,8 +842,8 @@ void s1Sense() {
       }
     }
     if (hx > 0.012f && hx < S1_W - 0.012f && hy > 0.012f && hy < S1_H - 0.012f) {
-      mark((int)(hx / G), (int)(hy / G));
-      if (SENS[n].sonar) mark((int)((hx + 0.01f * cosf(a)) / G), (int)((hy + 0.01f * sinf(a)) / G));
+      hit((int)(hx / G), (int)(hy / G));
+      if (SENS[n].sonar) hit((int)((hx + 0.01f * cosf(a)) / G), (int)((hy + 0.01f * sinf(a)) / G));
     }
   }
 }
@@ -802,6 +875,10 @@ void gridAlloc() {
 bool astar(float sx, float sy, float gx, float gy, float hard = R_HARD) {
   int si = sx / G, sj = sy / G, gi = gx / G, gj = gy / G;
   int s = sj * NX + si, g = gj * NX + gi;
+  // v4.6c: the robot may already stand closer than "hard" to something (it stopped next to a box, or a wall reading
+  // landed near it). Cells within 10 cm of where it stands may then be used, at a high cost, so it can drive out
+  // instead of finding "no path" for ever (team test 8 Dec: 30 x "no path" at the same spot).
+  const int ESC = (int)(0.10f / G);
   for (int k = 0; k < NX * NY; k++) { bestA[k] = 1e9f; prevA[k] = -1; }
   bestA[s] = 0; heapN = 0; hpush({0, 0, s});
   static const int8_t DI[8] = {1, -1, 0, 0, 1, 1, -1, -1}, DJ[8] = {0, 0, 1, -1, 1, -1, 1, -1};
@@ -821,7 +898,7 @@ bool astar(float sx, float sy, float gx, float gy, float hard = R_HARD) {
       if (a < 0 || a >= NX || b < 0 || b >= NY) continue;
       int k2 = b * NX + a;
       float cl = clearD[k2];
-      if (cl < hard) continue;
+      if (cl < hard && (abs(a - si) > ESC || abs(b - sj) > ESC)) continue;
       float m = cl < R_INF ? 25.0f : cl < R_SOFT ? 1.0f + 2.5f * (R_SOFT - cl) / (R_SOFT - R_INF) : 1.0f;
       float d2 = e.d + (q < 4 ? 1.0f : 1.41421356f) * m;
       if (d2 < bestA[k2]) {
@@ -837,14 +914,19 @@ bool astar(float sx, float sy, float gx, float gy, float hard = R_HARD) {
 float cellX(int k) { return (k % NX + 0.5f) * G; }
 float cellY(int k) { return (k / NX + 0.5f) * G; }
 
-bool lineOk(float x0, float y0, float x1, float y1) {
+bool lineOk(float x0, float y0, float x1, float y1, float far = R_INF) {
   float L = hypotf(x1 - x0, y1 - y0);
   int n = (int)(L / 0.01f) + 1;
+  // v4.6d: standing closer than R_HARD to something (after a stop next to a box), the first 8 cm may pass
+  // cells as clear as the one it stands on, so it can drive away instead of "blocked" for ever
+  int i0 = x0 / G, j0 = y0 / G;
+  float nearT = R_HARD;
+  if (i0 >= 0 && i0 < NX && j0 >= 0 && j0 < NY) nearT = fminf(R_HARD, clearD[j0 * NX + i0] - 0.001f);
   for (int k = 0; k <= n; k++) {
     float f = (float)k / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f;
     int i = x / G, j = y / G;
     if (i < 0 || i >= NX || j < 0 || j >= NY) return false;
-    if (clearD[j * NX + i] < (f * L < 0.08f ? R_HARD : R_INF)) return false;
+    if (clearD[j * NX + i] < (f * L < 0.08f ? nearT : far)) return false;
   }
   return true;
 }
@@ -868,21 +950,47 @@ bool s1Done() { return py > S1_H - 0.10f && fabsf(px - 0.22f) < 0.03f; }
 
 void runS1() {
   senseHook = s1Sense;
-  int stuck = 0, fails = 0;
+  int stuck = 0, fails = 0, noPath = 0;
   while (!s1Done()) {
+    if (clearDirty) rebuildClear();
     bool ok = astar(px, py, S1_GX, S1_GY);
     if (!ok || apathN == 0) ok = astar(px, py, S1_GX, S1_GY, 0.078f);   // squeeze: body radius + 3 mm
     if (!ok || apathN == 0) {
-      if (++fails >= 2) {
-        logf_("S1: no way out on the map at %.3f %.3f - forgetting obstacles within 35 cm", px, py);
-        forgetNear(0.35f); fails = 0;
+      // v4.6c: escalate instead of spinning for ever: back off, then forget more and more of the sensed map
+      noPath++;
+      if (D[TOF_BACK] > 0.12f) {                     // back off 6 cm first if nothing is behind
+        for (int i = 0; i < 25; i++) { setVW(-0.12f, 0); step(); s1Sense(); if (D[TOF_BACK] < 0.08f) break; }
+        fullStop();
       }
+      float rad = noPath >= 6 ? 9.0f : noPath >= 4 ? 0.80f : 0.35f;
+      if (++fails >= 2) {
+        logf_("S1: no way out on the map at %.3f %.3f - forgetting obstacles within %.0f cm", px, py, rad * 100);
+        forgetNear(rad); fails = 0;
+#ifdef WEB_DEBUG
+        webReplans++;
+#endif
+      }
+#ifdef WEB_DEBUG
+      webSpins++;
+      logf_("S1: no path from %.3f %.3f - turning 90 deg to look around", px, py);
+#endif
       turnTo(wrapA(yaw + 1.6f)); newObs = false; continue;
     }
-    fails = 0;
+    fails = 0; noPath = 0;
     newObs = false;
     float hd, dist; pickSeg(hd, dist);
-    if (fabsf(wrapA(hd - yaw)) > 0.01f) { turnTo(hd, 0.008f); if (newObs) continue; }
+#ifdef WEB_DEBUG
+    webLegs++;
+    logf_("S1 leg %d: at %.2f %.2f, turn to %.0f deg, drive %.0f mm (path %d cells)", webLegs, px, py, hd * 57.3f, dist * 1000, apathN);
+#endif
+    // v4.6d: the sensors always see something new while turning; replan only if the leg itself got blocked
+    // (before, every turn was followed by a replan + a second identical leg: half the time stood still)
+    if (fabsf(wrapA(hd - yaw)) > 0.01f) {
+      turnTo(hd, 0.008f);
+      if (clearDirty) rebuildClear();
+      if (newObs && !lineOk(px, py, px + dist * cosf(hd), py + dist * sinf(hd), R_HARD)) continue;
+    }
+    newObs = false;
     float x0 = px, y0 = py, moved = 0;
     while (true) {
       step(); s1Sense();
@@ -890,18 +998,27 @@ void runS1() {
       moved = (px - x0) * cosf(hd) + (py - y0) * sinf(hd);
       float rem = dist - moved;
       if (rem < 0.004f) break;
-      if (newObs) { newObs = false; if (!lineOk(px, py, x0 + dist * cosf(hd), y0 + dist * sinf(hd))) break; }
+      // v4.6d: stop only if the rest of the leg is really blocked (R_HARD) - the R_INF test stopped the short
+      // fallback legs on their first step (legs 12-14: three replans in 0.3 s without moving)
+      if (newObs) { newObs = false; if (clearDirty) rebuildClear(); if (!lineOk(px, py, x0 + dist * cosf(hd), y0 + dist * sinf(hd), R_HARD)) break; }
       if (D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) break;
       setVW(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), 0);
     }
     fullStop();
     stuck = moved < 0.01f ? stuck + 1 : 0;
     if (stuck >= 3) {
-      for (int i = 0; i < 15; i++) { setVW(-0.08f, 0); step(); s1Sense(); }
+#ifdef WEB_DEBUG
+      logf_("S1: stuck 3 legs at %.3f %.3f - backing up about 8 cm", px, py);
+#endif
+      for (int i = 0; i < 40; i++) { setVW(-0.10f, 0); step(); s1Sense(); if (D[TOF_BACK] < 0.08f) break; }
       fullStop(); stuck = 0;
     }
   }
 }
+
+#ifdef WEB_DEBUG
+#include "web_debug.h"
+#endif
 
 // ============================================================ start detection
 // Fix 1 (test plan): the robot may be placed a little crooked, and the gyro only knows how far it has turned.
@@ -925,6 +1042,10 @@ void startHeading(int n = 15) {
     if (cnt[k] >= n / 2 && fabsf(sum[k] / cnt[k]) < 0.5f) { th += sum[k] / cnt[k]; m++; }
   if (!m) { logf_("start heading: no wall beside the robot - assuming it is straight"); return; }
   th /= m;
+  if (fabsf(th) > 0.07f) {                       // v4.6c: > 4 deg is a bad reading (side sensors 5-6 cm from the wall)
+    logf_("start heading: side ToF say %.1f deg off - too much to trust, assuming straight", th * 180.0f / PI_F);
+    return;
+  }
   float k = roundf(yaw / HP_F);
   float c = wrapA(k * HP_F + th - yaw);
   yawOff += c;
@@ -957,8 +1078,11 @@ int whereAmI() {
     return 2;
   }
   float xs = 2.434f - e - wox[0], ys = 0.006f + wd[3] - woy[3];
-  if (xs > 2.12f && xs < 2.44f && ys > 0 && ys < 0.32f) { px = xs; py = ys; }
-  else { px = START_X; py = START_Y; }
+  logf_("start walls: right %.0f mm, back %.0f mm, front %.0f mm, left %.0f mm (sonar %.0f) -> x %.3f y %.3f",
+        e * 1000, so * 1000, wd[1] * 1000, w * 1000, D[US_FRONT] * 1000, xs, ys);
+  // v4.6c: trust the measurement only near the START mark (team test 8 Dec: 12-14 cm off -> map walls in the field)
+  if (fabsf(xs - START_X) < 0.06f && fabsf(ys - START_Y) < 0.06f) { px = xs; py = ys; }
+  else { px = START_X; py = START_Y; logf_("start walls disagree with the START mark by > 6 cm - using the mark"); }
   logf_("start pose %.3f %.3f", px, py);
   return 1;
 }
@@ -1579,6 +1703,9 @@ void whiteBalance() {
 
 // ============================================================ OLED text (2 x 21 characters, shown by the Mega)
 void show(const char *l1, const char *l2) {
+#ifdef WEB_DEBUG
+  webSetState(l1);
+#endif
   static char last[42];
   TextMsg m;
   memset(&m, ' ', sizeof(m));
@@ -1609,10 +1736,18 @@ void loadCalibration() {
     }
   }
   prefs.getBytes("tofo", TOF_OFF_MM, sizeof(TOF_OFF_MM));
+  float acc = prefs.getFloat("acc", 0), brk = prefs.getFloat("brk", 0), tacc = prefs.getFloat("tacc", 0),
+        tw = prefs.getFloat("tw", 0);
   prefs.end();
+  if (acc >= ACC_MIN && acc <= ACC_MAX) setAccel(acc);
+  if (brk >= BRK_MIN && brk <= BRK_MAX) setBrake(brk);
+  if (tacc >= TACC_MIN && tacc <= TACC_MAX) TURN_ACC = tacc;
+  if (tw >= TW_MIN && tw <= TW_MAX) TURN_WCAP = tw;
   if (cpr > 100) ENC_CPR = cpr;
   if (lens > 0.2f && lens < 2.5f) { LENS_HFOV = lens; CAM_FOV = lens < 0.90f ? lens : 0.90f; }
   out.servoL = GRIP_CLOSED; out.servoR = LIFT_DOWN;
+  logf_("calibration: acceleration %.2f m/s^2, braking %.2f m/s^2, turn spin-up %.1f rad/s^2, turn speed %.2f rad/s",
+        WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP);
   logf_("calibration: ENC_CPR %.0f  lens %.2f rad  grip %u/%u  lift %u/%u", ENC_CPR, LENS_HFOV, GRIP_OPEN, GRIP_CLOSED,
         LIFT_DOWN, LIFT_UP);
 }
@@ -1643,6 +1778,9 @@ void setup() {
   mazeInit(); gridInit(); s3Init();
   tiltSet(0);
   delay(500);
+#ifdef WEB_DEBUG
+  webBegin();
+#endif
   logf_("GuardianBot v4.6 brain ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
@@ -1658,8 +1796,14 @@ void loop() {
   if (millis() - lastCheck > 1000) { camAlive = camFrames != lastFrames; lastFrames = camFrames; lastCheck = millis(); }
   snprintf(l2, sizeof(l2), "cam %s ToF %s", camAlive ? "ok" : "--", (tele.flags & FLAG_TOF_OK) ? "ok" : "CHECK");
   show("READY 1:GO 3:S3 4:CAL", l2);
+#ifdef WEB_DEBUG
+  if (webStartReq) { webStartReq = false; rise |= KEY_START; }    // "Start Section 1" on the web page = K1
+#endif
   if (rise & (KEY_START | KEY_MAZE | KEY_S3)) {
     bool s3 = rise & KEY_S3;
+#ifdef WEB_DEBUG
+    webRunning = true; webLegs = webReplans = webSpins = 0;
+#endif
     show(s3 ? "SECTION 3 RESTART" : "GO", "keep still 1.4 s");
     out.out = OUT_TCS_FLOOR; out.ctl = CTL_ZERO_ODOM | CTL_GYRO_CAL;
     for (int i = 0; i < 70; i++) step();                // gyro bias re-measure (robot still, 1.4 s)
@@ -1673,6 +1817,19 @@ void loop() {
       int sec = whereAmI();
       show(sec == 1 ? "SECTION 1" : "MAZE ENTRANCE START", "");
       if (sec == 1) { runS1(); logf_("section 1 done t=%.1fs", tSim); }
+#ifdef WEB_DEBUG
+      if (webS1Only && sec == 1) {
+        fullStop();
+        char r1[24], r2[24];
+        snprintf(r1, sizeof(r1), "S1 DONE %.1f s", tSim);
+        snprintf(r2, sizeof(r2), "at %.2f %.2f", px, py);
+        logf_("SECTION 1 finished: %.1f s, %d legs, %d no-path spins, end %.3f %.3f", tSim, webLegs, webSpins, px, py);
+        out.out |= OUT_BUZZER | OUT_LED_GREEN; waitS(0.6f); out.out &= ~OUT_BUZZER;
+        show(r1, r2); waitS(3.0f); out.out &= ~OUT_LED_GREEN;
+        senseHook = nullptr; out.out &= ~OUT_TCS_FLOOR; webRunning = false;
+        return;
+      }
+#endif
 #ifdef PRACTICE_S1
       fullStop();
       char r1[24], r2[24];
@@ -1693,6 +1850,9 @@ void loop() {
     }
     senseHook = nullptr;
     out.out &= ~(OUT_TCS_FLOOR | OUT_TCS_FRONT);
+#ifdef WEB_DEBUG
+    webRunning = false;
+#endif
   }
   if (rise & KEY_CAL) { show("CAL: white paper", "under + in front"); whiteBalance(); }
 }
