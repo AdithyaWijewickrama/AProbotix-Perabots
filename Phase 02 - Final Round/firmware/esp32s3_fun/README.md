@@ -30,3 +30,11 @@ magenta), Start / STOP (space bar = STOP), colour, wheels, and a "pickiness" sli
 Uses the brain's headers from `../esp32s3_brain` (protocol.h, config.h, cam_ov7670.h) and its home Wi-Fi file
 `wifi_secrets.h` (git-ignored). It reads the brain's calibration (lens, claw angles) and never
 changes it. Camera colours are used raw: the brain's saved camera gains made the picture green (9 Dec).
+
+**Remote mode + Shy Robot (PC in control)**
+- `python shy_robot.py 192.168.1.24` (add `--check` for a 3 s slow spin only). It reads the robot's sensors and
+  drives the show: wake-up nod, 360° look-around with the ToF, face and sniff the nearest thing, 60 s shy game
+  (hand < 12 cm in front = EEK + turn away; hand at the side = tickle wiggle), bye. Ctrl-C, STOP or K1/K4 ends it.
+- API: `/api/remote?on=1|0`, `/api/rc?w=&tilt=&out=&l1=&l2=` (returns the sensor frame), `/api/sens`.
+- The robot enforces the limits: spin ≤ 0.5 rad/s on the spot (no driving), tilt 60–90°, stop 0.3 s after the
+  last command, kick guard, 3 min limit. No Mega change needed.
