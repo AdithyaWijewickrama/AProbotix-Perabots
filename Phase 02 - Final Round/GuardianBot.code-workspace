@@ -12,7 +12,8 @@
     { "name": "3d esp32s3_selftest (S3 first test)", "path": "firmware/selftest/esp32s3_selftest" },
     { "name": "4 mega_body (robot Mega)", "path": "firmware/mega_body" },
     { "name": "5 esp32s3_testbench (S3, bench)", "path": "firmware/esp32s3_testbench" },
-    { "name": "6 esp32s3_brain (S3, competition)", "path": "firmware/esp32s3_brain" }
+    { "name": "6 esp32s3_brain (S3, competition)", "path": "firmware/esp32s3_brain" },
+    { "name": "7 esp32s3_fun (S3, Card Buddy - just for fun)", "path": "firmware/esp32s3_fun" }
   ],
   "settings": {
     "files.associations": { "*.ino": "cpp" },
