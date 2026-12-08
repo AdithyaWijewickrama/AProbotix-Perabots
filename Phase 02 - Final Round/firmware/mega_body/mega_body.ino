@@ -86,24 +86,7 @@ bool servoFull = false;
 uint8_t gripOut = SERVO_OFF, liftOut = SERVO_OFF;   // what the servos get now
 uint32_t gripLowMs = 0, liftHighMs = 0;             // since when the grip is <= 30 / the lift is >= 11
 uint8_t clampU8(uint8_t a, uint8_t lo, uint8_t hi) { return a > hi ? hi : (a < lo ? lo : a); }
-void clawUpdate(uint32_t now) {
-  uint8_t g = cmd.servoL, l = cmd.servoR;
-  if (!servoFull) {
-    if (g != SERVO_OFF) g = clampU8(g, GRIP_MIN_DEG, GRIP_MAX_DEG);
-    if (l != SERVO_OFF) l = clampU8(l, LIFT_MIN_DEG, LIFT_MAX_DEG);
-    bool liftClear = liftOut != SERVO_OFF && liftOut >= LIFT_CLEAR_DEG && now - liftHighMs >= CLAW_SETTLE_MS;
-    if (g != SERVO_OFF && g > GRIP_LOW_MAX_DEG && (l == SERVO_OFF || l < LIFT_CLEAR_DEG || !liftClear)) g = GRIP_LOW_MAX_DEG;
-    bool gripNarrow = gripOut == SERVO_OFF || (gripOut <= GRIP_LOW_MAX_DEG && now - gripLowMs >= CLAW_SETTLE_MS);
-    if (l != SERVO_OFF && l < LIFT_CLEAR_DEG && !gripNarrow) l = LIFT_CLEAR_DEG;   // wait for the jaws to close
-  }
-  bool wasNarrow = gripOut != SERVO_OFF && gripOut <= GRIP_LOW_MAX_DEG, isNarrow = g != SERVO_OFF && g <= GRIP_LOW_MAX_DEG;
-  bool wasHigh = liftOut != SERVO_OFF && liftOut >= LIFT_CLEAR_DEG, isHigh = l != SERVO_OFF && l >= LIFT_CLEAR_DEG;
-  if (isNarrow && !wasNarrow) gripLowMs = now;
-  if (isHigh && !wasHigh) liftHighMs = now;
-  gripOut = g; liftOut = l;
-  servoWrite(PIN_SERVO_L, gripOut);
-  servoWrite(PIN_SERVO_R, liftOut);
-}
+
 VL53L0X tof[8];
 SSD1306AsciiWire oled;
 volatile int32_t encL = 0, encR = 0;
@@ -142,6 +125,24 @@ const uint8_t GYRO_ADDR = 0x69;
 
 // wheels
 Command cmd = {0, 0, SERVO_OFF, SERVO_OFF, 0, 0};   // v4.6f: claw servos limp until the brain sends a command
+void clawUpdate(uint32_t now) {
+  uint8_t g = cmd.servoL, l = cmd.servoR;
+  if (!servoFull) {
+    if (g != SERVO_OFF) g = clampU8(g, GRIP_MIN_DEG, GRIP_MAX_DEG);
+    if (l != SERVO_OFF) l = clampU8(l, LIFT_MIN_DEG, LIFT_MAX_DEG);
+    bool liftClear = liftOut != SERVO_OFF && liftOut >= LIFT_CLEAR_DEG && now - liftHighMs >= CLAW_SETTLE_MS;
+    if (g != SERVO_OFF && g > GRIP_LOW_MAX_DEG && (l == SERVO_OFF || l < LIFT_CLEAR_DEG || !liftClear)) g = GRIP_LOW_MAX_DEG;
+    bool gripNarrow = gripOut == SERVO_OFF || (gripOut <= GRIP_LOW_MAX_DEG && now - gripLowMs >= CLAW_SETTLE_MS);
+    if (l != SERVO_OFF && l < LIFT_CLEAR_DEG && !gripNarrow) l = LIFT_CLEAR_DEG;   // wait for the jaws to close
+  }
+  bool wasNarrow = gripOut != SERVO_OFF && gripOut <= GRIP_LOW_MAX_DEG, isNarrow = g != SERVO_OFF && g <= GRIP_LOW_MAX_DEG;
+  bool wasHigh = liftOut != SERVO_OFF && liftOut >= LIFT_CLEAR_DEG, isHigh = l != SERVO_OFF && l >= LIFT_CLEAR_DEG;
+  if (isNarrow && !wasNarrow) gripLowMs = now;
+  if (isHigh && !wasHigh) liftHighMs = now;
+  gripOut = g; liftOut = l;
+  servoWrite(PIN_SERVO_L, gripOut);
+  servoWrite(PIN_SERVO_R, liftOut);
+}
 uint32_t lastCmdMs = 0;
 uint8_t lastCtl = 0;
 int32_t pL = 0, pR = 0;
@@ -158,7 +159,10 @@ uint16_t vbat = 8000;
 uint8_t keys = 0, seq = 0;
 uint32_t lowBatSince = 0, teleT = 0;
 char oledText[2][22];
-bool oledDirty = true;
+// v4.6g (9 Dec 2026): one bit per OLED row to redraw. Redrawing all 4 rows took ~55 ms of I2C and blocked the speed
+// loop every 500 ms -> both wheels jolted (speed-step test) and the robot wobbled. Now at most ONE row per 20 ms pass,
+// and only rows whose text or battery value really changed.
+uint8_t oledDirty = 0x0F;
 
 // ================================================================ interrupts
 void isrEncL() {
@@ -297,11 +301,14 @@ void tcsSetFilter(uint8_t ph) {
 
 void oledShow() {
   if (!oledDirty) return;
-  oledDirty = false;
-  oled.setCursor(0, 0); oled.print(oledText[0]); oled.clearToEOL();
-  oled.setCursor(0, 1); oled.print(oledText[1]); oled.clearToEOL();
-  oled.setCursor(0, 2); oled.print(F("bat ")); oled.print(vbat / 1000.0f, 2); oled.print(F(" V ")); oled.clearToEOL();
-  oled.setCursor(0, 3); oled.print(F("1:GO 2:MAZE 3:S3 4:CAL")); oled.clearToEOL();
+  uint8_t r = 0;
+  while (!(oledDirty & (1 << r))) r++;                // the first row that changed, only that one this pass
+  oledDirty &= ~(1 << r);
+  oled.setCursor(0, r);
+  if (r < 2) oled.print(oledText[r]);
+  else if (r == 2) { oled.print(F("bat ")); oled.print(vbat / 1000.0f, 2); oled.print(F(" V ")); }
+  else oled.print(F("1:GO 2:MAZE 3:S3 4:CAL"));
+  oled.clearToEOL();
 }
 
 // ================================================================ link
@@ -347,8 +354,10 @@ void linkPoll() {
             Serial.print(F("wheel direction bits 0x")); Serial.print(dirBits, HEX); Serial.println(c.save ? F(" saved") : F(" (not saved)"));
           }
         } else if (s == b && rxType == PKT_TEXT && rxLen == sizeof(TextMsg)) {
-          for (uint8_t l = 0; l < 2; l++) { memcpy(oledText[l], rxBuf + 21 * l, 21); oledText[l][21] = 0; }
-          oledDirty = true;
+          for (uint8_t l = 0; l < 2; l++) {
+            if (memcmp(oledText[l], rxBuf + 21 * l, 21) != 0) { memcpy(oledText[l], rxBuf + 21 * l, 21); oledDirty |= 1 << l; }
+            oledText[l][21] = 0;
+          }
         }
         rxState = RX_H1;
       } break;
@@ -448,7 +457,7 @@ void setup() {
   for (uint8_t i = 0; i < 8; i++) nt += tofOk[i];
   snprintf(oledText[0], 22, "ToF %u/8 gyro %s", nt, gyroOk ? "ok" : "MISSING");
   snprintf(oledText[1], 22, "waiting for brain...");
-  oledDirty = true;
+  oledDirty = 0x0F;
   Serial.println(oledText[0]);
   Serial.print(F("wheel direction bits 0x")); Serial.print(dirBits, HEX);
   Serial.println(dirFromEeprom ? F(" (EEPROM, from the test bench)") : F(" (pins.h default)"));
@@ -586,7 +595,8 @@ void loop() {
     servoFull = alive && (cmd.ctl & CTL_SERVO_FULL);   // full range only while the test bench keeps asking
     clawUpdate(nowMs);
     sendTelemetry();
-    if (nowMs % 500 < 20) oledDirty = true;        // refresh the battery line twice a second
+    static uint16_t shownBat = 0;                  // battery row only when it changed by 0.05 V or more
+    if (abs((int)vbat - (int)shownBat) >= 50) { shownBat = vbat; oledDirty |= 0x04; }
     oledShow();
     if (!alive && nowMs % 1000 < 20) {             // 1 Hz USB status when no brain
       Serial.print(F("no brain | us ")); Serial.print(usMm[0]); Serial.print(' '); Serial.print(usMm[1]);

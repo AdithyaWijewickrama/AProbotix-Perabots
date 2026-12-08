@@ -15,6 +15,16 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
 
+### Speed-step test (floor, 250 mm/s for 1.5 s): wobble = a 55 ms stall every 500 ms
+- **Measured** (ENC_CPR 681.1, 10.86 V):
+  - Left: 90 % after 220 ms, overshoot **66 %**, holds 256 mm/s. Right: 143 ms, overshoot **78 %**, holds 255 mm/s. Peaks 414 / 445 mm/s; the PWM went up to ~222 at the start.
+  - Steady PWM is about 70 on the left and 105 on the right.
+- **Found:** the telemetry stopped for **53–59 ms** at 521, 1023, 1162 and 1520 ms. After each stop the PWM dropped to 14 and then jumped to ~150; both wheels swung ±30–40 mm/s, out of step → the wobble.
+- **Cause:** `mega_body` redrew all 4 OLED rows every 500 ms (battery line) and again on every OLED text frame (the test bench sends one each second). That is about 55 ms of I2C, and the speed loop and the 200 Hz gyro wait for it.
+- **Change, `mega_body` build 49:** the OLED redraws at most **one row per 20 ms pass**, and only rows that changed: text that differs, or the battery moving by 0.05 V or more.
+- **Also fixed:** build 48's `clawUpdate()` used `cmd` before it was declared and did not compile (that build had never been uploaded); the function is moved below `cmd`. `mega_body` and `mega_selftest` both build.
+- **Open:** the start overshoot (66–78 %) is from KP 0.35 / KI 4.0 on a sharp step; the brain ramps its speed (0.6 m/s²), so look again after build 49. Upload build 49 by USB, then repeat the speed step.
+
 ### Drive 1 m calibration (test bench, floor): ENC_CPR 613 → 681.1
 - **Measured:**
   - Battery 10.87 V. With ENC_CPR 613, the encoders said 1000 mm (left 971, right 1030), heading drift 0.7°.
