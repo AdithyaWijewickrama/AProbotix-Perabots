@@ -5,8 +5,8 @@ Every test on the real robot, every error found, and the change that fixed it. N
 **Rule (team, 8 Dec 2026):** every firmware change and every error found gets a line here, the related guide is updated, and both go into git in the same commit. The simulation logs work the same way (`docs/sample_*_log.txt`).
 
 **Robot state now:**
-- Mega `mega_body` v4.6 **build 49** (9 Dec: claw interlock, OLED one row per pass). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
-- **ENC_CPR 681.1** (9 Dec, was 613), saved in the Mega EEPROM and in the S3 prefs `cpr`.
+- Mega `mega_body` v4.6 **build 47** on the robot (9 Dec: rolled back from build 49; the code in git is build 49). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
+- **ENC_CPR 613** (9 Dec: tried 681.1, rolled back), saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
 - Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
 - S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition.
@@ -15,7 +15,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
 
-### Speed-step re-test with mega_body build 49 (uploaded by USB, verified)
+### Rolled back to the state after the first 1 m test (team's choice)
+- **Second 1 m drive** (ENC_CPR 681.1, build 49, 10.84 V): the encoders said 1000 mm (L 989, R 1011), heading drift 0.3°. The team measured **1450 mm** real.
+- **Why that is suspicious:** the first run gave 900 mm with ENC_CPR 613. An 11 % ENC_CPR change cannot explain a 61 % distance change, so encoder counts were lost in one run, or one of the measurements is off. Not resolved.
+- A push-by-hand check was not possible: the geared N20s are too stiff to back-drive. The wheels-in-the-air turn count was planned but not run.
+- **Rolled back on the robot** (team): ENC_CPR **613** on the S3 and the Mega, and Mega firmware **build 47** (from git `b2ea311`, built separately, uploaded by USB).
+- **Not rolled back:** the code in git stays at build 49 (claw interlock, OLED fix), with ENC_CPR notes kept for the record.
+- **Open:** why the 1 m results disagree; the 55 ms OLED stall in build 47 is back on the robot.
+
 - **Result** (10.86 V, floor):
   - Left: 90 % after 168 ms, overshoot **30 %** (was 66 %), holds 251. Right: 129 ms, overshoot **58 %** (was 78 %), holds 253.
 - **Telemetry gaps over 30 ms:** **none** (build 47: eight gaps of 52–59 ms in 2.2 s).

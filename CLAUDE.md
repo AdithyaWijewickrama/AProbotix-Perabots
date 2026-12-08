@@ -127,7 +127,7 @@ Serial monitors at 115200.
 - **RULE (team, 8 Dec): every change and every error found on the robot goes into
   `docs/GuardianBot_v4.6_hw_test_log.md` (newest first), the related guide is updated, and both are committed together
   (branch, user identity, no co-author line; the team pushes).**
-- Robot calibration now: dir bits 0x2F (all signs + gyro flipped, no swap), ENC_CPR 681.1 (9 Dec 1 m test; was 613) (Mega EEPROM 2-3 + S3 prefs),
+- Robot calibration now: dir bits 0x2F (all signs + gyro flipped, no swap), ENC_CPR 613 (9 Dec: 681.1 tried after a 900 mm 1 m test, then a 1450 mm run -> rolled back to 613; robot Mega back on build 47) (Mega EEPROM 2-3 + S3 prefs),
   KFF 0.15 / KP 0.35 / KI 4.0 / PWM_MIN 30, VBAT_CAL 0.786, Mega gyro auto re-zero when still.
 - Brain turns: proportional + lag lead (TURN_KP/WCAP/WMIN/LEAD in config.h); the Webots profile wobbled +-20 deg.
 - Section 1 (v4.6d): hit-confirmed occupancy (2 hits), ToF free-space carving, S1 map ranges ToF 45 / sonar 25 cm,
