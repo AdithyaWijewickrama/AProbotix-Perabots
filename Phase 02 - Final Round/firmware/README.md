@@ -1,5 +1,12 @@
 # GuardianBot v4.2 firmware
 
+**v4.6 (current, 8 Dec 2026):** the robot is running these. `esp32s3_brain` has extra PlatformIO envs:
+- `esp32s3_brain_web`: test build with a Wi-Fi web page (Section 1 map, Start/STOP, speed and motion sliders);
+- `esp32s3_brain_s1practice`: carpet practice;
+- `*_ota`: upload over Wi-Fi.
+
+Calibration, test results and every change: `docs/GuardianBot_v4.6_hw_test_log.md`. Setting up a new PC: `HANDOFF.md` section 0.
+
 **v4.5 (hardware change):** two Pololu VNH5019 carriers (#1451), one per 12 V N20, VIN straight from the 3S pack (no 7.4 V buck). Left: PWM D5 (OC3A), INA D7, INB D8, CS A3. Right: PWM D6 (OC4A), INA D4, INB D40, CS A4. PWM is 19.6 kHz (Timer3/4, TOP 408). The back HC-SR04 and the front TCS3200 are removed (D11, D44, D51 free); `protocol.h` is unchanged (back sonar is sent as 2500 mm, front colour as 0) and the brain's `HAVE_FRONT_TCS = false` skips the front colour look. Battery low = 10.2 V. Re-measure `ENC_CPR`, `KFF` and `PWM_MIN` for the 12 V motors with the N20 tester.
 
 v4.2 changes only the brain (`esp32s3_brain`): the camera tilt servo and the faster Section 3 (test/FIXES.md, Fix 4). `mega_body`, `esp32s3_testbench` and the link protocol are the same as v4.1.

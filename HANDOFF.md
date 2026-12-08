@@ -1,6 +1,73 @@
 # HANDOFF – read this first (every Claude session)
 
-Last updated: 8 Dec 2026. Work happens in `Phase 02 - Final Round/`. Phase 01 is finished; don't change it.
+Last updated: 8 Dec 2026, 23:00. Work happens in `Phase 02 - Final Round/`. Phase 01 is finished; don't change it.
+
+**Moving to another computer (8 Dec 2026):** the team is switching PCs. Do section 0 once on the new one. After that, read sections 2b and 5 for where the work is.
+
+## 0. Setting up a new computer
+
+**A. Before leaving the old computer:** push the branch. Claude's VM can't push, and anything not pushed stays behind.
+```
+git push -u origin feature/v4.6-hw-test
+```
+Check on GitHub that the branch shows commit `docs: … handoff for the new computer` (or newer).
+
+**B. Install on the new computer:**
+1. **Git.** Then set your identity once:
+   ```
+   git config --global user.name AdithyaWijewickrama
+   git config --global user.email adithyawi3@gmail.com
+   git config --global core.autocrlf true
+   ```
+2. **VS Code**, with the extensions **PlatformIO IDE**, **C/C++** and **Python**. The workspace recommends them.
+3. **Python 3** (tick "Add to PATH"). PlatformIO brings its own Python for building. You only need system Python for `firmware/tools/*.py` and the Wi-Fi uploads (espota). `hw_test_runner.py` uses PlatformIO's Python in `~/.platformio/penv`.
+4. **USB drivers:**
+   - The ESP32-S3's native USB needs none on Windows 10/11.
+   - A clone Mega with a **CH340** chip needs the CH340 driver.
+   - With an original Mega, Windows installs the driver itself.
+5. **Claude desktop app:** sign in, open this chat or a new one, and use **+ → Add folder** to connect the repo folder, so Claude can work on it.
+
+**C. Get the code:**
+```
+git clone https://github.com/AdithyaWijewickrama/AProbotix-Perabots.git PeraBots_UC
+cd PeraBots_UC
+git checkout feature/v4.6-hw-test
+```
+(Or `main`, after the branch is merged.)
+
+**D. Open and build:**
+1. In VS Code: **File → Open Workspace from File… → `Phase 02 - Final Round/GuardianBot.code-workspace`**.
+2. The **first** PlatformIO build downloads the toolchains (about 1–2 GB, 10–20 min, internet needed). Build each project once:
+   - **4 mega_body**;
+   - **5 esp32s3_testbench**;
+   - **6 esp32s3_brain**: envs `esp32s3_brain`, `esp32s3_brain_web`, `esp32s3_brain_s1practice`.
+3. **COM ports:** PlatformIO finds them automatically. With both boards on USB, pick the port in the bottom bar, or un-comment `upload_port = COMx` in that project's `platformio.ini`. Port numbers differ per PC, so don't commit them.
+4. **Wi-Fi upload (OTA):**
+   1. Join the PC to **GuardianBot-brain** (or **GuardianBot-test** for the test bench), password `aprobotix26`.
+   2. Use the `*_ota` env.
+   3. On the first upload, Windows asks about the firewall: allow **Python** on **private** networks. Without that, every Wi-Fi upload times out.
+
+**E. Nothing on the robot needs redoing.** The calibration lives on the robot, not on the PC:
+
+| Where | What |
+|---|---|
+| Mega EEPROM | 0 = 0x5A, 1 = direction bits **0x2F**, 2–3 = **ENC_CPR 613** |
+| S3 flash, prefs namespace `gb` | `cpr` 613, white balance `wF` / `wX`, camera gain `cg`, ToF offsets `tofo`, claw `grip`, lens, motion `acc` / `brk` / `tacc` / `tw` |
+| Firmware defaults (in git) | KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30, VBAT_CAL 0.786, claw grip 0–55° / lift 0–40°, tilt 60–90° |
+
+- **If the S3 flash is ever fully erased** ("Erase Flash"), only the prefs are lost:
+  1. On the test bench, set ENC_CPR 613 (Tests → 6, or Calibrate).
+  2. Redo the white balance and ToF offsets.
+  3. Press Motion defaults on the brain web page.
+- **If the Mega EEPROM is lost:** test bench → Tests → Wheel directions, and Gyro → Flip gyro sign, so the bits read 0x2F again; then send the CPR again.
+
+**F. For Claude on the new computer:**
+- The repo path changes (it was `D:\PeraBots\PeraBots_UC`). Nothing in the repo depends on it.
+- **Staging folder:** `Claude outputs/` in the repo root is ignored by git. It's re-created when needed.
+- **Writing into the checkout:**
+  - The device shell can't delete files until the user allows it, and git needs that for its lock files. Ask once with the delete-permission tool.
+  - `git status` / `git commit` can be very slow on the Windows mount. Stage with `git hash-object -w` + `git update-index --cacheinfo`, and commit with `git write-tree` + `git commit-tree` + `git update-ref`. Strip CR before hashing (`tr -d '\r'`), because the index stores LF.
+- **Compile check:** `firmware/hostcheck/check.sh` must pass before every firmware commit. Copy only the source files to a temp folder, strip CR, and run it; a full copy of `.pio` is huge. For the brain, also check PlatformIO's `.ino → .cpp` prototype conversion. A function defined before the custom types breaks the real build; use a macro.
 
 ## 1. Start with the knowledge graph
 
@@ -37,33 +104,35 @@ There's a graphify knowledge graph of `Phase 02 - Final Round/` in **`Phase 02 -
 
 ## 2b. Hardware testing (8 Dec 2026)
 
-- The real robot is running: test bench v4.6, `mega_body` v4.6, and the brain's Section 1 with the real walls. Section 1 finished in 84 s and 101 s.
-- **Every test, error and change goes into `docs/GuardianBot_v4.6_hw_test_log.md`** (newest first), with the related guide updated in the same commit (team rule).
+- **The real robot is running:**
+  - test bench v4.6;
+  - `mega_body` v4.6;
+  - the brain's Section 1 with the real walls: it finished in **83.6 s** (0 no-path spins) and **101.4 s** (12 spins near the exit).
+- **Team rule:** every test, error and change goes into **`docs/GuardianBot_v4.6_hw_test_log.md`** (newest first). The related guide is updated, and both are committed together.
 - Guides:
   - `docs/GuardianBot_v4.6_section1_guide.md`: Section 1 algorithm, web page, Wi-Fi upload, motion sliders;
   - `docs/GuardianBot_v4.6_testbench_guide.md`;
   - `docs/GuardianBot_v4.6_test_guide.md`;
   - `docs/GuardianBot_v4.6_S1_practice.md`.
-- Calibration now:
-  - direction bits 0x2F;
-  - ENC_CPR 613;
-  - KFF 0.15, PWM_MIN 30;
-  - VBAT_CAL 0.786;
-  - claw grip 0–55° and lift 0–40°;
-  - tilt 60–90°.
-- **Open:**
-  - spins near the Section 1 exit (needs a map screenshot);
-  - the floor white capture (TCS3200) must be redone on the white floor;
-  - black boxes may be hard for the VL53L0X.
-- `Claude outputs/` is Claude's staging folder for writing to this Windows checkout. It's ignored by git.
+- **Firmware on the robot now:**
+  - Mega: `mega_body`.
+  - S3: `esp32s3_brain_web`, the competition brain plus Wi-Fi web page and OTA, for testing only. Use `esp32s3_brain` for competition (rule 4.2: no Wi-Fi).
+- Calibration: see section 0E.
 
 ## 3. Git
 
-- The Cowork VM **can't push**: GitHub refuses it with a 403. Commit there, and the user pushes from their own terminal.
-- Commits use the user's identity, `AdithyaWijewickrama <adithyawi3@gmail.com>`, with **no Claude co-author line** (the user's rule). Create a branch before committing; don't commit straight to `main`.
-- **Not pushed yet:** branch `fix/v4.6-tcs-oe` (colour-sensor OE change, plus this handoff and the graph). The user pushes it and merges it into `main`.
+- **Working branch: `feature/v4.6-hw-test`.** It holds everything since `main`'s last push:
+  - `3443019` v4.6c;
+  - `0f737fb` firmware v4.6c–e;
+  - `b19cb90` docs;
+  - the new-computer handoff commit.
+
+  Push it, then merge into `main` when the team is happy.
+- Claude's Cowork VM **can't push** (GitHub 403). Claude commits; the user pushes from their own terminal.
+- Commits use the user's identity, `AdithyaWijewickrama <adithyawi3@gmail.com>`, with **no Claude co-author line** (the user's rule). Work on a branch, not straight on `main`.
 - Use `git -c core.autocrlf=true …` on the VM. Line-ending-only differences are harmless.
 - Leave `simulation/worlds/.perabots_arena.wbproj` out of commits; Webots rewrites it.
+- `_to_delete/` and `Claude outputs/` are ignored.
 
 ## 4. Open questions / waiting on the team
 
@@ -73,4 +142,15 @@ There's a graphify knowledge graph of `Phase 02 - Final Round/` in **`Phase 02 -
 4. **QTR position:** it's at x 45 because the ball caster sits at x 60. Ask whether to swap them (QTR to about x 56, caster to about x 38). That needs `LINE_X` and the line-following gains retuned.
 5. **The hand base has no claw holes:** rods at (10, ±17.8) and the lift-holder slots. Add them if the claw is used.
 6. **Camera:** calibrate `LENS_HFOV` and `TILT_DEG_MAZE` on the test bench. Mount it facing straight ahead within 2°; up to ±10 mm off-centre is fine.
-7. `CLAUDE.md` still describes v4.5 as current. This file is newer.
+7. `CLAUDE.md` has the older background (v4.5 parts). Its "8 Dec 2026: firmware v4.6 changes" section and this file are current.
+
+## 5. Next steps on the robot
+
+1. **New slider values:** upload `esp32s3_brain_web` (USB, or `esp32s3_brain_web_ota`) and press **Motion defaults** on the web page. Check that the wheels no longer slip (acceleration 0.6, braking 0.9 m/s², turn spin-up 5 rad/s²).
+2. **Spins near the exit:** send a map screenshot taken during a spin, plus the log. That shows whether the obstacles are real boxes or false readings.
+3. **Floor white balance:** redo the TCS3200 white capture on the white floor (it read 15/15/17).
+4. **Black boxes:** check on the Sensors tab that each ToF sees a black box at 20 cm.
+5. **Sections 2 and 3** on the real robot: not tested yet.
+6. **Not updated yet:**
+   - the test bench guide PDF has no Wi-Fi upload section (the `.md` has it);
+   - `graphify update` wasn't run after the v4.6c–e code changes.

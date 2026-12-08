@@ -1,7 +1,8 @@
 {
   // Open this file in VS Code (File > Open Workspace from File...). Each firmware sketch is its own PlatformIO
   // project; pick one in the PlatformIO toolbar (bottom bar: "env:..."), then Build / Upload / Monitor.
-  // Guide: docs/GuardianBot_v4.5_test_guide.md (robot v4.5).
+  // Guides (robot v4.6): docs/GuardianBot_v4.6_test_guide.md, docs/GuardianBot_v4.6_testbench_guide.md,
+  // docs/GuardianBot_v4.6_section1_guide.md. New PC setup: HANDOFF.md section 0 (repo root).
   "folders": [
     { "name": "GuardianBot (all files, docs)", "path": "." },
     { "name": "1 mega_selftest (Mega 1)", "path": "firmware/selftest/mega_selftest" },
