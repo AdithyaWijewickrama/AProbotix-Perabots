@@ -2,6 +2,8 @@
 // GuardianBot v4.6 - ESP32-S3 TEST BENCH firmware (web page over Wi-Fi)  -  NOT FOR COMPETITION RUNS
 //
 // Flash this instead of esp32s3_brain to test the robot from a phone or laptop:
+//   v4.6f: like the fun sketch, it first joins the home Wi-Fi from esp32s3_brain/wifi_secrets.h (git-ignored) and
+//   shows its address on the OLED; if that network is not found in 10 s (or there is no wifi_secrets.h):
 //   1. join the Wi-Fi network "GuardianBot-test" (password below)
 //   2. open http://192.168.4.1
 // Tabs: Sensors (live), Drive (joystick, servos, camera tilt, outputs), Tests (v4.6: robot check, wheel directions,
@@ -26,6 +28,10 @@
 #include "colour.h"
 #include "cam_ov7670.h"
 #include "esp_heap_caps.h"
+#include "esp_system.h"
+#if __has_include("../esp32s3_brain/wifi_secrets.h")
+#include "../esp32s3_brain/wifi_secrets.h"      // home Wi-Fi (git-ignored), see wifi_secrets.example.h
+#endif
 #include "web_page.h"           // index.html, made by tools/make_page_h.py from web/index.html
 
 // ---------------------------------------------------------------- settings
@@ -39,6 +45,8 @@ static const int V_LIMIT = 600;                   // mm/s, hard cap on anything 
 static const int PWM_LIMIT = 255;                 // raw PWM test cap
 #define TILT_PIN 21                               // camera tilt SG90 (deck TILT header, signal via T21)
 static const int TILT_MIN = 60, TILT_MAX = 90;    // v4.6: 90 = maze view, 60 = camera fully up
+static const int GRIP_MAX = 55, LIFT_MAX = 40;    // claw limits (pins.h); "full range" on the page lifts all three to 0..180
+static const uint32_t FULL_HOLD_MS = 1000;        // full range ends 1 s after the page stops asking for it
 static const uint32_t DEADMAN_MS = 300;
 #define CAM_W 48
 #define CAM_H 32
@@ -47,6 +55,8 @@ static const int LOG_MAX = 3000;                  // 60 s at 50 Hz
 
 HardwareSerial Link(2);
 WebServer web(80);
+bool homeWifi = false;
+String ipStr() { return homeWifi ? WiFi.localIP().toString() : WiFi.softAPIP().toString(); }
 Preferences prefs;
 
 // ---------------------------------------------------------------- calibration (shared with the brain)
@@ -88,10 +98,47 @@ uint32_t webCmdMs = 0, rawMs = 0;
 int16_t webVL = 0, webVR = 0, rawL = 0, rawR = 0;
 uint8_t ctlEdge = 0;                              // CTL_ZERO_ODOM / CTL_GYRO_CAL for the next frame only
 bool rawMode = false;                             // CTL_RAW_PWM held while a raw test runs
-int tiltDeg = 90;
-void tiltWrite(int deg) {
-  tiltDeg = constrain(deg, TILT_MIN, TILT_MAX);
-  ledcWrite(TILT_PIN, (500 + tiltDeg * 2000 / 180) * 16383UL / 20000UL);   // 50 Hz, 14-bit
+// ---- v4.6f servos: on / off (SERVO_OFF = no pulses, limp), full range 0..180 for tests, speed limit (deg/s).
+// The page sets targets; servoTick() moves the real outputs toward them at servoSpd every 20 ms.
+// A stuck servo pulls ~0.7 A: moving slowly and switching it off (limp) keeps the rails up.
+int tiltDeg = 90;                                 // what the tilt servo gets now (SERVO_OFF = limp)
+int tgtL = SERVO_OFF, tgtR = SERVO_OFF, tgtT = 90; // targets from the page: claw limp until switched on
+float curL = -1, curR = -1, curT = 90;            // -1 = off (next move jumps: the real position is unknown)
+int servoSpd = 90;                                // deg/s, 0 = no limit
+uint32_t fullMs = 0;                              // last time the page asked for full range
+bool fullOn() { return fullMs && millis() - fullMs < FULL_HOLD_MS; }
+void tiltOut(int deg) {
+  tiltDeg = deg;
+  if (deg == SERVO_OFF) { ledcWrite(TILT_PIN, 0); return; }   // no pulses -> limp
+  ledcWrite(TILT_PIN, (500 + deg * 2000 / 180) * 16383UL / 20000UL);   // 50 Hz, 14-bit
+}
+int clampServo(int v, int lo, int hi) { return v == SERVO_OFF ? SERVO_OFF : constrain(v, fullOn() ? 0 : lo, fullOn() ? 180 : hi); }
+int slew(float &cur, int tgt, float step) {
+  if (tgt == SERVO_OFF) { cur = -1; return SERVO_OFF; }
+  if (cur < 0 || step <= 0 || fabsf(tgt - cur) <= step) cur = tgt;
+  else cur += tgt > cur ? step : -step;
+  return (int)lroundf(cur);
+}
+void servoTick() {                                // every 20 ms
+  tgtL = clampServo(tgtL, 0, GRIP_MAX); tgtR = clampServo(tgtR, 0, LIFT_MAX); tgtT = clampServo(tgtT, TILT_MIN, TILT_MAX);
+  float step = servoSpd * 0.02f;
+  cmd.servoL = slew(curL, tgtL, step);
+  cmd.servoR = slew(curR, tgtR, step);
+  int t = slew(curT, tgtT, step);
+  if (t != tiltDeg) tiltOut(t);
+}
+void tiltWrite(int deg) { tgtT = deg; }           // routines / old callers: a target like the page's
+
+// ---- v4.6f resets: why the S3 last started, and how often the Mega restarted (its millis() went back)
+const char *s3Reset = "?";
+uint32_t megaResets = 0, megaResetAt = 0, linkDrops = 0;
+const char *resetName(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON: return "power on";   case ESP_RST_EXT: return "reset pin";  case ESP_RST_SW: return "software / upload";
+    case ESP_RST_PANIC: return "crash";        case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_BROWNOUT: return "BROWN-OUT (supply dipped)"; case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_USB: return "USB"; default: return "other";
+  }
 }
 // Mega diag[] (v4.6 body): direction bits, run-away, raw, firmware version, motor mA, PWM
 int diagPwm(int k) { return ((int)((tele.diag[3] >> (8 * k)) & 0xFF) - 128) * 2; }
@@ -456,11 +503,15 @@ void onTelemetry() {
     }
   }
   prevEncL = tele.encL; prevEncR = tele.encR; prevEncMs = now;
+  static uint32_t lastMegaMs = 0, lastFrameAt = 0;
+  if (lastMegaMs > 2000 && tele.ms + 1000 < lastMegaMs) { megaResets++; megaResetAt = now; Serial.println("Mega restarted (its clock went back)"); }
+  if (lastFrameAt && now - lastFrameAt > 500) linkDrops++;
+  lastMegaMs = tele.ms; lastFrameAt = now;
   if (routine != R_NONE) routineStep();
   else if (now - rawMs <= DEADMAN_MS) { rawMode = true; cmd.vL = rawL; cmd.vR = rawR; }      // page: raw PWM held
   else if (now - webCmdMs > DEADMAN_MS) { rawMode = false; cmd.vL = cmd.vR = 0; }
   else { rawMode = false; cmd.vL = webVL; cmd.vR = webVR; }
-  cmd.ctl = ctlEdge | (rawMode ? CTL_RAW_PWM : 0);
+  cmd.ctl = ctlEdge | (rawMode ? CTL_RAW_PWM : 0) | (fullOn() ? CTL_SERVO_FULL : 0);
   sendFrame(PKT_COMMAND, &cmd, sizeof(cmd));
   ctlEdge = 0;
   if (logOn && logBuf) {
@@ -507,20 +558,30 @@ void hState() {
            rName, routine != R_NONE ? "true" : "false", rResult ? "true" : "false", rMsg, rVal[0], rVal[1], rVal[2], rVal[3], rVal[4], rVal[5],
            nSamp, logOn ? "true" : "false", logRows, cal.cpr, cal.lens, cal.grip[0], cal.grip[1], cal.grip[2], cal.grip[3]);
   s += b;
-  s += jarr16(cal.tofo, 8) + ",\"whiteF\":" + jf3(cal.whiteF) + "}}";
+  s += jarr16(cal.tofo, 8) + ",\"whiteF\":" + jf3(cal.whiteF) + "}";
+  snprintf(b, sizeof(b), ",\"servo\":{\"tgt\":[%d,%d,%d],\"full\":%s,\"spd\":%d},\"resets\":{\"s3\":\"%s\",\"up\":%lu,\"mega\":%lu,"
+           "\"megaAgo\":%ld,\"megaUp\":%lu,\"drops\":%lu},\"net\":{\"home\":%s,\"ip\":\"%s\",\"rssi\":%d}}",
+           tgtL, tgtR, tgtT, fullOn() ? "true" : "false", servoSpd, s3Reset, (unsigned long)(millis() / 1000), (unsigned long)megaResets,
+           megaResets ? (long)((millis() - megaResetAt) / 1000) : -1L, (unsigned long)(tele.ms / 1000), (unsigned long)linkDrops,
+           homeWifi ? "true" : "false", ipStr().c_str(), homeWifi ? (int)WiFi.RSSI() : 0);
+  s += b;
   web.send(200, "application/json", s);
 }
 void hCmd() {
   webVL = constrain(argi("vl", 0), -V_LIMIT, V_LIMIT);
   webVR = constrain(argi("vr", 0), -V_LIMIT, V_LIMIT);
-  cmd.servoL = constrain(argi("sl", cmd.servoL), 0, 55);    // grip 0..55 (bigger = more open, 0 = closed)
-  cmd.servoR = constrain(argi("sr", cmd.servoR), 0, 40);    // lift 0..40 (0 = down, bigger = up)
-  if (web.hasArg("tilt")) tiltWrite(argi("tilt", 90));     // camera tilt 60..90 (90 = maze view, 60 = up)
+  // v4.6f servos: 255 = off (limp); full=1 (sent every 100 ms) allows 0..180, else grip 0..55 / lift 0..40 / tilt 60..90
+  if (argi("full", 0)) fullMs = millis();
+  if (web.hasArg("spd")) servoSpd = constrain(argi("spd", 90), 0, 600);
+  if (web.hasArg("sl")) tgtL = clampServo(argi("sl", 0), 0, GRIP_MAX);     // grip (bigger = more open, 0 = closed)
+  if (web.hasArg("sr")) tgtR = clampServo(argi("sr", 0), 0, LIFT_MAX);     // lift (0 = down, bigger = up)
+  if (web.hasArg("tilt")) tgtT = clampServo(argi("tilt", 90), TILT_MIN, TILT_MAX);   // 90 = maze view, 60 = up
   if (routine != R_WB) cmd.out = argi("out", cmd.out) & 0x1F;
   webCmdMs = millis();
   if ((webVL || webVR) && routine != R_NONE) stopRoutine("stopped: you took over the wheels");
   web.send(200, "text/plain", "ok");
 }
+void hServoOff() { tgtL = tgtR = tgtT = SERVO_OFF; servoTick(); web.send(200, "text/plain", "servos off"); }
 void hStop() { webVL = webVR = 0; rawL = rawR = 0; rawMs = 0; stopRoutine("STOPPED"); web.send(200, "text/plain", "stopped"); }
 void hCtl() {
   if (argi("zero", 0)) ctlEdge |= CTL_ZERO_ODOM;
@@ -643,26 +704,42 @@ void hLogCsv() {
   web.sendContent("");
 }
 
+// ---------------------------------------------------------------- Wi-Fi (v4.6f: home network first, like the fun sketch)
+void wifiStart() {
+#ifdef HOME_WIFI_SSID
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname("guardianbot-brain");
+  WiFi.begin(HOME_WIFI_SSID, HOME_WIFI_PASS);
+  showText("TEST BENCH", "joining home Wi-Fi");
+  for (uint32_t t0 = millis(); WiFi.status() != WL_CONNECTED && millis() - t0 < 10000;) { linkPoll(); delay(50); }
+  homeWifi = WiFi.status() == WL_CONNECTED;
+  if (homeWifi) WiFi.setSleep(false);
+  else { WiFi.disconnect(true); Serial.println("home Wi-Fi not found in 10 s - own network " + String(AP_SSID)); }
+#endif
+  if (!homeWifi) { WiFi.mode(WIFI_AP); WiFi.softAP(AP_SSID, AP_PASS); }
+}
+
 // ---------------------------------------------------------------- setup / loop
 void setup() {
   Serial.begin(115200);
   Link.setRxBufferSize(1024);
   Link.begin(LINK_BAUD, SERIAL_8N1, LINK_RX_PIN, LINK_TX_PIN);
   calLoad();
-  cmd.servoL = cal.grip[1]; cmd.servoR = cal.grip[2];   // claw closed and down
+  s3Reset = resetName(esp_reset_reason());
+  cmd.servoL = cmd.servoR = SERVO_OFF;                    // v4.6f: claw limp until the page switches it on
   ledcAttach(TILT_PIN, 50, 14);
-  tiltWrite(90);                                          // camera at the maze view
+  tiltOut(90);                                            // camera at the maze view
   camFull = (uint16_t *)heap_caps_malloc(160 * 120 * 2, MALLOC_CAP_SPIRAM);
   logBuf = (LogRow *)heap_caps_malloc(sizeof(LogRow) * LOG_MAX, MALLOC_CAP_SPIRAM);
   camOk = camBegin();
   if (camOk) xTaskCreatePinnedToCore(cameraTask, "cam", 4096, nullptr, 1, nullptr, 0);
   Serial.printf("test bench: PSRAM %u bytes, camera %s (PID 0x%02X)\n", (unsigned)ESP.getPsramSize(), camOk ? "ok" : "NOT FOUND", camPID);
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP(AP_SSID, AP_PASS);
+  wifiStart();
   web.on("/", []() { web.send_P(200, "text/html", INDEX_HTML); });
   web.on("/api/state", hState);
   web.on("/api/cmd", hCmd);
   web.on("/api/stop", hStop);
+  web.on("/api/servooff", hServoOff);
   web.on("/api/ctl", hCtl);
   web.on("/api/frame", hFrame);
   web.on("/api/grid", hGrid);
@@ -675,22 +752,25 @@ void setup() {
   web.on("/api/dir", hDir);
   web.on("/api/rdata", hRdata);
   web.begin();
-  ArduinoOTA.setHostname("guardianbot-testbench");   // v4.6c: upload over Wi-Fi (env esp32s3_testbench_ota)
+  ArduinoOTA.setHostname("guardianbot-brain");       // v4.6f: same name as the brain web build and the fun sketch:
+                                                      // envs *_ota (192.168.4.1) or *_ota_home (home Wi-Fi) upload any of them
   ArduinoOTA.setPassword("aprobotix26");
   ArduinoOTA.onStart([]() { stopRoutine("OTA update"); rawMs = 0; webCmdMs = 0; cmd.vL = cmd.vR = 0; showText("OTA UPDATE", "do not switch off"); });
   ArduinoOTA.begin();
-  Serial.printf("Wi-Fi \"%s\" up: open http://%s\n", AP_SSID, WiFi.softAPIP().toString().c_str());
+  Serial.printf("test bench page: http://%s (%s)\n", ipStr().c_str(), homeWifi ? "home Wi-Fi" : AP_SSID);
 }
 
 void loop() {
   linkPoll();
   web.handleClient();
   if (routine == R_NONE) ArduinoOTA.handle();
+  static uint32_t lastServo = 0;
+  if (millis() - lastServo >= 20) { lastServo = millis(); servoTick(); }
   static uint32_t lastS = 0, lastCount = 0;
   if (millis() - lastS >= 1000) {
     teleFps = teleCount - lastCount; lastCount = teleCount; lastS = millis();
     char l2[22];
-    snprintf(l2, sizeof(l2), "%s %s", WiFi.softAPIP().toString().c_str(), WiFi.softAPgetStationNum() ? "PAGE" : "");
+    snprintf(l2, sizeof(l2), "%s %s", ipStr().c_str(), homeWifi ? "" : (WiFi.softAPgetStationNum() ? "PAGE" : ""));
     showText("TEST FIRMWARE WIFI ON", l2);
     if (millis() - teleMs > 1000) Serial.println("no telemetry from the Mega - check the link cable");
     // v4.6c: once the Mega answers, give it the saved encoder counts per turn (its speed loop uses them)

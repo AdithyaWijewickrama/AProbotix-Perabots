@@ -164,9 +164,9 @@ Keys in the monitor:
 
 ## 7. The whole robot, on the test bench page
 
-1. Mega: upload **`mega_body`** (v4.6: the page shows "Mega firmware v4.6"; an older one can't do the new tests).
-2. S3: upload **`esp32s3_testbench`**.
-3. Join Wi-Fi **GuardianBot-test** (password `aprobotix26`) and open **http://192.168.4.1**.
+1. Mega: upload **`mega_body`** by USB. The page shows "mega_body build 47". Build 46 works too, but then the claw can't do full range or OFF.
+2. S3: upload **`esp32s3_testbench`**. Over Wi-Fi use `esp32s3_testbench_ota_home` (robot on the home Wi-Fi) or `esp32s3_testbench_ota` (PC on GuardianBot-test). The OTA name is `guardianbot-brain`, the same as the brain web build and the fun sketch.
+3. **Home Wi-Fi** (v4.6f, needs `esp32s3_brain/wifi_secrets.h`): the robot joins it and shows its address on the OLED. Open that address. If the home network isn't found in 10 s, join Wi-Fi **GuardianBot-test** (password `aprobotix26`) and open **http://192.168.4.1**.
 
 **Wheels in the air first.** Open the **Tests** tab and work down it. Each result goes into the **Report** box at the bottom: press **Copy report** and send it.
 
@@ -189,6 +189,8 @@ Then the other tabs:
 | Camera | live picture | **the right way up and not mirrored**: the floor at the bottom, the robot's left on the left. If not, change `CAM_VFLIP` / `CAM_HMIRROR` **in both** `cam_ov7670.h` copies (test bench and brain) |
 | Drive | joystick, camera tilt slider | forward = robot drives forward; left = turns left. Close the page: the wheels stop (VNH brake) within 0.3 s. Tilt moves 60–90 only |
 | Claw | sliders | GRIP stops at 0 and 55, LIFT at 0 and 40, even if you try further; no buzzing or twitching at rest (test bench guide, section 7) |
+| Servos (v4.6f, Drive tab) | tick a servo to switch it on; the claw starts limp. **Speed** = °/s (90 default). **Full range 0–180°** removes all limits while the page is open. **ALL SERVOS OFF** = no pulses, limp | each servo moves smoothly at the set speed. Full range: find each real stop slowly and press OFF as soon as it buzzes. Never open the jaws with the lift up |
+| Sensors → status | S3 last start, Mega restarts seen, link drops | after a servo stall: "BROWN-OUT" = the S3 supply dipped; Mega restarts > 0 = the Mega reset. Note which one and the rail voltages in the log |
 
 Then **on the floor**, Calibrate tab, in this order:
 1. **Drive 1 m:** mark the floor, Run, measure the real distance, type it, **Compute + save**. Put the new `ENC_CPR` in `mega_body.ino` and `config.h` too.

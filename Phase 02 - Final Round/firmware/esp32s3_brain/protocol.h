@@ -30,6 +30,8 @@
 #define CTL_ZERO_ODOM  0x01   // zero encoders and yaw
 #define CTL_GYRO_CAL   0x02   // re-measure gyro bias (robot must be still for 1 s)
 #define CTL_RAW_PWM    0x04   // test bench only, held (not an edge): vL / vR are raw PWM -255..255, no speed loop
+#define CTL_SERVO_FULL 0x08   // v4.6f test bench only, held: claw servos may go 0..180 (pins.h limits off while held)
+#define SERVO_OFF      255    // v4.6f: servoL / servoR = 255 -> no pulses, the servo goes limp (also at Mega start-up)
 
 // v4.6: wheel direction bits (ConfigMsg.dirBits, diag[0] bits 0-3). Set = that sign is flipped.
 #define DIR_MOT_L  0x01      // left motor turns the other way

@@ -8,8 +8,28 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - Mega `mega_body` v4.6. Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
 - **ENC_CPR 613**, saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
-- Claw: grip 0–55°, lift 0–40°. Tilt 60–90°.
+- Claw: grip 0–55°, lift 0–40°. Tilt 60–90°. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
 - S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition.
+
+---
+
+## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
+
+### Tilt servo works; the test bench limited the servos, and a stuck servo reset the boards
+- **Finding (team):** the tilt sweep works (90 → 60 → 90). The test bench page locked every servo to its limits (grip 0–55, lift 0–40, tilt 60–90), so the servos could not be tested over their full travel. When a servo is stuck, the Mega or the S3 resets. Not measured yet: which board resets, the reset reason, and the 5.0 V / 5.5 V rail voltages during the stall.
+- **Likely cause (not checked):** a stalled SG90 pulls about 0.7 A from the 5.5 V servo rail, and the logic supply dips with it.
+- **Change, Mega** (`mega_body.ino`, `pins.h` build **47**, `protocol.h` copies):
+  - `servoL` / `servoR` = **255 (`SERVO_OFF`)** stops the pulses, and that servo goes limp.
+  - At start-up the claw stays limp until the brain sends its first command. Before, a Mega that reset would drive the stuck servo again and could keep resetting.
+  - **`CTL_SERVO_FULL`** (0x08, held by the test bench only) allows 0–180°. The pins.h limits come back 0.25 s after the page stops.
+  - The competition brain never sends either, so its behaviour is unchanged.
+- **Change, S3 test bench** (`esp32s3_testbench.ino`, `web/index.html`):
+  - Drive tab, **Servos** card: an on/off tick per servo (the claw starts limp), **Speed** in °/s (default 90; the S3 moves the servos toward the slider at this rate), a **Full range 0–180°** tick (asks to confirm first), and **ALL SERVOS OFF**.
+  - Sensors → status shows the **S3 last start reason** (BROWN-OUT = the S3 supply dipped), the **Mega restarts seen** (its clock went back), the **link drops** and the Wi-Fi.
+  - **Home Wi-Fi like the fun sketch:** it joins the network in `wifi_secrets.h` and shows its address on the OLED; if that fails it falls back to GuardianBot-test / 192.168.4.1.
+  - The OTA name is now `guardianbot-brain`, with a new env `esp32s3_testbench_ota_home`.
+- **To do:** upload `mega_body` by USB and the test bench. Stall a servo on purpose, at low speed, and note which board resets, the reason the page shows, and the rail voltages.
+- **Hardware ideas (not done):** a 470–1000 µF capacitor across the 5.5 V servo rail at the servo headers; check that the servo and logic grounds meet at one point.
 
 ---
 

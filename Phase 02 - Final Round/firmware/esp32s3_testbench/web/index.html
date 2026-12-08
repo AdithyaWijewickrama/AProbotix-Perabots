@@ -103,12 +103,19 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       <div class="note">The robot stops if this page stops sending for 0.3 s (closed tab, Wi-Fi drop). The Mega stops on its own after 0.25 s too.
       Moving the joystick during Drive 1 m or Spin 360° stops that routine.</div>
     </div>
-    <div class="card"><h3>Claw servos</h3>
-      <div class="row"><label style="width:60px">Grip</label><input type="range" id="sl" min="0" max="55" value="0"><b id="slv">0</b></div>
-      <div class="row"><label style="width:60px">Lift</label><input type="range" id="sr" min="0" max="40" value="0"><b id="srv">0</b></div>
-      <h3 style="margin-top:14px">Camera tilt</h3>
-      <div class="row"><label style="width:60px">Tilt</label><input type="range" id="tilt" min="60" max="90" value="90"><b id="tiltv">90</b>°</div>
-      <div class="note">90 = maze view, 60 = camera fully up (limits 60–90).</div>
+    <div class="card"><h3>Servos</h3>
+      <div class="row"><label style="width:70px"><input type="checkbox" id="slon"> Grip</label><input type="range" id="sl" min="0" max="55" value="0"><b id="slv">0</b>°</div>
+      <div class="row"><label style="width:70px"><input type="checkbox" id="sron"> Lift</label><input type="range" id="sr" min="0" max="40" value="0"><b id="srv">0</b>°</div>
+      <div class="row"><label style="width:70px"><input type="checkbox" id="tilton" checked> Tilt</label><input type="range" id="tilt" min="60" max="90" value="90"><b id="tiltv">90</b>°</div>
+      <div class="row"><label style="width:70px">Speed</label><input type="range" id="sspd" min="0" max="300" step="10" value="90"><b id="sspdv">90</b>&nbsp;°/s (0 = jump)</div>
+      <div class="row"><label><input type="checkbox" id="sfull"> Full range 0–180° (test only, no limits)</label></div>
+      <div class="row"><button class="b" id="soff" type="button">ALL SERVOS OFF (limp)</button></div>
+      <div class="note">Ticked = the servo holds its angle; unticked = no pulses, the servo is limp and draws no current. The claw starts limp.
+      Limits: grip 0–55 (bigger = open), lift 0–40 (0 = down), tilt 60–90 (90 = maze view). Open the jaws only with the lift down.
+      Full range lifts all limits while this page is open (the Mega goes back to its limits 0.25 s after the page stops).
+      A servo pushed against a stop pulls about 0.7 A and can reset the Mega / S3: use a low speed, watch it, and press OFF
+      the moment it buzzes or stops moving.</div>
+      <div class="kv" id="servonow"></div>
       <h3 style="margin-top:14px">Outputs</h3>
       <div class="row" id="outs"></div>
       <h3 style="margin-top:14px">Odometry</h3>
@@ -377,7 +384,11 @@ function renderSensors(s) {
   $("#status").innerHTML = kv([["battery", (s.vbat / 1000).toFixed(2) + " V"], ["keys pressed", keys],
     ["gyro", s.flags & 2 ? "ok" : "MISSING"], ["all 8 ToF", s.flags & 8 ? "ok" : "CHECK"], ["low battery", s.flags & 1 ? "YES" : "no"],
     ["motor current L / R", s.diag ? `${s.diag.mA[0]} / ${s.diag.mA[1]} mA` : "-"], ["wheel directions", s.diag ? dirText(s.diag.bits) : "-"],
-    ["Mega firmware", s.diag ? (s.diag.ver >= 46 ? "mega_body v" + (s.diag.ver / 10).toFixed(1) : "OLD - flash mega_body v4.6") : "-"],
+    ["Mega firmware", s.diag ? (s.diag.ver >= 46 ? "mega_body build " + s.diag.ver + (s.diag.ver < 47 ? " (claw full range / off need 47)" : "") : "OLD - flash mega_body v4.6") : "-"],
+    ["S3 last start", s.resets ? s.resets.s3 + ", up " + s.resets.up + " s" : "-"],
+    ["Mega restarts seen", s.resets ? s.resets.mega + (s.resets.mega ? ` (last ${s.resets.megaAgo} s ago)` : "") + `, Mega up ${s.resets.megaUp} s` : "-"],
+    ["link drops (> 0.5 s)", s.resets ? s.resets.drops : "-"],
+    ["Wi-Fi", s.net ? (s.net.home ? `home, ${s.net.ip}, ${s.net.rssi} dBm` : `own network GuardianBot-test, ${s.net.ip}`) : "-"],
     ["link", `${s.link.fps} frames/s, ${s.link.bad} bad, last ${s.link.age} ms ago`], ["PSRAM", s.psram ? (s.psram / 1048576).toFixed(1) + " MB" : "none"],
     ["Mega time", (s.ms / 1000).toFixed(1) + " s"]]);
 }
@@ -434,7 +445,9 @@ function wanted() {
 let outBits = 0, ctl = 0, tmpOut = 0;
 async function sendCmd(force) {
   const [vl, vr] = wanted();
-  const q = `api/cmd?vl=${vl}&vr=${vr}&sl=${$("#sl").value}&sr=${$("#sr").value}&out=${outBits | tmpOut}&ctl=${ctl}&tilt=${$("#tilt").value}`;
+  const sv = (on, id) => $(on).checked ? $(id).value : 255;      // 255 = servo off (limp)
+  const q = `api/cmd?vl=${vl}&vr=${vr}&sl=${sv("#slon", "#sl")}&sr=${sv("#sron", "#sr")}&out=${outBits | tmpOut}&ctl=${ctl}` +
+    `&tilt=${sv("#tilton", "#tilt")}&full=${$("#sfull").checked ? 1 : 0}&spd=${$("#sspd").value}`;
   if (force || vl || vr || tab === "drive" || tab === "cal" || tab === "tests") { try { await api(q); } catch (e) { } }
 }
 setInterval(sendCmd, 100);                        // keeps the deadman alive while you hold the stick
@@ -447,11 +460,28 @@ $("#dfab").onclick = () => dockMin(false);
 try { if (localStorage.getItem("gbDockMin") === "1") dockMin(true); } catch (e) { }
 document.querySelectorAll("#outs input").forEach(i => i.onchange = () => { outBits = [...document.querySelectorAll("#outs input")].reduce((a, c) => a | (c.checked ? +c.dataset.bit : 0), 0); });
 for (const id of ["sl", "sr", "gl", "gr", "tilt", "tilt2"]) $("#" + id).oninput = () => {
-  if (id === "tilt" || id === "tilt2") { const v = $("#" + id).value; $("#tilt").value = v; $("#tilt2").value = v; $("#tiltv").textContent = v; $("#tilt2v").textContent = v; sendCmd(true); return; }
+  if (id === "tilt" || id === "tilt2") { const v = $("#" + id).value; $("#tilt").value = v; $("#tilt2").value = v; $("#tiltv").textContent = v; $("#tilt2v").textContent = v; $("#tilton").checked = true; sendCmd(true); return; }
   $("#" + id + "v").textContent = $("#" + id).value;
   if (id === "gl") { $("#sl").value = $("#gl").value; $("#slv").textContent = $("#gl").value; }
   if (id === "gr") { $("#sr").value = $("#gr").value; $("#srv").textContent = $("#gr").value; }
+  if (id === "sl" || id === "gl") $("#slon").checked = true;       // moving a slider switches that servo on
+  if (id === "sr" || id === "gr") $("#sron").checked = true;
+  sendCmd(true);
 };
+// v4.6f: servo on/off, full range, speed
+for (const id of ["slon", "sron", "tilton"]) $("#" + id).onchange = () => sendCmd(true);
+$("#sspd").oninput = () => { $("#sspdv").textContent = $("#sspd").value; sendCmd(true); };
+function servoRanges(full) {
+  const set = (id, lo, hi) => { const e = $("#" + id); e.min = lo; e.max = hi; e.value = Math.min(hi, Math.max(lo, +e.value)); const v = $("#" + id + "v"); if (v) v.textContent = e.value; };
+  set("sl", 0, full ? 180 : 55); set("gl", 0, full ? 180 : 55); set("sr", 0, full ? 180 : 40); set("gr", 0, full ? 180 : 40);
+  set("tilt", full ? 0 : 60, full ? 180 : 90); set("tilt2", full ? 0 : 60, full ? 180 : 90);
+}
+$("#sfull").onchange = () => {
+  if ($("#sfull").checked && !confirm("Full range 0-180: the claw and the camera can hit their stops and stall (about 0.7 A, can reset the boards).\n" +
+      "Use a low speed, keep a finger on ALL SERVOS OFF. Never open the jaws with the lift up. Go on?")) { $("#sfull").checked = false; return; }
+  servoRanges($("#sfull").checked); sendCmd(true);
+};
+$("#soff").onclick = () => { for (const id of ["slon", "sron", "tilton"]) $("#" + id).checked = false; api("api/servooff"); };
 $("#vmax").oninput = () => $("#vmaxv").textContent = $("#vmax").value;
 $("#zero").onclick = () => api("api/ctl?zero=1");
 $("#gcal").onclick = () => api("api/ctl?gyro=1");
@@ -460,6 +490,12 @@ function renderDrive(s) {
   $("#drivenow").innerHTML = kv([["sending L / R", `${vl} / ${vr} mm/s`], ["measured L / R", `${s.v[0]} / ${s.v[1]} mm/s`],
     ["front ToF", s.tof[0] >= 1200 ? "nothing" : s.tof[0] + " mm"], ["front sonar", s.us[0] >= 2500 ? "nothing" : s.us[0] + " mm"],
     ["yaw", s.yaw.toFixed(1) + "°"], ["grip / lift servo", `${s.cmd.sl}° / ${s.cmd.sr}°`]]);
+  if (s.servo) {
+    const d = v => v === 255 ? "OFF" : v + "°";
+    $("#servonow").innerHTML = kv([["grip / lift / tilt now", `${d(s.cmd.sl)} / ${d(s.cmd.sr)} / ${d(s.tilt)}`],
+      ["full range", s.servo.full ? (s.diag && s.diag.ver >= 47 ? "ON" : "ON (tilt only: the Mega needs mega_body build 47)") : "off"],
+      ["Mega restarts / link drops", `${s.resets.mega} / ${s.resets.drops}`]]);
+  }
 }
 drawJoy();
 
@@ -732,6 +768,7 @@ $("#pwm").oninput = () => $("#pwmv").textContent = $("#pwm").value;
 // 6 / 7 / 8
 $("#zero2").onclick = () => api("api/ctl?zero=1");
 $("#tsweep").onclick = async () => {
+  $("#tilton").checked = true;
   for (const d of [90, 75, 60, 75, 90]) {
     $("#tilt").value = $("#tilt2").value = d; $("#tiltv").textContent = $("#tilt2v").textContent = d;
     await sendCmd(true); await sleep(800);

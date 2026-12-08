@@ -69,13 +69,20 @@ void servoInit() {
   TCCR5B = _BV(WGM53) | _BV(WGM52) | _BV(CS51);               // clk / 8 = 0.5 us per tick
   ICR5 = 39999;                                                // 20 ms = 50 Hz
 }
+// v4.6f: deg = SERVO_OFF (255) stops the pulses (pin held LOW): the servo goes limp and stops pulling current.
+// A servo pushing against a stop pulls ~0.7 A; the team saw the Mega / S3 reset when one was stuck (9 Dec 2026).
 void servoWrite(uint8_t pin, uint8_t deg) {
-  uint16_t ticks = (uint16_t)((500UL + (uint32_t)deg * 2000UL / 180UL) * 2UL);
+  uint8_t com = (pin == 46) ? _BV(COM5A1) : _BV(COM5B1);
+  if (deg == SERVO_OFF) { TCCR5A &= ~com; digitalWrite(pin, LOW); return; }
+  uint16_t ticks = (uint16_t)((500UL + (uint32_t)(deg > 180 ? 180 : deg) * 2000UL / 180UL) * 2UL);
   if (pin == 46) OCR5A = ticks; else if (pin == 45) OCR5B = ticks;
+  TCCR5A |= com;
 }
-// claw servos only move inside the team's measured limits (pins.h): grip 0..35, lift 0..20
-uint8_t gripDeg(uint8_t a) { return a > GRIP_MAX_DEG ? GRIP_MAX_DEG : (a < GRIP_MIN_DEG ? GRIP_MIN_DEG : a); }
-uint8_t liftDeg(uint8_t a) { return a > LIFT_MAX_DEG ? LIFT_MAX_DEG : (a < LIFT_MIN_DEG ? LIFT_MIN_DEG : a); }
+// claw servos only move inside the team's measured limits (pins.h): grip 0..55, lift 0..40.
+// v4.6f: the test bench can hold CTL_SERVO_FULL for a full 0..180 test; SERVO_OFF passes through (limp).
+bool servoFull = false;
+uint8_t gripDeg(uint8_t a) { if (a == SERVO_OFF || servoFull) return a; return a > GRIP_MAX_DEG ? GRIP_MAX_DEG : (a < GRIP_MIN_DEG ? GRIP_MIN_DEG : a); }
+uint8_t liftDeg(uint8_t a) { if (a == SERVO_OFF || servoFull) return a; return a > LIFT_MAX_DEG ? LIFT_MAX_DEG : (a < LIFT_MIN_DEG ? LIFT_MIN_DEG : a); }
 VL53L0X tof[8];
 SSD1306AsciiWire oled;
 volatile int32_t encL = 0, encR = 0;
@@ -113,7 +120,7 @@ const float GYRO_SCALE = 0.0175f * (PI / 180.0f);
 const uint8_t GYRO_ADDR = 0x69;
 
 // wheels
-Command cmd = {0, 0, 90, 90, 0, 0};
+Command cmd = {0, 0, SERVO_OFF, SERVO_OFF, 0, 0};   // v4.6f: claw servos limp until the brain sends a command
 uint32_t lastCmdMs = 0;
 uint8_t lastCtl = 0;
 int32_t pL = 0, pR = 0;
@@ -555,6 +562,7 @@ void loop() {
     digitalWrite(PIN_TCS_FLOOR_LED, (!alive || (cmd.out & OUT_TCS_FLOOR)) ? HIGH : LOW);
     bool lowBeep = lowBatSince && nowMs - lowBatSince > 2000 && (nowMs / 250) % 8 == 0;
     digitalWrite(PIN_BUZZER, ((cmd.out & OUT_BUZZER) && alive) || lowBeep ? HIGH : LOW);
+    servoFull = alive && (cmd.ctl & CTL_SERVO_FULL);   // full range only while the test bench keeps asking
     servoWrite(PIN_SERVO_L, gripDeg(cmd.servoL));
     servoWrite(PIN_SERVO_R, liftDeg(cmd.servoR));
     sendTelemetry();
