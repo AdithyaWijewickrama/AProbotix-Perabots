@@ -28,7 +28,8 @@ Every test on the real robot, every error found, and the change that fixed it. N
   - Sensors → status shows the **S3 last start reason** (BROWN-OUT = the S3 supply dipped), the **Mega restarts seen** (its clock went back), the **link drops** and the Wi-Fi.
   - **Home Wi-Fi like the fun sketch:** it joins the network in `wifi_secrets.h` and shows its address on the OLED; if that fails it falls back to GuardianBot-test / 192.168.4.1.
   - The OTA name is now `guardianbot-brain`, with a new env `esp32s3_testbench_ota_home`.
-- **To do:** upload `mega_body` by USB and the test bench. Stall a servo on purpose, at low speed, and note which board resets, the reason the page shows, and the rail voltages.
+- **Uploaded (9 Dec, USB):** `mega_body` build 47 on COM6 (verified); test bench on the S3. The S3's port moved COM11 → COM12 between tries, and after the upload it sat in "waiting for download" until RST was pressed. It then joined the home Wi-Fi (192.168.1.24, −63 dBm); the page shows Mega build 47 and the link at 51 fps, and the claw starts limp. Battery off at the time (2.29 V, USB only), so the servos were not moved yet.
+- **To do:** stall a servo on purpose, at low speed, and note which board resets, the reason the page shows, and the rail voltages. The page reports the RST button as "power on". Stall a servo on purpose, at low speed, and note which board resets, the reason the page shows, and the rail voltages.
 - **Hardware ideas (not done):** a 470–1000 µF capacitor across the 5.5 V servo rail at the servo headers; check that the servo and logic grounds meet at one point.
 
 ---
