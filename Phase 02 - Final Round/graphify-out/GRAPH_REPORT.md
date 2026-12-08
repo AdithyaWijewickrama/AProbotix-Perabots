@@ -1,15 +1,20 @@
-# Graph Report - Phase 02 - Final Round  (2026-12-06)
+# Graph Report - Phase 02 - Final Round  (2026-12-08)
 
 ## Corpus Check
-- 338 files · ~274,416 words
+- 348 files · ~302,443 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 174 file(s) not represented in the graph (top: .proto 93, .wbt 50, .ino 8)
-- WARNING: 174 of 557 files seen (31%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 320 file(s) not represented in the graph (top: .proto 93, .dxf 84, .wbt 50)
+- WARNING: 320 of 979 files seen (33%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 1835 nodes · 3535 edges · 127 communities (95 shown, 32 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 242 edges (avg confidence: 0.85)
+- 1977 nodes · 3739 edges · 143 communities (109 shown, 34 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 255 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `ca12e5b5`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - App
@@ -19,10 +24,10 @@
 - esp_camera.h
 - electronics_v4.5/perfroute.py
 - electronics_v4.6/perfroute.py
-- matplotlib_pyplot
+- ezdxf
 - make_guardianbot.py
 - turn_to
-- json
+- os
 - edge
 - re
 - mock_wokwi.cpp
@@ -34,8 +39,8 @@
 - wokwi-api.h
 - cosim.cpp
 - hostcheck/Arduino.h
-- Sheet
-- Sheet
+- sys
+- mega_wiring_v46.py
 - reference.py
 - TwoWire
 - String
@@ -46,15 +51,16 @@
 - chips/brainstub.chip.c
 - attr_read
 - analyze.py
+- stdint
 - pin_mode
-- matplotlib_patches
+- matplotlib_pyplot
 - Preferences
-- sys
+- GuardianBot v4.6 – Section 1 with the real walls (web test build)
 - os
 - GuardianBot v4.5 – the whole robot in 3 mm acrylic (cut file + assembly)
 - draw_claw.py
 - Telemetry
-- stdlib
+- chips/l3g4200d.chip.c
 - guardian_hw_test.py
 - detect.py
 - HardwareSerial
@@ -66,6 +72,7 @@
 - make_claw_parts.py
 - chips/vl53l0x.chip.c
 - Net
+- GuardianBot v4.6 – full test guide (everything connected)
 - nest.py
 - GuardianBot v4.5 – electronics: two VNH5019 motor drivers, no back sonar, no front colour sensor
 - look
@@ -77,7 +84,7 @@
 - SSD1306AsciiWire
 - GuardianBot v4.3: geared claw + lift, all acrylic (build, set-up and test)
 - GuardianBot v4.5 – test guide (the built robot)
-- compare.py
+- shapely_geometry
 - deck_design.py
 - GuardianBot test plan
 - GuardianBot v4.6 – Mega circuit on a breadboard (test version)
@@ -115,19 +122,31 @@
 - GuardianBot v4.5 – 3-D model
 - placed
 - Hand-drawn acrylic
-- hdr
+- mega_pins
 - test – Final Round test harness (docs/TEST_PLAN.md)
 - run.sh
 - Phase C - real runs vs the best possible run
 - check.sh
 - build_sil.sh
 - build_hex.sh
+- GuardianBot v4.6 – test bench guide
+- ArduinoOTAClass
+- project/brainstub.chip.c
+- 7–8 Dec 2026 – first power-up and test bench
+- 8 Dec 2026 (afternoon) – turning
+- 8 Dec 2026 (evening) – Section 1 with the real walls
+- GuardianBot v4.6 – Section 1 practice on the carpet (no walls)
+- section2_fair
+- 6. Gyro tab
+- acrylic_v4.5/make_wiring_routes.py
+- acrylic_v4.6/make_wiring_routes.py
+- 7. Claw servos (grip and lift)
 
 ## God Nodes (most connected - your core abstractions)
 1. `App` - 45 edges
 2. `Part` - 27 edges
-3. `Part` - 25 edges
-4. `Sheet` - 25 edges
+3. `Sheet` - 26 edges
+4. `Part` - 25 edges
 5. `Sheet` - 25 edges
 6. `rect()` - 22 edges
 7. `build()` - 21 edges
@@ -150,7 +169,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (127 total, 32 thin omitted)
+## Communities (143 total, 34 thin omitted)
 
 ### Community 0 - "App"
 Cohesion: 0.05
@@ -158,11 +177,11 @@ Nodes (13): analyse_kt(), analyse_step(), analyse_sweep(), analyse_torque(), App
 
 ### Community 1 - "acrylic_v4.6/make_full_acrylic.py"
 Cohesion: 0.06
-Nodes (50): affinity_part(), back_tof_hanger(), base_deck(), build(), camera_plate(), caster_spacer(), check(), circ() (+42 more)
+Nodes (49): affinity_part(), back_tof_hanger(), base_deck(), build(), camera_plate(), caster_spacer(), check(), circ() (+41 more)
 
 ### Community 2 - "acrylic_v4.5/make_full_acrylic.py"
-Cohesion: 0.06
-Nodes (52): affinity_part(), back_tof_hanger(), base_deck(), battery_tray(), build(), camera_plate(), caster_spacer(), check() (+44 more)
+Cohesion: 0.07
+Nodes (48): affinity_part(), back_tof_hanger(), base_deck(), battery_tray(), build(), camera_plate(), caster_spacer(), check() (+40 more)
 
 ### Community 3 - "acrylic_v4.5/make_robot_3d.py"
 Cohesion: 0.08
@@ -180,9 +199,9 @@ Nodes (19): build_wires(), collect(), draw_board(), pg(), upg(), _isint(), label
 Cohesion: 0.06
 Nodes (19): build_wires(), collect(), draw_board(), pg(), upg(), _isint(), label_point(), legend() (+11 more)
 
-### Community 7 - "matplotlib_pyplot"
-Cohesion: 0.08
-Nodes (18): sheet(), draw(), load(), pack(), transform(), page(), deck(), main() (+10 more)
+### Community 7 - "ezdxf"
+Cohesion: 0.15
+Nodes (12): draw(), load(), pack(), transform(), claw_block(), write_parts(), draw(), load() (+4 more)
 
 ### Community 8 - "make_guardianbot.py"
 Cohesion: 0.12
@@ -192,25 +211,25 @@ Nodes (24): chassis_polys(), lens_at_tilt(), accent(), _bb(), box(), build(), _b
 Cohesion: 0.12
 Nodes (22): aim(), board_look(), calibrate_line(), drive_line(), drive_lr(), go(), grip_set(), hidden_cells() (+14 more)
 
-### Community 10 - "json"
-Cohesion: 0.09
-Nodes (5): cam_frame(), claw_from_servos(), read_commands(), set_tilt(), main()
+### Community 10 - "os"
+Cohesion: 0.11
+Nodes (4): load(), main(), ok(), row()
 
 ### Community 11 - "edge"
 Cohesion: 0.12
 Nodes (22): edge(), edge_ref(), end_bonus(), end_goal(), explore_goal(), in_grid(), maze_clues(), n_open() (+14 more)
 
 ### Community 12 - "re"
-Cohesion: 0.08
-Nodes (4): pins(), mega_pins(), s3_pins(), s3_pins()
+Cohesion: 0.09
+Nodes (3): pins(), s3_pins(), s3_pins()
 
 ### Community 13 - "mock_wokwi.cpp"
 Cohesion: 0.12
 Nodes (22): buffer_t, pin_t, spi_config_t, spi_dev_t, on_twi(), buffer_read(), buffer_write(), drives() (+14 more)
 
 ### Community 14 - "testbench_sim.py"
-Cohesion: 0.12
-Nodes (12): cal_save(), cam_frame(), classify(), claw_from_servos(), grid_json(), H, log_csv(), routine_step() (+4 more)
+Cohesion: 0.05
+Nodes (27): Board, find_pio(), find_ports(), log(), main(), mega_test(), run_link(), run_mega() (+19 more)
 
 ### Community 15 - "main_controller.py"
 Cohesion: 0.15
@@ -229,16 +248,24 @@ Cohesion: 0.16
 Nodes (15): build(), clue_turns(), env_range(), is_open(), make_board(), maze_edges_from_official(), n_open(), piece() (+7 more)
 
 ### Community 19 - "wokwi-api.h"
-Cohesion: 0.10
-Nodes (18): edge, BOTH, FALLING, RISING, i2c_config_t, i2c_dev_t, pin_value, HIGH (+10 more)
+Cohesion: 0.09
+Nodes (20): freq(), tick(), edge, BOTH, FALLING, RISING, i2c_config_t, i2c_dev_t (+12 more)
 
 ### Community 20 - "cosim.cpp"
 Cohesion: 0.13
 Nodes (5): on_avr_pin(), on_uart0(), on_uart2(), pwm_pin(), uart_inject()
 
+### Community 22 - "sys"
+Cohesion: 0.05
+Nodes (20): poly(), poly(), col(), main(), mega_pins(), Sheet, sheet_circuits(), sheet_mega() (+12 more)
+
+### Community 23 - "mega_wiring_v46.py"
+Cohesion: 0.16
+Nodes (14): down(), draw_path(), flag(), hdr_pin(), module(), mxy(), ortho(), power_stub() (+6 more)
+
 ### Community 24 - "reference.py"
-Cohesion: 0.17
-Nodes (13): polyline_time(), reference(), section1(), section2(), section2_fair(), op_k(), plan(), resolved() (+5 more)
+Cohesion: 0.24
+Nodes (10): stop_pins(), stop_pins(), polyline_time(), reference(), section1(), section2(), section3(), t_straight() (+2 more)
 
 ### Community 25 - "TwoWire"
 Cohesion: 0.11
@@ -249,8 +276,8 @@ Cohesion: 0.12
 Nodes (4): operator+(), String, s, WebServer
 
 ### Community 27 - "perf_layout.py"
-Cohesion: 0.20
-Nodes (13): check(), draw(), hole_name(), in_board(), keepouts(), legend(), mst(), net_colour() (+5 more)
+Cohesion: 0.17
+Nodes (14): check(), draw(), hdr(), hole_name(), in_board(), keepouts(), legend(), mst() (+6 more)
 
 ### Community 28 - "timer_start"
 Cohesion: 0.29
@@ -258,15 +285,15 @@ Nodes (20): chip_init(), chip_init(), chip_init(), chip_init(), chip_init(), chi
 
 ### Community 29 - "math"
 Cohesion: 0.18
-Nodes (11): stop_pins(), build(), score(), circle_centre(), finish(), hand_parts(), is_round(), preview() (+3 more)
+Nodes (10): build(), score(), circle_centre(), finish(), hand_parts(), is_round(), preview(), rect_dims() (+2 more)
 
 ### Community 30 - "step"
 Cohesion: 0.20
 Nodes (18): astar(), back_off(), enter_maze(), full_stop(), fwd_count(), line_ok(), log_tick(), main() (+10 more)
 
 ### Community 31 - "chips/brainstub.chip.c"
-Cohesion: 0.18
-Nodes (12): on_done(), on_tick(), print_tele(), pump(), send(), uart_dev_t, on_done(), on_tick() (+4 more)
+Cohesion: 0.33
+Nodes (7): on_done(), on_tick(), print_tele(), pump(), send(), uart_dev_t, uart_write()
 
 ### Community 32 - "attr_read"
 Cohesion: 0.22
@@ -276,20 +303,20 @@ Nodes (15): account(), counts_per_s(), on_ctl(), on_edge(), on_pwm(), write_enc(
 Cohesion: 0.19
 Nodes (12): analyze(), classify(), clearance(), gap_split(), load_path(), maze_coverage(), plot(), robot_counts() (+4 more)
 
+### Community 34 - "stdint"
+Cohesion: 0.11
+Nodes (3): setAccel(), setBrake(), webBegin()
+
 ### Community 35 - "pin_mode"
-Cohesion: 0.14
+Cohesion: 0.12
 Nodes (14): decay_us(), on_edge(), on_timer(), pin_mode, ANALOG, INPUT, INPUT_PULLDOWN, INPUT_PULLUP (+6 more)
 
-### Community 36 - "matplotlib_patches"
+### Community 38 - "GuardianBot v4.6 – Section 1 with the real walls (web test build)"
 Cohesion: 0.20
-Nodes (9): poly(), poly(), col(), main(), sheet_circuits(), sheet_mega(), sheet_modules(), sheet_power() (+1 more)
-
-### Community 38 - "sys"
-Cohesion: 0.19
-Nodes (8): col(), main(), mega_pins(), sheet_circuits(), sheet_mega(), sheet_modules(), sheet_power(), sheet_s3()
+Nodes (7): GuardianBot v4.6 – hardware test log, Builds (`firmware/esp32s3_brain/platformio.ini`), GuardianBot v4.6 – Section 1 with the real walls (web test build), How the algorithm works, Motion settings (web page, saved on the robot), Reading the log / what goes wrong, Running it
 
 ### Community 39 - "os"
-Cohesion: 0.19
+Cohesion: 0.31
 Nodes (5): add_sonar_slots(), hand_set(), main(), note(), preview()
 
 ### Community 40 - "GuardianBot v4.5 – the whole robot in 3 mm acrylic (cut file + assembly)"
@@ -304,9 +331,9 @@ Nodes (9): colour(), draw_rear(), draw_side(), draw_top(), iso(), parts(), posed
 Cohesion: 0.13
 Nodes (15): Telemetry, encL, encR, flags, gz, keys, line, ms (+7 more)
 
-### Community 43 - "stdlib"
-Cohesion: 0.19
-Nodes (5): on_read(), read_reg(), sample(), freq(), tick()
+### Community 43 - "chips/l3g4200d.chip.c"
+Cohesion: 0.43
+Nodes (3): on_read(), read_reg(), sample()
 
 ### Community 44 - "guardian_hw_test.py"
 Cohesion: 0.31
@@ -325,7 +352,7 @@ Cohesion: 0.28
 Nodes (9): carrier_parts(), check(), circle(), is_joint(), jaw_parts(), lift_fixed_parts(), overlap(), piece() (+1 more)
 
 ### Community 48 - "perf_deck_v45.py"
-Cohesion: 0.18
+Cohesion: 0.20
 Nodes (3): Deck, main(), render()
 
 ### Community 49 - "breadboard_v46.py"
@@ -333,7 +360,7 @@ Cohesion: 0.28
 Nodes (10): check(), die(), draw(), hole(), p_rail(), xy(), lead_target(), net_at() (+2 more)
 
 ### Community 50 - "perf_deck_v46.py"
-Cohesion: 0.18
+Cohesion: 0.15
 Nodes (3): Deck, main(), render()
 
 ### Community 52 - "make_claw_parts.py"
@@ -347,6 +374,10 @@ Nodes (8): measure(), on_read(), on_write(), on_xshut(), read_reg(), reset(), wr
 ### Community 54 - "Net"
 Cohesion: 0.17
 Nodes (11): uart_config_t, Net, net(), level, mcu, mcu_pu, pins, Uart (+3 more)
+
+### Community 55 - "GuardianBot v4.6 – full test guide (everything connected)"
+Cohesion: 0.17
+Nodes (12): 0. Tools, 1. Cold checks (battery off, nothing powered), 2. Power-up, a stage at a time, 3. Mega self-test (`firmware/selftest/mega_selftest`, 115200 baud), 4. Gyro calibration (`firmware/selftest/l3g4200d_test`, 115200 baud), 5. Motor numbers (`ENC_CPR`, `KFF`, `PWM_MIN`), 6. ESP32-S3 and camera (`firmware/selftest/esp32s3_selftest`, 115200 baud), 7. The whole robot, on the test bench page (+4 more)
 
 ### Community 56 - "nest.py"
 Cohesion: 0.27
@@ -388,9 +419,9 @@ Nodes (8): Bench test (add to the results sheet), Build, Firmware (v4.3), Guardi
 Cohesion: 0.22
 Nodes (8): 1. Power-up (no modules plugged in), 2. Mega self-test (`firmware/selftest/mega_selftest`, 115200 baud), 3. N20 motors: measure the numbers the firmware needs, 4. ESP32-S3 (`firmware/selftest/esp32s3_selftest`, then the test bench), 5. The whole robot, GuardianBot v4.5 – test guide (the built robot), Results sheet, When something fails
 
-### Community 69 - "compare.py"
-Cohesion: 0.33
-Nodes (4): load(), main(), ok(), row()
+### Community 69 - "shapely_geometry"
+Cohesion: 0.20
+Nodes (3): page(), page(), thin_spots()
 
 ### Community 70 - "deck_design.py"
 Cohesion: 0.28
@@ -442,7 +473,7 @@ Nodes (6): GuardianBot v4.5 perfboard deck – every wire, in soldering order, S
 
 ### Community 84 - "GuardianBot v4.6 perfboard deck – every wire, in soldering order"
 Cohesion: 0.29
-Nodes (6): GuardianBot v4.6 perfboard deck – every wire, in soldering order, Step 1 – power: battery (also the two VNH5019 VIN), 5 V, 5.5 V servo rail, 3.3 V, GND (39 wires, 2 solder bridges), Step 2 – I2C bus (SDA, SCL) and the 8 ToF XSHUT lines (10 wires, 18 solder bridges), Step 3 – two VNH5019 motor drivers and wheel encoders (12 wires), Step 4 – line array, front sonar, floor colour sensor (14 wires), Step 5 – keypad, LEDs, buzzer, battery sense, servos, link to the S3 (20 wires, 4 solder bridges)
+Nodes (6): GuardianBot v4.6 perfboard deck – every wire, in soldering order, Step 1 – power: battery (also the two VNH5019 VIN), 5 V, 5.5 V servo rail, 3.3 V, GND (38 wires, 2 solder bridges), Step 2 – I2C bus (SDA, SCL) and the 8 ToF XSHUT lines (10 wires, 18 solder bridges), Step 3 – two VNH5019 motor drivers and wheel encoders (12 wires), Step 4 – line array, front sonar, floor colour sensor (14 wires), Step 5 – keypad, LEDs, buzzer, battery sense, servos, link to the S3 (21 wires, 3 solder bridges)
 
 ### Community 85 - "GuardianBot v4.5b – part dimensions used by the acrylic"
 Cohesion: 0.29
@@ -532,25 +563,69 @@ Nodes (3): Folders, test – Final Round test harness (docs/TEST_PLAN.md), Tools
 Cohesion: 0.50
 Nodes (3): run.sh script, USER, WEBOTS_HOME
 
+### Community 127 - "GuardianBot v4.6 – test bench guide"
+Cohesion: 0.20
+Nodes (10): 0. What changed on 8 Dec 2026, 10. When something is wrong, 1. Upload, 2. Power on and connect, 3. The page, 4. Test order (do it once in this order), 5. Tests tab, 8. Camera, Calibrate and Log tabs (+2 more)
+
+### Community 130 - "project/brainstub.chip.c"
+Cohesion: 0.46
+Nodes (5): on_done(), on_tick(), print_tele(), pump(), send()
+
+### Community 131 - "7–8 Dec 2026 – first power-up and test bench"
+Cohesion: 0.29
+Nodes (7): 7–8 Dec 2026 – first power-up and test bench, Camera tilt, Claw servo buzzes and turns randomly, Colour sensor (TCS3200), Joystick forward drove backwards; 360° spin never stopped, S3 ↔ Mega link, Wi-Fi network not showing
+
+### Community 132 - "8 Dec 2026 (afternoon) – turning"
+Cohesion: 0.29
+Nodes (7): 8 Dec 2026 (afternoon) – turning, Battery read 14.5 V, meter 11.4 V, Brain turns wobble ±20°, ENC_CPR 2800 was 4.5× too big, Heading drift −62° in 10 s, Motor loop overshoot 58–122 %, "Robot turns the wrong way": the gyro was upside down
+
+### Community 133 - "8 Dec 2026 (evening) – Section 1 with the real walls"
+Cohesion: 0.29
+Nodes (7): 8 Dec 2026 (evening) – Section 1 with the real walls, v4.6c – `esp32s3_brain_web` build errors, v4.6c – Section 1 start pose wrong, endless "no path", v4.6c – Section 1 web page, v4.6c – Wi-Fi upload (OTA), v4.6d – Section 1 crawls, repeats legs, spins with "no path", v4.6e – wheels slip when starting and stopping
+
+### Community 134 - "GuardianBot v4.6 – Section 1 practice on the carpet (no walls)"
+Cohesion: 0.29
+Nodes (7): Before the first run (must be done), Good result, GuardianBot v4.6 – Section 1 practice on the carpet (no walls), If it goes wrong, Placing the boxes, Running it, What the practice build changes
+
+### Community 135 - "section2_fair"
+Cohesion: 0.48
+Nodes (5): section2_fair(), op_k(), plan(), resolved(), reveals()
+
+### Community 136 - "6. Gyro tab"
+Cohesion: 0.33
+Nodes (6): 1. Still test (10 s), 2. Hand turn 90° (no motors), 3. Hand turn 360° = gyro scale (no motors), 4. Motor turns (on the floor), 6. Gyro tab, Live heading and chart
+
+### Community 138 - "acrylic_v4.5/make_wiring_routes.py"
+Cohesion: 0.60
+Nodes (3): deck(), main(), route()
+
+### Community 139 - "acrylic_v4.6/make_wiring_routes.py"
+Cohesion: 0.60
+Nodes (3): deck(), main(), route()
+
+### Community 140 - "7. Claw servos (grip and lift)"
+Cohesion: 0.50
+Nodes (4): 7. Claw servos (grip and lift), How to check a noisy or twitching servo, Limits and positions, Why the grip servo buzzed and twitched
+
 ## Knowledge Gaps
-- **90 isolated node(s):** `r`, `g`, `b`, `r`, `g` (+85 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 748 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **32 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **90 isolated node(s):** `s`, `in`, `outFd`, `buf`, `n` (+85 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 833 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **34 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `claw_lift()` connect `make_guardianbot.py` to `GuardianBot v4.3: geared claw + lift, all acrylic (build, set-up and test)`?**
-  _High betweenness centrality (0.059) - this node is a cross-community bridge._
-- **What connects `r`, `g`, `b` to the rest of the system?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+- **What connects `s`, `in`, `outFd` to the rest of the system?**
   _90 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App` be split into smaller, more focused modules?**
-  _Cohesion score 0.05346164127238706 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05444596443228454 - nodes in this community are weakly interconnected._
 - **Why does `Simulation (Webots R2025a)` connect `GuardianBot v4.3: geared claw + lift, all acrylic (build, set-up and test)` to `make_guardianbot.py`?**
-  _High betweenness centrality (0.058) - this node is a cross-community bridge._
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
 - **Should `acrylic_v4.6/make_full_acrylic.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.05844155844155844 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.061828952239911146 - nodes in this community are weakly interconnected._
 - **Should `acrylic_v4.5/make_full_acrylic.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.06306306306306306 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0661189358372457 - nodes in this community are weakly interconnected._
 - **Should `acrylic_v4.5/make_robot_3d.py` be split into smaller, more focused modules?**
   _Cohesion score 0.08299240210403273 - nodes in this community are weakly interconnected._

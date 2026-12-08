@@ -1,6 +1,6 @@
 # HANDOFF – read this first (every Claude session)
 
-Last updated: 8 Dec 2026, 23:00. Work happens in `Phase 02 - Final Round/`. Phase 01 is finished; don't change it.
+Last updated: 8 Dec 2026, 23:45. Work happens in `Phase 02 - Final Round/`. Phase 01 is finished; don't change it.
 
 **Moving to another computer (8 Dec 2026):** the team is switching PCs. Do section 0 once on the new one. After that, read sections 2b and 5 for where the work is.
 
@@ -80,11 +80,11 @@ There's a graphify knowledge graph of `Phase 02 - Final Round/` in **`Phase 02 -
   graphify explain "perf_deck_v46.py"
   graphify path "pins.h" "breadboard_v46.py"
   ```
-- `graph.html`: the interactive view, opened in a browser. It shows communities only, because the graph has more than 5000 nodes.
+- `graph.html`: the interactive view, opened in a browser. The graph has about 2000 nodes (1977 nodes, 3739 edges, 143 communities on 8 Dec 2026).
 
 **What the graph covers:** the code (Python, C/C++ headers, `.c`) and the Markdown headings. It has **no LLM semantic layer**: it was built with `graphify update`, so it didn't read PDFs or images. It skips `.ino` sketches, Webots `.proto` / `.wbt` files and the archived `versions/` folder (see `.graphifyignore`). For those, open the files themselves.
 
-**Keep it fresh:** after you change code, run `graphify update .` in `Phase 02 - Final Round/`. It takes about 10 s in a Linux cloud workspace; on the Windows VM mount it's slow. Commit `graphify-out/` (the `cache/` folder is ignored).
+**Keep it fresh:** after you change code, run `graphify update .` in `Phase 02 - Final Round/`. It takes about 20 s on the new Windows PC (`pip install graphifyy`; Python 3.14 works). Commit `graphify-out/` (the `cache/` folder is ignored). `GRAPH_REPORT.md` names the commit it was built from. Last rebuilt 8 Dec 2026 from `ca12e5b`.
 
 ## 2. Where things stand (6 Dec 2026)
 
@@ -121,7 +121,8 @@ There's a graphify knowledge graph of `Phase 02 - Final Round/` in **`Phase 02 -
 
 ## 3. Git
 
-- **Working branch: `feature/v4.6-hw-test`.** It holds everything since `main`'s last push:
+- **8 Dec 2026, new PC:** `main` already has all of `feature/v4.6-hw-test` (same changes, rebased: `628cc15`, `6e930fe`, `c342ffd`, `ca12e5b`). Branch from `main` from now on. Current branch: `docs/graphify-and-pdf-refresh` (graph rebuilt, guide PDFs regenerated).
+- **Old working branch: `feature/v4.6-hw-test`.** It held everything since `main`'s last push:
   - `3443019` v4.6c;
   - `0f737fb` firmware v4.6c–e;
   - `b19cb90` docs;
@@ -151,6 +152,5 @@ There's a graphify knowledge graph of `Phase 02 - Final Round/` in **`Phase 02 -
 3. **Floor white balance:** redo the TCS3200 white capture on the white floor (it read 15/15/17).
 4. **Black boxes:** check on the Sensors tab that each ToF sees a black box at 20 cm.
 5. **Sections 2 and 3** on the real robot: not tested yet.
-6. **Not updated yet:**
-   - the test bench guide PDF has no Wi-Fi upload section (the `.md` has it);
-   - `graphify update` wasn't run after the v4.6c–e code changes.
+6. **Done 8 Dec 2026 (new PC):** the test bench and electronics guide PDFs were rebuilt from their `.md` (the test bench PDF now has the Wi-Fi upload section), and `graphify update` was run after the v4.6c–e changes.
+   - To rebuild a guide PDF after editing its `.md`: `python docs/make_guide_pdf.py docs/X.md docs/X.pdf` (needs `pip install markdown` and Microsoft Edge).
