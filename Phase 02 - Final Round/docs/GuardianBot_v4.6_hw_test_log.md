@@ -15,6 +15,18 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
 
+### Section 1 run 2 on the arena: 22 legs in 112 s, then "no path" turns, ended by a web STOP
+- **Start:**
+  - The start walls read right 142, back 145, front 1099, left 175 mm (sonar 690). That disagrees with the START mark by more than 6 cm, so the brain used the mark (2.315, 0.125).
+  - The robot was placed −1.8° off straight.
+- **Seen:**
+  - Legs 1–21 took the robot from (2.32, 0.12) to (0.51, 0.86) by 90 s. Several short legs (33–98 mm) and turns of −135 / −180 / −90° on the way.
+  - From 94.7 s: `no path` → turn 90° to look around (×4); `no way out on the map` → forget obstacles within 35 cm, then 80 cm.
+  - Leg 22 began at 112 s at (0.47, 0.82). The page stopped answering at about 121 s; at 125 s the brain was at READY.
+  - Battery 11.0–11.27 V the whole run.
+- **Cause of the restart:** the new start log says **`S3 start reason: software / upload (3)`**. In the web build only the web STOP does this (`/api/stop` → `ESP.restart()`). The brain page sends it on its STOP button and on the **Space key**. So both runs (this one and run 1) were most likely ended by a STOP from a browser, **not** by a brown-out or a crash.
+- **Open:** who or what sent the STOP (team member on the page?), and where the robot really was compared with the map when it reported "no path".
+
 ### Section 1 run on the arena: the S3 restarted during the turn into leg 2
 - **Setup:**
   - S3: `esp32s3_brain_web` (with TILT_DEG_MAZE 108), uploaded over the home Wi-Fi.
