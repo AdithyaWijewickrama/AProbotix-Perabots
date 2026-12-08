@@ -249,9 +249,9 @@ void regCheck() {
 
 void servo(int deg) { ledcWrite(TILT_PIN, (500 + deg * 2000 / 180) * 16383UL / 20000UL); }
 void tilt() {
-  int seq[] = {90, 60, 120, 90};
-  for (int d : seq) { Serial.printf("tilt %d deg\n", d); servo(d); delay(800); }
-  Serial.println("tilt done: it must move smoothly both ways and not buzz at 90");
+  int seq[] = {90, 75, 60, 75, 90};                    // v4.6: the tilt servo is limited to 60..90 deg
+  for (int d : seq) { Serial.printf("tilt %d deg%s\n", d, d == 90 ? " (maze view)" : d == 60 ? " (camera fully up)" : ""); servo(d); delay(800); }
+  Serial.println("tilt done: smooth both ways, no buzz at 90, 60 = camera tilted UP, wires never pull");
 }
 
 void loopback() {

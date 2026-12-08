@@ -1,15 +1,17 @@
 // =============================================================================
-// GuardianBot v4.5 - ESP32-S3 TEST BENCH firmware (web page over Wi-Fi)  -  NOT FOR COMPETITION RUNS
+// GuardianBot v4.6 - ESP32-S3 TEST BENCH firmware (web page over Wi-Fi)  -  NOT FOR COMPETITION RUNS
 //
 // Flash this instead of esp32s3_brain to test the robot from a phone or laptop:
 //   1. join the Wi-Fi network "GuardianBot-test" (password below)
 //   2. open http://192.168.4.1
-// Tabs: Sensors (live), Drive (joystick, servos, outputs), Camera (OV7670 picture, 48x32 grid, white
-// balance, lens FOV), Calibrate (1 m drive -> ENC_CPR, 360 deg spin, claw grip/lift angles, ToF offsets), Log (CSV).
+// Tabs: Sensors (live), Drive (joystick, servos, camera tilt, outputs), Tests (v4.6: robot check, wheel directions,
+// motors / PWM_MIN / KFF, speed-loop step, gyro turn + drift, encoders by hand, tilt sweep, report), Camera (OV7670
+// picture, 48x32 grid, white balance, lens FOV), Calibrate (1 m drive -> ENC_CPR, 360 deg spin, claw, ToF offsets), Log.
 // Calibration is saved in the S3 flash ("gb" namespace) and the brain firmware loads it at start-up.
 //
 // Rule 4.2 (no remote control): Wi-Fi exists ONLY in this firmware. Re-flash esp32s3_brain before any run.
-// The Mega (mega_body) is unchanged: this firmware talks to it with the same Command / Telemetry frames.
+// The Mega (mega_body v4.6) talks the same Command / Telemetry frames; the test bench also uses CTL_RAW_PWM (raw
+// motor PWM, no speed loop) and PKT_CONFIG (wheel direction bits saved in the Mega EEPROM).
 // Safety: if the page stops sending for 300 ms the wheels stop; the Mega stops on its own after 250 ms.
 // Board settings: as esp32s3_brain ("ESP32S3 Dev Module", 16MB flash, OPI PSRAM, USB CDC On Boot).
 // =============================================================================
@@ -33,6 +35,9 @@ static const char *AP_PASS = "aprobotix26";       // at least 8 characters
 #define LINK_BAUD 250000UL
 static const float R_WHEEL = 0.0215f, HALF_TRACK = 0.062f;
 static const int V_LIMIT = 600;                   // mm/s, hard cap on anything the page asks for
+static const int PWM_LIMIT = 255;                 // raw PWM test cap
+#define TILT_PIN 21                               // camera tilt SG90 (deck TILT header, signal via T21)
+static const int TILT_MIN = 60, TILT_MAX = 90;    // v4.6: 90 = maze view, 60 = camera fully up
 static const uint32_t DEADMAN_MS = 300;
 #define CAM_W 48
 #define CAM_H 32
@@ -48,7 +53,7 @@ struct Cal {
   float cpr = 2800, lens = 0.90f;
   uint8_t grip[4] = {35, 0, 0, 20};      // claw: grip open, grip closed, lift down, lift up (7 Dec 2026 limits)
   int16_t tofo[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-  float whiteF[3] = {300, 300, 300}, whiteX[3] = {300, 300, 300};
+  float whiteF[3] = {300, 300, 300}, whiteX[3] = {300, 300, 300};   // whiteX: old front sensor, kept for the flash layout
   CamGain cam;
 } cal;
 void calLoad() {
@@ -78,8 +83,18 @@ void calSave() {
 Telemetry tele = {};
 uint32_t teleMs = 0, teleCount = 0, teleBad = 0, teleFps = 0;
 Command cmd = {0, 0, 90, 90, 0, 0};
-uint32_t webCmdMs = 0;
-int16_t webVL = 0, webVR = 0;
+uint32_t webCmdMs = 0, rawMs = 0;
+int16_t webVL = 0, webVR = 0, rawL = 0, rawR = 0;
+uint8_t ctlEdge = 0;                              // CTL_ZERO_ODOM / CTL_GYRO_CAL for the next frame only
+bool rawMode = false;                             // CTL_RAW_PWM held while a raw test runs
+int tiltDeg = 90;
+void tiltWrite(int deg) {
+  tiltDeg = constrain(deg, TILT_MIN, TILT_MAX);
+  ledcWrite(TILT_PIN, (500 + tiltDeg * 2000 / 180) * 16383UL / 20000UL);   // 50 Hz, 14-bit
+}
+// Mega diag[] (v4.6 body): direction bits, run-away, raw, firmware version, motor mA, PWM
+int diagPwm(int k) { return ((int)((tele.diag[3] >> (8 * k)) & 0xFF) - 128) * 2; }
+
 float vMeasL = 0, vMeasR = 0;
 int32_t prevEncL = 0, prevEncR = 0;
 uint32_t prevEncMs = 0;
@@ -99,6 +114,14 @@ void showText(const char *l1, const char *l2) {
   memcpy(m.line[0], l1, strnlen(l1, 21));
   memcpy(m.line[1], l2, strnlen(l2, 21));
   sendFrame(PKT_TEXT, &m, sizeof(m));
+}
+// the Mega's current bits: DIR_* 0-3 + swap + gyro flip
+uint8_t curBits() {
+  return (tele.diag[0] & 0x0F) | ((tele.diag[0] & DIAG_SWAP) ? DIR_SWAP : 0) | ((tele.diag[0] & DIAG_GYROFLIP) ? DIR_GYRO : 0);
+}
+void sendDir(uint8_t bits, bool save, uint16_t cpr = 0) {
+  ConfigMsg c = {CONFIG_MAGIC, (uint8_t)(bits & 0x3F), (uint8_t)(save ? 1 : 0), cpr};
+  sendFrame(PKT_CONFIG, &c, sizeof(c));
 }
 void onTelemetry();
 void linkPoll() {
@@ -153,60 +176,90 @@ int logRows = 0, logWant = 0;
 bool logOn = false;
 
 // ---------------------------------------------------------------- routines (run here, 50 Hz, on each telemetry frame)
-enum { R_NONE, R_DRIVE1M, R_SPIN360, R_WB };
-int routine = R_NONE, rPhase = 0;
-uint32_t rT0 = 0;
+// v4.6 adds: dirspin (wheel direction check), deadzone (PWM_MIN), kff (feed-forward), step (speed loop), turn90,
+// drift (gyro still 10 s), verify (closed-loop forward check after the direction bits are saved).
+enum { R_NONE, R_DRIVE1M, R_SPIN360, R_WB, R_DIRSPIN, R_DEADZONE, R_KFF, R_STEP, R_TURN90, R_DRIFT, R_VERIFY };
+int routine = R_NONE, rPhase = 0, rSide = 0;
+uint32_t rT0 = 0, rTp = 0;
 int32_t rEnc0L = 0, rEnc0R = 0;
-float rYaw0 = 0, rAcc[6];
-int rN = 0;
-char rName[12] = "", rMsg[160] = "-";
+float rYaw0 = 0, rAcc[8], rVal[8];
+int rN = 0, rCnt = 0;
+char rName[12] = "", rMsg[220] = "-";
 bool rResult = false;
 float mmPerTick() { return 2 * PI * R_WHEEL * 1000.0f / cal.cpr; }
 
-void startRoutine(const String &n) {
-  rPhase = 0; rT0 = millis(); rResult = false; rN = 0;
-  memset(rAcc, 0, sizeof(rAcc));
+// samples for the page's charts (step, kff, turn90, drift): t ms + 5 values (sampCols names them)
+struct Sample { int16_t t, a, b, c, d, e; };
+static const int SAMP_MAX = 400;
+Sample samp[SAMP_MAX];
+int nSamp = 0;
+char sampCols[80] = "";
+void addSample(int a, int b, int c, int d, int e = 0) {
+  if (nSamp < SAMP_MAX) samp[nSamp++] = {(int16_t)(millis() - rT0), (int16_t)a, (int16_t)b, (int16_t)c, (int16_t)d, (int16_t)e};
+}
+
+void startRoutine(const String &n, int side) {
+  rPhase = 0; rT0 = rTp = millis(); rResult = false; rN = 0; rCnt = 0; rSide = side ? 1 : 0;
+  memset(rAcc, 0, sizeof(rAcc)); memset(rVal, 0, sizeof(rVal));
   rEnc0L = tele.encL; rEnc0R = tele.encR; rYaw0 = tele.yaw;
-  if (n == "drive1m") routine = R_DRIVE1M;
-  else if (n == "spin360") routine = R_SPIN360;
-  else if (n == "wb") routine = R_WB;
-  else { routine = R_NONE; return; }
+  nSamp = 0; sampCols[0] = 0;
+  rawMode = false; rawL = rawR = 0;
+  static const char *names[] = {"", "drive1m", "spin360", "wb", "dirspin", "deadzone", "kff", "step", "turn90", "drift", "verify"};
+  routine = R_NONE;
+  for (int i = 1; i <= R_VERIFY; i++) if (n == names[i]) routine = i;
+  if (routine == R_NONE) return;
   strncpy(rName, n.c_str(), sizeof(rName) - 1);
+  if (routine == R_STEP) strcpy(sampCols, "target,vL,vR,pwmL,pwmR");
+  if (routine == R_KFF) strcpy(sampCols, "pwm,vL,vR,mA_L,mA_R");
+  if (routine == R_TURN90 || routine == R_DRIFT) strcpy(sampCols, "yaw_x10,gz_x10,encYaw_x10,0,0");
   snprintf(rMsg, sizeof(rMsg), "running...");
 }
 void stopRoutine(const char *why) {
   if (routine != R_NONE && why) snprintf(rMsg, sizeof(rMsg), "%s", why);
   routine = R_NONE;
+  rawMode = false;
   cmd.vL = cmd.vR = 0;
 }
+void finish(bool ok) { rResult = ok; routine = R_NONE; rawMode = false; cmd.vL = cmd.vR = 0; }
+void setRaw(int l, int r) { rawMode = true; cmd.vL = (int16_t)constrain(l, -PWM_LIMIT, PWM_LIMIT); cmd.vR = (int16_t)constrain(r, -PWM_LIMIT, PWM_LIMIT); }
+
 void routineStep() {
   float dl = (tele.encL - rEnc0L) * mmPerTick(), dr = (tele.encR - rEnc0R) * mmPerTick();
   float dyaw = (tele.yaw - rYaw0) * 57.2958f;
+  float encYaw = (dr - dl) / (2 * HALF_TRACK * 1000.0f) * 57.2958f;   // rotation the encoders see
   uint32_t t = millis() - rT0;
+  if (tele.diag[0] & (DIAG_RUNAWAY_L | DIAG_RUNAWAY_R)) {
+    snprintf(rMsg, sizeof(rMsg), "STOPPED: the Mega's run-away guard tripped (%s wheel turned the wrong way). Run the wheel direction check.",
+             (tele.diag[0] & DIAG_RUNAWAY_L) ? "left" : "right");
+    finish(false); return;
+  }
   if (routine == R_DRIVE1M) {
     float d = (dl + dr) / 2, left = 1000 - d;
     if (left <= 0 || t > 15000) {
-      cmd.vL = cmd.vR = 0;
-      rResult = true;
       snprintf(rMsg, sizeof(rMsg), "Done: encoders say %.0f mm (L %.0f, R %.0f), heading drift %.1f deg. Measure the real distance below.",
                d, dl, dr, dyaw);
-      routine = R_NONE;
-      return;
+      finish(true); return;
     }
     float v = fminf(200, fmaxf(40, left * 1.5f));
+    if (fabsf(dyaw) > 25) {                         // v4.6: heading running away = steering the wrong way
+      snprintf(rMsg, sizeof(rMsg), "STOPPED: heading ran away to %.0f deg while driving straight. Wheels and gyro disagree (see Turn 90).", dyaw);
+      finish(false); return;
+    }
     float steer = -dyaw * 4;                        // hold the heading on the gyro (mm/s per degree)
     cmd.vL = (int16_t)(v - steer); cmd.vR = (int16_t)(v + steer);
     snprintf(rMsg, sizeof(rMsg), "driving... %.0f mm", d);
   } else if (routine == R_SPIN360) {
+    if (dyaw < -20 || (t > 3000 && fabsf(dyaw) < 5)) {   // v4.6: turning the wrong way (or not at all) -> stop
+      snprintf(rMsg, sizeof(rMsg), "STOPPED: told to turn LEFT but the gyro saw %.0f deg (encoders %.0f deg). Wheels and gyro disagree: "
+               "left / right swapped (Tests > 2: Swap left / right) or the gyro is upside down.", dyaw, encYaw);
+      finish(false); return;
+    }
     float left = 360 - dyaw;
     if (left <= 0.5f || t > 15000) {
-      cmd.vL = cmd.vR = 0;
       float track = (dr - dl) / (2 * PI * dyaw / 360.0f) / 2;
-      rResult = true;
       snprintf(rMsg, sizeof(rMsg), "Done: gyro %.1f deg. Encoders imply half-track %.1f mm (design 62). "
                "If the robot does not face the start direction, the gyro scale is off.", dyaw, track);
-      routine = R_NONE;
-      return;
+      finish(true); return;
     }
     float w = fminf(120, fmaxf(25, left * 1.2f)) * PI / 180;    // rad/s
     int16_t v = (int16_t)(w * HALF_TRACK * 1000);
@@ -214,14 +267,11 @@ void routineStep() {
     snprintf(rMsg, sizeof(rMsg), "turning... %.0f deg", dyaw);
   } else if (routine == R_WB) {
     cmd.vL = cmd.vR = 0;
-    cmd.out |= OUT_TCS_FLOOR | OUT_TCS_FRONT;
-    if (t < 300) return;                            // LEDs settle
-    if (tele.flags & FLAG_TCS_NEW) {
-      for (int k = 0; k < 3; k++) { rAcc[k] += tele.tcsFloor[k]; rAcc[3 + k] += tele.tcsFront[k]; }
-      rN++;
-    }
+    cmd.out |= OUT_TCS_FLOOR;
+    if (t < 300) return;                            // settle
+    if (tele.flags & FLAG_TCS_NEW) { for (int k = 0; k < 3; k++) rAcc[k] += tele.tcsFloor[k]; rN++; }
     if (rN >= 15) {
-      for (int k = 0; k < 3; k++) { cal.whiteF[k] = fmaxf(1, rAcc[k] / rN); cal.whiteX[k] = fmaxf(1, rAcc[3 + k] / rN); }
+      for (int k = 0; k < 3; k++) cal.whiteF[k] = fmaxf(1, rAcc[k] / rN);
       float cr = 0, cg = 0, cb = 0; int cn = 0;
       portENTER_CRITICAL(&camMux);
       for (int v = CAM_H / 2; v < CAM_H; v++)
@@ -235,11 +285,154 @@ void routineStep() {
         cal.cam.r = m / cr; cal.cam.g = m / cg; cal.cam.b = m / cb;
       }
       calSave();
-      cmd.out &= ~(OUT_TCS_FLOOR | OUT_TCS_FRONT);
-      rResult = true;
-      snprintf(rMsg, sizeof(rMsg), "Saved. Floor white %.0f/%.0f/%.0f, front %.0f/%.0f/%.0f, camera gains %.2f/%.2f/%.2f",
-               cal.whiteF[0], cal.whiteF[1], cal.whiteF[2], cal.whiteX[0], cal.whiteX[1], cal.whiteX[2], cal.cam.r, cal.cam.g, cal.cam.b);
-      routine = R_NONE;
+      cmd.out &= ~OUT_TCS_FLOOR;
+      snprintf(rMsg, sizeof(rMsg), "Saved. Floor white R %.0f G %.0f B %.0f, camera gains %.2f/%.2f/%.2f",
+               cal.whiteF[0], cal.whiteF[1], cal.whiteF[2], cal.cam.r, cal.cam.g, cal.cam.b);
+      finish(true);
+    }
+  } else if (routine == R_DIRSPIN) {
+    // raw +90 PWM on one wheel for 0.7 s (with the Mega's current direction bits), then report the encoder change
+    if (t < 700) { setRaw(rSide ? 0 : 90, rSide ? 90 : 0); snprintf(rMsg, sizeof(rMsg), "spinning the %s wheel...", rSide ? "right" : "left"); return; }
+    setRaw(0, 0);
+    if (t < 1100) return;                           // let it stop, counts settle
+    rVal[0] = rSide ? tele.encR - rEnc0R : tele.encL - rEnc0L;
+    rVal[1] = rSide;
+    snprintf(rMsg, sizeof(rMsg), "%s wheel: encoder changed by %+.0f counts. Which way did the wheel turn?", rSide ? "Right" : "Left", rVal[0]);
+    finish(true);
+  } else if (routine == R_DEADZONE) {
+    // ramp raw PWM +40/s on each wheel in turn until it turns (> 15 mm/s for 3 frames): PWM_MIN
+    float v = fabsf(rSide ? vMeasR : vMeasL);
+    float tp = (millis() - rTp) / 1000.0f;
+    int pwm = (int)(tp * 40);
+    if (rPhase == 0 || rPhase == 2) {
+      rCnt = v > 15 ? rCnt + 1 : 0;
+      if (rCnt >= 3 || pwm > 160) {
+        rVal[rSide] = rCnt >= 3 ? pwm : -1;
+        setRaw(0, 0); rPhase++; rTp = millis(); rCnt = 0;
+      } else setRaw(rSide ? 0 : pwm, rSide ? pwm : 0);
+      snprintf(rMsg, sizeof(rMsg), "%s wheel: PWM %d, %.0f mm/s", rSide ? "right" : "left", pwm, v);
+    } else if (rPhase == 1) {
+      setRaw(0, 0);
+      if (tp > 0.8f) { rPhase = 2; rSide = 1; rTp = millis(); }
+    } else {
+      setRaw(0, 0);
+      int m = (int)fmaxf(rVal[0], rVal[1]);
+      if (rVal[0] < 0 || rVal[1] < 0)
+        snprintf(rMsg, sizeof(rMsg), "A wheel did not turn up to PWM 160 (left %.0f, right %.0f; -1 = never). Check VIN, the motor wires and the encoder.", rVal[0], rVal[1]);
+      else
+        snprintf(rMsg, sizeof(rMsg), "Wheels start turning at PWM left %.0f, right %.0f. In mega_body.ino set PWM_MIN = %d (now 18).", rVal[0], rVal[1], m);
+      rVal[2] = m;
+      finish(rVal[0] >= 0 && rVal[1] >= 0);
+    }
+  } else if (routine == R_KFF) {
+    // both wheels at raw PWM 60, 110, 160, 210 for 1.5 s each; mean speed over the last 0.7 s -> PWM per mm/s
+    static const int LV[4] = {60, 110, 160, 210};
+    static float sumL[4], sumR[4];
+    static int cntK[4];
+    if (rPhase == 0) { memset(sumL, 0, sizeof(sumL)); memset(sumR, 0, sizeof(sumR)); memset(cntK, 0, sizeof(cntK)); rPhase = 1; }
+    int lvl = t / 1500;
+    if (lvl >= 4) {
+      setRaw(0, 0);
+      float vl[4], vr[4];
+      for (int i = 0; i < 4; i++) { vl[i] = cntK[i] ? sumL[i] / cntK[i] : 0; vr[i] = cntK[i] ? sumR[i] / cntK[i] : 0; }
+      float k[2] = {0, 0}, a[2] = {0, 0};
+      for (int w = 0; w < 2; w++) {                 // least squares PWM = a + k * v over the levels that moved
+        const float *vv = w ? vr : vl;
+        float sx = 0, sy = 0, sxx = 0, sxy = 0; int n = 0;
+        for (int i = 0; i < 4; i++) if (vv[i] > 30) { sx += vv[i]; sy += LV[i]; sxx += vv[i] * vv[i]; sxy += vv[i] * LV[i]; n++; }
+        if (n >= 2 && n * sxx - sx * sx > 1) { k[w] = (n * sxy - sx * sy) / (n * sxx - sx * sx); a[w] = (sy - k[w] * sx) / n; }
+      }
+      rVal[0] = k[0]; rVal[1] = k[1]; rVal[2] = a[0]; rVal[3] = a[1];
+      float km = (k[0] + k[1]) / 2;
+      float mis = (vl[3] + vr[3]) > 0 ? 200.0f * fabsf(vl[3] - vr[3]) / (vl[3] + vr[3]) : 0;
+      rVal[4] = mis;
+      snprintf(rMsg, sizeof(rMsg), "Speeds at PWM 60/110/160/210: L %.0f/%.0f/%.0f/%.0f, R %.0f/%.0f/%.0f/%.0f mm/s. "
+               "KFF %.3f (L %.3f, R %.3f), offset %.0f PWM, L/R differ %.0f %%. In mega_body.ino set KFF = %.2ff (now 0.33).",
+               vl[0], vl[1], vl[2], vl[3], vr[0], vr[1], vr[2], vr[3], km, k[0], k[1], (a[0] + a[1]) / 2, mis, km);
+      finish(k[0] > 0 && k[1] > 0);
+      return;
+    }
+    setRaw(LV[lvl], LV[lvl]);
+    if (t % 1500 >= 800) { sumL[lvl] += fabsf(vMeasL); sumR[lvl] += fabsf(vMeasR); cntK[lvl]++; }
+    addSample(LV[lvl], (int)vMeasL, (int)vMeasR, tele.diag[1], tele.diag[2]);
+    snprintf(rMsg, sizeof(rMsg), "PWM %d: L %.0f, R %.0f mm/s, %u / %u mA", LV[lvl], vMeasL, vMeasR, tele.diag[1], tele.diag[2]);
+  } else if (routine == R_STEP) {
+    // closed loop: 250 mm/s for 1.5 s, then 0 for 0.7 s
+    int tgt = t < 1500 ? 250 : 0;
+    cmd.vL = cmd.vR = tgt;
+    addSample(tgt, (int)vMeasL, (int)vMeasR, diagPwm(0), diagPwm(1));
+    if (t >= 2200) {
+      // rise time to 90 %, overshoot, mean of the last 0.5 s of the step
+      float rise[2] = {-1, -1}, peak[2] = {0, 0}, mean[2] = {0, 0}; int nm = 0;
+      for (int i = 0; i < nSamp; i++) {
+        if (samp[i].t >= 1500) break;
+        for (int w = 0; w < 2; w++) {
+          float v = w ? samp[i].c : samp[i].b;
+          if (rise[w] < 0 && v >= 225) rise[w] = samp[i].t;
+          peak[w] = fmaxf(peak[w], v);
+        }
+        if (samp[i].t >= 1000) { mean[0] += samp[i].b; mean[1] += samp[i].c; nm++; }
+      }
+      if (nm) { mean[0] /= nm; mean[1] /= nm; }
+      for (int w = 0; w < 2; w++) { rVal[3 * w] = rise[w]; rVal[3 * w + 1] = (peak[w] - 250) / 2.5f; rVal[3 * w + 2] = mean[w]; }
+      bool ok = rise[0] > 0 && rise[1] > 0 && rise[0] < 600 && rise[1] < 600 && fabsf(mean[0] - 250) < 25 && fabsf(mean[1] - 250) < 25;
+      snprintf(rMsg, sizeof(rMsg), "Target 250 mm/s. Left: 90 %% after %.0f ms, overshoot %.0f %%, holds %.0f. Right: %.0f ms, %.0f %%, %.0f. %s",
+               rise[0], rVal[1], mean[0], rise[1], rVal[4], mean[1],
+               ok ? "Good." : "Slow or off target: check ENC_CPR / KFF / PWM_MIN, or a wheel rubbing (-1 ms = never reached 225).");
+      finish(ok);
+    } else snprintf(rMsg, sizeof(rMsg), "step... L %.0f R %.0f mm/s", vMeasL, vMeasR);
+  } else if (routine == R_TURN90) {
+    // gyro turn +90, pause, back to 0
+    float tgt = rPhase == 0 ? 90 : 0;
+    float err = tgt - dyaw;
+    if (dyaw < -20 || dyaw > 120 || (t > 3000 && rPhase == 0 && fabsf(dyaw) < 5)) {   // v4.6: wrong way / not turning
+      snprintf(rMsg, sizeof(rMsg), "STOPPED: told to turn LEFT but the gyro saw %.0f deg (encoders %.0f deg). Wheels and gyro disagree: "
+               "left / right swapped (Tests > 2: Swap left / right) or the gyro is upside down.", dyaw, encYaw);
+      finish(false); return;
+    }
+    addSample((int)(dyaw * 10), (int)(tele.gz * 572.958f), (int)(encYaw * 10), 0);
+    if (rPhase < 2 && fabsf(err) < 0.7f && fabsf(tele.gz * 57.3f) < 3) {
+      if (rPhase == 0) { rVal[0] = dyaw; rVal[1] = encYaw; }
+      else { rVal[2] = dyaw; rVal[3] = encYaw; }
+      rPhase++; rTp = millis();
+    }
+    if (rPhase == 2 || t > 12000) {
+      cmd.vL = cmd.vR = 0;
+      float ratio = fabsf(rVal[0]) > 1 ? rVal[1] / rVal[0] : 0;
+      snprintf(rMsg, sizeof(rMsg), "Gyro turn: +%.1f deg (encoders saw %.1f), back to %.1f deg (encoders %.1f). Encoder/gyro = %.2f "
+               "(1.00 ideal; > 1 = wheels slip or HALF_TRACK too small, < 1 = ENC_CPR too big). %s",
+               rVal[0], rVal[1], rVal[2], rVal[3], ratio, t > 12000 ? "TIMED OUT." : "");
+      finish(t <= 12000 && fabsf(rVal[2]) < 2);
+      return;
+    }
+    float w = constrain(err * 2.5f, -90.0f, 90.0f);
+    if (fabsf(w) < 12 && fabsf(err) >= 0.7f) w = err > 0 ? 12 : -12;
+    if (fabsf(err) < 0.7f) w = 0;
+    int16_t v = (int16_t)(w * PI / 180 * HALF_TRACK * 1000);
+    cmd.vL = -v; cmd.vR = v;
+    snprintf(rMsg, sizeof(rMsg), "turning to %.0f... %.1f deg", tgt, dyaw);
+  } else if (routine == R_DRIFT) {
+    cmd.vL = cmd.vR = 0;
+    addSample((int)(dyaw * 10), (int)(tele.gz * 572.958f), 0, 0);
+    rAcc[0] += tele.gz * 57.2958f; rAcc[1] += tele.gz * 57.2958f * tele.gz * 57.2958f; rN++;
+    if (t >= 10000) {
+      float mean = rAcc[0] / rN, sd = sqrtf(fmaxf(0, rAcc[1] / rN - mean * mean));
+      rVal[0] = dyaw * 6; rVal[1] = sd;
+      snprintf(rMsg, sizeof(rMsg), "Robot still 10 s: yaw moved %.2f deg = %.1f deg/min, rate noise %.2f deg/s. %s", dyaw, dyaw * 6, sd,
+               fabsf(dyaw * 6) < 2 ? "Good." : "Too much drift: keep it still, then press 'Re-measure gyro bias' (Drive tab).");
+      finish(fabsf(dyaw * 6) < 2);
+    } else snprintf(rMsg, sizeof(rMsg), "keep the robot still... %lu s", (unsigned long)(t / 1000));
+  } else if (routine == R_VERIFY) {
+    // closed loop 150 mm/s for 1 s: both wheels must count up and nothing may trip
+    cmd.vL = cmd.vR = t < 1000 ? 150 : 0;
+    if (t >= 1400) {
+      float l = tele.encL - rEnc0L, r = tele.encR - rEnc0R;
+      rVal[0] = l; rVal[1] = r;
+      bool ok = l > 100 && r > 100;
+      snprintf(rMsg, sizeof(rMsg), "Forward 1 s at 150 mm/s: left %+.0f, right %+.0f counts (%.0f / %.0f mm). %s", l, r, dl, dr,
+               ok ? "PASS: both wheels drive forward and count up. Now check by eye that the robot went FORWARD."
+                  : "FAIL: a wheel counted down or did not move. Run the direction check again.");
+      finish(ok);
     }
   }
 }
@@ -256,10 +449,12 @@ void onTelemetry() {
   }
   prevEncL = tele.encL; prevEncR = tele.encR; prevEncMs = now;
   if (routine != R_NONE) routineStep();
-  else if (now - webCmdMs > DEADMAN_MS) { cmd.vL = cmd.vR = 0; }
-  else { cmd.vL = webVL; cmd.vR = webVR; }
+  else if (now - rawMs <= DEADMAN_MS) { rawMode = true; cmd.vL = rawL; cmd.vR = rawR; }      // page: raw PWM held
+  else if (now - webCmdMs > DEADMAN_MS) { rawMode = false; cmd.vL = cmd.vR = 0; }
+  else { rawMode = false; cmd.vL = webVL; cmd.vR = webVR; }
+  cmd.ctl = ctlEdge | (rawMode ? CTL_RAW_PWM : 0);
   sendFrame(PKT_COMMAND, &cmd, sizeof(cmd));
-  cmd.ctl = 0;
+  ctlEdge = 0;
   if (logOn && logBuf) {
     logBuf[logRows] = {tele, cmd.vL, cmd.vR, cmd.servoL, cmd.servoR};
     if (++logRows >= logWant) logOn = false;
@@ -273,53 +468,82 @@ String jf3(const float *a) { char b[64]; snprintf(b, sizeof(b), "[%.0f,%.0f,%.0f
 int argi(const char *k, int d) { return web.hasArg(k) ? web.arg(k).toInt() : d; }
 
 void hState() {
-  float fr, fg, fb, xr, xg, xb;
-  uint16_t cf[4], cx[4];
-  memcpy(cf, (const void *)tele.tcsFloor, sizeof(cf)); memcpy(cx, (const void *)tele.tcsFront, sizeof(cx));
-  tcsRGB(cf, cal.whiteF, fr, fg, fb); tcsRGB(cx, cal.whiteX, xr, xg, xb);
+  float fr, fg, fb;
+  uint16_t cf[4];
+  memcpy(cf, (const void *)tele.tcsFloor, sizeof(cf));
+  tcsRGB(cf, cal.whiteF, fr, fg, fb);
   static uint32_t lastFrames = 0, lastT = 0, camFps = 0;
   if (millis() - lastT >= 1000) { camFps = camFrames - lastFrames; lastFrames = camFrames; lastT = millis(); }
   uint16_t us[2], tof[8], line[8];
   memcpy(us, (const void *)tele.us, sizeof(us)); memcpy(tof, (const void *)tele.tof, sizeof(tof)); memcpy(line, (const void *)tele.line, sizeof(line));
   char b[700];
   String s;
-  s.reserve(1600);
-  snprintf(b, sizeof(b), "{\"fw\":\"test bench v4.1\",\"ms\":%lu,\"link\":{\"ok\":%s,\"fps\":%lu,\"bad\":%lu,\"age\":%lu},"
+  s.reserve(2000);
+  snprintf(b, sizeof(b), "{\"fw\":\"test bench v4.6\",\"ms\":%lu,\"link\":{\"ok\":%s,\"fps\":%lu,\"bad\":%lu,\"age\":%lu},"
            "\"enc\":[%ld,%ld],\"v\":[%d,%d],\"yaw\":%.2f,\"gz\":%.2f,\"vbat\":%u,\"keys\":%u,\"flags\":%u,",
            (unsigned long)tele.ms, (millis() - teleMs < 300) ? "true" : "false", (unsigned long)teleFps, (unsigned long)teleBad,
            (unsigned long)(millis() - teleMs), (long)tele.encL, (long)tele.encR, (int)vMeasL, (int)vMeasR,
            tele.yaw * 57.2958f, tele.gz * 57.2958f, tele.vbat_mv, tele.keys, tele.flags);
   s += b;
   s += "\"us\":" + jarr(us, 2) + ",\"tof\":" + jarr(tof, 8) + ",\"line\":" + jarr(line, 8);
-  s += ",\"tcsFloor\":" + jarr(cf, 4) + ",\"tcsFront\":" + jarr(cx, 4);
-  snprintf(b, sizeof(b), ",\"floorRGB\":[%.0f,%.0f,%.0f],\"frontRGB\":[%.0f,%.0f,%.0f],\"floorCls\":%d,\"frontCls\":%d,"
+  s += ",\"tcsFloor\":" + jarr(cf, 4);
+  snprintf(b, sizeof(b), ",\"floorRGB\":[%.0f,%.0f,%.0f],\"floorCls\":%d,"
+           "\"diag\":{\"bits\":%u,\"swap\":%u,\"gflip\":%u,\"ver\":%u,\"mA\":[%u,%u],\"pwm\":[%d,%d]},\"raw\":%s,\"tilt\":%d,"
            "\"cmd\":{\"vl\":%d,\"vr\":%d,\"sl\":%u,\"sr\":%u,\"out\":%u},\"cam\":{\"ok\":%s,\"pid\":%u,\"fps\":%lu},\"psram\":%u,",
-           fr, fg, fb, xr, xg, xb, classify(fr, fg, fb), classify(xr, xg, xb), cmd.vL, cmd.vR, cmd.servoL, cmd.servoR, cmd.out,
+           fr, fg, fb, classifyTcs(fr, fg, fb), tele.diag[0] & 0xFF, (tele.diag[0] & DIAG_SWAP) ? 1 : 0, (tele.diag[0] & DIAG_GYROFLIP) ? 1 : 0, DIAG_VER(tele.diag[0]), tele.diag[1], tele.diag[2],
+           diagPwm(0), diagPwm(1), rawMode ? "true" : "false", tiltDeg, cmd.vL, cmd.vR, cmd.servoL, cmd.servoR, cmd.out,
            camOk ? "true" : "false", camPID, (unsigned long)camFps, (unsigned)ESP.getPsramSize());
   s += b;
-  snprintf(b, sizeof(b), "\"routine\":{\"name\":\"%s\",\"running\":%s,\"result\":%s,\"msg\":\"%s\"},"
+  snprintf(b, sizeof(b), "\"routine\":{\"name\":\"%s\",\"running\":%s,\"result\":%s,\"msg\":\"%s\",\"val\":[%.3f,%.3f,%.3f,%.3f,%.3f,%.3f],\"samples\":%d},"
            "\"log\":{\"on\":%s,\"rows\":%d},\"cal\":{\"cpr\":%.1f,\"lens\":%.4f,\"grip\":[%u,%u,%u,%u],\"tofo\":",
-           rName, routine != R_NONE ? "true" : "false", rResult ? "true" : "false", rMsg, logOn ? "true" : "false", logRows,
-           cal.cpr, cal.lens, cal.grip[0], cal.grip[1], cal.grip[2], cal.grip[3]);
+           rName, routine != R_NONE ? "true" : "false", rResult ? "true" : "false", rMsg, rVal[0], rVal[1], rVal[2], rVal[3], rVal[4], rVal[5],
+           nSamp, logOn ? "true" : "false", logRows, cal.cpr, cal.lens, cal.grip[0], cal.grip[1], cal.grip[2], cal.grip[3]);
   s += b;
-  s += jarr16(cal.tofo, 8) + ",\"whiteF\":" + jf3(cal.whiteF) + ",\"whiteX\":" + jf3(cal.whiteX) + "}}";
+  s += jarr16(cal.tofo, 8) + ",\"whiteF\":" + jf3(cal.whiteF) + "}}";
   web.send(200, "application/json", s);
 }
 void hCmd() {
   webVL = constrain(argi("vl", 0), -V_LIMIT, V_LIMIT);
   webVR = constrain(argi("vr", 0), -V_LIMIT, V_LIMIT);
-  cmd.servoL = constrain(argi("sl", cmd.servoL), 0, 35);    // grip 0..35 (35 = open, 0 = closed)
-  cmd.servoR = constrain(argi("sr", cmd.servoR), 0, 20);    // lift 0..20 (0 = down, 20 = up)
+  cmd.servoL = constrain(argi("sl", cmd.servoL), 0, 55);    // grip 0..55 (bigger = more open, 0 = closed)
+  cmd.servoR = constrain(argi("sr", cmd.servoR), 0, 40);    // lift 0..40 (0 = down, bigger = up)
+  if (web.hasArg("tilt")) tiltWrite(argi("tilt", 90));     // camera tilt 60..90 (90 = maze view, 60 = up)
   if (routine != R_WB) cmd.out = argi("out", cmd.out) & 0x1F;
   webCmdMs = millis();
   if ((webVL || webVR) && routine != R_NONE) stopRoutine("stopped: you took over the wheels");
   web.send(200, "text/plain", "ok");
 }
-void hStop() { webVL = webVR = 0; stopRoutine("STOPPED"); web.send(200, "text/plain", "stopped"); }
+void hStop() { webVL = webVR = 0; rawL = rawR = 0; rawMs = 0; stopRoutine("STOPPED"); web.send(200, "text/plain", "stopped"); }
 void hCtl() {
-  if (argi("zero", 0)) cmd.ctl |= CTL_ZERO_ODOM;
-  if (argi("gyro", 0)) cmd.ctl |= CTL_GYRO_CAL;
+  if (argi("zero", 0)) ctlEdge |= CTL_ZERO_ODOM;
+  if (argi("gyro", 0)) ctlEdge |= CTL_GYRO_CAL;
   web.send(200, "text/plain", "ok");
+}
+// raw motor PWM while the page holds a button (deadman 0.3 s): /api/raw?l=-255..255&r=-255..255
+void hRaw() {
+  if (routine != R_NONE) stopRoutine("stopped: raw motor test");
+  rawL = constrain(argi("l", 0), -PWM_LIMIT, PWM_LIMIT); rawR = constrain(argi("r", 0), -PWM_LIMIT, PWM_LIMIT);
+  rawMs = millis();
+  web.send(200, "text/plain", "ok");
+}
+// wheel direction bits to the Mega: /api/dir?bits=0..15&save=1
+void hDir() {
+  if (DIAG_VER(tele.diag[0]) < 46) { web.send(409, "text/plain", "the Mega runs an old mega_body (no direction bits): flash mega_body v4.6"); return; }
+  sendDir((uint8_t)argi("bits", curBits()), argi("save", 0) != 0, (uint16_t)cal.cpr);
+  web.send(200, "text/plain", "sent");
+}
+// chart samples of the last routine
+void hRdata() {
+  String s;
+  s.reserve(nSamp * 34 + 100);
+  s = "{\"name\":\""; s += rName; s += "\",\"cols\":\""; s += sampCols; s += "\",\"rows\":[";
+  char b[48];
+  for (int i = 0; i < nSamp; i++) {
+    snprintf(b, sizeof(b), "%s[%d,%d,%d,%d,%d,%d]", i ? "," : "", samp[i].t, samp[i].a, samp[i].b, samp[i].c, samp[i].d, samp[i].e);
+    s += b;
+  }
+  s += "]}";
+  web.send(200, "application/json", s);
 }
 void hFrame() {
   static uint8_t out[4 + 160 * 120 * 2];
@@ -356,12 +580,23 @@ void hGrid() {
   s += b;
   web.send(200, "application/json", s);
 }
-void hRoutine() { startRoutine(web.arg("name")); web.send(200, "text/plain", "ok"); }
+void hRoutine() {
+  String nm = web.arg("name");
+  if (DIAG_VER(tele.diag[0]) < 46 && !(nm == "wb") && !(nm == "drift")) {
+    web.send(409, "text/plain", "flash mega_body v4.6 first"); return;
+  }
+  webVL = webVR = 0; rawMs = 0;
+  startRoutine(nm, argi("side", 0));
+  web.send(200, "text/plain", "ok");
+}
 void hSet() {
   String k = web.arg("key");
-  if (k == "cpr") cal.cpr = constrain(web.arg("val").toFloat(), 100.0f, 20000.0f);
+  if (k == "cpr") {
+    cal.cpr = constrain(web.arg("val").toFloat(), 100.0f, 20000.0f);
+    if (DIAG_VER(tele.diag[0]) >= 46) sendDir(curBits(), true, (uint16_t)(cal.cpr + 0.5f));   // the Mega's speed loop too
+  }
   else if (k == "lens") cal.lens = constrain(web.arg("val").toFloat(), 0.2f, 2.5f);
-  else if (k == "grip") { int i = argi("i", -1); if (i >= 0 && i < 4) cal.grip[i] = constrain(argi("val", 0), 0, i < 2 ? 35 : 20); }
+  else if (k == "grip") { int i = argi("i", -1); if (i >= 0 && i < 4) cal.grip[i] = constrain(argi("val", 0), 0, i < 2 ? 55 : 40); }
   else { web.send(400, "text/plain", "unknown key"); return; }
   calSave();
   web.send(200, "text/plain", "saved");
@@ -383,7 +618,7 @@ void hLogCsv() {
   web.setContentLength(CONTENT_LENGTH_UNKNOWN);
   web.send(200, "text/csv", "");
   web.sendContent("ms,encL,encR,yaw_deg,gz_dps,us_f,us_b,tof_f,tof_fl,tof_fr,tof_lf,tof_lr,tof_rf,tof_rr,tof_b,"
-                  "q1,q2,q3,q4,q5,q6,q7,q8,fR,fG,fB,fC,xR,xG,xB,xC,vbat_mv,keys,flags,cmd_vl,cmd_vr,servo_l,servo_r\n");
+                  "q1,q2,q3,q4,q5,q6,q7,q8,fR,fG,fB,fC,diag_bits,mA_L,mA_R,pwm_LR,vbat_mv,keys,flags,cmd_vl,cmd_vr,servo_l,servo_r\n");
   char b[320];
   for (int i = 0; i < logRows; i++) {
     const Telemetry &t = logBuf[i].t;
@@ -392,7 +627,7 @@ void hLogCsv() {
     for (int k = 0; k < 8; k++) n += snprintf(b + n, sizeof(b) - n, ",%u", t.tof[k]);
     for (int k = 0; k < 8; k++) n += snprintf(b + n, sizeof(b) - n, ",%u", t.line[k]);
     for (int k = 0; k < 4; k++) n += snprintf(b + n, sizeof(b) - n, ",%u", t.tcsFloor[k]);
-    for (int k = 0; k < 4; k++) n += snprintf(b + n, sizeof(b) - n, ",%u", t.tcsFront[k]);
+    for (int k = 0; k < 4; k++) n += snprintf(b + n, sizeof(b) - n, ",%u", t.diag[k]);
     snprintf(b + n, sizeof(b) - n, ",%u,%u,%u,%d,%d,%u,%u\n", t.vbat_mv, t.keys, t.flags, logBuf[i].vl, logBuf[i].vr,
              logBuf[i].sl, logBuf[i].sr);
     web.sendContent(b);
@@ -407,6 +642,8 @@ void setup() {
   Link.begin(LINK_BAUD, SERIAL_8N1, LINK_RX_PIN, LINK_TX_PIN);
   calLoad();
   cmd.servoL = cal.grip[1]; cmd.servoR = cal.grip[2];   // claw closed and down
+  ledcAttach(TILT_PIN, 50, 14);
+  tiltWrite(90);                                          // camera at the maze view
   camFull = (uint16_t *)heap_caps_malloc(160 * 120 * 2, MALLOC_CAP_SPIRAM);
   logBuf = (LogRow *)heap_caps_malloc(sizeof(LogRow) * LOG_MAX, MALLOC_CAP_SPIRAM);
   camOk = camBegin();
@@ -426,6 +663,9 @@ void setup() {
   web.on("/api/tofzero", hTofZero);
   web.on("/api/log", hLog);
   web.on("/api/log.csv", hLogCsv);
+  web.on("/api/raw", hRaw);
+  web.on("/api/dir", hDir);
+  web.on("/api/rdata", hRdata);
   web.begin();
   Serial.printf("Wi-Fi \"%s\" up: open http://%s\n", AP_SSID, WiFi.softAPIP().toString().c_str());
 }
@@ -440,6 +680,9 @@ void loop() {
     snprintf(l2, sizeof(l2), "%s %s", WiFi.softAPIP().toString().c_str(), WiFi.softAPgetStationNum() ? "PAGE" : "");
     showText("TEST FIRMWARE WIFI ON", l2);
     if (millis() - teleMs > 1000) Serial.println("no telemetry from the Mega - check the link cable");
+    // v4.6c: once the Mega answers, give it the saved encoder counts per turn (its speed loop uses them)
+    static bool cprSent = false;
+    if (!cprSent && millis() - teleMs < 300 && DIAG_VER(tele.diag[0]) >= 46) { sendDir(curBits(), true, (uint16_t)(cal.cpr + 0.5f)); cprSent = true; }
   }
   delay(1);
 }

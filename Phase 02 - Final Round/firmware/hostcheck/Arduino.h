@@ -56,9 +56,13 @@ struct Stream {
   size_t write(const uint8_t *, size_t n) { return n; }
   template <class T> void print(T) {}
   template <class T> void println(T) {}
+  template <class T> void print(T, int) {}
+  template <class T> void println(T, int) {}
   void printf(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); va_end(a); }
 };
 typedef Stream HardwareSerial_;
+#define HEX 16
+#define DEC 10
 struct HardwareSerial : Stream { HardwareSerial(int) {} HardwareSerial() {} };
 extern HardwareSerial Serial, Serial2;
 extern volatile uint8_t PINB, PINE, PIND, PCMSK0, PCICR;
@@ -139,6 +143,14 @@ extern volatile uint16_t ICR3, ICR4, OCR3A, OCR4A;
 #define WGM31 1
 #define WGM33 4
 #define CS30 0
+#define COM5A1 7
+#define COM5B1 5
+#define WGM51 1
+#define WGM52 3
+#define WGM53 4
+#define CS51 1
+extern volatile uint8_t TCCR5A, TCCR5B;
+extern volatile uint16_t ICR5, OCR5A, OCR5B;
 #define COM4A1 7
 #define WGM41 1
 #define WGM43 4

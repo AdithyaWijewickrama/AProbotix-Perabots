@@ -32,7 +32,8 @@ static float CAM_FOV = LENS_HFOV_DEF < 0.90f ? LENS_HFOV_DEF : 0.90f;
 #define CAM_HI_W 96                 // board-look grid: same lens and crop as the 48 x 32 maze grid, twice the pixels
 #define CAM_HI_H 64
 static float TILT_DEG_MAZE = 90.0f; // servo angle for the maze view: set it so the camera sits on its maze mark
-static float TILT_DIR = -1.0f;      // +1 or -1: the direction that lifts the camera
+static float TILT_DIR = -1.0f;      // +1 or -1: the direction that lifts the camera (-1: smaller angle = camera up)
+static const float TILT_MIN_DEG = 60.0f, TILT_MAX_DEG = 90.0f;   // v4.6 (8 Dec 2026): the tilt servo never leaves 60..90 deg
 static const float TILT_MAX = 0.506f, TILT_LOOK = 0.25f;   // rad: hard stop, board look
 static const float TILT_PX = 0.036f, TILT_PZ = 0.1635f;     // servo shaft (tilt axis), robot frame (v4.6: +12.5 mm)
 
@@ -40,7 +41,11 @@ static const float TILT_PX = 0.036f, TILT_PZ = 0.1635f;     // servo shaft (tilt
 static const float R_WHEEL    = 0.0215f;   // 43 mm wheels
 static const float HALF_TRACK = 0.062f;    // 124 mm track
 static float ENC_CPR          = 2800.0f;   // ticks per wheel revolution (must match mega_body; test bench "cpr")
+#ifdef PRACTICE_S1
+static const float V_MAX      = 0.20f;     // practice build: slower cruising for the first runs
+#else
 static const float V_MAX      = 0.30f;     // m/s cruising (motors top out ~0.6 m/s at the 80 % PWM cap)
+#endif
 static const float ACC        = 1.6f;      // m/s^2 used for the stopping profile
 static const float WHEEL_ACC  = 2.5f;      // m/s^2 wheel slew limit
 static const float W_RUN      = 0.15f;     // rad/s max steering while cruising in the maze
@@ -89,15 +94,29 @@ static const float QTR_TIMEOUT_US = 2500.0f;   // decay time: white short, black
 // Grip: about 15 deg between open and touching the piece; CLOSED is ~2 deg past touch (pad squeeze).
 // Lift: DOWN a few deg past the point where the carrier sits on its rod stops (pin drops clear), UP = 15 mm.
 // 7 Dec 2026: the team's measured servo limits (the Mega clamps to them too, pins.h GRIP_/LIFT_MIN/MAX_DEG):
-//   grip 0..35 deg (35 = open, 0 = closed), lift 0..20 deg (0 = down, 20 = up).
+//   grip 0..35 deg (35 = open, 0 = closed), lift 0..20 deg (0 = down, 20 = up). 8 Dec: limits now 0..55 / 0..40.
 static uint8_t GRIP_OPEN = 35, GRIP_CLOSED = 0;
 static uint8_t LIFT_DOWN = 0, LIFT_UP = 20;
-static const uint8_t GRIP_LIMIT = 35, LIFT_LIMIT = 20;   // saved values above these are ignored (old v4.3 calibration)
+static const uint8_t GRIP_LIMIT = 55, LIFT_LIMIT = 40;   // 8 Dec 2026: +20 deg room each (pins.h); open/up stay as calibrated   // saved values above these are ignored (old v4.3 calibration)
 static int16_t TOF_OFF_MM[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // per-sensor offsets from the test bench (flash "tofo")
 static const float POCKET_OFF = 0.0475f;   // held piece centre behind the axle (v4.6 claw: stop face at x -22.5 mm, jaws 9 mm back for the hand-drawn pocket)
 
 // ---------------------------------------------------------------- arena (world frame, metres)
-static const float START_X = 2.315f, START_Y = 0.125f;
+// Section 1 field (the brain's map frame: x along the 2.44 m side, y across it, START at the right, exit gap
+// top-left at x 0.101..0.339). v4.6c PRACTICE_S1 build (env esp32s3_brain_s1practice): the team's carpet with no
+// walls - same frame, width PRAC_W, walls only on the map (virtual), no wall position fixes, stops after Section 1.
+#ifdef PRACTICE_S1
+#ifndef PRAC_W
+#define PRAC_W 1.83f                       // carpet length along x (6 ft)
+#endif
+#ifndef PRAC_H
+#define PRAC_H 1.22f                       // carpet width along y (4 ft)
+#endif
+static const float S1_W = PRAC_W, S1_H = PRAC_H;
+#else
+static const float S1_W = 2.44f, S1_H = 1.22f;
+#endif
+static const float START_X = S1_W - 0.125f, START_Y = 0.125f;
 static const float CELL = 0.25f, MX0 = 0.095f, MY0 = 1.33f;
 #define COLS 9
 #define ROWS 4

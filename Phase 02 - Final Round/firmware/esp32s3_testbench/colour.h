@@ -21,3 +21,14 @@ inline int classify(float r, float g, float b) {
   if (r > 100 && r > 2 * g && r > 2 * b) return FLOOR;
   return JUNK;
 }
+
+// v4.6: the floor TCS3200 after K4 white balance. Ratio rule: the camera rule above has a fixed +15 margin that is too
+// strict for the dimmer TCS blue (team test 7 Dec 2026, white 76/69/86: blue sheet -> 23/33/62, green sheet -> 44/103/50).
+// White floor (all about 255) and the black line (all dark) are never BLUE or GREEN.
+inline int classifyTcs(float r, float g, float b) {
+  float m = fmaxf(r, fmaxf(g, b));
+  if (m < 40) return FLOOR;                                  // dark: black line / nothing under the sensor
+  if (b >= 40 && b > 1.4f * r && b > 1.4f * g) return BLUE;
+  if (g >= 40 && g > 1.4f * r && g > 1.4f * b) return GREEN;
+  return JUNK;                                               // white floor, tile edges, anything unsure
+}

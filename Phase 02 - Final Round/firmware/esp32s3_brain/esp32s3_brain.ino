@@ -1,5 +1,5 @@
 // =============================================================================
-// GuardianBot v4.5 - ESP32-S3 N16R8 "brain + eye" firmware (OV7670 camera on an SG90 tilt servo)
+// GuardianBot v4.6 - ESP32-S3 N16R8 "brain + eye" firmware (OV7670 camera on an SG90 tilt servo)
 // PeraBots 2026 University Category, Final Round - The Nine Seals of Pera
 //
 // One ESP32-S3 (dual core, 8 MB octal PSRAM) with an OV7670 camera on the mast is the whole brain:
@@ -179,6 +179,11 @@ bool readTelemetry(uint32_t timeoutMs) {
           st = 0;
           if (s == b && type == PKT_TELEMETRY && len == sizeof(Telemetry)) {
             memcpy(&tele, buf, sizeof(tele));
+            static uint16_t lastDiag = 0;                  // v4.6: the Mega stopped a wheel that ran the wrong way
+            uint16_t rise = tele.diag[0] & ~lastDiag & (DIAG_RUNAWAY_L | DIAG_RUNAWAY_R);
+            lastDiag = tele.diag[0];
+            if (rise) logf_("MEGA: %s wheel ran the wrong way and was stopped - check the wheel directions on the test bench",
+                            (rise & DIAG_RUNAWAY_L) ? "LEFT" : "RIGHT");
             return true;
           }
         } break;
@@ -297,7 +302,7 @@ void tiltSet(float up) {
   f[6] = (uint8_t)(f[2] + f[3] + f[4] + f[5]);
   Link.write(f, sizeof(f));
 #else
-  float deg = clampf(TILT_DEG_MAZE + TILT_DIR * up * 57.2958f, 0.0f, 180.0f);
+  float deg = clampf(TILT_DEG_MAZE + TILT_DIR * up * 57.2958f, TILT_MIN_DEG, TILT_MAX_DEG);   // v4.6: 60..90 only
   uint32_t us = 500 + (uint32_t)(deg / 180.0f * 2000.0f);
   ledcWrite(TILT_PIN, us * 16383UL / 20000UL);       // 50 Hz, 14-bit
 #endif
@@ -306,8 +311,8 @@ void waitS(float sec) { for (int i = 0; i < (int)(sec / STEP_S); i++) { driveLR(
 
 // ============================================================ colour
 #include "colour.h"   // FLOOR / BLUE / GREEN / JUNK, tcsRGB(), classify(): shared with the test bench
-int floorColour() { uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c)); float r, g, b; tcsRGB(c, whiteF, r, g, b); return classify(r, g, b); }
-int frontColour() { uint16_t c[4]; memcpy(c, (const void *)tele.tcsFront, sizeof(c)); float r, g, b; tcsRGB(c, whiteX, r, g, b); return classify(r, g, b); }
+int floorColour() { uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c)); float r, g, b; tcsRGB(c, whiteF, r, g, b); return classifyTcs(r, g, b); }
+int frontColour() { return JUNK; }   // v4.5: no front TCS3200 (telemetry slot is now diag[])
 
 // ============================================================ SECTION 2: maze model
 static const int DC[4] = {0, 1, 0, -1}, DR[4] = {1, 0, -1, 0};
@@ -487,7 +492,11 @@ void sideAlign() {
 
 void mazeSense() {
   if (py < 1.2f) return;
+#ifdef PRACTICE_S1
+  bool fix = false;                              // no real walls: never correct the position from them
+#else
   bool fix = nearCardinal(0.05f);
+#endif
   for (int n = 0; n < N_SENS; n++) mazeRay(n, fix && axisSens(n));
   sideAlign();
   look();
@@ -721,8 +730,8 @@ void gridInit() {
     float dd = hypotf(di, dj) * G;
     if (dd <= R_SOFT + 1e-6f && nOff < 300) offs[nOff++] = {(int8_t)di, (int8_t)dj, dd};
   }
-  markRect(0, 0, 2.44f, 0.006f); markRect(0, 0, 0.006f, 1.22f); markRect(2.434f, 0, 2.44f, 1.22f);
-  markRect(0, 1.214f, 0.101f, 1.36f); markRect(0.339f, 1.214f, 2.44f, 1.36f);
+  markRect(0, 0, S1_W, 0.006f); markRect(0, 0, 0.006f, S1_H); markRect(S1_W - 0.006f, 0, S1_W, S1_H);
+  markRect(0, S1_H - 0.006f, 0.101f, S1_H + 0.14f); markRect(0.339f, S1_H - 0.006f, S1_W, S1_H + 0.14f);
   memcpy(wallCell, occ, sizeof(occ));
 }
 
@@ -739,7 +748,11 @@ void forgetNear(float rad) {
 }
 
 void s1Sense() {
+#ifdef PRACTICE_S1
+  bool fix = false;                              // no real walls: never correct the position from them
+#else
   bool fix = nearCardinal(0.05f);
+#endif
   for (int n = 0; n < N_SENS; n++) {
     float d = D[n];
     if (d >= rngMax(n) || (SENS[n].sonar && d > US_MAP_MAX)) continue;
@@ -747,7 +760,7 @@ void s1Sense() {
     float ox, oy, a; ray(n, ox, oy, a);
     float hx = ox + d * cosf(a), hy = oy + d * sinf(a);
     if (fix && d > TOF_MIN && axisSens(n)) {
-      const float faces[4] = {0.006f, 2.434f, 0.006f, 1.214f};
+      const float faces[4] = {0.006f, S1_W - 0.006f, 0.006f, S1_H - 0.006f};
       for (int f = 0; f < 4; f++) {
         bool isx = f < 2;
         if (isx && fabsf(sinf(a)) < 0.06f && fabsf(hx - faces[f]) < 0.03f) px += 0.25f * (faces[f] - hx);
@@ -755,7 +768,7 @@ void s1Sense() {
                  (faces[f] < 1 || hx < 0.09f || hx > 0.35f)) py += 0.25f * (faces[f] - hy);
       }
     }
-    if (hx > 0.012f && hx < 2.428f && hy > 0.012f && hy < 1.208f) {
+    if (hx > 0.012f && hx < S1_W - 0.012f && hy > 0.012f && hy < S1_H - 0.012f) {
       mark((int)(hx / G), (int)(hy / G));
       if (SENS[n].sonar) mark((int)((hx + 0.01f * cosf(a)) / G), (int)((hy + 0.01f * sinf(a)) / G));
     }
@@ -850,8 +863,8 @@ void pickSeg(float &hd, float &dist) {
   dist = hypotf(cellY(apath[k]) - py, cellX(apath[k]) - px);
 }
 
-const float S1_GX = 0.22f, S1_GY = 1.27f;
-bool s1Done() { return py > 1.12f && fabsf(px - 0.22f) < 0.03f; }
+const float S1_GX = 0.22f, S1_GY = S1_H + 0.05f;
+bool s1Done() { return py > S1_H - 0.10f && fabsf(px - 0.22f) < 0.03f; }
 
 void runS1() {
   senseHook = s1Sense;
@@ -920,6 +933,11 @@ void startHeading(int n = 15) {
 }
 
 int whereAmI() {
+#ifdef PRACTICE_S1
+  px = START_X; py = START_Y;                    // no walls to measure from: the robot is placed on the START mark
+  logf_("PRACTICE S1: carpet %.2f x %.2f m, start pose %.3f %.3f facing +y", S1_W, S1_H, px, py);
+  return 1;
+#endif
   startHeading();
   float k = roundf(yaw / HP_F);
   turnTo(k * HP_F); stopNow(3);
@@ -1532,12 +1550,12 @@ void runPhase3(bool restart) {
 // ============================================================ white balance (CAL button)
 void whiteBalance() {
   out.out |= OUT_TCS_FLOOR;                    // v4.5: floor sensor only (whiteX is kept but unused)
-  float f[3] = {0, 0, 0}, x[3] = {0, 0, 0}; int n = 0;
+  float f[3] = {0, 0, 0}; int n = 0;
   for (int i = 0; i < 100 && n < 20; i++) {
     step();
-    if (tele.flags & FLAG_TCS_NEW) { for (int k = 0; k < 3; k++) { f[k] += tele.tcsFloor[k]; x[k] += tele.tcsFront[k]; } n++; }
+    if (tele.flags & FLAG_TCS_NEW) { for (int k = 0; k < 3; k++) { f[k] += tele.tcsFloor[k]; } n++; }
   }
-  if (n) for (int k = 0; k < 3; k++) { whiteF[k] = fmaxf(1, f[k] / n); if (HAVE_FRONT_TCS) whiteX[k] = fmaxf(1, x[k] / n); }
+  if (n) for (int k = 0; k < 3; k++) whiteF[k] = fmaxf(1, f[k] / n);
   // camera: average the lower middle of the picture (the white paper on the floor in front of the robot)
   float cr = 0, cg = 0, cb = 0; int cn = 0;
   for (int v = CAM_H / 2; v < CAM_H; v++)
@@ -1625,7 +1643,7 @@ void setup() {
   mazeInit(); gridInit(); s3Init();
   tiltSet(0);
   delay(500);
-  logf_("GuardianBot v4.5 brain ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot v4.6 brain ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
@@ -1655,6 +1673,18 @@ void loop() {
       int sec = whereAmI();
       show(sec == 1 ? "SECTION 1" : "MAZE ENTRANCE START", "");
       if (sec == 1) { runS1(); logf_("section 1 done t=%.1fs", tSim); }
+#ifdef PRACTICE_S1
+      fullStop();
+      char r1[24], r2[24];
+      snprintf(r1, sizeof(r1), "S1 DONE %.1f s", tSim);
+      snprintf(r2, sizeof(r2), "at %.2f %.2f", px, py);
+      logf_("PRACTICE S1 finished: %.1f s, end pose %.3f %.3f, heading %.0f deg", tSim, px, py, yaw * 57.3f);
+      out.out |= OUT_BUZZER | OUT_LED_GREEN; waitS(0.6f); out.out &= ~OUT_BUZZER;
+      show(r1, r2);
+      waitS(5.0f); out.out &= ~OUT_LED_GREEN;
+      senseHook = nullptr; out.out &= ~OUT_TCS_FLOOR;
+      return;
+#endif
       show("SECTION 2 maze", "");
       enterMaze();
       runMaze();

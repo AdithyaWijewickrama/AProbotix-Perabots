@@ -9,10 +9,16 @@
 #include <Arduino.h>
 #include <Servo.h>
 #include <Wire.h>
+#include <EEPROM.h>
 #include <VL53L0X.h>
 #include <SSD1306Ascii.h>
 #include <SSD1306AsciiWire.h>
 #include "pins.h"
+
+// v4.6: wheel / gyro direction bits, same as mega_body (EEPROM from the test bench, else pins.h)
+uint8_t dirBits = DIR_BITS_DEFAULT;
+bool dirEeprom = false;
+int8_t sgn(uint8_t bit) { return (dirBits & bit) ? -1 : 1; }
 
 static const char *TOF_NAME[8] = {"front", "front-left", "front-right", "left-front",
                                   "left-rear", "right-front", "right-rear", "back"};
@@ -153,7 +159,7 @@ void testGyro() {
   while (!Serial.available()) {
     if (micros() - t >= 5000) {
       float dt = (micros() - t) * 1e-6f; t = micros();
-      yaw += (gyroZ() - bias) * 0.0175f * dt;
+      yaw += ((dirBits & 0x20) ? -1 : 1) * (gyroZ() - bias) * 0.0175f * dt;   // 0x20: gyro upside down
     }
   }
   stopRequested();
@@ -288,7 +294,9 @@ void encAttach() {
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_R_A), isrEncR, CHANGE);
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_R_B), isrEncR, CHANGE);
 }
-void encRead(int32_t &l, int32_t &r) { noInterrupts(); l = encL; r = encR; interrupts(); }
+// v4.6: same wheel direction bits as mega_body (EEPROM from the test bench, else DIR_BITS_DEFAULT in pins.h)
+// physical encoders: with DIR_SWAP (0x10) the plug called "left" is on the right wheel, so its sign bit is the right one
+void encRead(int32_t &l, int32_t &r) { noInterrupts(); l = encL; r = encR; interrupts(); bool sw = dirBits & 0x10; l *= sgn(sw ? 0x08 : 0x04); r *= sgn(sw ? 0x04 : 0x08); }
 void testEncoders() {
   Serial.println(F("\n[8] Encoders: left D2/D3, right D18/D19 (encoder VCC = 5 V)."));
   Serial.println(F("    Mark each tyre, turn each wheel 10 full turns FORWARD by hand (as if the robot drives"));
@@ -304,7 +312,7 @@ void testEncoders() {
   Serial.print(F("  counts per wheel turn: left ")); Serial.print(l / 10.0f, 0);
   Serial.print(F("  right ")); Serial.println(r / 10.0f, 0);
   pf(F("  both count UP when turned forward, within 10 % of each other"), l > 0 && r > 0 && fabs(l - r) < 0.1f * l);
-  if (l < 0 || r < 0) Serial.println(F("  -> a wheel counts down: swap that encoder's A and B wires"));
+  if (l < 0 || r < 0) Serial.println(F("  -> a wheel counts down: run the test bench 'Wheel direction' check (or swap its A / B wires)"));
   Serial.print(F("  -> if this differs from ")); Serial.print(ENC_CPR, 0);
   Serial.println(F(" by more than 2 %, put the new number in ENC_CPR (mega_body.ino and config.h)."));
 }
@@ -323,7 +331,8 @@ void testMotors() {
   for (uint8_t k = 0; k < 2; k++) {
     for (int dir = 1; dir >= -1; dir -= 2) {
       int32_t l0, r0, l1, r1; encRead(l0, r0);
-      for (int p = 0; p <= 120; p += 10) { motor(dir * p, m[k].p, m[k].a, m[k].b); delay(20); }
+      int ms = (m[k].left != ((dirBits & 0x10) != 0)) ? sgn(0x01) : sgn(0x02);   // motor direction bit (swap-aware)
+      for (int p = 0; p <= 120; p += 10) { motor(ms * dir * p, m[k].p, m[k].a, m[k].b); delay(20); }
       delay(1500);
       int mA = (int)(analogRead(m[k].cs) * 34.9f);          // 0.14 V per A (rough at N20 currents)
       delay(200);
@@ -338,7 +347,8 @@ void testMotors() {
     }
   }
   pf(F("  both wheels turn both ways and their encoders agree"), okAll);
-  if (!okAll) Serial.println(F("  -> wheel turns backwards: swap its 2 motor wires. Counts 0: check encoder wires / 5 V."));
+  if (!okAll) Serial.println(F("  -> wrong way: run the test bench 'Wheel direction' check (or swap the motor wires). Counts 0: encoder wires / 5 V."));
+  Serial.println(F("  Also watch the wheel: 'forward' must turn it the way that drives the robot FORWARD."));
 }
 
 // ---------------------------------------------------------------- 10. servos
@@ -419,11 +429,13 @@ void testLink() {
 
 // ---------------------------------------------------------------- menu
 void menu() {
-  Serial.println(F("\n===== GuardianBot v4.2 Mega self-test ====="));
+  Serial.println(F("\n===== GuardianBot v4.6 Mega self-test ====="));
   Serial.println(F(" 1 I2C scan        2 ToF (VL53L0X)   3 gyro          4 OLED"));
   Serial.println(F(" 5 sonar (front)   6 QTR-8RC         7 colour (TCS)  8 encoders (by hand)"));
   Serial.println(F(" 9 motors          10 servos         11 keypad       12 LEDs + buzzer"));
   Serial.println(F(" 13 battery        14 link echo (S3 test)"));
+  Serial.print(F("wheel direction bits 0x")); Serial.print(dirBits, HEX); Serial.println(dirEeprom ? F(" (EEPROM)") : F(" (pins.h default)"));
+  if (dirBits & 0x10) Serial.println(F("LEFT/RIGHT SWAPPED: tests 8 and 9 name the plugs (VNH_L / ENC_L = the RIGHT wheel)."));
   Serial.println(F("Type a number + Enter:"));
 }
 
@@ -436,6 +448,7 @@ void setup() {
   Wire.begin();
   Wire.setClock(100000);                      // slow + safe for long bench wires
   Wire.setWireTimeout(3000, true);
+  if (EEPROM.read(EEPROM_DIR_ADDR) == 0x5A) { dirBits = EEPROM.read(EEPROM_DIR_ADDR + 1) & 0x3F; dirEeprom = true; }
   encAttach();
   menu();
 }
