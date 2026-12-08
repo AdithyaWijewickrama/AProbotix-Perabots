@@ -2298,9 +2298,9 @@
     "semantic_hash": ""
   },
   "firmware/esp32s3_brain/web_debug.h": {
-    "mtime": 1796751768.6724648,
-    "seen": 1796751886.9411972,
-    "ast_hash": "fea5fd4ff4789cce4875773d0f2cbe35",
+    "mtime": 1796755213.6659656,
+    "seen": 1796757684.9621334,
+    "ast_hash": "928941c87e87157ebfcf7f3d0147d228",
     "semantic_hash": ""
   },
   "firmware/hostcheck/ArduinoOTA.h": {
@@ -2334,15 +2334,15 @@
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_hw_test_log.md": {
-    "mtime": 1796751768.4569223,
-    "seen": 1796751886.941497,
-    "ast_hash": "49f720e1866f99469ac77b6def01be21",
+    "mtime": 1796757655.8589249,
+    "seen": 1796757684.9624517,
+    "ast_hash": "ca10fad7f53cd2046a22b6ccf8d6abd7",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_section1_guide.md": {
-    "mtime": 1796751768.4569223,
-    "seen": 1796751886.941498,
-    "ast_hash": "a84eb203f9cb88154f6fff53c351ab6d",
+    "mtime": 1796757666.924124,
+    "seen": 1796757684.962453,
+    "ast_hash": "4928809257b1541d8c3f2115471eb21a",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_test_guide.md": {
@@ -2358,15 +2358,15 @@
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_electronics_guide.pdf": {
-    "mtime": 1796751768.4569223,
-    "seen": 1796751886.941543,
-    "ast_hash": "2ac43b5143cb400cde06f7ab1280033f",
+    "mtime": 1796752445.724187,
+    "seen": 1796757684.9625,
+    "ast_hash": "f65f0aecf53694981a2038fbb3862ae0",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_testbench_guide.pdf": {
-    "mtime": 1796751768.4616492,
-    "seen": 1796751886.9415443,
-    "ast_hash": "8a466c5c4b4527a687cb0bea140e0f33",
+    "mtime": 1796752445.724187,
+    "seen": 1796757684.962501,
+    "ast_hash": "e8e59edaa316ddfdf305900332b75d93",
     "semantic_hash": ""
   },
   "docs/PeraBots2026_University_Final_Round_Rulebook.pdf": {
@@ -3951,6 +3951,18 @@
     "mtime": 1796751768.552425,
     "seen": 1796751886.9418187,
     "ast_hash": "ca16b3bb06c84a3f20c85608418806ca",
+    "semantic_hash": ""
+  },
+  "docs/make_guide_pdf.py": {
+    "mtime": 1796752445.724187,
+    "seen": 1796757684.9621263,
+    "ast_hash": "cc56dc67737719eb6176acfb84d4d11b",
+    "semantic_hash": ""
+  },
+  "firmware/esp32s3_brain/wifi_secrets.example.h": {
+    "mtime": 1796755222.2799754,
+    "seen": 1796757684.962135,
+    "ast_hash": "b38a356bcf2223ee4ddc01c0b66a9338",
     "semantic_hash": ""
   }
 }

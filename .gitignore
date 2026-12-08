@@ -1,3 +1,6 @@
 .venv/
 Claude outputs/
 _to_delete/
+
+# home Wi-Fi password for the brain web test builds (see wifi_secrets.example.h)
+**/wifi_secrets.h

@@ -9,7 +9,14 @@ How Section 1 works on the brain, how to run and watch it from the web page, and
 | `esp32s3_brain` | competition: no Wi-Fi | USB |
 | `esp32s3_brain_web` | competition brain + Wi-Fi `GuardianBot-brain` + web page; **not for competition** (rule 4.2) | USB |
 | `esp32s3_brain_web_ota` | the same, uploaded over Wi-Fi | Wi-Fi |
+| `esp32s3_brain_web_ota_home` | the same, while the robot is on the home Wi-Fi (v4.6f) | Wi-Fi |
 | `esp32s3_brain_s1practice` / `_ota` | carpet practice (no walls) + web page | USB / Wi-Fi |
+
+**Home Wi-Fi (v4.6f, web builds only):**
+- Copy `firmware/esp32s3_brain/wifi_secrets.example.h` to `wifi_secrets.h` (same folder) and type the home Wi-Fi name and password. Git ignores this file: never commit it.
+- At boot the robot joins the home Wi-Fi. The OLED shows `WIFI home` and the IP for a moment, and the log shows `page http://<IP>`. On 9 Dec it was **http://192.168.1.24**. `guardianbot-brain.local` did not work on the team PC: use the IP.
+- No home Wi-Fi within 10 s (or no `wifi_secrets.h`) → its own network `GuardianBot-brain`, http://192.168.4.1, as below.
+- Why: the PC has one Wi-Fi card, so joining `GuardianBot-brain` takes the PC off the internet.
 
 **Wi-Fi upload:**
 - **When it works:** only while the S3 already runs a web build.
@@ -25,7 +32,7 @@ How Section 1 works on the brain, how to run and watch it from the web page, and
 
 ## Running it
 
-1. Battery on, PWR in. Join the PC or phone to **GuardianBot-brain** and open **http://192.168.4.1**.
+1. Battery on, PWR in. Open the page: on the home Wi-Fi at the robot's IP (see above), or join **GuardianBot-brain** and open **http://192.168.4.1**.
 2. **Place the robot on START:**
    - centre 12.5 cm from the right wall and 12.5 cm from the near wall;
    - facing away from the near wall.
@@ -55,6 +62,8 @@ How Section 1 works on the brain, how to run and watch it from the web page, and
 | Braking | 0.9 m/s² | it slides when it stops (planned stops use 0.8 × this) |
 | Turn spin-up | 5 rad/s² | it slips as a turn starts |
 | Turn speed | 1.6 rad/s | it overshoots or wobbles at the end of a turn |
+
+**9 Dec 2026:** with 5.0 / 1.6 the first 45° turn overshot by about 52°, and lowering only the turn speed to 1.0 did not stop it (the wheels kicked to about 250°/s). The kick comes from the Mega's wheel speed loop, not these sliders. The robot is left at turn spin-up **1.5** and turn speed **0.6** until that is fixed. Details in the test log.
 
 - **When they apply:** at once, even during a run.
 - **Saved as:** S3 prefs `acc`, `brk`, `tacc`, `tw`.
@@ -125,4 +134,5 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 
 **Results so far:** see the test log.
 - 8 Dec, 21:48: Section 1 finished in 83.6 s and 101.4 s.
-- Open: spins near the exit.
+- 9 Dec (free floor, no arena): first leg drives straight and stops as planned; turns on the spot overshoot (see Motion settings).
+- Open: spins near the exit; the turn kick.
