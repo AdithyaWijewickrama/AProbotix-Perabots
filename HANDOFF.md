@@ -113,7 +113,8 @@ There's a graphify knowledge graph of `Phase 02 - Final Round/` in **`Phase 02 -
   - `docs/GuardianBot_v4.6_section1_guide.md`: Section 1 algorithm, web page, Wi-Fi upload, motion sliders;
   - `docs/GuardianBot_v4.6_testbench_guide.md`;
   - `docs/GuardianBot_v4.6_test_guide.md`;
-  - `docs/GuardianBot_v4.6_S1_practice.md`.
+  - `docs/GuardianBot_v4.6_S1_practice.md`;
+  - **`docs/arena/arena_dimensions.pdf`**: dimensioned drawing of the whole arena (overview, Sections 1–3, coordinate table), made from the rulebook and `Arena.proto` by `make_arena_dimensions.py`.
 - **Firmware on the robot now:**
   - Mega: `mega_body`.
   - S3: `esp32s3_brain_web`, the competition brain plus Wi-Fi web page and OTA, for testing only. Use `esp32s3_brain` for competition (rule 4.2: no Wi-Fi).

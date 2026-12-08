@@ -1,5 +1,7 @@
 # GuardianBot v4.6 – Section 1 with the real walls (web test build)
 
+Arena dimensions (all sections, firmware frame): [arena/arena_dimensions.pdf](arena/arena_dimensions.pdf).
+
 How Section 1 works on the brain, how to run and watch it from the web page, and how to tune it. For practice on the carpet without walls see [GuardianBot_v4.6_S1_practice.md](GuardianBot_v4.6_S1_practice.md). Test results and every change are in [GuardianBot_v4.6_hw_test_log.md](GuardianBot_v4.6_hw_test_log.md).
 
 ## Builds (`firmware/esp32s3_brain/platformio.ini`)
