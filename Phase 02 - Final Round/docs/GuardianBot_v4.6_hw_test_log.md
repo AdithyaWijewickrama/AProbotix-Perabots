@@ -15,6 +15,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
 
+### Camera check on the test bench (battery on, 11.06 V)
+- **Result:** the OV7670 is found (ID 0x76) at 13 fps, 160 × 120. The picture is the right way up: the floor is at the bottom and the maze lines run away from the robot.
+- **Classes:** both green cubes are marked green. **Neither blue block is marked blue.** In the raw grid they are only slightly blue (sample about R 116, G 124, B 130).
+- **Settings in use:** the saved white balance gains R 1.29 / G 1.49 / B 1.00 boost red and green, which makes the blue weaker. These gains may be stale (same open question as Card Buddy).
+- **Picture flaws:** a thin purple stripe on the left edge of the picture, and a dotted "other" column on the right edge of the grid.
+- **To do:** check left/right with an object on the robot's left; redo **Capture white** on white paper; check blue again.
+
 ### Tilt servo works; the test bench limited the servos, and a stuck servo reset the boards
 - **Finding (team):** the tilt sweep works (90 → 60 → 90). The test bench page locked every servo to its limits (grip 0–55, lift 0–40, tilt 60–90), so the servos could not be tested over their full travel. When a servo is stuck, the Mega or the S3 resets. Not measured yet: which board resets, the reset reason, and the 5.0 V / 5.5 V rail voltages during the stall.
 - **Likely cause (not checked):** a stalled SG90 pulls about 0.7 A from the 5.5 V servo rail, and the logic supply dips with it.
