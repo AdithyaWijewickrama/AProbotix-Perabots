@@ -13,6 +13,15 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 9 Dec 2026 – Card Buddy (fun / test sketch, not for competition)
+
+### esp32s3_fun – camera follows a coloured card
+- **What:** new separate PlatformIO project `firmware/esp32s3_fun/` (README there). The S3 looks for a blue / green / red card, tilts the camera to follow it (60–90°), turns **on the spot** to face it (wheels off at power-up, max 0.4 rad/s, never drives forward), and dances (beeps, LEDs, camera nod, ±4° wiggle) when the card is centred. Kick guard: gyro > 1.5 rad/s stops the wheels, 3 kicks switch them off. Uses the brain headers from `esp32s3_brain/` (brain code untouched); same Wi-Fi upload name and password as `esp32s3_brain_web`.
+- **Flashed:** over the home Wi-Fi (env `esp32s3_fun_ota`, `--upload-port 192.168.1.24`). The first try failed with "No response from device"; the second worked.
+- **Measured at boot:** camera ok, 11.8–12.7 frames/s; Mega link ok; battery 10.93–10.96 V; camera gains 1.29 / 1.49 / 1.00 from the brain prefs. With no card, about 3–12 "blue" pixels were seen at the left edge (pickiness 1.35).
+- **Result:** the team reported it **works**. No dance or kick counts recorded (the robot's log after the test showed a fresh boot).
+- **Back to the brain:** upload `esp32s3_brain_web` (USB) or `esp32s3_brain_web_ota_home` (Wi-Fi).
+
 ## 8 Dec 2026 (evening) – Section 1 with the real walls
 
 ### v4.6e – wheels slip when starting and stopping
