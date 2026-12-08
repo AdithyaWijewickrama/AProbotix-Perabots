@@ -15,6 +15,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 – Card Buddy (fun / test sketch, not for competition)
 
+### esp32s3_fun – picture far too green on the web page
+- **Seen:** the Card Buddy picture was strongly green (team screenshot).
+- **Cause:** the raw camera picture is already neutral (camera auto white balance; mean R 95, G 103, B 96 measured), and Card Buddy applied the brain's saved camera gains `cg` on top (R ×1.29, G ×1.49, B ×1.00 → R 122, G 154, B 96).
+- **Change** (`firmware/esp32s3_fun/card_buddy.cpp`): Card Buddy no longer loads `cg` and uses gain 1. The tilt shown while idle now matches the servo. Uploaded over Wi-Fi; the page shows natural colours.
+- **Open question (brain, not changed):** the competition brain uses the same `cg` gains for maze tiles. They may be stale too. Redo the K4 white balance before the next maze test and compare.
+
 ### esp32s3_fun – camera follows a coloured card
 - **What:** new separate PlatformIO project `firmware/esp32s3_fun/` (README there). The S3 looks for a blue / green / red card, tilts the camera to follow it (60–90°), turns **on the spot** to face it (wheels off at power-up, max 0.4 rad/s, never drives forward), and dances (beeps, LEDs, camera nod, ±4° wiggle) when the card is centred. Kick guard: gyro > 1.5 rad/s stops the wheels, 3 kicks switch them off. Uses the brain headers from `esp32s3_brain/` (brain code untouched); same Wi-Fi upload name and password as `esp32s3_brain_web`.
 - **Flashed:** over the home Wi-Fi (env `esp32s3_fun_ota`, `--upload-port 192.168.1.24`). The first try failed with "No response from device"; the second worked.

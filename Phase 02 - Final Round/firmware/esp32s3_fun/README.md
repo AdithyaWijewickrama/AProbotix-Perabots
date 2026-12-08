@@ -28,5 +28,5 @@ magenta), Start / STOP (space bar = STOP), colour, wheels, and a "pickiness" sli
 - **Back to the brain:** upload `esp32s3_brain_web_ota_home` / `esp32s3_brain_web` from `esp32s3_brain/`.
 
 Uses the brain's headers from `../esp32s3_brain` (protocol.h, config.h, cam_ov7670.h) and its home Wi-Fi file
-`wifi_secrets.h` (git-ignored). It reads the brain's calibration (camera white balance, lens, claw angles) and never
-changes it. If the colours look wrong, do the brain's K4 white balance first.
+`wifi_secrets.h` (git-ignored). It reads the brain's calibration (lens, claw angles) and never
+changes it. Camera colours are used raw: the brain's saved camera gains made the picture green (9 Dec).

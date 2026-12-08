@@ -12,7 +12,7 @@
 // Keys (Mega keypad): K1 start / stop   K2 next colour   K3 wheels on / off   K4 stop
 // Web page: http://guardianbot-brain.local (home Wi-Fi) or http://192.168.4.1 (its own network GuardianBot-brain)
 // Uses the brain's headers from ../esp32s3_brain (protocol.h, config.h, cam_ov7670.h). Reads the brain's
-// calibration (prefs "gb": camera white balance cg, lens, claw angles) but never writes it.
+// calibration (prefs "gb": lens, claw angles) but never writes it. Camera colours are used raw (gain 1, see setup()).
 // =============================================================================
 #include <Arduino.h>
 #include <Preferences.h>
@@ -387,7 +387,7 @@ void lookAtFrame() {
   float vfov = 2 * atanf(tanf(LENS_HFOV / 2) * CAM_H / CAM_W);
   float ey = (seenV + 0.5f - CAM_H / 2.0f) / (CAM_H / 2.0f);
   float angV = atanf(ey * tanf(vfov / 2)) * 57.2958f;               // deg below the middle
-  if (!dancing && fabsf(angV) > 2.0f) tiltDeg = clampf(tiltDeg + 0.35f * angV, TILT_MIN_DEG, TILT_MAX_DEG);
+  if (state == ST_PLAY && !dancing && fabsf(angV) > 2.0f) tiltDeg = clampf(tiltDeg + 0.35f * angV, TILT_MIN_DEG, TILT_MAX_DEG);
   lastSeenMs = millis();
 }
 
@@ -472,7 +472,8 @@ void setup() {
   Link.setRxBufferSize(1024);
   Link.begin(LINK_BAUD, SERIAL_8N1, LINK_RX_PIN, LINK_TX_PIN);
   prefs.begin("gb", true);                          // read only: the brain's calibration
-  prefs.getBytes("cg", &camGain, sizeof(camGain));
+  // 9 Dec 2026: the brain's saved camera gains (cg 1.29 / 1.49 / 1.00) turned the picture green: the raw picture is
+  // already neutral (camera auto white balance on; mean R 95 G 103 B 96). Card Buddy uses the raw colours (gain 1).
   float lens = prefs.getFloat("lens", 0);
   uint8_t grip[4];
   if (prefs.getBytes("grip", grip, 4) == 4 && grip[1] <= GRIP_LIMIT && grip[2] <= LIFT_LIMIT) {
