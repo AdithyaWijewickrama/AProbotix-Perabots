@@ -15,6 +15,18 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 – Card Buddy (fun / test sketch, not for competition)
 
+### esp32s3_fun – remote mode + "Shy Robot" show driven from the PC
+- **Change** (`firmware/esp32s3_fun/card_buddy.cpp`, new `shy_robot.py`):
+  - **Remote mode.** `/api/remote?on=1`, then `/api/rc` (spin, tilt, LEDs / buzzer, OLED text). Each call returns the sensor frame. `/api/sens` gives the frame alone: 8 ToF, sonar, yaw / gyro, encoders, motor mA, line, floor TCS, keys, battery, camera.
+  - **Limits are on the robot:** spin ≤ 0.5 rad/s on the spot (no driving), tilt 60–90°, stop 0.3 s after the last command, kick guard, 3 min limit.
+  - **Camera grid** is now 96 × 64 (was 48 × 32: too coarse on the page).
+  - No Mega change.
+- **Check on the floor** (`shy_robot.py --check`): 0.3 rad/s for 3 s turned **+52°** (left, as asked), 0 kicks, stopped cleanly. Battery 10.70 V.
+- **Show on the floor:**
+  - Wake-up nod, then a 360° scan at 0.4 rad/s: 86 front ToF / sonar readings; nearest object **297 mm** at 278°. Faced it and "sniffed" (tilt nod).
+  - Shy game (60 s): 1 tickle (hand 99 mm at the right side → wiggle ±0.45 rad/s), 1 EEK (83 mm in front → beeps, turned 45° left, camera up, peeked, turned back).
+  - **0 kicks.** Battery 10.60 V at the start.
+
 ### esp32s3_fun – picture far too green on the web page
 - **Seen:** the Card Buddy picture was strongly green (team screenshot).
 - **Cause:** the raw camera picture is already neutral (camera auto white balance; mean R 95, G 103, B 96 measured), and Card Buddy applied the brain's saved camera gains `cg` on top (R ×1.29, G ×1.49, B ×1.00 → R 122, G 154, B 96).

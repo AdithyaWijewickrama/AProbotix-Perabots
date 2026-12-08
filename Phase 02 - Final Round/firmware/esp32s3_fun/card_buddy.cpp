@@ -38,7 +38,10 @@ static const float KICK_GZ = 1.5f;         // rad/s: faster than this = a kick -
 static const float WIGGLE_W = 0.30f;       // rad/s peak of the dance wiggle (+-4.4 deg)
 static const float WIGGLE_T = 1.6f;        // s per wiggle (two wiggles)
 static const uint32_t PLAY_MAX_MS = 180000;   // play stops by itself after 3 minutes
-static const int MIN_PIX = 10;             // matching grid pixels (of 48 x 32) needed to "see" the card
+static const int MIN_PIX = 40;             // matching grid pixels (of 96 x 64) needed to "see" the card
+// 9 Dec 2026: 96 x 64 grid (was the brain's 48 x 32: too coarse on the web page). The camera frame is 160 x 120.
+#define GW 96
+#define GH 64
 static const float TILT_START = 80.0f;     // deg (90 = maze view looking at the floor, 60 = camera up)
 
 // ---------------------------------------------------------------- state
@@ -51,10 +54,10 @@ CamGain camGain;
 bool homeWifi = false;
 uint32_t lastTeleMs = 0;
 
-enum { ST_IDLE = 0, ST_SETTLE, ST_PLAY };
+enum { ST_IDLE = 0, ST_SETTLE, ST_PLAY, ST_REMOTE };
 int state = ST_IDLE;
 uint32_t stateMs = 0, playMs = 0;
-static const char *ST_NAME[] = {"IDLE", "KEEP STILL", "PLAY"};
+static const char *ST_NAME[] = {"IDLE", "KEEP STILL", "PLAY", "REMOTE"};
 enum { C_BLUE = 0, C_GREEN, C_RED, C_N };
 static const char *COL_NAME[] = {"BLUE", "GREEN", "RED"};
 int target = C_BLUE;
@@ -70,6 +73,15 @@ float tiltSent = -1;
 uint32_t outBase = 0, outSong = 0;          // OUT_* bits: steady part + the tune
 volatile bool reqStart = false, reqStop = false, reqWheels = false;
 volatile int reqCol = -1;
+// remote mode (9 Dec 2026): a PC script reads /api/sens and sends /api/rc. Limits are enforced HERE, not by the PC.
+static const float RC_W_MAX = 0.50f;       // rad/s, on the spot only (no forward driving in remote mode)
+static const float RC_W_ACC = 1.5f;        // rad/s^2
+static const uint32_t RC_TIMEOUT_MS = 300; // no /api/rc for 0.3 s -> wheels stop
+volatile bool reqRemote = false;
+float rcW = 0;
+uint32_t rcMs = 0;
+uint8_t rcOut = 0;
+char rcL1[22] = "REMOTE", rcL2[22] = "";
 
 // seeing the card
 int seenPix = 0;
@@ -101,17 +113,17 @@ static inline float wrapA(float a) {
 }
 static inline float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-// ---------------------------------------------------------------- camera task (core 0): 48 x 32 grid, full lens width
-static uint16_t camGrid[CAM_W * CAM_H];
+// ---------------------------------------------------------------- camera task (core 0): 96 x 64 grid, full lens width
+static uint16_t camGrid[GW * GH];
 static volatile bool camGridNew = false;
 static portMUX_TYPE camMux = portMUX_INITIALIZER_UNLOCKED;
-uint16_t img[CAM_W * CAM_H];                // last frame (main loop copy)
-uint8_t mask[CAM_W * CAM_H];                // 1 = card colour
+uint16_t img[GW * GH];                // last frame (main loop copy)
+uint8_t mask[GW * GH];                // 1 = card colour
 bool camOk = false;
 void cameraTask(void *) {
-  static uint16_t g[CAM_W * CAM_H];
+  static uint16_t g[GW * GH];
   for (;;) {
-    if (!camGrab(g, CAM_W, CAM_H, LENS_HFOV, LENS_HFOV)) { vTaskDelay(5); continue; }
+    if (!camGrab(g, GW, GH, LENS_HFOV, LENS_HFOV)) { vTaskDelay(5); continue; }
     portENTER_CRITICAL(&camMux);
     memcpy(camGrid, g, sizeof(g));
     camGridNew = true;
@@ -218,7 +230,7 @@ small{color:#99a}
 <header><h1>Card Buddy</h1><span class="pill" id="st">-</span><span class="pill" id="lk">link</span>
 <span class="pill" id="vb">-</span></header>
 <main>
-<div class="card"><canvas id="cv" width="48" height="32"></canvas><br>
+<div class="card"><canvas id="cv" width="96" height="64"></canvas><br>
 <label><input type="checkbox" id="mk" checked> show what it sees as the card</label></div>
 <div class="card">
 <button id="go">Start</button><button id="stop">STOP</button><br>
@@ -237,16 +249,16 @@ $("#wh").onclick=()=>api("api/cmd?wheels="+(S.wheels?0:1));
 document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>api("api/cmd?col="+b.dataset.c));
 $("#ra").oninput=()=>{raBusy=Date.now();$("#rav").textContent=(+$("#ra").value).toFixed(2);api("api/cmd?ratio="+$("#ra").value)};
 document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();api("api/cmd?stop=1")}});
-const cv=$("#cv"),cx=cv.getContext("2d"),id=cx.createImageData(48,32);
+const cv=$("#cv"),cx=cv.getContext("2d"),id=cx.createImageData(96,64);
 async function img(){
  try{const b=new Uint8Array(await (await api("api/img")).arrayBuffer());
- if(b.length>=48*32*3){const g=S.gain||[1,1,1];
-  for(let i=0;i<48*32;i++){const v=b[2*i]|b[2*i+1]<<8;let r=(v>>11&31)*255/31*g[0],gg=(v>>5&63)*255/63*g[1],bl=(v&31)*255/31*g[2];
-   if($("#mk").checked&&b[3072+i]){r=255;gg=0;bl=255}
+ if(b.length>=96*64*3){const g=S.gain||[1,1,1];
+  for(let i=0;i<96*64;i++){const v=b[2*i]|b[2*i+1]<<8;let r=(v>>11&31)*255/31*g[0],gg=(v>>5&63)*255/63*g[1],bl=(v&31)*255/31*g[2];
+   if($("#mk").checked&&b[12288+i]){r=255;gg=0;bl=255}
    id.data.set([Math.min(255,r),Math.min(255,gg),Math.min(255,bl),255],4*i)}
   cx.putImageData(id,0,0);
-  cx.strokeStyle="rgba(255,255,255,.35)";cx.lineWidth=.3;cx.beginPath();cx.moveTo(24,0);cx.lineTo(24,32);cx.moveTo(0,16);cx.lineTo(48,16);cx.stroke();
-  if(S.seen){cx.strokeStyle="#ff0";cx.lineWidth=.5;cx.beginPath();cx.arc(S.u+.5,S.v+.5,2.5,0,7);cx.stroke()}}}catch(e){}
+  cx.strokeStyle="rgba(255,255,255,.35)";cx.lineWidth=.6;cx.beginPath();cx.moveTo(48,0);cx.lineTo(48,64);cx.moveTo(0,32);cx.lineTo(96,32);cx.stroke();
+  if(S.seen){cx.strokeStyle="#ff0";cx.lineWidth=1;cx.beginPath();cx.arc(S.u+.5,S.v+.5,5,0,7);cx.stroke()}}}catch(e){}
  setTimeout(img,250)}
 async function poll(){
  try{S=await (await api("api/s")).json();
@@ -286,9 +298,9 @@ void webStatus() {
   web.send(200, "application/json", s);
 }
 void webImg() {
-  static uint8_t buf[CAM_W * CAM_H * 3];
-  memcpy(buf, img, CAM_W * CAM_H * 2);              // RGB565, little endian
-  memcpy(buf + CAM_W * CAM_H * 2, mask, CAM_W * CAM_H);
+  static uint8_t buf[GW * GH * 3];
+  memcpy(buf, img, GW * GH * 2);              // RGB565, little endian
+  memcpy(buf + GW * GH * 2, mask, GW * GH);
   web.send_P(200, "application/octet-stream", (const char *)buf, sizeof(buf));
 }
 void webCmd() {
@@ -298,6 +310,36 @@ void webCmd() {
   if (web.hasArg("col")) { int c = web.arg("col").toInt(); if (c >= 0 && c < C_N) reqCol = c; }
   if (web.hasArg("ratio")) ratio = clampf(web.arg("ratio").toFloat(), 1.1f, 2.2f);
   web.send(200, "text/plain", "ok");
+}
+// remote mode: sensor streams out, commands in
+void webSens() {
+  char b[900];
+  int n = snprintf(b, sizeof(b),
+    "{\"state\":\"%s\",\"ms\":%lu,\"yaw\":%.1f,\"gz\":%.3f,\"tof\":[%u,%u,%u,%u,%u,%u,%u,%u],\"us\":%u,"
+    "\"enc\":[%ld,%ld],\"ma\":[%u,%u],\"line\":[%u,%u,%u,%u,%u,%u,%u,%u],\"tcs\":[%u,%u,%u,%u],\"keys\":%u,"
+    "\"vbat\":%u,\"link\":%d,\"tilt\":%.1f,\"w\":%.2f,\"kicks\":%d,\"cam\":{\"col\":\"%s\",\"seen\":%d,\"pix\":%d,"
+    "\"u\":%.1f,\"v\":%.1f,\"ang\":%.1f,\"fps\":%.1f}}",
+    ST_NAME[state], (unsigned long)millis(), tele.yaw * 57.2958f, tele.gz, tele.tof[0], tele.tof[1], tele.tof[2], tele.tof[3],
+    tele.tof[4], tele.tof[5], tele.tof[6], tele.tof[7], tele.us[0], (long)tele.encL, (long)tele.encR, tele.diag[1], tele.diag[2],
+    tele.line[0], tele.line[1], tele.line[2], tele.line[3], tele.line[4], tele.line[5], tele.line[6], tele.line[7],
+    tele.tcsFloor[0], tele.tcsFloor[1], tele.tcsFloor[2], tele.tcsFloor[3], tele.keys, tele.vbat_mv,
+    (millis() - lastTeleMs < 400) ? 1 : 0, tiltDeg, wCmd, kicks, COL_NAME[target], seen, seenPix, seenU, seenV, angDeg, fps);
+  web.send(200, "application/json", String(b).substring(0, n));
+}
+void webRemote() {                                  // /api/remote?on=1|0
+  if (web.hasArg("on")) { if (web.arg("on").toInt()) reqRemote = true; else reqStop = true; }
+  web.send(200, "text/plain", "ok");
+}
+void webRc() {                                      // /api/rc?w=rad/s&tilt=deg&out=bits&l1=..&l2=.. (only in remote mode)
+  if (state == ST_REMOTE) {
+    if (web.hasArg("w")) rcW = clampf(web.arg("w").toFloat(), -RC_W_MAX, RC_W_MAX);
+    if (web.hasArg("tilt")) tiltDeg = clampf(web.arg("tilt").toFloat(), TILT_MIN_DEG, TILT_MAX_DEG);
+    if (web.hasArg("out")) rcOut = web.arg("out").toInt() & (OUT_LED_BLUE | OUT_LED_GREEN | OUT_BUZZER);
+    if (web.hasArg("l1")) strlcpy(rcL1, web.arg("l1").c_str(), sizeof(rcL1));
+    if (web.hasArg("l2")) strlcpy(rcL2, web.arg("l2").c_str(), sizeof(rcL2));
+    rcMs = millis();
+  }
+  webSens();
 }
 void webBegin() {
 #ifdef HOME_WIFI_SSID
@@ -317,6 +359,9 @@ void webBegin() {
   web.on("/api/s", webStatus);
   web.on("/api/img", webImg);
   web.on("/api/cmd", webCmd);
+  web.on("/api/sens", webSens);
+  web.on("/api/remote", webRemote);
+  web.on("/api/rc", webRc);
   web.begin();
   ArduinoOTA.setHostname("guardianbot-brain");     // same name + password as the brain web build: one env uploads both
   ArduinoOTA.setPassword("aprobotix26");
@@ -368,9 +413,9 @@ void lookAtFrame() {
   portEXIT_CRITICAL(&camMux);
   frames++;
   int n = 0; float su = 0, sv = 0;
-  for (int v = 0; v < CAM_H; v++)
-    for (int u = 0; u < CAM_W; u++) {
-      int i = v * CAM_W + u;
+  for (int v = 0; v < GH; v++)
+    for (int u = 0; u < GW; u++) {
+      int i = v * GW + u;
       mask[i] = isCard(img[i]);
       if (mask[i]) { n++; su += u; sv += v; }
     }
@@ -378,14 +423,14 @@ void lookAtFrame() {
   if (n < MIN_PIX) { seen = false; return; }
   seen = true;
   seenU = su / n; seenV = sv / n;
-  // horizontal: the picture spans LENS_HFOV; robot's left is on the left of the picture (CAM_HMIRROR 0)
-  float ex = (seenU + 0.5f - CAM_W / 2.0f) / (CAM_W / 2.0f);           // -1 (left) .. +1 (right)
+  // horizontal: the picture spans LENS_HFOV; robot's left is on the left of the picture (GHMIRROR 0)
+  float ex = (seenU + 0.5f - GW / 2.0f) / (GW / 2.0f);           // -1 (left) .. +1 (right)
   float ang = -atanf(ex * tanf(LENS_HFOV / 2));                       // rad, + = card to the left (CCW)
   angDeg = ang * 57.2958f;
   aimYaw = yaw + ang;
   // vertical: card below the middle -> camera down (bigger angle); 60 = up, 90 = down (TILT_DIR -1)
-  float vfov = 2 * atanf(tanf(LENS_HFOV / 2) * CAM_H / CAM_W);
-  float ey = (seenV + 0.5f - CAM_H / 2.0f) / (CAM_H / 2.0f);
+  float vfov = 2 * atanf(tanf(LENS_HFOV / 2) * GH / GW);
+  float ey = (seenV + 0.5f - GH / 2.0f) / (GH / 2.0f);
   float angV = atanf(ey * tanf(vfov / 2)) * 57.2958f;               // deg below the middle
   if (state == ST_PLAY && !dancing && fabsf(angV) > 2.0f) tiltDeg = clampf(tiltDeg + 0.35f * angV, TILT_MIN_DEG, TILT_MAX_DEG);
   lastSeenMs = millis();
@@ -466,6 +511,30 @@ void playStep() {
   else if (now - playMs > PLAY_MAX_MS) stopPlay("3 minutes up");
 }
 
+// remote mode step: the PC asks, the robot checks the limits
+void remoteStep() {
+  uint32_t now = millis();
+  lookAtFrame();
+  bool fresh = now - rcMs < RC_TIMEOUT_MS;
+  float wT = fresh ? rcW : 0;
+  if (!fresh) rcOut &= ~OUT_BUZZER;                 // no stuck beeper if the PC goes quiet
+  if (now < kickPauseUntil) wT = 0;
+  if (fabsf(tele.gz) > KICK_GZ && now >= kickPauseUntil && fabsf(wCmd) > 0.01f) {
+    kicks++; kickPauseUntil = now + 1500; wCmd = 0; wT = 0;
+    PLAY(T_KICK);
+    logf_("REMOTE KICK: gyro %.2f rad/s - wheels stopped (%d of 3)", tele.gz, kicks);
+  }
+  if (kicks >= 3) wT = 0;
+  float d = RC_W_ACC * STEP_S;
+  wCmd = clampf(wT, wCmd - d, wCmd + d);
+  if (now < kickPauseUntil) wCmd = 0;
+  outBase = rcOut;
+  tiltWrite(tiltDeg);
+  show(rcL1, rcL2);
+  if (tele.flags & FLAG_LOWBAT) stopPlay("battery low");
+  else if (now - playMs > PLAY_MAX_MS) stopPlay("3 minutes up (remote)");
+}
+
 // ---------------------------------------------------------------- setup / loop
 void setup() {
   Serial.begin(115200);
@@ -501,6 +570,15 @@ void loop() {
   uint8_t rise = tele.keys & ~lastKeys;
   lastKeys = tele.keys;
   if (reqStop || (rise & KEY_CAL)) { reqStop = false; if (state != ST_IDLE) stopPlay("STOP"); }
+  if (reqRemote) {
+    reqRemote = false;
+    if (state == ST_IDLE) {
+      state = ST_REMOTE; playMs = stateMs = millis(); rcW = 0; rcOut = 0; rcMs = 0; kicks = 0;
+      strlcpy(rcL1, "REMOTE", sizeof(rcL1)); rcL2[0] = 0;
+      logf_("REMOTE mode: PC in control (spin <= 0.5 rad/s, tilt 60-90, stops 0.3 s after the last command)");
+    }
+  }
+  if (state == ST_REMOTE && (rise & KEY_START)) { stopPlay("K1"); return; }
   if (reqCol >= 0) { target = reqCol; reqCol = -1; lost = true; logf_("colour: %s", COL_NAME[target]); }
   if (rise & KEY_MAZE) { target = (target + 1) % C_N; lost = true; logf_("colour: %s", COL_NAME[target]); }
   if (reqWheels || (rise & KEY_S3)) {
@@ -539,5 +617,6 @@ void loop() {
       centredSinceMs = 0; cooldownUntil = 0; tiltDeg = TILT_START;
       logf_("play: show me a %s card", COL_NAME[target]);
     }
-  } else playStep();
+  } else if (state == ST_REMOTE) remoteStep();
+  else playStep();
 }
