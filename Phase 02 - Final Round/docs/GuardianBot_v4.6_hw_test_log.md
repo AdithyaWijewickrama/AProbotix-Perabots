@@ -51,6 +51,54 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **Result:** the team reported it **works**. No dance or kick counts recorded (the robot's log after the test showed a fresh boot).
 - **Back to the brain:** upload `esp32s3_brain_web` (USB) or `esp32s3_brain_web_ota_home` (Wi-Fi).
 
+## 9 Dec 2026 (night) – new PC, motion defaults, free-floor turn test
+
+No arena available: only the start of Section 1 (gyro zero, first turn, first leg) was run on a free floor. The web page script stopped each run after about 50 cm. No full Section 1 run, so step 2 of HANDOFF section 5 (spins near the exit) is still open.
+
+### New PC: first build and USB upload
+- **Seen:**
+  - The first `esp32s3_brain_web` build on the new PC stopped with `Failed to install Python dependencies into penv`. Run again, PlatformIO upgraded itself to 6.2.1 and the build worked.
+  - The download (compiler, Arduino core **4.0.0**, about 374 MB of libraries for all ESP32 chips) and the unpacking took about 29 min.
+  - The upload found no port by itself; it worked with `--upload-port COM12`. After a USB re-plug the S3 came back as **COM11**.
+- **Status:** uploaded by USB and verified. The platform is still `stable` in `platformio.ini`, so a new stable release will download everything again.
+
+### v4.6f – web build joins the home Wi-Fi
+- **Why:** the PC has one Wi-Fi card. Joining `GuardianBot-brain` cut the PC (and Claude) off the internet.
+- **Change** (`web_debug.h`, `platformio.ini`, new `wifi_secrets.example.h`, `.gitignore`):
+  - If `wifi_secrets.h` exists (git-ignored, copy of `wifi_secrets.example.h`), the web builds join that network at boot. The OLED shows `WIFI home` + IP for a moment, and the log shows the page address.
+  - If the home Wi-Fi is not found in 10 s, the robot makes its own network `GuardianBot-brain` (http://192.168.4.1) as before. The Mega link is kept alive while it waits.
+  - New env `esp32s3_brain_web_ota_home` (Wi-Fi upload to `guardianbot-brain.local`; put the IP there if the name is not found).
+- **Tested:** the robot joined the home Wi-Fi at **192.168.1.24**. The page, log and sliders worked from the PC. `guardianbot-brain.local` did **not** resolve on this PC, so use the IP.
+
+### Motion defaults pressed
+- The values saved on the robot before were **acceleration 0.20, braking 0.60, turn spin-up 1.5, turn speed 0.60** (lower than the v4.6e defaults). **Motion defaults** set 0.60 / 0.90 / 5.0 / 1.60; log: `motion saved: acceleration 0.60, braking 0.90 m/s^2, turn spin-up 5.0 rad/s^2, turn speed 1.60 rad/s`.
+
+### Turns on the spot kick and overshoot
+- **Test:** free floor, Section 1 start, leg 1 = turn from 90° to 135°, then drive 672 mm.
+- **Seen** (web page samples every 0.15–0.25 s):
+
+  | Turn spin-up / turn speed | Peak turn rate | Heading reached | Then |
+  |---|---|---|---|
+  | 5.0 / 1.6 rad/s | about 180°/s | about **187°** (52° past) | back to 134° after about 2.5 s |
+  | 5.0 / 1.0 rad/s | about **250°/s** | at least **159°** (24° past) | back to 134° after about 1.5 s |
+  | 1.5 / 0.6 rad/s | not recorded (the page did not answer for 2.7 s during the turn) | 134.3° after the turn | not reported yet |
+
+  - The user saw the overshoot in the first run.
+  - The brain asks for at most the turn speed (1.0 rad/s = 57°/s), ramped up at the spin-up rate (`turnTo`), so the kick comes from the Mega's wheel speed loop (KFF 0.15 / KP 0.35 / KI 4.0 / PWM_MIN 30 on the 12 V N20s), not from the brain sliders.
+- **Straight legs were good:** cruise about 0.30 m/s, reached in about 0.5 s; heading held within 131–135°. Leg 1 stopped after 0.67 m (as planned) and leg 2 started at the same heading. No `wheel ran the wrong way` warning, so the direction bits 0x2F are right.
+- **Left on the robot:** acceleration 0.60, braking 0.90, turn spin-up **1.5**, turn speed **0.60** (S3 prefs).
+- **Open:**
+  - Look at the Mega speed loop at the start of a spin (PWM_MIN kick, KI wind-up), e.g. with the test bench speed step on a spin.
+  - Check the 1.5 / 0.6 turn by eye or with a log.
+  - Wheel slip with the new acceleration and braking: not judged yet.
+
+### "link lost - waiting for the Mega" at every start
+- **Seen:** `link lost - waiting for the Mega` at 68 s, 299 s, 99 s and 28 s of brain time. Each was logged just before the next `start heading:` line, i.e. when Section 1 was started. The link was OK again right after.
+- **Likely cause:** the start (gyro zero, about 1.4 s) stops the link messages for longer than the Mega's link timeout. Not checked in the code yet.
+
+### On the robot after this session
+- The S3 was then flashed with the camera fun build "Card Buddy" (branch `claude/compassionate-wescoff-8fd63c`). **Re-flash `esp32s3_brain_web` before the next Section 1 test**, and `esp32s3_brain` for competition.
+
 ## 8 Dec 2026 (evening) – Section 1 with the real walls
 
 ### v4.6e – wheels slip when starting and stopping

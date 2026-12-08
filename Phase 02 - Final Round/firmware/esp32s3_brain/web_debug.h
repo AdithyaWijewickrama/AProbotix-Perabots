@@ -3,7 +3,8 @@
 // start Section 1, stop, and change the cruising speed. NOT FOR COMPETITION RUNS (rule 4.2: no Wi-Fi). The
 // competition env esp32s3_brain does not include this file.
 //
-// Wi-Fi "GuardianBot-brain", password aprobotix26, page http://192.168.4.1
+// Wi-Fi: the home network from wifi_secrets.h (page http://guardianbot-brain.local), else its own network
+// "GuardianBot-brain", password aprobotix26, page http://192.168.4.1
 #pragma once
 #ifdef WEB_DEBUG
 #include <WiFi.h>
@@ -168,9 +169,36 @@ void webMap() {
   bweb.send(200, "text/plain", s);
 }
 
+// v4.6f: join the home Wi-Fi if wifi_secrets.h (not in git, copy wifi_secrets.example.h) gives HOME_WIFI_SSID /
+// HOME_WIFI_PASS; page at http://guardianbot-brain.local (or the IP in the log). No home Wi-Fi within 10 s ->
+// its own network GuardianBot-brain, http://192.168.4.1, as before.
+#if __has_include("wifi_secrets.h")
+#include "wifi_secrets.h"
+#endif
+static bool webHomeWifi = false;
+
 void webBegin() {
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP("GuardianBot-brain", "aprobotix26");
+#ifdef HOME_WIFI_SSID
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname("guardianbot-brain");
+  WiFi.begin(HOME_WIFI_SSID, HOME_WIFI_PASS);
+  show("WIFI joining", HOME_WIFI_SSID);
+  for (uint32_t t0 = millis(); WiFi.status() != WL_CONNECTED && millis() - t0 < 10000;) {
+    out.vL = out.vR = 0; out.ctl = 0; sendCommand(); delay(20);   // keep the Mega link alive (it brakes on link loss)
+  }
+  webHomeWifi = WiFi.status() == WL_CONNECTED;
+  if (webHomeWifi) {
+    WiFi.setSleep(false);                       // faster page / log updates
+    show("WIFI home", WiFi.localIP().toString().c_str());
+  } else {
+    WiFi.disconnect(true);
+    logf_("home Wi-Fi %s not found in 10 s - using its own network GuardianBot-brain", HOME_WIFI_SSID);
+  }
+#endif
+  if (!webHomeWifi) {
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP("GuardianBot-brain", "aprobotix26");
+  }
   bweb.on("/", []() { bweb.send_P(200, "text/html", BRAIN_PAGE); });
   bweb.on("/api/s", webStatus);
   bweb.on("/api/map", webMap);
@@ -209,7 +237,11 @@ void webBegin() {
     show("OTA UPDATE", "do not switch off");
   });
   ArduinoOTA.begin();
-  logf_("TEST BUILD: Wi-Fi GuardianBot-brain on, page http://192.168.4.1 (not for competition)");
+  if (webHomeWifi)
+    logf_("TEST BUILD: on home Wi-Fi, page http://%s or http://guardianbot-brain.local (not for competition)",
+          WiFi.localIP().toString().c_str());
+  else
+    logf_("TEST BUILD: Wi-Fi GuardianBot-brain on, page http://192.168.4.1 (not for competition)");
 }
 
 // called every 20 ms control step and in the idle loop

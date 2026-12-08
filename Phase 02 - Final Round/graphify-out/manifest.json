@@ -2298,9 +2298,9 @@
     "semantic_hash": ""
   },
   "firmware/esp32s3_brain/web_debug.h": {
-    "mtime": 1796756924.2332907,
-    "seen": 1796757324.5150383,
-    "ast_hash": "fea5fd4ff4789cce4875773d0f2cbe35",
+    "mtime": 1796759165.2061584,
+    "seen": 1796759187.24817,
+    "ast_hash": "928941c87e87157ebfcf7f3d0147d228",
     "semantic_hash": ""
   },
   "firmware/hostcheck/ArduinoOTA.h": {
@@ -2334,15 +2334,15 @@
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_hw_test_log.md": {
-    "mtime": 1796758900.9480057,
-    "seen": 1796758904.7395754,
-    "ast_hash": "7325fdf5427345f99ef916b7987c8411",
+    "mtime": 1796759177.864385,
+    "seen": 1796759187.2484963,
+    "ast_hash": "98185127b8a6d32d6ea087efb822b4b6",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_section1_guide.md": {
-    "mtime": 1796756923.9731727,
-    "seen": 1796757324.5153775,
-    "ast_hash": "a84eb203f9cb88154f6fff53c351ab6d",
+    "mtime": 1796759165.2061584,
+    "seen": 1796759187.2484977,
+    "ast_hash": "2b3d1028079ff02845b01f13eaf1bb61",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_test_guide.md": {
@@ -3981,6 +3981,12 @@
     "mtime": 1796758798.3964813,
     "seen": 1796758904.7392585,
     "ast_hash": "d56e9d34398fa756779e63a8f7252e99",
+    "semantic_hash": ""
+  },
+  "firmware/esp32s3_brain/wifi_secrets.example.h": {
+    "mtime": 1796759165.2061584,
+    "seen": 1796759187.248172,
+    "ast_hash": "95efb9e5127fd60c4ce016ac2984f7e2",
     "semantic_hash": ""
   }
 }
