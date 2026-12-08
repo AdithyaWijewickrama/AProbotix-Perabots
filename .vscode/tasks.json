@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "GuardianBot HW test: Mega + S3 + link (nothing moves)",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/Phase 02 - Final Round/firmware/tools/hw_test_runner.py"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "GuardianBot HW test: Mega only, no upload",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/Phase 02 - Final Round/firmware/tools/hw_test_runner.py",
+        "--stages",
+        "mega",
+        "--no-upload"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

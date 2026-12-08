@@ -1,0 +1,227 @@
+// web_debug.h - GuardianBot v4.6 brain TEST build only (env esp32s3_brain_web, -DWEB_DEBUG): Wi-Fi + a web page that
+// shows what the brain is doing in Section 1 - its map, planned path, sensor rays, pose and log - and lets you
+// start Section 1, stop, and change the cruising speed. NOT FOR COMPETITION RUNS (rule 4.2: no Wi-Fi). The
+// competition env esp32s3_brain does not include this file.
+//
+// Wi-Fi "GuardianBot-brain", password aprobotix26, page http://192.168.4.1
+#pragma once
+#ifdef WEB_DEBUG
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ArduinoOTA.h>               // v4.6c: firmware upload over Wi-Fi (PlatformIO env esp32s3_brain_web_ota)
+
+static WebServer bweb(80);
+static const int WLOG_N = 60;
+static char wlog[WLOG_N][120];
+static int wlogHead = 0, wlogCount = 0;
+static uint32_t wlogSeq = 0;
+static char webState[24] = "READY";
+
+void webLog(const char *s) {
+  snprintf(wlog[wlogHead], sizeof(wlog[0]), "[%6.1f] %s", tSim, s);
+  wlogHead = (wlogHead + 1) % WLOG_N;
+  if (wlogCount < WLOG_N) wlogCount++;
+  wlogSeq++;
+}
+void webSetState(const char *s) { strncpy(webState, s, sizeof(webState) - 1); }
+
+static const char BRAIN_PAGE[] PROGMEM = R"HTML(<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>GuardianBot brain - sections</title>
+<style>
+body{margin:0;font:14px system-ui,sans-serif;background:#16181c;color:#e8e8e8}
+header{display:flex;gap:10px;align-items:center;padding:8px 12px;background:#1f2228;position:sticky;top:0;z-index:2;flex-wrap:wrap}
+h1{font-size:16px;margin:0 8px 0 0}.pill{border:1px solid #555;border-radius:12px;padding:2px 9px;font-size:12px}
+.ok{border-color:#2e9d57;color:#5fd38d}.bad{border-color:#c44;color:#f77}
+button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #555;background:#2a2e36;color:#eee;cursor:pointer}
+button.pri{background:#2a78d6;border-color:#2a78d6}button.stop{background:#d33;border-color:#d33;font-weight:700;margin-left:auto}
+nav{display:flex;gap:6px;padding:8px 12px}nav button.on{background:#2a78d6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px;padding:0 12px 12px}
+.card{background:#1f2228;border-radius:8px;padding:10px 12px}.card h3{margin:0 0 8px;font-size:13px;letter-spacing:.05em;color:#aab}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px}.kv span:nth-child(odd){color:#99a}
+.note{color:#99a;font-size:12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+pre{background:#0e0f12;border-radius:6px;padding:6px;height:300px;overflow:auto;font-size:11.5px;margin:0;white-space:pre-wrap}
+canvas{width:100%;background:#fafafa;border-radius:6px}
+</style></head><body>
+<header><h1>GuardianBot brain</h1><span class="pill" id="st">-</span><span class="pill" id="link">-</span>
+<span class="pill" id="bat">-</span><button class="stop" id="stop">STOP</button></header>
+<nav><button class="on">Section 1</button></nav>
+<div class="grid">
+ <div class="card" style="grid-column:1/-1"><h3>Section 1 map (top view, START bottom-right, exit top-left)</h3>
+  <canvas id="map" width="1220" height="680"></canvas>
+  <div class="note">Grey = arena walls (from the rulebook), orange = obstacles the robot has sensed, blue = its planned path,
+   thin lines = the 8 ToF + sonar beams now (red end = a hit), green = exit gap. If orange appears where there is nothing,
+   that sensor gives false readings; if a box never turns orange, its sensor does not see it (black boxes reflect little IR).</div></div>
+ <div class="card"><h3>Run</h3>
+  <div class="row"><button class="pri" id="go">Start Section 1</button></div>
+  <div class="row"><label><input type="checkbox" id="s1only" checked> stop after Section 1</label></div>
+  <div class="row">Cruise speed <input type="range" id="vmax" min="0.10" max="0.45" step="0.01"><b id="vmaxv">-</b> m/s</div>
+  <div class="row">Acceleration <input type="range" id="acc" min="0.20" max="2.50" step="0.05"><b id="accv">-</b> m/s&sup2;</div>
+  <div class="row">Braking <input type="range" id="brk" min="0.30" max="4.00" step="0.05"><b id="brkv">-</b> m/s&sup2;</div>
+  <div class="row">Turn spin-up <input type="range" id="tacc" min="1.0" max="12.0" step="0.5"><b id="taccv">-</b> rad/s&sup2;</div>
+  <div class="row">Turn speed <input type="range" id="tw" min="0.50" max="2.50" step="0.05"><b id="twv">-</b> rad/s</div>
+  <div class="row"><button id="mdef">Motion defaults</button></div>
+  <div class="note">These four are saved on the robot and work at once, even during a run. Wheels slip when it starts:
+   lower Acceleration. Slides when it stops: lower Braking. Slips when a turn starts: lower Turn spin-up.
+   Overshoots or wobbles at the end of a turn: lower Turn speed.</div>
+  <div class="note">Put the robot on START (its centre 12.5 cm from the right wall and 12.5 cm from the near wall, facing away from the near wall), then Start.
+   Keep still 1.4 s while it zeroes the gyro. STOP brakes at once and restarts the brain (the map is cleared).</div>
+  <div class="kv" id="run"></div></div>
+ <div class="card"><h3>Sensors (mm)</h3><div class="kv" id="sens"></div></div>
+ <div class="card"><h3>Brain log</h3><pre id="log"></pre></div>
+</div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);let S=null,map=null,lastMap=0;
+const api=u=>fetch(u,{cache:"no-store"});
+$("#go").onclick=()=>api("api/start?s1only="+($("#s1only").checked?1:0));
+$("#stop").onclick=()=>api("api/stop");
+$("#vmax").oninput=()=>{$("#vmaxv").textContent=(+$("#vmax").value).toFixed(2);api("api/set?k=vmax&v="+$("#vmax").value)};
+const MOT=[["acc",2],["brk",2],["tacc",1],["tw",2]];
+for(const[k,n]of MOT){$("#"+k).oninput=()=>{$("#"+k+"v").textContent=(+$("#"+k).value).toFixed(n)};
+ $("#"+k).onchange=()=>api("api/set?k="+k+"&v="+$("#"+k).value);}
+$("#mdef").onclick=()=>api("api/set?k=mdef");
+document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();api("api/stop")}});
+const kv=r=>r.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join("");
+async function poll(){
+ try{
+  S=await (await api("api/s")).json();
+  if(Date.now()-lastMap>(S.running?700:2500)){lastMap=Date.now();const t=await (await api("api/map")).text();map=t;}
+  render();
+ }catch(e){$("#st").textContent="NO CONNECTION";$("#st").className="pill bad"}
+ setTimeout(poll,250);
+}
+function render(){
+ $("#st").textContent=S.state+(S.running?" "+S.t.toFixed(1)+" s":"");$("#st").className="pill "+(S.running?"ok":"");
+ $("#link").textContent=S.link?"Mega link ok":"Mega link LOST";$("#link").className="pill "+(S.link?"ok":"bad");
+ $("#bat").textContent="battery "+(S.vbat/1000).toFixed(2)+" V";$("#bat").className="pill "+(S.vbat>10200?"ok":"bad");
+ for(const[k,n]of MOT)if(document.activeElement!==$("#"+k)&&S[k]!==undefined){$("#"+k).value=S[k];$("#"+k+"v").textContent=S[k].toFixed(n)}
+ if(document.activeElement!==$("#vmax")){$("#vmax").value=S.vmax;$("#vmaxv").textContent=S.vmax.toFixed(2)}
+ $("#run").innerHTML=kv([["pose",`x ${(S.x*100).toFixed(1)} cm, y ${(S.y*100).toFixed(1)} cm, heading ${S.h.toFixed(1)}°`],
+  ["legs / replans / no-path spins",`${S.legs} / ${S.replans} / ${S.spins}`],["path left",`${S.path.length} points`],["time",S.t.toFixed(1)+" s"]]);
+ const N=["sonar front","ToF front","ToF front-left","ToF front-right","ToF left-front","ToF left-rear","ToF right-front","ToF right-rear","ToF back"];
+ $("#sens").innerHTML=kv(N.map((n,i)=>[n,S.d[i]>=2400?"-":Math.round(S.d[i])]).concat([["yaw rate",S.gz.toFixed(1)+" °/s"]]));
+ $("#log").textContent=S.log.join("\n");$("#log").scrollTop=1e9;
+ draw();
+}
+function draw(){
+ const c=$("#map"),g=c.getContext("2d"),W=c.width,H=c.height,K=W/2.44,Y=y=>H-y*K,X=x=>x*K;
+ g.fillStyle="#fafafa";g.fillRect(0,0,W,H);
+ if(map){const [nx,ny,cells]=map.split(",");const cw=W/+nx;
+  for(let j=0;j<+ny;j++)for(let i=0;i<+nx;i++){const v=cells.charCodeAt(j*nx+i)-48;if(!v)continue;
+   g.fillStyle=v===1?"#9aa0a6":"#f08a24";g.fillRect(i*cw,H-(j+1)*cw,cw+.5,cw+.5)}}
+ g.strokeStyle="#2e9d57";g.lineWidth=6;g.beginPath();g.moveTo(X(.101),Y(1.22));g.lineTo(X(.339),Y(1.22));g.stroke();
+ g.lineWidth=1;for(const r of S.rays){g.strokeStyle="rgba(80,80,80,.5)";g.beginPath();g.moveTo(X(r[0]),Y(r[1]));g.lineTo(X(r[2]),Y(r[3]));g.stroke();
+  if(r[4]){g.fillStyle="#e33";g.beginPath();g.arc(X(r[2]),Y(r[3]),4,0,7);g.fill()}}
+ if(S.path.length){g.strokeStyle="#2a78d6";g.lineWidth=3;g.beginPath();g.moveTo(X(S.x),Y(S.y));for(const p of S.path)g.lineTo(X(p[0]),Y(p[1]));g.stroke()}
+ const a=S.h*Math.PI/180;g.fillStyle="rgba(42,120,214,.25)";g.strokeStyle="#123";g.lineWidth=2;
+ g.beginPath();g.arc(X(S.x),Y(S.y),0.075*K,0,7);g.fill();g.stroke();
+ g.beginPath();g.moveTo(X(S.x),Y(S.y));g.lineTo(X(S.x+.1*Math.cos(a)),Y(S.y+.1*Math.sin(a)));g.stroke();
+}
+poll();
+</script></body></html>)HTML";
+
+void webStatus() {
+  String s;
+  s.reserve(6000);
+  char b[400];
+  snprintf(b, sizeof(b), "{\"state\":\"%s\",\"running\":%s,\"t\":%.2f,\"x\":%.4f,\"y\":%.4f,\"h\":%.2f,\"gz\":%.2f,\"vbat\":%u,"
+           "\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"d\":[",
+           webState, webRunning ? "true" : "false", tSim, px, py, yaw * 57.2958f, tele.gz * 57.2958f, tele.vbat_mv,
+           WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, webLegs, webReplans, webSpins);
+  s += b;
+  bool firstD = true;
+  for (int n = 0; n < N_SENS; n++) { if (n == US_BACK) continue; snprintf(b, sizeof(b), "%s%.0f", firstD ? "" : ",", D[n] * 1000); s += b; firstD = false; }
+  s += "],\"rays\":[";
+  bool first = true;
+  for (int n = 0; n < N_SENS; n++) {
+    if (n == US_BACK) continue;
+    float ox, oy, a; ray(n, ox, oy, a);
+    float d = fminf(D[n], SENS[n].sonar ? 1.0f : 1.2f);
+    bool hit = D[n] < rngMax(n);
+    snprintf(b, sizeof(b), "%s[%.3f,%.3f,%.3f,%.3f,%d]", first ? "" : ",", ox, oy, ox + d * cosf(a), oy + d * sinf(a), hit ? 1 : 0);
+    s += b; first = false;
+  }
+  s += "],\"path\":[";
+  int step = apathN > 60 ? apathN / 60 + 1 : 1;
+  first = true;
+  if (webRunning) for (int k = 0; k < apathN; k += step) {
+    snprintf(b, sizeof(b), "%s[%.3f,%.3f]", first ? "" : ",", cellX(apath[k]), cellY(apath[k]));
+    s += b; first = false;
+  }
+  s += "],\"log\":[";
+  for (int i = 0; i < wlogCount; i++) {
+    const char *l = wlog[(wlogHead - wlogCount + i + WLOG_N) % WLOG_N];
+    s += i ? ",\"" : "\"";
+    for (const char *p = l; *p; p++) { if (*p == '"' || *p == '\\') s += '\\'; s += (*p >= 32 ? *p : ' '); }
+    s += "\"";
+  }
+  s += "]}";
+  bweb.send(200, "application/json", s);
+}
+void webMap() {
+  String s;
+  s.reserve(NX * NY + 20);
+  char b[24];
+  snprintf(b, sizeof(b), "%d,%d,", NX, NY);
+  s += b;
+  for (int k = 0; k < NX * NY; k++) s += (char)('0' + (wallCell[k] ? 1 : occ[k] ? 2 : 0));
+  bweb.send(200, "text/plain", s);
+}
+
+void webBegin() {
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("GuardianBot-brain", "aprobotix26");
+  bweb.on("/", []() { bweb.send_P(200, "text/html", BRAIN_PAGE); });
+  bweb.on("/api/s", webStatus);
+  bweb.on("/api/map", webMap);
+  bweb.on("/api/start", []() {
+    if (bweb.hasArg("s1only")) webS1Only = bweb.arg("s1only").toInt() != 0;
+    webStartReq = true; bweb.send(200, "text/plain", "ok");
+  });
+  bweb.on("/api/stop", []() { webStopReq = true; bweb.send(200, "text/plain", "stopping"); });
+  bweb.on("/api/set", []() {
+    String k = bweb.arg("k");
+    if (k == "vmax") V_MAX = constrain(bweb.arg("v").toFloat(), 0.10f, 0.45f);
+    float v = bweb.arg("v").toFloat();
+    bool mot = true;
+    if (k == "acc") setAccel(constrain(v, ACC_MIN, ACC_MAX));
+    else if (k == "brk") setBrake(constrain(v, BRK_MIN, BRK_MAX));
+    else if (k == "tacc") TURN_ACC = constrain(v, TACC_MIN, TACC_MAX);
+    else if (k == "tw") TURN_WCAP = constrain(v, TW_MIN, TW_MAX);
+    else if (k == "mdef") { setAccel(ACC_DEF); setBrake(BRK_DEF); TURN_ACC = TACC_DEF; TURN_WCAP = TW_DEF; }
+    else mot = false;
+    if (mot) {
+      prefs.begin("gb", false);
+      prefs.putFloat("acc", WHEEL_ACC); prefs.putFloat("brk", WHEEL_BRK);
+      prefs.putFloat("tacc", TURN_ACC); prefs.putFloat("tw", TURN_WCAP);
+      prefs.end();
+      logf_("motion saved: acceleration %.2f, braking %.2f m/s^2, turn spin-up %.1f rad/s^2, turn speed %.2f rad/s",
+            WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP);
+    }
+    bweb.send(200, "text/plain", "ok");
+  });
+  bweb.begin();
+  ArduinoOTA.setHostname("guardianbot-brain");
+  ArduinoOTA.setPassword("aprobotix26");
+  ArduinoOTA.onStart([]() {                    // brake first: the upload stops the control loop for ~20 s
+    out.vL = out.vR = 0; out.ctl = 0;
+    for (int i = 0; i < 3; i++) { sendCommand(); delay(20); }
+    show("OTA UPDATE", "do not switch off");
+  });
+  ArduinoOTA.begin();
+  logf_("TEST BUILD: Wi-Fi GuardianBot-brain on, page http://192.168.4.1 (not for competition)");
+}
+
+// called every 20 ms control step and in the idle loop
+void webPoll() {
+  bweb.handleClient();
+  if (!webRunning) ArduinoOTA.handle();       // uploads only while the robot is not running a section
+  if (webStopReq) {
+    out.vL = out.vR = 0; out.ctl = 0;
+    for (int i = 0; i < 5; i++) { sendCommand(); delay(20); }
+    logf_("STOP from the web page - restarting the brain");
+    delay(100);
+    ESP.restart();
+  }
+}
+#endif

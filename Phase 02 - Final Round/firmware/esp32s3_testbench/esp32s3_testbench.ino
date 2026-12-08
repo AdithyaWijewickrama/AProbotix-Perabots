@@ -19,6 +19,7 @@
 #include <Preferences.h>
 #include <WiFi.h>
 #include <WebServer.h>
+#include <ArduinoOTA.h>
 #include <math.h>
 #include <string.h>
 #include "protocol.h"
@@ -185,7 +186,7 @@ int32_t rEnc0L = 0, rEnc0R = 0;
 float rYaw0 = 0, rAcc[8], rVal[8];
 int rN = 0, rCnt = 0;
 char rName[12] = "", rMsg[220] = "-";
-bool rResult = false;
+bool rResult = false, rSettled = false;
 float mmPerTick() { return 2 * PI * R_WHEEL * 1000.0f / cal.cpr; }
 
 // samples for the page's charts (step, kff, turn90, drift): t ms + 5 values (sampCols names them)
@@ -199,7 +200,7 @@ void addSample(int a, int b, int c, int d, int e = 0) {
 }
 
 void startRoutine(const String &n, int side) {
-  rPhase = 0; rT0 = rTp = millis(); rResult = false; rN = 0; rCnt = 0; rSide = side ? 1 : 0;
+  rPhase = 0; rT0 = rTp = millis(); rResult = false; rSettled = false; rN = 0; rCnt = 0; rSide = side ? 1 : 0;
   memset(rAcc, 0, sizeof(rAcc)); memset(rVal, 0, sizeof(rVal));
   rEnc0L = tele.encL; rEnc0R = tele.encR; rYaw0 = tele.yaw;
   nSamp = 0; sampCols[0] = 0;
@@ -232,6 +233,13 @@ void routineStep() {
     snprintf(rMsg, sizeof(rMsg), "STOPPED: the Mega's run-away guard tripped (%s wheel turned the wrong way). Run the wheel direction check.",
              (tele.diag[0] & DIAG_RUNAWAY_L) ? "left" : "right");
     finish(false); return;
+  }
+  // v4.6c: gyro routines first stand still 1.3 s, so the Mega re-zeroes its gyro (it does that after 1 s still)
+  if ((routine == R_DRIVE1M || routine == R_SPIN360 || routine == R_TURN90) && !rSettled) {
+    cmd.vL = cmd.vR = 0;
+    if (t < 1300) { snprintf(rMsg, sizeof(rMsg), "keeping still 1.3 s (gyro zero)..."); return; }
+    rSettled = true; rT0 = rTp = millis(); rEnc0L = tele.encL; rEnc0R = tele.encR; rYaw0 = tele.yaw; nSamp = 0;
+    return;
   }
   if (routine == R_DRIVE1M) {
     float d = (dl + dr) / 2, left = 1000 - d;
@@ -667,12 +675,17 @@ void setup() {
   web.on("/api/dir", hDir);
   web.on("/api/rdata", hRdata);
   web.begin();
+  ArduinoOTA.setHostname("guardianbot-testbench");   // v4.6c: upload over Wi-Fi (env esp32s3_testbench_ota)
+  ArduinoOTA.setPassword("aprobotix26");
+  ArduinoOTA.onStart([]() { stopRoutine("OTA update"); rawMs = 0; webCmdMs = 0; cmd.vL = cmd.vR = 0; showText("OTA UPDATE", "do not switch off"); });
+  ArduinoOTA.begin();
   Serial.printf("Wi-Fi \"%s\" up: open http://%s\n", AP_SSID, WiFi.softAPIP().toString().c_str());
 }
 
 void loop() {
   linkPoll();
   web.handleClient();
+  if (routine == R_NONE) ArduinoOTA.handle();
   static uint32_t lastS = 0, lastCount = 0;
   if (millis() - lastS >= 1000) {
     teleFps = teleCount - lastCount; lastCount = teleCount; lastS = millis();

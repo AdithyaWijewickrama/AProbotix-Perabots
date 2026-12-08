@@ -42,16 +42,50 @@ static const float R_WHEEL    = 0.0215f;   // 43 mm wheels
 static const float HALF_TRACK = 0.062f;    // 124 mm track
 static float ENC_CPR          = 2800.0f;   // ticks per wheel revolution (must match mega_body; test bench "cpr")
 #ifdef PRACTICE_S1
-static const float V_MAX      = 0.20f;     // practice build: slower cruising for the first runs
+static float V_MAX            = 0.20f;     // practice build: slower cruising for the first runs
 #else
-static const float V_MAX      = 0.30f;     // m/s cruising (motors top out ~0.6 m/s at the 80 % PWM cap)
+static float V_MAX            = 0.30f;     // m/s cruising (web test build: the speed slider changes it)
 #endif
-static const float ACC        = 1.6f;      // m/s^2 used for the stopping profile
-static const float WHEEL_ACC  = 2.5f;      // m/s^2 wheel slew limit
+#ifdef SIL
+static float ACC              = 1.6f;      // m/s^2 used for the stopping profile
+static float WHEEL_ACC        = 2.5f;      // m/s^2 wheel slew limit (speeding up)
+static float WHEEL_BRK        = 3.75f;     // m/s^2 wheel slew limit (slowing down)
+static float TURN_ACC         = 8.0f;      // rad/s^2 spin-up
+#define ACC_DEF 2.5f
+#define BRK_DEF 3.75f
+#define TACC_DEF 8.0f
+#else
+// v4.6d: real robot - 2.5 m/s^2 made the wheels slip on the carpet (team test 8 Dec). Speeding up 0.8 m/s^2,
+// braking 1.2, planned stops 0.6. The web page "Acceleration" slider changes them and saves to prefs "acc".
+// v4.6e: still slipping sometimes (team test 8 Dec evening): speeding up 0.6, braking 0.9, spin-up 5 rad/s^2.
+// All four (with the turn speed) are sliders on the web page, saved in prefs acc / brk / tacc / tw.
+static float ACC              = 0.72f;     // m/s^2 planned stops (0.8 x braking)
+static float WHEEL_ACC        = 0.6f;      // m/s^2 speeding up
+static float WHEEL_BRK        = 0.9f;      // m/s^2 slowing down
+static float TURN_ACC         = 5.0f;      // rad/s^2 spin-up of turns on the spot
+#define ACC_DEF 0.6f
+#define BRK_DEF 0.9f
+#define TACC_DEF 5.0f
+#endif
+static const float ACC_MIN = 0.2f, ACC_MAX = 2.5f;      // speeding up
+static const float BRK_MIN = 0.3f, BRK_MAX = 4.0f;      // slowing down
+static const float TACC_MIN = 1.0f, TACC_MAX = 12.0f;   // turn spin-up rad/s^2
+static const float TW_MIN = 0.5f, TW_MAX = 2.5f;        // turn top speed rad/s
+inline void setAccel(float a) { WHEEL_ACC = a; }
+inline void setBrake(float b) { WHEEL_BRK = b; ACC = 0.8f * b; }
 static const float W_RUN      = 0.15f;     // rad/s max steering while cruising in the maze
 static const float WHEEL_VMAX = 0.40f;     // m/s per-wheel cap
-static const float TURN_WMAX  = 4.0f;      // rad/s spin-in-place
-static const float TURN_ALPHA = 25.0f;     // rad/s^2 spin deceleration profile
+static const float TURN_WMAX  = 4.0f;      // rad/s spin-in-place (Webots only; the real robot uses the TURN_* below)
+static const float TURN_ALPHA = 25.0f;     // rad/s^2 spin deceleration profile (Webots only)
+// 8 Dec 2026, real robot: the Webots profile (4 rad/s, 25 rad/s^2, 0.46 deg tolerance) wobbled +-20 deg around the
+// target - the Mega speed loop + 20 ms link lag + gyro lag overshoot every time. Proportional turn with a lag lead
+// instead (same as the test bench Turn 90, which ends within 0.2 deg on the robot).
+static const float TURN_KP   = 2.5f;       // rad/s per rad of heading error
+static float TURN_WCAP       = 1.6f;       // rad/s (92 deg/s) top spin rate (web slider "Turn speed", prefs "tw")
+#define TW_DEF 1.6f
+static const float TURN_WMIN = 0.22f;      // rad/s (13 deg/s) slowest spin that still moves the robot
+static const float TURN_LEAD = 0.10f;      // s: aim at where the heading will be after the control lag
+static const float TURN_TOL_MIN = 0.012f;  // rad (0.7 deg): never ask for a tighter finish than this
 static const float CARRY_W = 2.0f, CARRY_WACC = 10.0f;   // v4.3: spin limits while the claw holds a piece (Webots: faster spins drop it)
 
 // ---------------------------------------------------------------- range sensors (robot frame, faces)
@@ -74,6 +108,8 @@ enum { US_FRONT = 0, US_BACK, TOF_FRONT, TOF_FL, TOF_FR, TOF_LF, TOF_LR, TOF_RF,
 static const float TOF_MIN = 0.031f;       // VL53L0X reads 30 mm for anything nearer
 static const float TOF_MAP_MAX = 0.80f;    // map only the first 80 cm (noise grows with range)
 static const float US_MAP_MAX = 0.40f;
+static const float S1_TOF_MAP = 0.45f;     // v4.6d Section 1 map ranges: wide beams put far hits into gaps
+static const float S1_US_MAP = 0.25f;
 static const float US_STOP = 0.035f;       // front bumper distances
 static const float TOF_STOP = 0.036f;
 static const float SIDE_PAIR_DX = 0.068f;  // tof_lf / tof_lr are 68 mm apart (v4.6; wall-angle fix)
@@ -107,7 +143,7 @@ static const float POCKET_OFF = 0.0475f;   // held piece centre behind the axle 
 // walls - same frame, width PRAC_W, walls only on the map (virtual), no wall position fixes, stops after Section 1.
 #ifdef PRACTICE_S1
 #ifndef PRAC_W
-#define PRAC_W 1.83f                       // carpet length along x (6 ft)
+#define PRAC_W 2.44f                       // field length along x (real Section 1 size, on the 9 ft carpet)
 #endif
 #ifndef PRAC_H
 #define PRAC_H 1.22f                       // carpet width along y (4 ft)

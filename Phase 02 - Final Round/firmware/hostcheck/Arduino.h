@@ -117,7 +117,7 @@ struct IPAddress { String toString() const { return String("192.168.4.1"); } };
 struct WiFiClass { void mode(int) {} bool softAP(const char *, const char *) { return true; } IPAddress softAPIP() { return {}; }
   int softAPgetStationNum() { return 0; } };
 extern WiFiClass WiFi;
-struct EspClass { uint32_t getPsramSize() { return 8u << 20; } };
+struct EspClass { uint32_t getPsramSize() { return 8u << 20; } void restart() {} };
 extern EspClass ESP;
 #define CONTENT_LENGTH_UNKNOWN ((size_t)-1)
 struct WebServer {

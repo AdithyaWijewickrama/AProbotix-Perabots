@@ -45,12 +45,17 @@ bool dirFromEeprom = false;
 bool swapLR = false;                         // DIR_SWAP: the "left" driver / encoder plugs are on the right wheel
 float gyroSign = 1.0f;                       // DIR_GYRO: -1 = gyro mounted upside down
 static const int   PWM_MAX = 255;  // v4.5: 12 V N20s on 3S (12.6 V full): full PWM allowed
-static const float KFF = 0.33f;    // PWM per (mm/s). v4.5: re-measure with the N20 tester (KFF in "Compare motors")
-static const float KP  = 0.60f;    // PWM per (mm/s) error
-static const float KI  = 6.0f;     // PWM per (mm/s * s)
-static const int   PWM_MIN = 18;   // static friction compensation (v4.5: re-measure, tester's dead zone)
+// 8 Dec 2026, test bench on the robot (ENC_CPR 613): PWM 60/110/160/210 -> about 210/555/912/1205 mm/s, fit KFF 0.150
+// + offset 27; wheels start at PWM 30 (L) / 44 (R). KP / KI scaled down with KFF (the old 0.60 / 6.0 overshot 58-122 %).
+static const float KFF = 0.15f;    // PWM per (mm/s)   (was 0.33)
+static const float KP  = 0.35f;    // PWM per (mm/s) error   (was 0.60; 0.27 felt sluggish on the robot)
+static const float KI  = 4.0f;     // PWM per (mm/s * s)     (was 6.0; 2.7 felt sluggish)
+static const int   PWM_MIN = 30;   // running offset (fit 27; was 18)
 static const int   PWM_SLEW = 30;  // max PWM change per 10 ms
 static const uint16_t VBAT_LOW_MV = 10200;   // 3S: 3.4 V/cell under load
+// 8 Dec 2026: the A0 divider reads high - page 14.5 V while a good meter read 11.4 V on the pack (x 0.786).
+// Probably R1 / R2 are not exactly 20k / 10k on the deck. Re-measure: VBAT_CAL = meter volts / page volts * old VBAT_CAL.
+static const float VBAT_CAL = 0.786f;
 
 // ----------------------------------------------------------------- state
 // v4.6b (8 Dec 2026): the claw servos are driven by Timer5 HARDWARE PWM (D46 = OC5A lift, D45 = OC5B grip), not
@@ -489,6 +494,20 @@ void loop() {
     int16_t raw = readGyroZ();
     bool still = cmd.vL == 0 && cmd.vR == 0 && fabs(vMeasL) < 5 && fabs(vMeasR) < 5;
     if (still && fabs(raw - gyroBias) < 60) gyroBias += 0.002f * (raw - gyroBias);   // zero-velocity update
+    // v4.6c: re-zero after 1 s standing still with a steady rate, however far off the bias is (8 Dec: the bias was
+    // once 6 deg/s off - taken while the robot moved - and the slow update above never pulls in more than ~1 deg/s)
+    static uint16_t zn = 0; static float zs = 0, zq = 0;
+    if (still) {
+      zs += raw; zq += (float)raw * raw;
+      if (++zn >= 200) {
+        float m = zs / zn, sd = sqrtf(fmaxf(0, zq / zn - m * m));
+        if (sd < 40 && fabs(m - gyroBias) >= 25) {    // steady (< 0.7 deg/s noise) and more than 0.45 deg/s off
+          Serial.print(F("gyro re-zeroed while still: bias ")); Serial.print(gyroBias); Serial.print(F(" -> ")); Serial.println(m);
+          gyroBias = m;
+        }
+        zn = 0; zs = zq = 0;
+      }
+    } else { zn = 0; zs = zq = 0; }
     gz = gyroSign * (raw - gyroBias) * GYRO_SCALE;
     if (still && fabs(gz) < 0.01f) gz = 0;
     yaw += gz * dt;
@@ -524,7 +543,7 @@ void loop() {
   if (nowMs - teleT >= 20) {
     teleT += 20;
     qtrRead();
-    vbat = (uint16_t)(analogRead(PIN_VBAT) * (5000.0f * 3.0f / 1023.0f));
+    vbat = (uint16_t)(analogRead(PIN_VBAT) * (5000.0f * 3.0f / 1023.0f) * VBAT_CAL);
     curL = (uint16_t)(analogRead(PIN_ML_CS) * 34.9f);      // 5000 mV / 1023 / 0.14 V per A
     curR = (uint16_t)(analogRead(PIN_MR_CS) * 34.9f);
     if (vbat > 5000 && vbat < VBAT_LOW_MV) { if (!lowBatSince) lowBatSince = nowMs; } else lowBatSince = 0;
