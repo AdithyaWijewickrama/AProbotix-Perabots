@@ -38,3 +38,9 @@ changes it. Camera colours are used raw: the brain's saved camera gains made the
 - API: `/api/remote?on=1|0`, `/api/rc?w=&tilt=&out=&l1=&l2=` (returns the sensor frame), `/api/sens`.
 - The robot enforces the limits: spin ≤ 0.5 rad/s on the spot (no driving), tilt 60–90°, stop 0.3 s after the
   last command, kick guard, 3 min limit. No Mega change needed.
+
+**Serenade (PC in control)**
+- `python serenade.py 192.168.1.24`: finds a person by MOVEMENT (camera sees legs/feet; stop - look - turn), checks
+  the front ToF/sonar (< 1.5 m), turns to face them and plays the Jingle Bells chorus RHYTHM (active one-pitch
+  buzzer) with flashing LEDs and the claw chomping on each note (lift stays down), follows them while it plays, bows.
+  Two songs, then it stops. API: `/api/song?n=on,off,...(ms)&chomp=1`.

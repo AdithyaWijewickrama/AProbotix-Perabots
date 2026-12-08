@@ -189,6 +189,9 @@ static const Note T_DANCE[] = {{OUT_BUZZER | OUT_LED_GREEN, 80}, {OUT_LED_BLUE, 
 static const Note T_KICK[]  = {{OUT_BUZZER | OUT_LED_BLUE, 150}, {0, 100}, {OUT_BUZZER | OUT_LED_BLUE, 150}, {0, 100},
                                {OUT_BUZZER | OUT_LED_BLUE, 150}};
 static const Note *song = nullptr;
+static Note rcSong[96];                     // remote mode: a rhythm sent by the PC (/api/song), active buzzer = one pitch
+bool rcChomp = false;                       // claw chomps with the notes (lift stays down)
+uint8_t gripOpenCal = 35;                   // calibrated GRIP_OPEN (prefs "grip"[0]); chomp opens to half of it
 static int songN = 0, songI = 0;
 static uint32_t songT = 0;
 #define PLAY(t) do { song = t; songN = sizeof(t) / sizeof(Note); songI = 0; songT = millis(); } while (0)
@@ -318,13 +321,31 @@ void webSens() {
     "{\"state\":\"%s\",\"ms\":%lu,\"yaw\":%.1f,\"gz\":%.3f,\"tof\":[%u,%u,%u,%u,%u,%u,%u,%u],\"us\":%u,"
     "\"enc\":[%ld,%ld],\"ma\":[%u,%u],\"line\":[%u,%u,%u,%u,%u,%u,%u,%u],\"tcs\":[%u,%u,%u,%u],\"keys\":%u,"
     "\"vbat\":%u,\"link\":%d,\"tilt\":%.1f,\"w\":%.2f,\"kicks\":%d,\"cam\":{\"col\":\"%s\",\"seen\":%d,\"pix\":%d,"
-    "\"u\":%.1f,\"v\":%.1f,\"ang\":%.1f,\"fps\":%.1f}}",
+    "\"u\":%.1f,\"v\":%.1f,\"ang\":%.1f,\"fps\":%.1f},\"song\":%d}",
     ST_NAME[state], (unsigned long)millis(), tele.yaw * 57.2958f, tele.gz, tele.tof[0], tele.tof[1], tele.tof[2], tele.tof[3],
     tele.tof[4], tele.tof[5], tele.tof[6], tele.tof[7], tele.us[0], (long)tele.encL, (long)tele.encR, tele.diag[1], tele.diag[2],
     tele.line[0], tele.line[1], tele.line[2], tele.line[3], tele.line[4], tele.line[5], tele.line[6], tele.line[7],
     tele.tcsFloor[0], tele.tcsFloor[1], tele.tcsFloor[2], tele.tcsFloor[3], tele.keys, tele.vbat_mv,
-    (millis() - lastTeleMs < 400) ? 1 : 0, tiltDeg, wCmd, kicks, COL_NAME[target], seen, seenPix, seenU, seenV, angDeg, fps);
+    (millis() - lastTeleMs < 400) ? 1 : 0, tiltDeg, wCmd, kicks, COL_NAME[target], seen, seenPix, seenU, seenV, angDeg, fps, song ? 1 : 0);
   web.send(200, "application/json", String(b).substring(0, n));
+}
+void webSong() {                                    // /api/song?n=on,off,on,off,... (ms)&chomp=1 (remote mode only)
+  if (state == ST_REMOTE && web.hasArg("n")) {
+    String a = web.arg("n");
+    int k = 0, pos = 0;
+    while (k < 96 && pos < (int)a.length()) {
+      int c = a.indexOf(',', pos); if (c < 0) c = a.length();
+      int ms = constrain(a.substring(pos, c).toInt(), 20, 3000);
+      bool on = (k % 2) == 0;
+      rcSong[k].bits = on ? (OUT_BUZZER | ((k / 2) % 2 ? OUT_LED_BLUE : OUT_LED_GREEN)) : 0;
+      rcSong[k].ms = ms;
+      k++; pos = c + 1;
+    }
+    rcChomp = web.hasArg("chomp") && web.arg("chomp").toInt();
+    song = rcSong; songN = k; songI = 0; songT = millis();
+    rcMs = millis();
+  }
+  webSens();
 }
 void webRemote() {                                  // /api/remote?on=1|0
   if (web.hasArg("on")) { if (web.arg("on").toInt()) reqRemote = true; else reqStop = true; }
@@ -362,6 +383,7 @@ void webBegin() {
   web.on("/api/sens", webSens);
   web.on("/api/remote", webRemote);
   web.on("/api/rc", webRc);
+  web.on("/api/song", webSong);
   web.begin();
   ArduinoOTA.setHostname("guardianbot-brain");     // same name + password as the brain web build: one env uploads both
   ArduinoOTA.setPassword("aprobotix26");
@@ -440,7 +462,7 @@ void lookAtFrame() {
 void stopPlay(const char *why) {
   wCmd = 0;
   for (int i = 0; i < 10; i++) step();             // wheels to 0
-  outBase = 0; dancing = false; seen = false;
+  outBase = 0; dancing = false; seen = false; rcChomp = false; out.servoL = GRIP_CLOSED; out.servoR = LIFT_DOWN;
   state = ST_IDLE; stateMs = millis();
   logf_("stopped: %s", why);
 }
@@ -529,6 +551,9 @@ void remoteStep() {
   wCmd = clampf(wT, wCmd - d, wCmd + d);
   if (now < kickPauseUntil) wCmd = 0;
   outBase = rcOut;
+  // claw chomp with the song: jaws open on each note, closed between; the lift never moves (stays LIFT_DOWN)
+  out.servoR = LIFT_DOWN;
+  out.servoL = (rcChomp && song && (outSong & OUT_BUZZER)) ? (uint8_t)max((int)GRIP_CLOSED, gripOpenCal / 2) : GRIP_CLOSED;
   tiltWrite(tiltDeg);
   show(rcL1, rcL2);
   if (tele.flags & FLAG_LOWBAT) stopPlay("battery low");
@@ -547,6 +572,7 @@ void setup() {
   uint8_t grip[4];
   if (prefs.getBytes("grip", grip, 4) == 4 && grip[1] <= GRIP_LIMIT && grip[2] <= LIFT_LIMIT) {
     GRIP_CLOSED = grip[1]; LIFT_DOWN = grip[2];
+    if (grip[0] <= GRIP_LIMIT) gripOpenCal = grip[0];
   }
   prefs.end();
   if (lens > 0.2f && lens < 2.5f) LENS_HFOV = lens;

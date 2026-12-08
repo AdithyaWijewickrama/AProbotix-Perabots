@@ -15,6 +15,17 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 – Card Buddy (fun / test sketch, not for competition)
 
+### esp32s3_fun – "Serenade": find a human, face them, play a song
+- **Finding:** even at its highest tilt (60°) the camera sees mostly floor, so a standing person shows up as legs and feet. The buzzer is an **active** one-pitch buzzer (pins.h D9), so a "song" can only be a rhythm.
+- **Change** (`card_buddy.cpp`, new `serenade.py`):
+  - **Song on the robot.** New `/api/song?n=on,off,…(ms)&chomp=1`: a rhythm played on the robot in 20 ms steps, LEDs alternating.
+  - **Claw chomp.** The claw opens to half of GRIP_OPEN on each note. The lift stays LIFT_DOWN, and the claw is closed again when remote mode ends.
+  - **Tracking.** The PC tracks a person by **movement**: robot still, then 4 camera frames, then turn to the moving blob (stop → look → turn). The front ToF / sonar must see something within 1.5 m.
+- **Result on the floor** (battery 10.35 V): the Jingle Bells chorus rhythm (38 notes, 20.8 s) was played **twice**.
+  - Song 1: person 517 mm ahead.
+  - Song 2: person 172 mm ahead. During song 2 the robot turned to follow the person 7 times (+6 to +15°; front 156–500 mm).
+  - Bowed after each song. **0 kicks.**
+
 ### esp32s3_fun – remote mode + "Shy Robot" show driven from the PC
 - **Change** (`firmware/esp32s3_fun/card_buddy.cpp`, new `shy_robot.py`):
   - **Remote mode.** `/api/remote?on=1`, then `/api/rc` (spin, tilt, LEDs / buzzer, OLED text). Each call returns the sensor frame. `/api/sens` gives the frame alone: 8 ToF, sonar, yaw / gyro, encoders, motor mA, line, floor TCS, keys, battery, camera.
