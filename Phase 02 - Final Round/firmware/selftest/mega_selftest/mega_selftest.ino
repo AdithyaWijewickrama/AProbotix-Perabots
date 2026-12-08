@@ -365,8 +365,8 @@ void sweep(uint8_t pin, const __FlashStringHelper *name, uint8_t lo, uint8_t hi,
 void testServos() {
   Serial.println(F("\n[10] Servos. They need the 5.5 V servo supply (buck), NOT the Mega's USB 5 V."));
   waitKey(F("     Horns OFF the gripper arms the first time. Press a key."));
-  sweep(PIN_SERVO_L, F("claw GRIP (35 open, 0 closed)"), GRIP_MIN_DEG, GRIP_MAX_DEG, GRIP_MIN_DEG);
-  sweep(PIN_SERVO_R, F("claw LIFT (0 down, 20 up)"), LIFT_MIN_DEG, LIFT_MAX_DEG, LIFT_MIN_DEG);
+  sweep(PIN_SERVO_L, F("claw GRIP (30 open with the lift down, 0 closed)"), GRIP_MIN_DEG, GRIP_LOW_MAX_DEG, GRIP_MIN_DEG);   // 9 Dec: > 30 only with the lift up
+  sweep(PIN_SERVO_R, F("claw LIFT (0 down, 34 max)"), LIFT_MIN_DEG, LIFT_MAX_DEG, LIFT_MIN_DEG);
   sweep(SPARE_SERVO_PIN, F("spare (SG90 tilt on the bench)"), 60, 120, 90);
   Serial.println(F("  Each servo must move smoothly to 3 positions, no buzzing at rest. (Judge by eye)"));
   Serial.println(F("  On the robot, test the SG90 by plugging it into SV_L for a moment."));

@@ -8,12 +8,38 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - Mega `mega_body` v4.6. Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
 - **ENC_CPR 613**, saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
-- Claw: grip 0–55°, lift 0–40°. Tilt 60–90°. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
+- Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
 - S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition.
 
 ---
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
+
+### Section 1 run on the arena: the S3 restarted during the turn into leg 2
+- **Setup:**
+  - S3: `esp32s3_brain_web` (with TILT_DEG_MAZE 108), uploaded over the home Wi-Fi.
+  - Mega: still **build 47**. It was unplugged before build 48 could go on, so it has the old claw limits and no interlock.
+  - Battery 11.16 V. Motion from prefs: acceleration 0.60, braking 0.90 m/s², turn spin-up 1.5 rad/s², turn speed 0.60 rad/s, V_MAX 0.30.
+  - Started from the page (`/api/start?s1only=1`), start pose (2.315, 0.125) at 90°.
+- **Seen (page polled each second):**
+  - Leg 1 turned to about 130° and drove to (1.877, 0.681) by 5.4 s; leg 2 began.
+  - Between 5.4 and 10.5 s the page did not answer. Then the brain was back at READY, with its log starting again at 0.0 → **the S3 restarted**.
+  - The Mega did not restart: the heading it reports kept turning to 157°.
+  - Battery during the run: 11.05–11.16 V.
+- **Change:** the brain now logs `S3 start reason:` at start-up (BROWN-OUT / CRASH / WATCHDOG / power on). It shows on the page log after the next restart.
+
+### Servo limits measured with full range (team)
+- **Measured:**
+  - lift max **34**;
+  - grip max **50** with the lift at **11 or more**, but only **30** with the lift below 11;
+  - tilt: **79 = camera level**, **60** = up stop, **115** = down stop.
+- **Finding:** the brain's camera model assumes the maze view looks 28.6° down (`CAM_PITCH` 0.50 rad; tilt stop pins at −2 / +29°). With 79 = level, the old maze view of 90 was only 11° down, which matches the far-looking picture in the camera check.
+- **Change:**
+  - `pins.h` GRIP_MAX 50, LIFT_MAX 34, new `GRIP_LOW_MAX_DEG 30` / `LIFT_CLEAR_DEG 11` / `CLAW_SETTLE_MS 300`; `mega_body` **build 48** adds `clawUpdate()`. The lift wins: asking for the lift below 11 closes the grip to 30 first, and the lift waits at 11 until the grip has been at 30 or less for 0.3 s. The grip opens past 30 only after the lift has been at 11+ for 0.3 s. Full-range test mode skips all of this.
+  - `config.h`: `TILT_DEG_MAZE` 90 → **108** (= 79 + 28.6; computed, not yet checked on the maze mark), tilt 60–115, `GRIP_OPEN` 35 → 30 (it is used with the lift down), prefs sanity limits 50 / 34.
+  - Test bench: the same limits, maze view 108 at start-up, tilt sweep 108 → 79 → 60 → 79 → 108, grip OPEN saves at most 30.
+  - `mega_selftest`: the grip sweep stops at 30.
+- **Note:** the claw guide's old rule ("open the jaws only with the lift down") still holds for opening up to 30. Wider opening now needs the lift up.
 
 ### Camera check on the test bench (battery on, 11.06 V)
 - **Result:** the OV7670 is found (ID 0x76) at 13 fps, 160 × 120. The picture is the right way up: the floor is at the bottom and the maze lines run away from the robot.

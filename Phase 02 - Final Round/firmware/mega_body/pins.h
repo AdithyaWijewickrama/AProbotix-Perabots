@@ -65,9 +65,15 @@ static const uint8_t PIN_KEY[4] = {47, 48, 49, 53};
 //      the brain or the test page asks. GRIP: bigger = more open, 0 = closed (holding the piece). LIFT: 0 = down,
 //      bigger = higher. The positions actually used (open / closed / down / up) are set on the test bench Calibrate tab.
 #define GRIP_MIN_DEG   0
-#define GRIP_MAX_DEG  55   // 8 Dec 2026: the team found 20 deg more opening room (was 35)
+#define GRIP_MAX_DEG  50   // 9 Dec 2026 (team, full-range test): grip 50 max, and only with the lift at 11 or more
 #define LIFT_MIN_DEG   0
-#define LIFT_MAX_DEG  40   // 8 Dec 2026: 20 deg more lift room (was 20)
+#define LIFT_MAX_DEG  34   // 9 Dec 2026: lift 34 max
+// 9 Dec 2026 interlock: while the lift is below LIFT_CLEAR_DEG the grip may open only to GRIP_LOW_MAX_DEG.
+// The Mega opens the grip past it only after the lift has been >= LIFT_CLEAR_DEG for CLAW_SETTLE_MS, and lowers the
+// lift below it only after the grip has been <= GRIP_LOW_MAX_DEG for CLAW_SETTLE_MS (the lift waits at LIFT_CLEAR_DEG).
+#define GRIP_LOW_MAX_DEG 30
+#define LIFT_CLEAR_DEG   11
+#define CLAW_SETTLE_MS  300
 
 // ---- wheel directions (v4.6, 8 Dec 2026). Bits as protocol.h DIR_*: 0x01 left motor, 0x02 right motor,
 //      0x04 left encoder, 0x08 right encoder; a set bit flips that sign. 0x10 = left / right swapped (the VNH_L
@@ -77,5 +83,5 @@ static const uint8_t PIN_KEY[4] = {47, 48, 49, 53};
 //      this default. 0x0F: the team's robot drove backwards on "forward" with the original signs (all four flipped).
 #define DIR_BITS_DEFAULT 0x0F
 #define EEPROM_DIR_ADDR  0
-#define BODY_FW_VERSION  47
+#define BODY_FW_VERSION  48
 

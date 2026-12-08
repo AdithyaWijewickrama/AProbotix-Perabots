@@ -78,11 +78,32 @@ void servoWrite(uint8_t pin, uint8_t deg) {
   if (pin == 46) OCR5A = ticks; else if (pin == 45) OCR5B = ticks;
   TCCR5A |= com;
 }
-// claw servos only move inside the team's measured limits (pins.h): grip 0..55, lift 0..40.
-// v4.6f: the test bench can hold CTL_SERVO_FULL for a full 0..180 test; SERVO_OFF passes through (limp).
+// claw servos only move inside the team's measured limits (pins.h, 9 Dec 2026): grip 0..50, lift 0..34, and the
+// grip opens past 30 only with the lift at 11 or more (interlock, see pins.h). The lift wins: asking for the lift
+// below 11 closes the grip to 30 first, then the lift goes down.
+// v4.6f: the test bench can hold CTL_SERVO_FULL for a full 0..180 test (no limits, no interlock); SERVO_OFF = limp.
 bool servoFull = false;
-uint8_t gripDeg(uint8_t a) { if (a == SERVO_OFF || servoFull) return a; return a > GRIP_MAX_DEG ? GRIP_MAX_DEG : (a < GRIP_MIN_DEG ? GRIP_MIN_DEG : a); }
-uint8_t liftDeg(uint8_t a) { if (a == SERVO_OFF || servoFull) return a; return a > LIFT_MAX_DEG ? LIFT_MAX_DEG : (a < LIFT_MIN_DEG ? LIFT_MIN_DEG : a); }
+uint8_t gripOut = SERVO_OFF, liftOut = SERVO_OFF;   // what the servos get now
+uint32_t gripLowMs = 0, liftHighMs = 0;             // since when the grip is <= 30 / the lift is >= 11
+uint8_t clampU8(uint8_t a, uint8_t lo, uint8_t hi) { return a > hi ? hi : (a < lo ? lo : a); }
+void clawUpdate(uint32_t now) {
+  uint8_t g = cmd.servoL, l = cmd.servoR;
+  if (!servoFull) {
+    if (g != SERVO_OFF) g = clampU8(g, GRIP_MIN_DEG, GRIP_MAX_DEG);
+    if (l != SERVO_OFF) l = clampU8(l, LIFT_MIN_DEG, LIFT_MAX_DEG);
+    bool liftClear = liftOut != SERVO_OFF && liftOut >= LIFT_CLEAR_DEG && now - liftHighMs >= CLAW_SETTLE_MS;
+    if (g != SERVO_OFF && g > GRIP_LOW_MAX_DEG && (l == SERVO_OFF || l < LIFT_CLEAR_DEG || !liftClear)) g = GRIP_LOW_MAX_DEG;
+    bool gripNarrow = gripOut == SERVO_OFF || (gripOut <= GRIP_LOW_MAX_DEG && now - gripLowMs >= CLAW_SETTLE_MS);
+    if (l != SERVO_OFF && l < LIFT_CLEAR_DEG && !gripNarrow) l = LIFT_CLEAR_DEG;   // wait for the jaws to close
+  }
+  bool wasNarrow = gripOut != SERVO_OFF && gripOut <= GRIP_LOW_MAX_DEG, isNarrow = g != SERVO_OFF && g <= GRIP_LOW_MAX_DEG;
+  bool wasHigh = liftOut != SERVO_OFF && liftOut >= LIFT_CLEAR_DEG, isHigh = l != SERVO_OFF && l >= LIFT_CLEAR_DEG;
+  if (isNarrow && !wasNarrow) gripLowMs = now;
+  if (isHigh && !wasHigh) liftHighMs = now;
+  gripOut = g; liftOut = l;
+  servoWrite(PIN_SERVO_L, gripOut);
+  servoWrite(PIN_SERVO_R, liftOut);
+}
 VL53L0X tof[8];
 SSD1306AsciiWire oled;
 volatile int32_t encL = 0, encR = 0;
@@ -408,7 +429,7 @@ void setup() {
   for (uint8_t i = 0; i < 4; i++) pinMode(PIN_KEY[i], INPUT_PULLUP);
   pinMode(PIN_LED_BLUE, OUTPUT); pinMode(PIN_LED_GREEN, OUTPUT); pinMode(PIN_BUZZER, OUTPUT);
   servoInit();
-  servoWrite(PIN_SERVO_L, gripDeg(cmd.servoL)); servoWrite(PIN_SERVO_R, liftDeg(cmd.servoR));
+  clawUpdate(millis());                       // both limp until the brain's first command
 
   Wire.begin();
   Wire.setClock(400000);
@@ -563,8 +584,7 @@ void loop() {
     bool lowBeep = lowBatSince && nowMs - lowBatSince > 2000 && (nowMs / 250) % 8 == 0;
     digitalWrite(PIN_BUZZER, ((cmd.out & OUT_BUZZER) && alive) || lowBeep ? HIGH : LOW);
     servoFull = alive && (cmd.ctl & CTL_SERVO_FULL);   // full range only while the test bench keeps asking
-    servoWrite(PIN_SERVO_L, gripDeg(cmd.servoL));
-    servoWrite(PIN_SERVO_R, liftDeg(cmd.servoR));
+    clawUpdate(nowMs);
     sendTelemetry();
     if (nowMs % 500 < 20) oledDirty = true;        // refresh the battery line twice a second
     oledShow();

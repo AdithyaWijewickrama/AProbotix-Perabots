@@ -44,8 +44,10 @@ static const float R_WHEEL = 0.0215f, HALF_TRACK = 0.062f;
 static const int V_LIMIT = 600;                   // mm/s, hard cap on anything the page asks for
 static const int PWM_LIMIT = 255;                 // raw PWM test cap
 #define TILT_PIN 21                               // camera tilt SG90 (deck TILT header, signal via T21)
-static const int TILT_MIN = 60, TILT_MAX = 90;    // v4.6: 90 = maze view, 60 = camera fully up
-static const int GRIP_MAX = 55, LIFT_MAX = 40;    // claw limits (pins.h); "full range" on the page lifts all three to 0..180
+static const int TILT_MIN = 60, TILT_MAX = 115;   // 9 Dec 2026 (team): 60 = up stop, 115 = down stop, 79 = level
+static const int TILT_MAZE = 108;                 // maze view = 28.6 deg down = 79 + 29 (brain config.h TILT_DEG_MAZE)
+static const int GRIP_MAX = 50, LIFT_MAX = 34;    // claw limits (pins.h, 9 Dec); "full range" on the page lifts all three to 0..180
+static const int GRIP_LOW_MAX = 30, LIFT_CLEAR = 11;   // grip <= 30 while the lift is below 11 (the Mega times the moves)
 static const uint32_t FULL_HOLD_MS = 1000;        // full range ends 1 s after the page stops asking for it
 static const uint32_t DEADMAN_MS = 300;
 #define CAM_W 48
@@ -101,9 +103,9 @@ bool rawMode = false;                             // CTL_RAW_PWM held while a ra
 // ---- v4.6f servos: on / off (SERVO_OFF = no pulses, limp), full range 0..180 for tests, speed limit (deg/s).
 // The page sets targets; servoTick() moves the real outputs toward them at servoSpd every 20 ms.
 // A stuck servo pulls ~0.7 A: moving slowly and switching it off (limp) keeps the rails up.
-int tiltDeg = 90;                                 // what the tilt servo gets now (SERVO_OFF = limp)
-int tgtL = SERVO_OFF, tgtR = SERVO_OFF, tgtT = 90; // targets from the page: claw limp until switched on
-float curL = -1, curR = -1, curT = 90;            // -1 = off (next move jumps: the real position is unknown)
+int tiltDeg = TILT_MAZE;                          // what the tilt servo gets now (SERVO_OFF = limp)
+int tgtL = SERVO_OFF, tgtR = SERVO_OFF, tgtT = TILT_MAZE; // targets from the page: claw limp until switched on
+float curL = -1, curR = -1, curT = TILT_MAZE;            // -1 = off (next move jumps: the real position is unknown)
 int servoSpd = 90;                                // deg/s, 0 = no limit
 uint32_t fullMs = 0;                              // last time the page asked for full range
 bool fullOn() { return fullMs && millis() - fullMs < FULL_HOLD_MS; }
@@ -121,6 +123,7 @@ int slew(float &cur, int tgt, float step) {
 }
 void servoTick() {                                // every 20 ms
   tgtL = clampServo(tgtL, 0, GRIP_MAX); tgtR = clampServo(tgtR, 0, LIFT_MAX); tgtT = clampServo(tgtT, TILT_MIN, TILT_MAX);
+  if (!fullOn() && tgtL != SERVO_OFF && tgtL > GRIP_LOW_MAX && (tgtR == SERVO_OFF || tgtR < LIFT_CLEAR)) tgtL = GRIP_LOW_MAX;   // interlock
   float step = servoSpd * 0.02f;
   cmd.servoL = slew(curL, tgtL, step);
   cmd.servoR = slew(curR, tgtR, step);
@@ -575,7 +578,7 @@ void hCmd() {
   if (web.hasArg("spd")) servoSpd = constrain(argi("spd", 90), 0, 600);
   if (web.hasArg("sl")) tgtL = clampServo(argi("sl", 0), 0, GRIP_MAX);     // grip (bigger = more open, 0 = closed)
   if (web.hasArg("sr")) tgtR = clampServo(argi("sr", 0), 0, LIFT_MAX);     // lift (0 = down, bigger = up)
-  if (web.hasArg("tilt")) tgtT = clampServo(argi("tilt", 90), TILT_MIN, TILT_MAX);   // 90 = maze view, 60 = up
+  if (web.hasArg("tilt")) tgtT = clampServo(argi("tilt", TILT_MAZE), TILT_MIN, TILT_MAX);   // 108 = maze view, 79 = level, 60 = up
   if (routine != R_WB) cmd.out = argi("out", cmd.out) & 0x1F;
   webCmdMs = millis();
   if ((webVL || webVR) && routine != R_NONE) stopRoutine("stopped: you took over the wheels");
@@ -665,7 +668,7 @@ void hSet() {
     if (DIAG_VER(tele.diag[0]) >= 46) sendDir(curBits(), true, (uint16_t)(cal.cpr + 0.5f));   // the Mega's speed loop too
   }
   else if (k == "lens") cal.lens = constrain(web.arg("val").toFloat(), 0.2f, 2.5f);
-  else if (k == "grip") { int i = argi("i", -1); if (i >= 0 && i < 4) cal.grip[i] = constrain(argi("val", 0), 0, i < 2 ? 55 : 40); }
+  else if (k == "grip") { int i = argi("i", -1); if (i >= 0 && i < 4) cal.grip[i] = constrain(argi("val", 0), 0, i == 0 ? GRIP_LOW_MAX : i == 1 ? GRIP_MAX : LIFT_MAX); }   // open is used with the lift down: <= 30
   else { web.send(400, "text/plain", "unknown key"); return; }
   calSave();
   web.send(200, "text/plain", "saved");
@@ -728,7 +731,7 @@ void setup() {
   s3Reset = resetName(esp_reset_reason());
   cmd.servoL = cmd.servoR = SERVO_OFF;                    // v4.6f: claw limp until the page switches it on
   ledcAttach(TILT_PIN, 50, 14);
-  tiltOut(90);                                            // camera at the maze view
+  tiltOut(TILT_MAZE);                                     // camera at the maze view
   camFull = (uint16_t *)heap_caps_malloc(160 * 120 * 2, MALLOC_CAP_SPIRAM);
   logBuf = (LogRow *)heap_caps_malloc(sizeof(LogRow) * LOG_MAX, MALLOC_CAP_SPIRAM);
   camOk = camBegin();

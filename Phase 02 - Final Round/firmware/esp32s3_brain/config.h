@@ -31,9 +31,10 @@ static float CAM_FOV = LENS_HFOV_DEF < 0.90f ? LENS_HFOV_DEF : 0.90f;
 #define TILT_PIN 21
 #define CAM_HI_W 96                 // board-look grid: same lens and crop as the 48 x 32 maze grid, twice the pixels
 #define CAM_HI_H 64
-static float TILT_DEG_MAZE = 90.0f; // servo angle for the maze view: set it so the camera sits on its maze mark
+static float TILT_DEG_MAZE = 108.0f; // servo angle for the maze view (28.6 deg down). 9 Dec 2026: the team measured 79 = camera
+                                    // level, bigger = down -> 79 + 28.6 = 108 (was 90 = only 11 deg down). Check it on the maze mark.
 static float TILT_DIR = -1.0f;      // +1 or -1: the direction that lifts the camera (-1: smaller angle = camera up)
-static const float TILT_MIN_DEG = 60.0f, TILT_MAX_DEG = 90.0f;   // v4.6 (8 Dec 2026): the tilt servo never leaves 60..90 deg
+static const float TILT_MIN_DEG = 60.0f, TILT_MAX_DEG = 115.0f;  // 9 Dec 2026 (team): 60 = up stop, 115 = down stop, 79 = level
 static const float TILT_MAX = 0.506f, TILT_LOOK = 0.25f;   // rad: hard stop, board look
 static const float TILT_PX = 0.036f, TILT_PZ = 0.1635f;     // servo shaft (tilt axis), robot frame (v4.6: +12.5 mm)
 
@@ -131,9 +132,11 @@ static const float QTR_TIMEOUT_US = 2500.0f;   // decay time: white short, black
 // Lift: DOWN a few deg past the point where the carrier sits on its rod stops (pin drops clear), UP = 15 mm.
 // 7 Dec 2026: the team's measured servo limits (the Mega clamps to them too, pins.h GRIP_/LIFT_MIN/MAX_DEG):
 //   grip 0..35 deg (35 = open, 0 = closed), lift 0..20 deg (0 = down, 20 = up). 8 Dec: limits now 0..55 / 0..40.
-static uint8_t GRIP_OPEN = 35, GRIP_CLOSED = 0;
+// 9 Dec 2026 (team): grip 0..50 but only 0..30 while the lift is below 11; lift 0..34 (the Mega enforces both).
+//   GRIP_OPEN is used with the lift DOWN, so it must stay <= 30.
+static uint8_t GRIP_OPEN = 30, GRIP_CLOSED = 0;
 static uint8_t LIFT_DOWN = 0, LIFT_UP = 20;
-static const uint8_t GRIP_LIMIT = 55, LIFT_LIMIT = 40;   // 8 Dec 2026: +20 deg room each (pins.h); open/up stay as calibrated   // saved values above these are ignored (old v4.3 calibration)
+static const uint8_t GRIP_LIMIT = 50, LIFT_LIMIT = 34;   // 8 Dec 2026: +20 deg room each (pins.h); open/up stay as calibrated   // saved values above these are ignored (old v4.3 calibration)
 static int16_t TOF_OFF_MM[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // per-sensor offsets from the test bench (flash "tofo")
 static const float POCKET_OFF = 0.0475f;   // held piece centre behind the axle (v4.6 claw: stop face at x -22.5 mm, jaws 9 mm back for the hand-drawn pocket)
 

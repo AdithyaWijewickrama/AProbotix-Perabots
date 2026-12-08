@@ -6,9 +6,9 @@ It replaces the v4.5 test guide for v4.6. What changed since v4.5:
 - **Link shifter:** a BC547 common-base transistor (Q1), not a 2N7000.
 - **Floor TCS3200:** OE is tied to GND, and there is no LED pin (D43 is not wired; its LEDs are always on).
 - **Camera:** mounted upright (`CAM_VFLIP 0`, `CAM_HMIRROR 0`).
-- **Claw limits (8 Dec):** GRIP 0–55 (0 = closed, bigger = more open), LIFT 0–40 (0 = down, bigger = up). The Mega clamps every command to these, and drives both servos with Timer5 hardware PWM (no jitter). The positions used are saved on the test bench Calibrate tab.
+- **Claw limits (9 Dec, measured by the team):** GRIP 0–50 (0 = closed, bigger = more open) but **only 0–30 while the lift is below 11**; LIFT 0–34 (0 = down, bigger = up). The Mega (build 48) closes the grip to 30 before the lift goes below 11, and opens it past 30 only once the lift has been at 11+ for 0.3 s. The Mega clamps every command to these, and drives both servos with Timer5 hardware PWM (no jitter). The positions used are saved on the test bench Calibrate tab.
 - **Test bench guide:** `docs/GuardianBot_v4.6_testbench_guide.md` (every tab, the Gyro tab, claw servo checks).
-- **Camera tilt limit (8 Dec):** 60–90° only (90 = maze view, 60 = camera fully up). The brain, the test bench and the self-test all stay inside it.
+- **Camera tilt limit (9 Dec, measured):** 60–115° (60 = up stop, **79 = level**, 115 = down stop). Maze view = 28.6° down = **108** (`TILT_DEG_MAZE`; was 90 = only 11° down). Check the camera sits on its maze mark at 108. The brain, the test bench and the self-test all stay inside it.
 - **Wheel directions (8 Dec):** the motor and encoder signs are no longer fixed in the code. The test bench's **Tests → Wheel directions** check measures them and saves them in the Mega's EEPROM. Until then `mega_body` uses `DIR_BITS_DEFAULT 0x0F` in `pins.h` (all four flipped, because the robot drove backwards with the old signs). The Mega also stops a wheel that is driven hard but turns the wrong way (run-away guard).
 - **Floor colour rule (8 Dec):** blue / green on the floor TCS3200 = more than 40 after white balance and 1.4 × the other two (`classifyTcs` in `colour.h`).
 - **Gyro:** has its own test and calibration sketch, `firmware/selftest/l3g4200d_test`.
@@ -187,7 +187,7 @@ Then the other tabs:
 |---|---|---|
 | Sensors | all 8 ToF on the radar, front sonar, QTR bars, floor colour, gyro heading, encoders, battery | every value moves when you move something in front of it; the back sonar always reads 2500 (none fitted) |
 | Camera | live picture | **the right way up and not mirrored**: the floor at the bottom, the robot's left on the left. If not, change `CAM_VFLIP` / `CAM_HMIRROR` **in both** `cam_ov7670.h` copies (test bench and brain) |
-| Drive | joystick, camera tilt slider | forward = robot drives forward; left = turns left. Close the page: the wheels stop (VNH brake) within 0.3 s. Tilt moves 60–90 only |
+| Drive | joystick, camera tilt slider | forward = robot drives forward; left = turns left. Close the page: the wheels stop (VNH brake) within 0.3 s. Tilt moves 60–115 only (79 = level, 108 = maze view) |
 | Claw | sliders | GRIP stops at 0 and 55, LIFT at 0 and 40, even if you try further; no buzzing or twitching at rest (test bench guide, section 7) |
 | Servos (v4.6f, Drive tab) | tick a servo to switch it on; the claw starts limp. **Speed** = °/s (90 default). **Full range 0–180°** removes all limits while the page is open. **ALL SERVOS OFF** = no pulses, limp | each servo moves smoothly at the set speed. Full range: find each real stop slowly and press OFF as soon as it buzzes. Never open the jaws with the lift up |
 | Sensors → status | S3 last start, Mega restarts seen, link drops | after a servo stall: "BROWN-OUT" = the S3 supply dipped; Mega restarts > 0 = the Mega reset. Note which one and the rail voltages in the log |

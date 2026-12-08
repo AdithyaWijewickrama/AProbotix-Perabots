@@ -104,14 +104,14 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       Moving the joystick during Drive 1 m or Spin 360° stops that routine.</div>
     </div>
     <div class="card"><h3>Servos</h3>
-      <div class="row"><label style="width:70px"><input type="checkbox" id="slon"> Grip</label><input type="range" id="sl" min="0" max="55" value="0"><b id="slv">0</b>°</div>
-      <div class="row"><label style="width:70px"><input type="checkbox" id="sron"> Lift</label><input type="range" id="sr" min="0" max="40" value="0"><b id="srv">0</b>°</div>
-      <div class="row"><label style="width:70px"><input type="checkbox" id="tilton" checked> Tilt</label><input type="range" id="tilt" min="60" max="90" value="90"><b id="tiltv">90</b>°</div>
+      <div class="row"><label style="width:70px"><input type="checkbox" id="slon"> Grip</label><input type="range" id="sl" min="0" max="50" value="0"><b id="slv">0</b>°</div>
+      <div class="row"><label style="width:70px"><input type="checkbox" id="sron"> Lift</label><input type="range" id="sr" min="0" max="34" value="0"><b id="srv">0</b>°</div>
+      <div class="row"><label style="width:70px"><input type="checkbox" id="tilton" checked> Tilt</label><input type="range" id="tilt" min="60" max="115" value="108"><b id="tiltv">108</b>°</div>
       <div class="row"><label style="width:70px">Speed</label><input type="range" id="sspd" min="0" max="300" step="10" value="90"><b id="sspdv">90</b>&nbsp;°/s (0 = jump)</div>
       <div class="row"><label><input type="checkbox" id="sfull"> Full range 0–180° (test only, no limits)</label></div>
       <div class="row"><button class="b" id="soff" type="button">ALL SERVOS OFF (limp)</button></div>
       <div class="note">Ticked = the servo holds its angle; unticked = no pulses, the servo is limp and draws no current. The claw starts limp.
-      Limits: grip 0–55 (bigger = open), lift 0–40 (0 = down), tilt 60–90 (90 = maze view). Open the jaws only with the lift down.
+      Limits (9 Dec): grip 0–50 (bigger = open) but only 0–30 while the lift is below 11, lift 0–34 (0 = down), tilt 60–115 (60 = up, 79 = level, 108 = maze view, 115 = down). The Mega closes the grip to 30 before the lift goes below 11, and opens it past 30 only once the lift is at 11 or more.
       Full range lifts all limits while this page is open (the Mega goes back to its limits 0.25 s after the page stops).
       A servo pushed against a stop pulls about 0.7 A and can reset the Mega / S3: use a low speed, watch it, and press OFF
       the moment it buzzes or stops moving.</div>
@@ -172,11 +172,11 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       <div class="row"><button class="b" id="zero2" type="button">Zero</button><button class="b" id="cprturn" type="button">Use as ENC_CPR (after 1 turn of each wheel)</button></div>
       <div class="msg" id="cprturnm">-</div>
       <div class="kv" id="encnow"></div></div>
-    <div class="card"><h3>7. Camera tilt servo (60–90°)</h3>
-      <div class="row"><label style="width:60px">Tilt</label><input type="range" id="tilt2" min="60" max="90" value="90"><b id="tilt2v">90</b>°</div>
-      <div class="row"><button class="b pri" id="tsweep" type="button">Sweep 90 → 60 → 90</button></div>
+    <div class="card"><h3>7. Camera tilt servo (60–115°)</h3>
+      <div class="row"><label style="width:60px">Tilt</label><input type="range" id="tilt2" min="60" max="115" value="108"><b id="tilt2v">108</b>°</div>
+      <div class="row"><button class="b pri" id="tsweep" type="button">Sweep 108 → 79 → 60 → 79 → 108</button></div>
       <div class="note">60 must tilt the camera UP. If 60 points it down, set TILT_DIR = 1.0f in esp32s3_brain/config.h.
-        At 90 the camera must sit at its maze view. It must never buzz, and the camera wires must never pull.</div></div>
+        At 79 the camera must look level and at 108 sit at its maze view (28.6° down). It must never buzz, and the camera wires must never pull.</div></div>
     <div class="card"><h3>8. Lights and buzzer</h3>
       <div class="row"><button class="b" id="beep" type="button">Beep</button><button class="b" id="blink" type="button">Blink LEDs</button></div>
       <div class="note">Keys K1–K4 show live in the robot check and on the Sensors tab.</div></div>
@@ -257,10 +257,10 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       <div class="row"><button class="b pri" type="button" data-run="spin360">Spin 360°</button></div>
       <div class="msg" id="r-spin360">-</div></div>
     <div class="card"><h3>3. Claw angles</h3>
-      <p class="note">Limits (8 Dec): grip 0–55° (bigger = more open, 0 = closed), lift 0–40° (0 = down, bigger = up); the Mega never goes past them. Move a slider, then save. Grip open = jaws 15° apart from the piece; grip closed = holding a 50 mm cube firmly (about 2° past touching). Lift down = carrier resting on its rod stops with the pin just clear; lift up = 15 mm (never past the top stop).</p>
-      <div class="row"><label style="width:60px">Grip</label><input type="range" id="gl" min="0" max="55" value="35"><b id="glv">35</b></div>
+      <p class="note">Limits (9 Dec): grip 0–50° (bigger = more open, 0 = closed) but only 0–30° while the lift is below 11°, lift 0–34° (0 = down, bigger = up); the Mega never goes past them. Grip OPEN is used with the lift down, so it saves at most 30°. Move a slider, then save. Grip open = jaws 15° apart from the piece; grip closed = holding a 50 mm cube firmly (about 2° past touching). Lift down = carrier resting on its rod stops with the pin just clear; lift up = 15 mm (never past the top stop).</p>
+      <div class="row"><label style="width:60px">Grip</label><input type="range" id="gl" min="0" max="50" value="30"><b id="glv">30</b></div>
       <div class="row"><button class="b" data-grip="0" type="button">Save grip OPEN</button><button class="b" data-grip="1" type="button">Save grip CLOSED</button></div>
-      <div class="row"><label style="width:60px">Lift</label><input type="range" id="gr" min="0" max="40" value="0"><b id="grv">0</b></div>
+      <div class="row"><label style="width:60px">Lift</label><input type="range" id="gr" min="0" max="34" value="0"><b id="grv">0</b></div>
       <div class="row"><button class="b" data-grip="2" type="button">Save lift DOWN</button><button class="b" data-grip="3" type="button">Save lift UP</button></div>
       <div class="kv" id="gripnow"></div></div>
     <div class="card"><h3>4. ToF offsets</h3>
@@ -473,8 +473,8 @@ for (const id of ["slon", "sron", "tilton"]) $("#" + id).onchange = () => sendCm
 $("#sspd").oninput = () => { $("#sspdv").textContent = $("#sspd").value; sendCmd(true); };
 function servoRanges(full) {
   const set = (id, lo, hi) => { const e = $("#" + id); e.min = lo; e.max = hi; e.value = Math.min(hi, Math.max(lo, +e.value)); const v = $("#" + id + "v"); if (v) v.textContent = e.value; };
-  set("sl", 0, full ? 180 : 55); set("gl", 0, full ? 180 : 55); set("sr", 0, full ? 180 : 40); set("gr", 0, full ? 180 : 40);
-  set("tilt", full ? 0 : 60, full ? 180 : 90); set("tilt2", full ? 0 : 60, full ? 180 : 90);
+  set("sl", 0, full ? 180 : 50); set("gl", 0, full ? 180 : 50); set("sr", 0, full ? 180 : 34); set("gr", 0, full ? 180 : 34);
+  set("tilt", full ? 0 : 60, full ? 180 : 115); set("tilt2", full ? 0 : 60, full ? 180 : 115);
 }
 $("#sfull").onchange = () => {
   if ($("#sfull").checked && !confirm("Full range 0-180: the claw and the camera can hit their stops and stall (about 0.7 A, can reset the boards).\n" +
@@ -769,11 +769,11 @@ $("#pwm").oninput = () => $("#pwmv").textContent = $("#pwm").value;
 $("#zero2").onclick = () => api("api/ctl?zero=1");
 $("#tsweep").onclick = async () => {
   $("#tilton").checked = true;
-  for (const d of [90, 75, 60, 75, 90]) {
+  for (const d of [108, 79, 60, 79, 108]) {
     $("#tilt").value = $("#tilt2").value = d; $("#tiltv").textContent = $("#tilt2v").textContent = d;
     await sendCmd(true); await sleep(800);
   }
-  rep("tilt", "sweep 90 → 60 → 90 done (check by eye: 60 = camera up, smooth, no buzz)");
+  rep("tilt", "sweep 108 → 79 → 60 → 79 → 108 done (check by eye: 79 = level, 60 = camera up, smooth, no buzz)");
 };
 $("#beep").onclick = async () => { tmpOut = 16; await sendCmd(true); await sleep(300); tmpOut = 0; sendCmd(true); };
 $("#blink").onclick = async () => { for (let i = 0; i < 6; i++) { tmpOut = i % 2 ? 2 : 1; await sendCmd(true); await sleep(300); } tmpOut = 0; sendCmd(true); };

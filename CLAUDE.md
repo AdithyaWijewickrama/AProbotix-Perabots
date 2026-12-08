@@ -113,8 +113,10 @@ Serial monitors at 115200.
 
 ## 8 Dec 2026: firmware v4.6 changes
 - Claw servo limits: GRIP 0-55, LIFT 0-40 (raised 8 Dec from 0-35 / 0-20), clamped in mega_body (pins.h GRIP_/LIFT_*_DEG).
+  9 Dec (measured): GRIP 0-50 but 0-30 while LIFT < 11, LIFT 0-34; interlock in mega_body build 48 (clawUpdate). GRIP_OPEN 30.
   Servos on Timer5 hardware PWM (D46 lift, D45 grip) - the Servo library jittered.
 - Camera tilt servo limited to 60-90 deg (config.h TILT_MIN_DEG / TILT_MAX_DEG; 90 = maze view, 60 = camera up, TILT_DIR -1).
+  9 Dec (measured): 60-115, 79 = level, maze view TILT_DEG_MAZE 108 (= 79 + 28.6 deg CAM_PITCH; check on the maze mark).
 - Wheel directions: motor/encoder signs are runtime bits (protocol.h DIR_*), saved in the Mega EEPROM (addr 0 = 0x5A, 1 = bits) by the
   test bench Tests > Wheel directions check (PKT_CONFIG). Default pins.h DIR_BITS_DEFAULT 0x0F (robot drove backwards with the old signs).
   mega_body run-away guard stops a wheel driven hard the wrong way. CTL_RAW_PWM = raw PWM test mode (test bench only).

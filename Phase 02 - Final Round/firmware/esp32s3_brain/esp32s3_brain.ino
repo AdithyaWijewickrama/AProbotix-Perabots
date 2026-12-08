@@ -33,6 +33,7 @@
 #include "config.h"
 #ifndef SIL
 #include "esp_heap_caps.h"
+#include "esp_system.h"   // v4.6f: esp_reset_reason() in the start-up log
 #endif
 #include "cam_ov7670.h"
 
@@ -346,7 +347,7 @@ void tiltSet(float up) {
   f[6] = (uint8_t)(f[2] + f[3] + f[4] + f[5]);
   Link.write(f, sizeof(f));
 #else
-  float deg = clampf(TILT_DEG_MAZE + TILT_DIR * up * 57.2958f, TILT_MIN_DEG, TILT_MAX_DEG);   // v4.6: 60..90 only
+  float deg = clampf(TILT_DEG_MAZE + TILT_DIR * up * 57.2958f, TILT_MIN_DEG, TILT_MAX_DEG);   // 9 Dec 2026: 60..115 (79 = level)
   uint32_t us = 500 + (uint32_t)(deg / 180.0f * 2000.0f);
   ledcWrite(TILT_PIN, us * 16383UL / 20000UL);       // 50 Hz, 14-bit
 #endif
@@ -1781,6 +1782,12 @@ void setup() {
 #ifdef WEB_DEBUG
   webBegin();
 #endif
+  {                                              // v4.6f (9 Dec): why the S3 started - an S3 restart ended a Section 1 run
+    esp_reset_reason_t r = esp_reset_reason();
+    logf_("S3 start reason: %s (%d)", r == ESP_RST_POWERON ? "power on / RST button" : r == ESP_RST_BROWNOUT ? "BROWN-OUT: supply dipped" :
+          r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
+          r == ESP_RST_SW ? "software / upload" : "other", (int)r);
+  }
   logf_("GuardianBot v4.6 brain ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
