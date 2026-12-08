@@ -176,6 +176,14 @@ void webMap() {
 #include "wifi_secrets.h"
 #endif
 static bool webHomeWifi = false;
+// v4.6f (9 Dec): two Section 1 runs ended in a "software" restart = a web STOP nobody pressed. Remember who sent it
+// (survives the restart, RTC memory) and print it in the log after start-up.
+RTC_NOINIT_ATTR static uint32_t rtcStopMagic;
+RTC_NOINIT_ATTR static char rtcStopWho[96];
+void webLogLastStop() {
+  if (rtcStopMagic == 0x5709AB01) { rtcStopWho[sizeof(rtcStopWho) - 1] = 0; logf_("last restart: %s", rtcStopWho); }
+  rtcStopMagic = 0;
+}
 
 void webBegin() {
 #ifdef HOME_WIFI_SSID
@@ -206,7 +214,13 @@ void webBegin() {
     if (bweb.hasArg("s1only")) webS1Only = bweb.arg("s1only").toInt() != 0;
     webStartReq = true; bweb.send(200, "text/plain", "ok");
   });
-  bweb.on("/api/stop", []() { webStopReq = true; bweb.send(200, "text/plain", "stopping"); });
+  bweb.on("/api/stop", []() {
+    snprintf(rtcStopWho, sizeof(rtcStopWho), "web STOP from %s (%s) at %.1f s", bweb.client().remoteIP().toString().c_str(),
+             bweb.header("User-Agent").substring(0, 48).c_str(), tSim);
+    rtcStopMagic = 0x5709AB01;
+    logf_("%s", rtcStopWho);
+    webStopReq = true; bweb.send(200, "text/plain", "stopping");
+  });
   bweb.on("/api/set", []() {
     String k = bweb.arg("k");
     if (k == "vmax") V_MAX = constrain(bweb.arg("v").toFloat(), 0.10f, 0.45f);
@@ -228,7 +242,10 @@ void webBegin() {
     }
     bweb.send(200, "text/plain", "ok");
   });
+  static const char *hdrs[] = {"User-Agent"};
+  bweb.collectHeaders(hdrs, 1);
   bweb.begin();
+  webLogLastStop();
   ArduinoOTA.setHostname("guardianbot-brain");
   ArduinoOTA.setPassword("aprobotix26");
   ArduinoOTA.onStart([]() {                    // brake first: the upload stops the control loop for ~20 s

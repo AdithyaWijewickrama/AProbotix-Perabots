@@ -6,7 +6,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 **Robot state now:**
 - Mega `mega_body` v4.6. Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
-- **ENC_CPR 613**, saved in the Mega EEPROM and in the S3 prefs `cpr`.
+- **ENC_CPR 681.1** (9 Dec, was 613), saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
 - Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
 - S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition.
@@ -14,6 +14,17 @@ Every test on the real robot, every error found, and the change that fixed it. N
 ---
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
+
+### Drive 1 m calibration (test bench, floor): ENC_CPR 613 → 681.1
+- **Measured:**
+  - Battery 10.87 V. With ENC_CPR 613, the encoders said 1000 mm (left 971, right 1030), heading drift 0.7°.
+  - Real distance **900 mm** (team, tape measure).
+  - The team saw the robot **wobble** while driving.
+- **Change:** ENC_CPR = 613 × 1000 / 900 = **681.1**, saved in the S3 prefs `cpr` (the brain loads it) and sent to the Mega EEPROM.
+- **Open:**
+  - The wobble: the gyro steering in the routine (4 mm/s per degree) and/or the speed loop (KP 0.35, KI 4.0).
+  - Left and right wheels counted 6 % apart while the gyro held the robot straight (different wheel size, slip, or encoder).
+  - Section 1 run 3 (with the STOP-sender log) was not run; the team switched to this calibration.
 
 ### Section 1 run 2 on the arena: 22 legs in 112 s, then "no path" turns, ended by a web STOP
 - **Start:**
