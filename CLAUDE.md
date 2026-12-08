@@ -110,3 +110,29 @@ Serial monitors at 115200.
 - Pushing to GitHub is blocked from the Claude VM: the team pushes from VS Code (`git push`).
 - On the VM side use `git -c core.autocrlf=true` (the Windows checkout is CRLF), or every file shows as changed.
 - `_to_delete/` folders hold leftovers moved there for the team to delete by hand.
+
+## 8 Dec 2026: firmware v4.6 changes
+- Claw servo limits: GRIP 0-55, LIFT 0-40 (raised 8 Dec from 0-35 / 0-20), clamped in mega_body (pins.h GRIP_/LIFT_*_DEG).
+  Servos on Timer5 hardware PWM (D46 lift, D45 grip) - the Servo library jittered.
+- Camera tilt servo limited to 60-90 deg (config.h TILT_MIN_DEG / TILT_MAX_DEG; 90 = maze view, 60 = camera up, TILT_DIR -1).
+- Wheel directions: motor/encoder signs are runtime bits (protocol.h DIR_*), saved in the Mega EEPROM (addr 0 = 0x5A, 1 = bits) by the
+  test bench Tests > Wheel directions check (PKT_CONFIG). Default pins.h DIR_BITS_DEFAULT 0x0F (robot drove backwards with the old signs).
+  mega_body run-away guard stops a wheel driven hard the wrong way. CTL_RAW_PWM = raw PWM test mode (test bench only).
+- Telemetry tcsFront[4] slot renamed diag[4]: [0] dir bits | DIAG_* | fw version 46 << 8, [1]/[2] motor mA, [3] PWM L/R.
+- Floor TCS uses classifyTcs() in colour.h (> 40 and 1.4x the other two after white balance); camera keeps classify().
+- Test bench v4.6: new Tests tab (robot check, wheel directions, raw motor / PWM_MIN / KFF, speed step, gyro 90 + drift, encoders,
+  tilt sweep, beep/LEDs, copyable report). Guide: docs/GuardianBot_v4.6_test_guide.md section 7.
+- **RULE (team, 8 Dec): every change and every error found on the robot goes into
+  `docs/GuardianBot_v4.6_hw_test_log.md` (newest first), the related guide is updated, and both are committed together
+  (branch, user identity, no co-author line; the team pushes).**
+- Robot calibration now: dir bits 0x2F (all signs + gyro flipped, no swap), ENC_CPR 613 (Mega EEPROM 2-3 + S3 prefs),
+  KFF 0.15 / KP 0.35 / KI 4.0 / PWM_MIN 30, VBAT_CAL 0.786, Mega gyro auto re-zero when still.
+- Brain turns: proportional + lag lead (TURN_KP/WCAP/WMIN/LEAD in config.h); the Webots profile wobbled +-20 deg.
+- Section 1 (v4.6d): hit-confirmed occupancy (2 hits), ToF free-space carving, S1 map ranges ToF 45 / sonar 25 cm,
+  no replan after turns unless the leg is blocked, A* escape zone + no-path escalation. Guide:
+  docs/GuardianBot_v4.6_section1_guide.md (algorithm, web page, tuning).
+- Web test builds (WEB_DEBUG, not for competition): esp32s3_brain_web / _s1practice, web_debug.h, Wi-Fi GuardianBot-brain,
+  OTA envs *_ota (espota 192.168.4.1, auth aprobotix26). Motion sliders (v4.6e): acc 0.6 / brk 0.9 m/s^2,
+  turn spin-up 5 rad/s^2, turn speed 1.6 rad/s, saved in prefs acc/brk/tacc/tw.
+- Host checks: firmware/hostcheck/check.sh, plus PlatformIO's .ino->cpp prototype conversion (a function defined
+  before the custom types breaks it - use a macro).

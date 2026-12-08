@@ -36,6 +36,15 @@ Use VS Code with PlatformIO. Pick the project in the PlatformIO sidebar (ant ico
 - Never power the Mega from USB with the battery switch on, unless you use the data-only cable.
 - `3d esp32s3_selftest` and `1 mega_selftest` are the low-level self-tests. They have **no Wi-Fi**.
 
+**Upload over Wi-Fi (added 8 Dec 2026):**
+- **When it works:** only while the S3 already runs the test bench.
+- **Steps:**
+  1. Join the PC to **GuardianBot-test**.
+  2. Pick env **`esp32s3_testbench_ota`** and Upload. It takes about 20–40 s; password `aprobotix26` is in `platformio.ini`.
+- **First time:** allow Python through the Windows firewall (private networks).
+- **Refusals:** the upload is refused while a test routine runs.
+- **Still needs USB:** switching to the brain, and the Mega. The brain's own web build and Wi-Fi upload are in [GuardianBot_v4.6_section1_guide.md](GuardianBot_v4.6_section1_guide.md).
+
 ## 2. Power on and connect
 
 1. Unplug both USB cables. Plug the S3's **PWR** lead in.

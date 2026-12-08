@@ -208,6 +208,8 @@ Everything is saved in the S3's flash, and the brain loads it.
 3. **Wheels in the air:** **K4** on white paper, then **K1**. The wheels turn and the log shows the readings.
 4. **On the floor at START:** **K1**. Watch Section 1, and stop with the switch.
 
+**Section 1 with the real walls:** use the web build `esp32s3_brain_web`. It shows the live map, path and log on http://192.168.4.1, has the motion sliders, and can be uploaded over Wi-Fi. See [GuardianBot_v4.6_section1_guide.md](GuardianBot_v4.6_section1_guide.md). Every result and change goes into [GuardianBot_v4.6_hw_test_log.md](GuardianBot_v4.6_hw_test_log.md).
+
 **Pass:** no link errors; the start position it reports (from the back ToF and the front sensors) is close to where the robot really is; it drives straight and turns the right way.
 
 ---

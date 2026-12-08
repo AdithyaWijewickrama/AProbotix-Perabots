@@ -1,0 +1,128 @@
+# GuardianBot v4.6 – Section 1 with the real walls (web test build)
+
+How Section 1 works on the brain, how to run and watch it from the web page, and how to tune it. For practice on the carpet without walls see [GuardianBot_v4.6_S1_practice.md](GuardianBot_v4.6_S1_practice.md). Test results and every change are in [GuardianBot_v4.6_hw_test_log.md](GuardianBot_v4.6_hw_test_log.md).
+
+## Builds (`firmware/esp32s3_brain/platformio.ini`)
+
+| Env | What it is | Upload |
+|---|---|---|
+| `esp32s3_brain` | competition: no Wi-Fi | USB |
+| `esp32s3_brain_web` | competition brain + Wi-Fi `GuardianBot-brain` + web page; **not for competition** (rule 4.2) | USB |
+| `esp32s3_brain_web_ota` | the same, uploaded over Wi-Fi | Wi-Fi |
+| `esp32s3_brain_s1practice` / `_ota` | carpet practice (no walls) + web page | USB / Wi-Fi |
+
+**Wi-Fi upload:**
+- **When it works:** only while the S3 already runs a web build.
+- **Steps:**
+  1. Join the PC to Wi-Fi **GuardianBot-brain** (password `aprobotix26`).
+  2. Pick the `_ota` env and Upload. It takes about 20–40 s.
+- **First time:** allow Python through the Windows firewall (private networks).
+- **Refusals:** the robot refuses an upload during a run. When one starts, it brakes and shows `OTA UPDATE`.
+- **Still needs USB:**
+  - switching between brain and test bench;
+  - after the competition build;
+  - the Mega.
+
+## Running it
+
+1. Battery on, PWR in. Join the PC or phone to **GuardianBot-brain** and open **http://192.168.4.1**.
+2. **Place the robot on START:**
+   - centre 12.5 cm from the right wall and 12.5 cm from the near wall;
+   - facing away from the near wall.
+3. Press **Start Section 1**, or K1 on the robot. Keep it still for 1.4 s while it zeroes the gyro.
+4. **STOP** (or the space bar) brakes at once and restarts the brain, which clears the map.
+5. **After the run**, copy the **Brain log**. If it spun or stalled, take a **screenshot of the map** too.
+
+**The map:**
+
+| Colour | Meaning |
+|---|---|
+| grey | arena walls (from the rulebook) |
+| orange | obstacles the robot has sensed |
+| blue | planned path |
+| thin lines | sensor beams (red end = a hit) |
+| green | exit gap |
+
+- Orange where there is nothing means a sensor gives false readings.
+- A box that never turns orange means its sensor doesn't see it. Black boxes reflect little IR.
+
+## Motion settings (web page, saved on the robot)
+
+| Slider | Default | Lower it if… |
+|---|---|---|
+| Cruise speed | 0.30 m/s (practice 0.20) | it hits boxes or overshoots legs |
+| Acceleration | 0.6 m/s² | the wheels slip when it starts moving |
+| Braking | 0.9 m/s² | it slides when it stops (planned stops use 0.8 × this) |
+| Turn spin-up | 5 rad/s² | it slips as a turn starts |
+| Turn speed | 1.6 rad/s | it overshoots or wobbles at the end of a turn |
+
+- **When they apply:** at once, even during a run.
+- **Saved as:** S3 prefs `acc`, `brk`, `tacc`, `tw`.
+- **Reset:** **Motion defaults** puts them back.
+- **In the log:** each change appears as `motion saved: …`, and the values in use are logged at boot.
+
+## How the algorithm works
+
+It is **mapping plus path planning on a grid**, not wall following. The robot doesn't know the box layout. It plans with what it has seen and re-plans after every move.
+
+1. **Start:**
+   - zero the gyro;
+   - get the start angle from the two side ToF pairs (ignored if > 4°);
+   - get the start position from the wall distances (`start walls: …` in the log). It's used only if within 6 cm of START; otherwise the mark is used.
+2. **Map:**
+   - Section 1 is a grid of 2 cm cells, 122 × 68.
+   - Arena walls and the exit gap (10–34 cm from the left in the far wall) are drawn in at the start.
+   - **Sensed obstacles:**
+     - A ToF hit counts up to **45 cm**, a sonar hit up to **25 cm**.
+     - A cell becomes an obstacle after **2 hits**.
+     - A ToF beam that reaches past a marked cell wears it down (removed after 4 such beams), so false obstacles disappear when the robot looks at the gap.
+     - Arena walls are never removed.
+   - Each cell also stores its distance to the nearest obstacle.
+3. **Path (A\*)** to a point just past the exit gap. The cost of a cell depends on its distance to the nearest obstacle:
+
+   | Distance | Treatment |
+   |---|---|
+   | < 8.6 cm (`R_HARD`) | blocked (the body would hit) |
+   | 8.6–9.6 cm (`R_INF`) | ×25, only if there is no other way |
+   | 9.6–14 cm (`R_SOFT`) | slightly more, so paths keep to the middle of gaps |
+
+   - If there's no path, it retries with 7.8 cm.
+   - Cells within 10 cm of where it stands are always allowed, so it can leave a tight spot.
+4. **Legs:**
+   - The path is cut into straight legs at one of 8 headings (45° steps). It takes the longest straight piece that stays clear; if none fits, a short step along the path.
+   - Log line: `S1 leg N: at x y, turn to H deg, drive D mm (path P cells)`.
+5. **Drive:**
+   - Turn on the spot with the gyro.
+   - Drive straight with a speed profile: speed up, cruise, slow down to stop at the end of the leg.
+   - While driving it keeps mapping.
+   - It stops early only if the rest of the leg is really blocked or the front reads < 3.5 cm.
+   - Then it plans again from where it is.
+6. **Unstuck:**
+   - **No path:**
+     1. back off 6 cm if the back is clear;
+     2. turn 90° to look around;
+     3. if it keeps failing, forget sensed obstacles within 35 cm, then 80 cm, then all of them.
+   - **3 legs with < 1 cm movement:** back up about 8 cm.
+7. **Finish:** within 10 cm of the far wall and 3 cm of x = 22 cm. Log: `SECTION 1 finished: time, legs, no-path spins, end x y`.
+
+**Position:**
+- Wheel encoders plus the gyro.
+- Side or front ToF readings at an arena wall nudge x or y towards the known wall, but only while the robot faces a main direction (within 3°).
+
+**Why the route bends:** early on the map is nearly empty, so the first leg heads straight for the exit. Each box it sees makes some routes impossible. When the short way is fully closed, A\* takes the long way round on its own. Example: in the 21:48 run, leg 5 turned down at (1.59, 1.00) and the path count went up from 80 to 90 cells.
+
+## Reading the log / what goes wrong
+
+| Log / behaviour | Meaning | What to do |
+|---|---|---|
+| `start walls:` distances far from 50–60 mm (right, back) | a side or back ToF offset is wrong | test bench → Calibrate → ToF offsets |
+| `start pose` far from 2.32 0.13 | placed off the mark, or ToF wrong | place it exactly; check the line above |
+| many `no path … turning 90 deg` at one place | the map has no gap ≥ about 17 cm there | map screenshot: false orange = sensor noise; real boxes = the gap is too narrow |
+| robot drives into a box | that box was never seen (orange missing) | check that sensor on the Sensors tab with the box at 20 cm |
+| wheels slip | acceleration or braking too high | lower the slider (see Motion settings) |
+| turns overshoot or wobble | turn speed too high | lower Turn speed |
+| `link lost - waiting for the Mega` | Mega reset or cable | check the Mega power and the Serial2 link |
+
+**Results so far:** see the test log.
+- 8 Dec, 21:48: Section 1 finished in 83.6 s and 101.4 s.
+- Open: spins near the exit.
