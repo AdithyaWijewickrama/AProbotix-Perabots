@@ -102,10 +102,10 @@ void printTele() {
            tele.us[0], tele.us[1], tele.tof[0], tele.tof[1], tele.tof[2], tele.tof[3], tele.tof[4], tele.tof[5],
            tele.tof[6], tele.tof[7]);
   padd(b); padd("\r\n");
-  snprintf(b, sizeof(b), "  line (left..right) %4u %4u %4u %4u %4u %4u %4u %4u | TCS floor %u %u %u %u  front %u %u %u %u",
+  snprintf(b, sizeof(b), "  line (left..right) %4u %4u %4u %4u %4u %4u %4u %4u | TCS floor %u %u %u %u  motor mA %u %u  dir 0x%X",
            tele.line[7], tele.line[6], tele.line[5], tele.line[4], tele.line[3], tele.line[2], tele.line[1], tele.line[0],
            tele.tcsFloor[0], tele.tcsFloor[1], tele.tcsFloor[2], tele.tcsFloor[3],
-           tele.tcsFront[0], tele.tcsFront[1], tele.tcsFront[2], tele.tcsFront[3]);
+           tele.diag[1], tele.diag[2], tele.diag[0] & 0xFF);
   padd(b); padd("\r\n");
 }
 void help() {

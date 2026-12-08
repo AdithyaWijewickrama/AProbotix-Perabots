@@ -6,7 +6,11 @@ It replaces the v4.5 test guide for v4.6. What changed since v4.5:
 - **Link shifter:** a BC547 common-base transistor (Q1), not a 2N7000.
 - **Floor TCS3200:** OE is tied to GND, and there is no LED pin (D43 is not wired; its LEDs are always on).
 - **Camera:** mounted upright (`CAM_VFLIP 0`, `CAM_HMIRROR 0`).
-- **Claw limits:** GRIP 0–35 (35 = open, 0 = closed), LIFT 0–20 (0 = down, 20 = up). The Mega clamps every command to these.
+- **Claw limits (8 Dec):** GRIP 0–55 (0 = closed, bigger = more open), LIFT 0–40 (0 = down, bigger = up). The Mega clamps every command to these, and drives both servos with Timer5 hardware PWM (no jitter). The positions used are saved on the test bench Calibrate tab.
+- **Test bench guide:** `docs/GuardianBot_v4.6_testbench_guide.md` (every tab, the Gyro tab, claw servo checks).
+- **Camera tilt limit (8 Dec):** 60–90° only (90 = maze view, 60 = camera fully up). The brain, the test bench and the self-test all stay inside it.
+- **Wheel directions (8 Dec):** the motor and encoder signs are no longer fixed in the code. The test bench's **Tests → Wheel directions** check measures them and saves them in the Mega's EEPROM. Until then `mega_body` uses `DIR_BITS_DEFAULT 0x0F` in `pins.h` (all four flipped, because the robot drove backwards with the old signs). The Mega also stops a wheel that is driven hard but turns the wrong way (run-away guard).
+- **Floor colour rule (8 Dec):** blue / green on the floor TCS3200 = more than 40 after white balance and 1.4 × the other two (`classifyTcs` in `colour.h`).
 - **Gyro:** has its own test and calibration sketch, `firmware/selftest/l3g4200d_test`.
 
 Work top to bottom. Don't skip a stage: each one assumes the one before it passed. Write the numbers in the results sheet at the end.
@@ -85,8 +89,8 @@ Plug in the modules **one group at a time** (battery off), then run that group's
 | 6 | QTR-8RC | D22–D29, LEDON D38 | robot on white, then each sensor over black tape | white: all 8 short (100–600 µs); black: long. Sensor 1 = right-most from behind |
 | 7 | TCS3200, floor only | S2 D41, S3 D42, OUT D50 | white, then red, then green paper under it | clear > 50 on white; red / green paper shows `red?` / `green?`. The test also drives D43 (`LED D43`); ignore that, nothing is on it |
 | 8 | Encoders, by hand | left D2 / D3, right D18 / D19 | turn each wheel forward 10 turns by hand | both count **up** going forward; 10 turns is roughly 10 × `ENC_CPR`. Counts down: swap that encoder's A and B leads |
-| 9 | Motors, **wheels in the air** | left PWM D5, INA D7, INB D8, CS A3; right PWM D6, INA D4, INB D40, CS A4 | type 9, hand on the switch | each wheel 2 s forward then 2 s back; its encoder counts the right way; `CS ~… mA` shows a current. Wheel turns the wrong way: swap that motor's OUTA and OUTB at the VNH5019 |
-| 10 | Servos (+5V5 rail) | GRIP D45, LIFT D46 | horns off the first time, then on | GRIP sweeps 0 ↔ 35, LIFT 0 ↔ 20, smooth, no buzzing at the ends. With the horns on: GRIP 35 = open, 0 = closed; LIFT 0 = down, 20 = up. The "spare" sweep on D12 is for the bench only; nothing is on it on the robot |
+| 9 | Motors, **wheels in the air** | left PWM D5, INA D7, INB D8, CS A3; right PWM D6, INA D4, INB D40, CS A4 | type 9, hand on the switch | each wheel 2 s forward then 2 s back; its encoder counts the right way; `CS ~… mA` shows a current. It uses the same direction bits as `mega_body` (the menu prints them). Wrong way: fix it with the test bench direction check (section 7) |
+| 10 | Servos (+5V5 rail) | GRIP D45, LIFT D46 | horns off the first time, then on | GRIP sweeps 0 ↔ 55, LIFT 0 ↔ 40, smooth, no buzzing at the ends (watch for a mechanical stop). With the horns on: GRIP 0 = closed, bigger = more open; LIFT 0 = down, bigger = up. The "spare" sweep on D12 is for the bench only; nothing is on it on the robot |
 | 11 | Keypad | K1–K4 = D47, D48, D49, D53 | press each key | each key shows, once per press |
 | 12 | LEDs + buzzer | blue A1, green A2, buzzer D9 | type 12 | both LEDs light; the buzzer beeps |
 | 13 | Battery | A0 (20 k / 10 k) | meter on BAT at the same time | **9.0–12.8 V**, within 0.1 V of the meter |
@@ -145,9 +149,9 @@ Keys in the monitor:
 |---|---|---|
 | S1 board | **i**, then **p** | `flash 16 MB PASS`, `PSRAM 8 MB PASS`, PSRAM test 0 bad |
 | S2 camera | **c** | `PID 0x76 PASS`; the text picture changes when you move your hand; red / green / blue paper gives the highest number in `average R G B`. No picture: **s**, then **r** |
-| S3 tilt | **t** (tilt SG90 on T21 = GPIO21, powered from +5V5) | 90° → 60° → 120° → 90°, smooth; the camera wires don't pull or catch over the whole range |
+| S3 tilt | **t** (tilt SG90 on T21 = GPIO21, powered from +5V5) | 90° → 75° → 60° → 75° → 90°, smooth; **60° = camera tilted UP**; the camera wires don't pull or catch over the whole range |
 | S4 loopback | unplug LINK, jumper the carrier's GPIO42 to GPIO41, press **l** | 2000 of 2000 |
-| S5 link through the BC547 | remove the jumper, plug LINK back in. Upload **`mega_body`** to the Mega and switch the battery on. The S3 stays on USB with **PWR unplugged**. Press **m** for 10 s while you press K1–K4 and turn a wheel by hand | about 50 messages/s, 0 bad, at most 2 lost, every key `yes`, `wheel turned: yes`. The Mega's blue LED blinks and its OLED shows `S3 LINK OK` |
+| S5 link through the BC547 | remove the jumper, plug LINK back in. Upload **`mega_body`** to the Mega and switch the battery on. The S3 stays on USB with **PWR unplugged**. Press **m** for 10 s while you press K1–K4 and turn a wheel by hand | about 50 messages/s, 0 bad, at most 2 lost, every key `yes`, `wheel turned: yes`. The Mega's blue LED blinks for the whole 10 s |
 
 **If S5 fails** (S4 passed):
 - Meter, Mega running `mega_body` and the S3 running, both idle: Mega **D17** (RX2) ≈ **5 V**; S3 **GPIO41** ≈ **3.2 V**.
@@ -160,18 +164,31 @@ Keys in the monitor:
 
 ## 7. The whole robot, on the test bench page
 
-1. Mega: upload **`mega_body`**.
+1. Mega: upload **`mega_body`** (v4.6: the page shows "Mega firmware v4.6"; an older one can't do the new tests).
 2. S3: upload **`esp32s3_testbench`**.
 3. Join Wi-Fi **GuardianBot-test** (password `aprobotix26`) and open **http://192.168.4.1**.
 
-**Wheels in the air first.**
+**Wheels in the air first.** Open the **Tests** tab and work down it. Each result goes into the **Report** box at the bottom: press **Copy report** and send it.
+
+| Test | Do | Pass |
+|---|---|---|
+| 1 Robot check | robot still, press nothing, **Run robot check** (3 s) | every line PASS. WARN lines say what to look at |
+| 2 Wheel directions | **Spin LEFT wheel**, watch it, answer Forward / Backward / Did not turn; same for the right; **Save to the Mega**; spin each again; **Verify: forward 1 s** | after saving, both wheels turn forward and count up; Verify PASS and the robot really moved forward. **Do this before any driving.** |
+| 3 Motors | hold **Hold to run** at a few PWM values, each wheel; then **Find PWM_MIN** and **Measure KFF (6 s)** | both wheels turn, current shown. Copy the printed `PWM_MIN` and `KFF` into `mega_body.ino` |
+| 4 Speed step | **Run step** | both wheels reach 225 mm/s within 0.6 s and hold 250 ± 25 (chart: grey target, blue left, orange right) |
+| 5 Gyro (on the floor) | **Turn 90° left and back**; **Drift: still 10 s** | back within 2°; encoder/gyro about 1.00; drift under 2 °/min |
+| 6 Encoders by hand | **Zero**, turn each wheel one turn forward | both count up, about `ENC_CPR` each |
+| 7 Camera tilt | **Sweep 90 → 60 → 90** | 60 = camera up, smooth, no buzz, wires free |
+| 8 Lights, buzzer | **Beep**, **Blink LEDs** | both LEDs and the buzzer work |
+
+Then the other tabs:
 
 | Tab | Check | Pass |
 |---|---|---|
 | Sensors | all 8 ToF on the radar, front sonar, QTR bars, floor colour, gyro heading, encoders, battery | every value moves when you move something in front of it; the back sonar always reads 2500 (none fitted) |
 | Camera | live picture | **the right way up and not mirrored**: the floor at the bottom, the robot's left on the left. If not, change `CAM_VFLIP` / `CAM_HMIRROR` **in both** `cam_ov7670.h` copies (test bench and brain) |
-| Drive | joystick | forward = both wheels forward; left = turns left. Close the page: the wheels stop (VNH brake) within 0.3 s |
-| Claw | sliders | GRIP stops at 0 and 35, LIFT at 0 and 20, even if you try further; the claw closes on a piece at 0 and lifts at 20 |
+| Drive | joystick, camera tilt slider | forward = robot drives forward; left = turns left. Close the page: the wheels stop (VNH brake) within 0.3 s. Tilt moves 60–90 only |
+| Claw | sliders | GRIP stops at 0 and 55, LIFT at 0 and 40, even if you try further; no buzzing or twitching at rest (test bench guide, section 7) |
 
 Then **on the floor**, Calibrate tab, in this order:
 1. **Drive 1 m:** mark the floor, Run, measure the real distance, type it, **Compute + save**. Put the new `ENC_CPR` in `mega_body.ino` and `config.h` too.
@@ -231,6 +248,7 @@ Everything is saved in the S3's flash, and the brain loads it.
   - INA / INB / PWM leads in the wrong order (pin 1 = INA);
   - VDD / GND of that carrier not on the bus;
   - EN/DIAG pulled low (leave them unconnected).
+- **A wheel stops by itself while driving, or a test says "run-away guard tripped":** the direction bits are wrong for that wheel (the motor and its encoder disagree). Run **Tests → Wheel directions** again.
 - **The Mega resets when a motor or servo starts:** a missing GND lead, or a servo on +5V instead of +5V5.
 - **Servo buzzes at an end:** the horn is one spline off. Move it, don't change the limits.
 - **Readings jump:** a loose Dupont lead. Press each connector while you watch the numbers.

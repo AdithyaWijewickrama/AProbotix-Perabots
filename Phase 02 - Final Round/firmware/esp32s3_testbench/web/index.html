@@ -42,6 +42,9 @@ input[type=range] { width: 100%; }
 .bars div { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; position: relative; }
 .bars div span { position: absolute; top: -16px; left: 0; right: 0; text-align: center; font-size: 10px; color: var(--muted); }
 .note { color: var(--muted); font-size: 12px; }
+.st { font-weight: 700; } .st.PASS { color: var(--good); } .st.FAIL { color: var(--bad); } .st.WARN { color: var(--warn); }
+.ask { border: 2px solid var(--accent); border-radius: 8px; padding: 8px; margin: 6px 0; }
+textarea { width: 100%; min-height: 140px; font: 12px/1.35 ui-monospace, Consolas, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
 .msg { padding: 6px 9px; border-radius: 6px; background: var(--soft); margin: 6px 0; min-height: 30px; }
 label { user-select: none; }
 /* drive panel: on every tab, so you can drive while watching sensors / camera / calibration */
@@ -86,7 +89,7 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
     <div class="card"><h3>Readings</h3><table id="dist"></table></div>
     <div class="card"><h3>Line array QTR-8RC (decay time in microseconds, dark = long)</h3><div class="bars" id="qtr"></div>
       <div class="note">Sensor 1 is the right-most. White ~150 µs, black ~2400 µs.</div></div>
-    <div class="card"><h3>Colour sensors TCS3200</h3><div id="tcs"></div></div>
+    <div class="card"><h3>Floor colour sensor TCS3200</h3><div id="tcs"></div></div>
     <div class="card"><h3>Motion</h3><canvas id="compass" width="160" height="160" style="float:right"></canvas><div class="kv" id="motion"></div></div>
     <div class="card"><h3>Status</h3><div class="kv" id="status"></div></div>
   </div>
@@ -101,14 +104,115 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       Moving the joystick during Drive 1 m or Spin 360° stops that routine.</div>
     </div>
     <div class="card"><h3>Claw servos</h3>
-      <div class="row"><label style="width:60px">Grip</label><input type="range" id="sl" min="0" max="35" value="0"><b id="slv">0</b></div>
-      <div class="row"><label style="width:60px">Lift</label><input type="range" id="sr" min="0" max="20" value="0"><b id="srv">0</b></div>
+      <div class="row"><label style="width:60px">Grip</label><input type="range" id="sl" min="0" max="55" value="0"><b id="slv">0</b></div>
+      <div class="row"><label style="width:60px">Lift</label><input type="range" id="sr" min="0" max="40" value="0"><b id="srv">0</b></div>
+      <h3 style="margin-top:14px">Camera tilt</h3>
+      <div class="row"><label style="width:60px">Tilt</label><input type="range" id="tilt" min="60" max="90" value="90"><b id="tiltv">90</b>°</div>
+      <div class="note">90 = maze view, 60 = camera fully up (limits 60–90).</div>
       <h3 style="margin-top:14px">Outputs</h3>
       <div class="row" id="outs"></div>
       <h3 style="margin-top:14px">Odometry</h3>
       <div class="row"><button class="b" id="zero" type="button">Zero encoders + yaw</button><button class="b" id="gcal" type="button">Re-measure gyro bias (keep still)</button></div>
     </div>
     <div class="card"><h3>Now</h3><div class="kv" id="drivenow"></div></div>
+  </div>
+</section>
+<!-- ================= TESTS ================= -->
+<section class="tab" id="t-tests">
+  <div class="grid">
+    <div class="card"><h3>1. Robot check (nothing moves, 3 s)</h3>
+      <p class="note">Keep the robot still, nothing pressed. Checks the link, Mega firmware, battery, gyro, all 8 ToF, sonar, line array,
+        colour sensor, encoders, motor currents, keys, wheel directions and camera.</p>
+      <div class="row"><button class="b pri" id="chk" type="button">Run robot check</button></div>
+      <div class="msg" id="chkmsg">-</div>
+      <table id="chktab"></table></div>
+    <div class="card"><h3>2. Wheel directions (wheels in the air)</h3>
+      <p class="note">Each button spins ONE wheel slowly for 0.7 s. Watch it and answer: did it turn the way that drives the robot
+        <b>forward</b>? The page works out which motor / encoder signs to flip and saves them in the Mega (EEPROM).</p>
+      <div class="kv" id="dirnow"></div>
+      <div class="row"><button class="b pri" type="button" data-spin="0">Spin LEFT wheel</button><button class="b pri" type="button" data-spin="1">Spin RIGHT wheel</button></div>
+      <div id="dirask"></div>
+      <div class="msg" id="dirmsg">-</div>
+      <div class="row"><button class="b" id="dirswap" type="button">Swap left / right</button></div>
+      <div class="note">Use Swap when "Spin LEFT wheel" turns the RIGHT wheel, or Turn 90° says the gyro and wheels disagree.
+        The Mega then drives and reads the other plugs; no rewiring. Spin both wheels again afterwards.</div>
+      <div class="row"><button class="b" id="dirsave" type="button" disabled>Save to the Mega</button>
+        <button class="b" type="button" data-run="verify">Verify: forward 1 s</button></div>
+      <div class="msg" id="r-verify">-</div>
+      <div class="note">Advanced: <input type="number" id="dirbits" min="0" max="63" value="15" style="width:60px"> <button class="b" id="dirset" type="button">Send these bits + save</button>
+        (1 = left motor, 2 = right motor, 4 = left encoder, 8 = right encoder flipped, 16 = left / right swapped, 32 = gyro flipped)</div></div>
+    <div class="card"><h3>3. Motors (wheels in the air)</h3>
+      <div class="row">Wheel <select id="mside"><option value="both">both</option><option value="left">left</option><option value="right">right</option></select>
+        PWM <b id="pwmv">80</b></div>
+      <input type="range" id="pwm" min="-255" max="255" value="80">
+      <div class="row"><button class="b pri" id="rawrun" type="button">Hold to run (raw PWM, no speed control)</button></div>
+      <div class="kv" id="motnow"></div>
+      <div class="row"><button class="b" type="button" data-run="deadzone">Find PWM_MIN</button><button class="b" type="button" data-run="kff">Measure KFF (6 s)</button></div>
+      <div class="msg" id="r-motor">-</div>
+      <canvas id="chKff" width="560" height="200"></canvas></div>
+    <div class="card"><h3>4. Speed control step (wheels in the air, or 40 cm clear)</h3>
+      <p class="note">The Mega's speed loop: 250 mm/s for 1.5 s, then stop. Good = both reach 225 mm/s within 0.6 s and hold 250 ± 25.</p>
+      <div class="row"><button class="b pri" type="button" data-run="step">Run step</button></div>
+      <div class="msg" id="r-step">-</div>
+      <canvas id="chStep" width="560" height="200"></canvas></div>
+    <div class="card"><h3>5. Gyro (on the floor)</h3>
+      <div class="row"><button class="b pri" type="button" data-run="turn90">Turn 90° left and back</button><button class="b" type="button" data-run="drift">Drift: still 10 s</button></div>
+      <div class="msg" id="r-gyro">-</div>
+      <canvas id="chGyro" width="560" height="180"></canvas>
+      <div class="note">Blue = gyro yaw, orange = rotation from the encoders. They should lie on top of each other.</div></div>
+    <div class="card"><h3>6. Encoders by hand</h3>
+      <p class="note">Press Zero, mark a tyre and turn each wheel exactly ONE turn forward by hand. Both must count up, close to ENC_CPR.</p>
+      <div class="row"><button class="b" id="zero2" type="button">Zero</button><button class="b" id="cprturn" type="button">Use as ENC_CPR (after 1 turn of each wheel)</button></div>
+      <div class="msg" id="cprturnm">-</div>
+      <div class="kv" id="encnow"></div></div>
+    <div class="card"><h3>7. Camera tilt servo (60–90°)</h3>
+      <div class="row"><label style="width:60px">Tilt</label><input type="range" id="tilt2" min="60" max="90" value="90"><b id="tilt2v">90</b>°</div>
+      <div class="row"><button class="b pri" id="tsweep" type="button">Sweep 90 → 60 → 90</button></div>
+      <div class="note">60 must tilt the camera UP. If 60 points it down, set TILT_DIR = 1.0f in esp32s3_brain/config.h.
+        At 90 the camera must sit at its maze view. It must never buzz, and the camera wires must never pull.</div></div>
+    <div class="card"><h3>8. Lights and buzzer</h3>
+      <div class="row"><button class="b" id="beep" type="button">Beep</button><button class="b" id="blink" type="button">Blink LEDs</button></div>
+      <div class="note">Keys K1–K4 show live in the robot check and on the Sensors tab.</div></div>
+    <div class="card" style="grid-column: 1 / -1"><h3>Report (copy and send it)</h3>
+      <div class="row"><button class="b pri" id="repcopy" type="button">Copy report</button><button class="b" id="repclear" type="button">Clear</button></div>
+      <textarea id="report" readonly></textarea></div>
+  </div>
+</section>
+<!-- ================= GYRO ================= -->
+<section class="tab" id="t-gyro">
+  <div class="grid">
+    <div class="card"><h3>Live heading</h3>
+      <div class="row" style="align-items:flex-start;gap:14px">
+        <canvas id="gdial" width="200" height="200"></canvas>
+        <div class="kv" id="gnow" style="flex:1"></div></div>
+      <div class="row"><button class="b" id="gflip" type="button">Flip gyro sign (gyro upside down)</button></div>
+      <div class="row"><button class="b" id="gzero" type="button">Zero heading + encoders</button><button class="b" id="gbias" type="button">Re-measure bias (keep still 2 s)</button></div>
+      <div class="note">Turn the robot LEFT by hand: the heading must go UP (positive). The rate must read 0.0 when still.</div></div>
+    <div class="card"><h3>Live chart (last 20 s)</h3>
+      <canvas id="gchart" width="560" height="220"></canvas>
+      <div class="note">Blue = rate °/s, orange = heading ° (since Zero), grey = heading from the encoders. While the robot turns ON THE FLOOR,
+        orange and grey should lie together. Grey going the other way = left / right swapped; grey much smaller = ENC_CPR too big.</div></div>
+    <div class="card"><h3>1. Still test (10 s)</h3>
+      <p class="note">Robot on the floor, nobody touching it. Good: drift under 2 °/min, noise under 0.5 °/s.</p>
+      <div class="row"><button class="b pri" type="button" data-grun="drift">Run still test</button></div>
+      <div class="msg" id="r-gyro2">-</div>
+      <canvas id="chGyro2" width="560" height="180"></canvas></div>
+    <div class="card"><h3>2. Hand turn 90° (no motors)</h3>
+      <p class="note">Push the robot against a straight edge (wall, box). Press Start, lift it, turn it LEFT by a quarter turn and push it
+        against the other edge, press Done. Good: +88 to +92.</p>
+      <div class="row"><button class="b pri" id="h90s" type="button">Start</button><button class="b" id="h90d" type="button">Done</button></div>
+      <div class="msg" id="h90m">-</div></div>
+    <div class="card"><h3>3. Hand turn 360° = gyro scale (no motors)</h3>
+      <p class="note">Put a tape mark on the floor at the robot's nose (or use a turntable). Press Start, turn the robot ONE full turn LEFT,
+        slowly, back to the mark, press Done. Good: 354 to 366 (±1.7 %).</p>
+      <div class="row"><button class="b pri" id="h360s" type="button">Start</button><button class="b" id="h360d" type="button">Done</button></div>
+      <div class="msg" id="h360m">-</div></div>
+    <div class="card"><h3>4. Motor turns (on the floor)</h3>
+      <div class="row"><button class="b pri" type="button" data-grun="turn90">Turn 90° left and back</button>
+        <button class="b" type="button" data-grun="spin360">Spin 360°</button><button class="b" type="button" data-grun="drive1m">Drive 1 m straight</button></div>
+      <div class="note">Turn 90: back within 2°, encoder/gyro 0.9–1.1. Spin 360: ends facing the start. Drive 1 m: heading drift under 3°.
+        They stop by themselves if the gyro turns the wrong way.</div>
+      <div class="msg" id="r-gyro3">-</div></div>
   </div>
 </section>
 <!-- ================= CAMERA ================= -->
@@ -123,6 +227,7 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       <p class="note">Put white paper on the floor in front of the robot (and under it for the floor colour sensor), then press.
         The same gains are used by the brain firmware.</p>
       <div class="row"><button class="b pri" id="wb" type="button">Capture white</button></div>
+      <div class="msg" id="r-wbmsg">-</div>
       <div class="kv" id="gains"></div></div>
     <div class="card"><h3>Measure the lens field of view</h3>
       <p class="note">Tape two marks on a wall <b>D</b> mm apart, put the lens <b>L</b> mm from the wall, then click the two marks on the live picture.</p>
@@ -145,10 +250,10 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       <div class="row"><button class="b pri" type="button" data-run="spin360">Spin 360°</button></div>
       <div class="msg" id="r-spin360">-</div></div>
     <div class="card"><h3>3. Claw angles</h3>
-      <p class="note">Limits: grip 0–35° (35 = open, 0 = closed), lift 0–20° (0 = down, 20 = up); the Mega never goes past them. Move a slider, then save. Grip open = jaws 15° apart from the piece; grip closed = holding a 50 mm cube firmly (about 2° past touching). Lift down = carrier resting on its rod stops with the pin just clear; lift up = 15 mm (never past the top stop).</p>
-      <div class="row"><label style="width:60px">Grip</label><input type="range" id="gl" min="0" max="35" value="35"><b id="glv">35</b></div>
+      <p class="note">Limits (8 Dec): grip 0–55° (bigger = more open, 0 = closed), lift 0–40° (0 = down, bigger = up); the Mega never goes past them. Move a slider, then save. Grip open = jaws 15° apart from the piece; grip closed = holding a 50 mm cube firmly (about 2° past touching). Lift down = carrier resting on its rod stops with the pin just clear; lift up = 15 mm (never past the top stop).</p>
+      <div class="row"><label style="width:60px">Grip</label><input type="range" id="gl" min="0" max="55" value="35"><b id="glv">35</b></div>
       <div class="row"><button class="b" data-grip="0" type="button">Save grip OPEN</button><button class="b" data-grip="1" type="button">Save grip CLOSED</button></div>
-      <div class="row"><label style="width:60px">Lift</label><input type="range" id="gr" min="0" max="20" value="0"><b id="grv">0</b></div>
+      <div class="row"><label style="width:60px">Lift</label><input type="range" id="gr" min="0" max="40" value="0"><b id="grv">0</b></div>
       <div class="row"><button class="b" data-grip="2" type="button">Save lift DOWN</button><button class="b" data-grip="3" type="button">Save lift UP</button></div>
       <div class="kv" id="gripnow"></div></div>
     <div class="card"><h3>4. ToF offsets</h3>
@@ -178,7 +283,7 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
-const TABS = [["sensors", "Sensors"], ["drive", "Drive"], ["camera", "Camera"], ["cal", "Calibrate"], ["log", "Log"]];
+const TABS = [["sensors", "Sensors"], ["drive", "Drive"], ["tests", "Tests"], ["gyro", "Gyro"], ["camera", "Camera"], ["cal", "Calibrate"], ["log", "Log"]];
 let tab = "sensors";
 $("#tabs").innerHTML = TABS.map(([k, n]) => `<button type="button" data-t="${k}">${n}</button>`).join("");
 function setTab(k) {
@@ -196,7 +301,7 @@ const SENS = [["sonar front", .075, 0, 0, 2.5], ["sonar back", -.075, 0, Math.PI
   ["ToF front", .068, 0, 0, 1.2], ["ToF front-left", .05, .046, Math.PI / 4, 1.2], ["ToF front-right", .05, -.046, -Math.PI / 4, 1.2],
   ["ToF left-front", .03, .064, Math.PI / 2, 1.2], ["ToF left-rear", -.036, .064, Math.PI / 2, 1.2],
   ["ToF right-front", .03, -.064, -Math.PI / 2, 1.2], ["ToF right-rear", -.036, -.064, -Math.PI / 2, 1.2], ["ToF back", -.066, .03, Math.PI, 1.2]];
-const CLS = { 0: "floor", 1: "BLUE", 2: "GREEN", "-1": "-" };
+const CLS = { 0: "dark (line)", 1: "BLUE", 2: "GREEN", "-1": "-" };
 let S = null, lastOk = 0;
 
 // ---------------- state polling
@@ -215,14 +320,21 @@ function render() {
   const s = S;
   pill("#fw", s.fw);
   pill("#link", s.link.ok ? `Mega link ${s.link.fps} fps` : "Mega link LOST", s.link.ok);
-  pill("#bat", `battery ${(s.vbat / 1000).toFixed(2)} V`, s.vbat > 6800);
+  pill("#bat", `battery ${(s.vbat / 1000).toFixed(2)} V`, s.vbat > 10200);
   pill("#camst", s.cam.ok ? `camera ${s.cam.fps} fps` : "camera -", s.cam.ok);
   renderDock(s);
   if (tab === "sensors") renderSensors(s);
   if (tab === "drive") renderDrive(s);
   if (tab === "cal") renderCal(s);
+  if (tab === "tests") renderTests(s);
+  gyroFeed(s);
+  if (tab === "gyro") renderGyro(s);
+  routineWatch(s);
   if (tab === "log") $("#logmsg").textContent = s.log.on ? `recording... ${s.log.rows} rows` : (s.log.rows ? `${s.log.rows} rows ready to download` : "-");
-  for (const k of ["drive1m", "spin360"]) if (s.routine && s.routine.name === k) $("#r-" + k).textContent = s.routine.msg;
+  const RBOX = { drive1m: "drive1m", spin360: "spin360", deadzone: "motor", kff: "motor", step: "step", turn90: "gyro", drift: "gyro", verify: "verify", wb: "wbmsg" };
+  if (s.routine && RBOX[s.routine.name] && $("#r-" + RBOX[s.routine.name])) $("#r-" + RBOX[s.routine.name]).textContent = s.routine.msg;
+  const RBOX2 = { drift: "gyro2", turn90: "gyro3", spin360: "gyro3", drive1m: "gyro3" };
+  if (s.routine && RBOX2[s.routine.name]) $("#r-" + RBOX2[s.routine.name]).textContent = s.routine.msg;
 }
 function renderSensors(s) {
   const c = $("#radar"), g = c.getContext("2d"), W = c.width, sc = W / 2 / (compress(2.6) + .09);
@@ -253,16 +365,19 @@ function renderSensors(s) {
   }).join("");
   $("#qtr").innerHTML = s.line.map((v, i) => `<div style="height:${Math.max(3, v / 2500 * 100)}%;opacity:${.35 + .65 * v / 2500}"><span>${v}</span></div>`).join("");
   const sw = (rgb) => `rgb(${rgb.map(v => Math.round(Math.min(255, v))).join(",")})`;
-  $("#tcs").innerHTML = [["floor", s.tcsFloor, s.floorRGB, s.floorCls], ["front (piece)", s.tcsFront, s.frontRGB, s.frontCls]].map(([n, c, rgb, k]) =>
-    `<div class="row"><span class="swatch" style="background:${sw(rgb)}"></span><b style="width:110px">${n}</b>
-     R ${c[0]} G ${c[1]} B ${c[2]} C ${c[3]} &nbsp;→ <b>${CLS[k]}</b></div>`).join("") +
-    `<div class="note">Counts per 6 ms window; the swatch is after white balance.</div>`;
+  const tc = s.tcsFloor, rgb = s.floorRGB;
+  $("#tcs").innerHTML = `<div class="row"><span class="swatch" style="background:${sw(rgb)}"></span>
+     R ${tc[0]} G ${tc[1]} B ${tc[2]} C ${tc[3]} &nbsp;→ <b>${CLS[s.floorCls]}</b></div>
+     <div class="note">Counts per 6 ms window. After white balance: R ${rgb[0]} G ${rgb[1]} B ${rgb[2]} (white ${s.cal.whiteF.join(" / ")}).
+     Blue / green need > 40 and 1.4 × the other two; white floor shows "-". Capture white on the Camera tab first.</div>`;
   $("#motion").innerHTML = kv([["encoder L / R", `${s.enc[0]} / ${s.enc[1]}`], ["wheel speed L / R", `${s.v[0]} / ${s.v[1]} mm/s`],
     ["yaw", s.yaw.toFixed(1) + "°"], ["turn rate", s.gz.toFixed(1) + " °/s"]]);
   compass(s.yaw);
   const keys = ["K1", "K2", "K3", "K4"].filter((k, i) => s.keys & (1 << i)).join(" ") || "none";
   $("#status").innerHTML = kv([["battery", (s.vbat / 1000).toFixed(2) + " V"], ["keys pressed", keys],
     ["gyro", s.flags & 2 ? "ok" : "MISSING"], ["all 8 ToF", s.flags & 8 ? "ok" : "CHECK"], ["low battery", s.flags & 1 ? "YES" : "no"],
+    ["motor current L / R", s.diag ? `${s.diag.mA[0]} / ${s.diag.mA[1]} mA` : "-"], ["wheel directions", s.diag ? dirText(s.diag.bits) : "-"],
+    ["Mega firmware", s.diag ? (s.diag.ver >= 46 ? "mega_body v" + (s.diag.ver / 10).toFixed(1) : "OLD - flash mega_body v4.6") : "-"],
     ["link", `${s.link.fps} frames/s, ${s.link.bad} bad, last ${s.link.age} ms ago`], ["PSRAM", s.psram ? (s.psram / 1048576).toFixed(1) + " MB" : "none"],
     ["Mega time", (s.ms / 1000).toFixed(1) + " s"]]);
 }
@@ -281,7 +396,7 @@ function compass(yaw) {
 
 // ---------------- drive
 const joy = { x: 0, y: 0, active: false }, keysDown = new Set();
-const OUTS = [["blue LED", 1], ["green LED", 2], ["floor colour LEDs", 4], ["front colour LEDs", 8], ["buzzer", 16]];
+const OUTS = [["blue LED", 1], ["green LED", 2], ["buzzer", 16]];
 $("#outs").innerHTML = OUTS.map(([n, b]) => `<label><input type="checkbox" data-bit="${b}"> ${n}</label>`).join("");
 function drawJoy() {
   const c = $("#joy"), g = c.getContext("2d"), W = c.width, R = W / 2 - 10;
@@ -316,11 +431,11 @@ function wanted() {
   const turn = x * (Math.abs(y) > .1 ? .5 : .8);
   return [Math.round((y + turn) * vmax), Math.round((y - turn) * vmax)];
 }
-let outBits = 0, ctl = 0;
+let outBits = 0, ctl = 0, tmpOut = 0;
 async function sendCmd(force) {
   const [vl, vr] = wanted();
-  const q = `api/cmd?vl=${vl}&vr=${vr}&sl=${$("#sl").value}&sr=${$("#sr").value}&out=${outBits}&ctl=${ctl}`;
-  if (force || vl || vr || tab === "drive" || tab === "cal") { try { await api(q); } catch (e) { } }
+  const q = `api/cmd?vl=${vl}&vr=${vr}&sl=${$("#sl").value}&sr=${$("#sr").value}&out=${outBits | tmpOut}&ctl=${ctl}&tilt=${$("#tilt").value}`;
+  if (force || vl || vr || tab === "drive" || tab === "cal" || tab === "tests") { try { await api(q); } catch (e) { } }
 }
 setInterval(sendCmd, 100);                        // keeps the deadman alive while you hold the stick
 function stopAll() { joy.x = joy.y = 0; keysDown.clear(); drawJoy(); api("api/stop"); }
@@ -331,7 +446,8 @@ $("#dmin").onclick = () => dockMin(true);
 $("#dfab").onclick = () => dockMin(false);
 try { if (localStorage.getItem("gbDockMin") === "1") dockMin(true); } catch (e) { }
 document.querySelectorAll("#outs input").forEach(i => i.onchange = () => { outBits = [...document.querySelectorAll("#outs input")].reduce((a, c) => a | (c.checked ? +c.dataset.bit : 0), 0); });
-for (const id of ["sl", "sr", "gl", "gr"]) $("#" + id).oninput = () => {
+for (const id of ["sl", "sr", "gl", "gr", "tilt", "tilt2"]) $("#" + id).oninput = () => {
+  if (id === "tilt" || id === "tilt2") { const v = $("#" + id).value; $("#tilt").value = v; $("#tilt2").value = v; $("#tiltv").textContent = v; $("#tilt2v").textContent = v; sendCmd(true); return; }
   $("#" + id + "v").textContent = $("#" + id).value;
   if (id === "gl") { $("#sl").value = $("#gl").value; $("#slv").textContent = $("#gl").value; }
   if (id === "gr") { $("#sr").value = $("#gr").value; $("#srv").textContent = $("#gr").value; }
@@ -405,7 +521,7 @@ $("#cprsave").onclick = async () => {
   if (!S || !S.routine || !S.routine.result) { $("#cprnote").textContent = "Run the 1 m test first."; return; }
   const cpr = S.cal.cpr * 1000 / +$("#meas1m").value;
   await api(`api/set?key=cpr&val=${cpr.toFixed(1)}`);
-  $("#cprnote").innerHTML = `Saved ENC_CPR = <b>${cpr.toFixed(0)}</b> for the brain. Also set <code>ENC_CPR = ${cpr.toFixed(0)}.0f</code> in mega_body.ino (the Mega's speed control) and re-flash it.`;
+  $("#cprnote").innerHTML = `Saved ENC_CPR = <b>${cpr.toFixed(0)}</b> for the brain and the Mega (its EEPROM). Run the 1 m test again: it should now read about 1000 mm.`;
 };
 document.querySelectorAll("[data-grip]").forEach(b => b.onclick = () => {
   const i = +b.dataset.grip, v = i < 2 ? $("#gl").value : $("#gr").value;
@@ -419,6 +535,325 @@ function renderCal(s) {
     `<tr><td>${n}</td><td>${s.tof[i] >= 1200 ? "-" : s.tof[i]}</td><td>${s.cal.tofo[i] > 0 ? "+" : ""}${s.cal.tofo[i]}</td>
      <td><button class="b" type="button" onclick="api('api/tofzero?i=${i}&ref=${ref}')">set at ${ref} mm</button></td></tr>`).join("");
 }
+
+// ---------------- tests (v4.6)
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const REP = {};
+function dirText(b, swap) {
+  if (swap === undefined && S && S.diag) swap = S.diag.swap;
+  const gfl = S && S.diag && S.diag.gflip;
+  const f = [];
+  if (b & 1) f.push("left motor"); if (b & 2) f.push("right motor"); if (b & 4) f.push("left encoder"); if (b & 8) f.push("right encoder");
+  return `0x${((b & 15) | (swap ? 16 : 0)).toString(16).toUpperCase()}` + (swap ? " LEFT/RIGHT SWAPPED," : "") + (gfl ? " GYRO FLIPPED," : "") + (f.length ? ` (flipped: ${f.join(", ")})` : " (none flipped)") +
+    (b & 0x80 ? ", from EEPROM" : ", pins.h default") + (b & 0x30 ? ` - RUN-AWAY ${b & 0x10 ? "LEFT " : ""}${b & 0x20 ? "RIGHT" : ""}` : "");
+}
+function reportText() {
+  const s = S || {}, d = s.diag || {};
+  let t = `GuardianBot test bench report ${new Date().toLocaleString()}\n${s.fw || "-"}, Mega ${d.ver ? "v" + (d.ver / 10).toFixed(1) : "?"}, ` +
+    `battery ${s.vbat ? (s.vbat / 1000).toFixed(2) : "?"} V, wheel directions ${d.bits !== undefined ? dirText(d.bits) : "?"}, ENC_CPR ${s.cal ? s.cal.cpr.toFixed(0) : "?"}\n`;
+  for (const [k, v] of Object.entries(REP)) t += `\n[${k}] ${v}`;
+  return t;
+}
+function rep(k, v) { REP[k] = v; $("#report").value = reportText(); }
+$("#repclear").onclick = () => { for (const k in REP) delete REP[k]; $("#report").value = reportText(); };
+$("#repcopy").onclick = async () => {
+  const ta = $("#report"); ta.value = reportText();
+  try { await navigator.clipboard.writeText(ta.value); $("#repcopy").textContent = "Copied"; }
+  catch (e) { ta.removeAttribute("readonly"); ta.select(); try { document.execCommand("copy"); $("#repcopy").textContent = "Copied"; } catch (e2) { $("#repcopy").textContent = "Select + copy by hand"; } ta.setAttribute("readonly", ""); }
+  setTimeout(() => $("#repcopy").textContent = "Copy report", 2000);
+};
+
+// routines: any [data-run] button; results go to the report once
+document.querySelectorAll("#t-tests [data-run]").forEach(b => b.onclick = async () => {
+  const r = await api("api/routine?name=" + b.dataset.run);
+  if (r.status !== 200) alert(await r.text());
+});
+let lastDone = "", chartFor = "";
+const CHART = { kff: "#chKff", step: "#chStep", turn90: "#chGyro,#chGyro2", drift: "#chGyro,#chGyro2" };
+async function routineWatch(s) {
+  const r = s.routine;
+  if (!r || !r.name) return;
+  if (CHART[r.name] && (r.running || chartFor !== r.name + r.msg)) {
+    if (!r.running) chartFor = r.name + r.msg;
+    try { drawRoutineChart(await (await api("api/rdata")).json()); } catch (e) { }
+  }
+  const key = r.name + "|" + r.msg;
+  if (!r.running && r.msg && r.msg !== "running..." && key !== lastDone && r.name !== "dirspin") {
+    lastDone = key;
+    rep(r.name, (r.result ? "PASS " : "CHECK ") + r.msg);
+  }
+}
+function drawRoutineChart(d) {
+  if (!CHART[d.name]) return;
+  for (const sel of CHART[d.name].split(",")) drawChartOn($(sel), d);
+}
+function drawChartOn(c, d) {
+  if (!c || !d.rows.length) return;
+  const g = c.getContext("2d"), W = c.width, H = c.height, P = 30;
+  g.clearRect(0, 0, W, H);
+  const cols = d.cols.split(",");
+  let show = [];                                   // [column index, colour, scale]
+  if (d.name === "step") show = [[1, css("--muted"), 1], [2, "#2a78d6", 1], [3, "#e07b00", 1]];
+  if (d.name === "kff") show = [[1, css("--muted"), 1], [2, "#2a78d6", 1], [3, "#e07b00", 1]];
+  if (d.name === "turn90" || d.name === "drift") show = [[1, "#2a78d6", .1], [3, "#e07b00", .1]];
+  const tmax = Math.max(...d.rows.map(r => r[0]), 1);
+  let lo = 0, hi = 1;
+  for (const [i, , k] of show) for (const r of d.rows) { lo = Math.min(lo, r[i] * k); hi = Math.max(hi, r[i] * k); }
+  if (d.name === "drift") { lo = Math.min(lo, -1); hi = Math.max(hi, 1); }
+  const X = t => P + (W - P - 6) * t / tmax, Y = v => H - 18 - (H - 26) * (v - lo) / (hi - lo || 1);
+  g.strokeStyle = css("--line"); g.fillStyle = css("--muted"); g.font = "10px sans-serif";
+  g.beginPath(); g.moveTo(P, Y(0)); g.lineTo(W - 6, Y(0)); g.stroke();
+  g.fillText(hi.toFixed(0), 2, 12); g.fillText(lo.toFixed(0), 2, H - 18); g.fillText((tmax / 1000).toFixed(1) + " s", W - 34, H - 4);
+  show.forEach(([i, col, k], n) => {
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    d.rows.forEach((r, j) => { const x = X(r[0]), y = Y(r[i] * k); j ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke(); g.fillStyle = col; g.fillText(cols[i - 1].replace("_x10", ""), P + 6 + n * 70, 12);
+  });
+  g.lineWidth = 1;
+}
+
+// 1. robot check
+$("#chk").onclick = async () => {
+  if (!S) return;
+  $("#chkmsg").textContent = "measuring 3 s - keep the robot still, press nothing...";
+  const A = [];
+  const t0 = Date.now();
+  while (Date.now() - t0 < 3000) { A.push(JSON.parse(JSON.stringify(S))); await sleep(100); }
+  const L = A[A.length - 1], F = A[0], rows = [];
+  const add = (n, st, d) => rows.push([n, st, d]);
+  const sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); };
+  add("Mega link", L.link.ok && L.link.fps >= 45 && L.link.bad - F.link.bad <= 2 ? "PASS" : L.link.ok ? "WARN" : "FAIL",
+    `${L.link.fps} frames/s, ${L.link.bad - F.link.bad} bad in 3 s`);
+  const ver = L.diag ? L.diag.ver : 0;
+  add("Mega firmware", ver >= 46 ? "PASS" : "FAIL", ver >= 46 ? "mega_body v" + (ver / 10).toFixed(1) : "old mega_body: flash v4.6");
+  const v = L.vbat / 1000;
+  add("Battery", v >= 11.1 && v <= 12.8 ? "PASS" : v >= 10.2 && v < 11.1 ? "WARN" : "FAIL", `${v.toFixed(2)} V` + (v < 5 ? " (battery off?)" : v < 11.1 ? " (charge soon)" : ""));
+  const gz = A.map(a => a.gz), dyaw = L.yaw - F.yaw;
+  add("Gyro", !(L.flags & 2) ? "FAIL" : sd(gz) < 0.5 && Math.abs(dyaw) < 0.3 ? "PASS" : "WARN",
+    !(L.flags & 2) ? "not found at 0x69" : `noise ${sd(gz).toFixed(2)} °/s, yaw moved ${dyaw.toFixed(2)}° in 3 s`);
+  const NM = ["front", "FL", "FR", "LF", "LR", "RF", "RR", "back"];
+  const tofv = NM.map((n, i) => `${n} ${L.tof[i] >= 1200 ? "-" : L.tof[i]}`).join(", ");
+  const tofSd = NM.map((n, i) => sd(A.map(a => a.tof[i])));
+  add("8 × ToF", !(L.flags & 8) ? "FAIL" : tofSd.some(x => x > 25) ? "WARN" : "PASS",
+    (!(L.flags & 8) ? "not all 8 answered at start-up. " : "") + tofv + " mm" + (tofSd.some(x => x > 25) ? " (some readings jump: loose lead?)" : ""));
+  const echo = A.filter(a => a.us[0] < 2500).length / A.length;
+  add("Front sonar", echo > .5 ? "PASS" : "WARN", echo > .5 ? `${L.us[0]} mm` : "no echo (nothing within 2.5 m, or TRIG / ECHO)");
+  const ln = L.line, allDark = ln.every(x => x >= 2400), dead = ln.some(x => x === 0);
+  add("Line array QTR-8RC", dead ? "FAIL" : allDark ? "WARN" : "PASS", ln.join(" ") + " µs" + (allDark ? " (all dark: robot lifted?)" : ""));
+  add("Floor colour TCS3200", L.tcsFloor[3] > 20 ? "PASS" : "FAIL", `R ${L.tcsFloor[0]} G ${L.tcsFloor[1]} B ${L.tcsFloor[2]} C ${L.tcsFloor[3]} → ${CLS[L.floorCls]}`);
+  const de = [L.enc[0] - F.enc[0], L.enc[1] - F.enc[1]];
+  add("Encoders (still)", Math.abs(de[0]) < 5 && Math.abs(de[1]) < 5 ? "PASS" : "WARN", `changed ${de[0]} / ${de[1]} counts while still`);
+  if (L.diag) {
+    add("Motor current at rest", L.diag.mA[0] < 150 && L.diag.mA[1] < 150 ? "PASS" : "WARN", `${L.diag.mA[0]} / ${L.diag.mA[1]} mA`);
+    add("Wheel directions", L.diag.bits & 0x30 ? "FAIL" : L.diag.bits & 0x80 ? "PASS" : "WARN",
+      dirText(L.diag.bits) + (L.diag.bits & 0x80 ? "" : " - run test 2 once and save"));
+  }
+  const keys = A.some(a => a.keys);
+  add("Keypad", keys ? "WARN" : "PASS", keys ? "a key read as pressed (stuck, or someone pressed it)" : "no key pressed");
+  add("Camera", L.cam.ok && L.cam.fps >= 5 ? "PASS" : L.cam.ok ? "WARN" : "FAIL", L.cam.ok ? `${L.cam.fps} frames/s, ID 0x${(L.cam.pid || 0).toString(16)}` : "not found");
+  $("#chktab").innerHTML = "<tr><th>part</th><th>result</th><th>reading</th></tr>" +
+    rows.map(([n, st, d]) => `<tr><td>${n}</td><td class="st ${st}">${st}</td><td>${d}</td></tr>`).join("");
+  const nf = rows.filter(r => r[1] === "FAIL").length, nw = rows.filter(r => r[1] === "WARN").length;
+  $("#chkmsg").textContent = nf ? `${nf} FAIL, ${nw} WARN` : nw ? `all working, ${nw} to look at` : "all PASS";
+  rep("robot check", `${nf} FAIL, ${nw} WARN\n` + rows.map(([n, st, d]) => `  ${st.padEnd(4)} ${n}: ${d}`).join("\n"));
+};
+
+// 2. wheel directions
+const dirAns = [null, null];
+let spinSide = null, spinSeen = false;
+document.querySelectorAll("[data-spin]").forEach(b => b.onclick = async () => {
+  spinSide = +b.dataset.spin; spinSeen = false;
+  $("#dirask").innerHTML = "";
+  const r = await api(`api/routine?name=dirspin&side=${spinSide}`);
+  if (r.status !== 200) { alert(await r.text()); spinSide = null; }
+});
+function answer(side, p) {
+  const d = S.routine.val[0], b = S.diag.bits;
+  const mot = side ? 2 : 1, enc = side ? 8 : 4;
+  let tog = 0, why = [];
+  if (p === 0) why.push(Math.abs(d) < 30 ? "the wheel did not turn and the encoder hardly moved: check VIN, its VNH5019 leads and the motor wires" :
+    "the encoder moved but you saw no turn: look again");
+  else {
+    if (p < 0) { tog |= mot; why.push("motor turned backwards → flip the motor sign"); }
+    if (Math.abs(d) < 30) why.push("but the encoder hardly moved (" + d + "): check its A / B / 5 V leads");
+    else if (d * p < 0) { tog |= enc; why.push("encoder counted down for that turn → flip the encoder sign"); }
+    else why.push("encoder counts the right way");
+  }
+  dirAns[side] = { p, d, tog, txt: why.join("; ") };
+  $("#dirask").innerHTML = "";
+  spinSide = null;
+  updDir();
+}
+function updDir() {
+  if (!S || !S.diag) return;
+  const tog = (dirAns[0] ? dirAns[0].tog : 0) | (dirAns[1] ? dirAns[1].tog : 0);
+  const nb = (S.diag.bits & 15) ^ tog;
+  const lines = [0, 1].map(i => dirAns[i] ? `${i ? "Right" : "Left"}: ${dirAns[i].txt}.` : `${i ? "Right" : "Left"}: not checked yet.`);
+  $("#dirmsg").innerHTML = lines.join("<br>") + `<br>→ new bits <b>0x${nb.toString(16).toUpperCase()}</b>` + (tog ? "" : " (no change)");
+  $("#dirsave").disabled = !(dirAns[0] || dirAns[1]);
+  $("#dirsave").dataset.bits = nb;
+}
+$("#dirsave").onclick = async () => {
+  const nb = +$("#dirsave").dataset.bits | (S.diag.swap ? 16 : 0) | (S.diag.gflip ? 32 : 0);
+  const r = await api(`api/dir?bits=${nb}&save=1`);
+  if (r.status !== 200) { alert(await r.text()); return; }
+  rep("wheel directions", `saved 0x${nb.toString(16).toUpperCase()}. ` + [0, 1].map(i => dirAns[i] ? (i ? "Right: " : "Left: ") + dirAns[i].txt : "").join(" "));
+  dirAns[0] = dirAns[1] = null;
+  $("#dirmsg").textContent = `Saved 0x${nb.toString(16).toUpperCase()} in the Mega. Spin each wheel again: both must now turn forward and count up. Then press Verify.`;
+  $("#dirsave").disabled = true;
+};
+$("#dirswap").onclick = async () => {
+  if (!S || !S.diag) return;
+  const b = S.diag.bits & 15;   // the wheel keeps its signs: they move to the other side's bits
+  const nb = ((b & 1) << 1) | ((b & 2) >> 1) | ((b & 4) << 1) | ((b & 8) >> 1) | (S.diag.swap ? 0 : 16) | (S.diag.gflip ? 32 : 0);
+  const r = await api(`api/dir?bits=${nb}&save=1`);
+  if (r.status !== 200) { alert(await r.text()); return; }
+  dirAns[0] = dirAns[1] = null;
+  $("#dirmsg").textContent = (S.diag.swap ? "Left / right back to normal" : "Left / right SWAPPED") +
+    ` (0x${nb.toString(16).toUpperCase()}, saved). Now spin LEFT: the robot's LEFT wheel must turn. Then Verify, then Turn 90° on the floor.`;
+  rep("swap", `left / right ${S.diag.swap ? "normal" : "swapped"}, bits 0x${nb.toString(16).toUpperCase()}`);
+};
+$("#dirset").onclick = async () => {
+  const nb = Math.max(0, Math.min(63, +$("#dirbits").value | 0));
+  const r = await api(`api/dir?bits=${nb}&save=1`);
+  $("#dirmsg").textContent = r.status === 200 ? `Sent and saved 0x${nb.toString(16).toUpperCase()}.` : await r.text();
+};
+
+// 3. motors: raw PWM while held
+let rawTimer = null;
+function rawLR() { const p = +$("#pwm").value, sd = $("#mside").value; return [sd !== "right" ? p : 0, sd !== "left" ? p : 0]; }
+function rawSend() { const [l, r] = rawLR(); api(`api/raw?l=${l}&r=${r}`); }
+const rr = $("#rawrun");
+rr.addEventListener("pointerdown", e => { rr.setPointerCapture(e.pointerId); rawSend(); clearInterval(rawTimer); rawTimer = setInterval(rawSend, 100); });
+const rawEnd = () => { if (rawTimer) { clearInterval(rawTimer); rawTimer = null; api("api/raw?l=0&r=0"); } };
+rr.addEventListener("pointerup", rawEnd); rr.addEventListener("pointercancel", rawEnd); rr.addEventListener("lostpointercapture", rawEnd);
+$("#pwm").oninput = () => $("#pwmv").textContent = $("#pwm").value;
+
+// 6 / 7 / 8
+$("#zero2").onclick = () => api("api/ctl?zero=1");
+$("#tsweep").onclick = async () => {
+  for (const d of [90, 75, 60, 75, 90]) {
+    $("#tilt").value = $("#tilt2").value = d; $("#tiltv").textContent = $("#tilt2v").textContent = d;
+    await sendCmd(true); await sleep(800);
+  }
+  rep("tilt", "sweep 90 → 60 → 90 done (check by eye: 60 = camera up, smooth, no buzz)");
+};
+$("#beep").onclick = async () => { tmpOut = 16; await sendCmd(true); await sleep(300); tmpOut = 0; sendCmd(true); };
+$("#blink").onclick = async () => { for (let i = 0; i < 6; i++) { tmpOut = i % 2 ? 2 : 1; await sendCmd(true); await sleep(300); } tmpOut = 0; sendCmd(true); };
+
+function renderTests(s) {
+  if (s.diag) {
+    $("#dirnow").innerHTML = kv([["now", dirText(s.diag.bits)], ["Mega firmware", s.diag.ver >= 46 ? "v" + (s.diag.ver / 10).toFixed(1) : "OLD - flash mega_body v4.6"]]);
+    $("#motnow").innerHTML = kv([["PWM L / R", `${s.diag.pwm[0]} / ${s.diag.pwm[1]}` + (s.raw ? " (raw)" : "")], ["speed L / R", `${s.v[0]} / ${s.v[1]} mm/s`],
+      ["current L / R", `${s.diag.mA[0]} / ${s.diag.mA[1]} mA`], ["encoder L / R", `${s.enc[0]} / ${s.enc[1]}`]]);
+  }
+  $("#encnow").innerHTML = kv([["left / right counts", `${s.enc[0]} / ${s.enc[1]}`], ["ENC_CPR now", s.cal.cpr.toFixed(0)],
+    ["one turn should read", `about +${s.cal.cpr.toFixed(0)} on each wheel`]]);
+  if (s.routine && s.routine.name === "dirspin") {
+    if (s.routine.running) { $("#dirmsg").textContent = s.routine.msg; spinSeen = true; }
+    else if (spinSide !== null && spinSeen && s.routine.result && !$("#dirask").innerHTML) {
+      const sd = spinSide;
+      $("#dirask").innerHTML = `<div class="ask">${s.routine.msg}<div class="row">
+        <button class="b pri" type="button" onclick="answer(${sd}, 1)">Forward</button>
+        <button class="b" type="button" onclick="answer(${sd}, -1)">Backward</button>
+        <button class="b" type="button" onclick="answer(${sd}, 0)">Did not turn</button></div></div>`;
+    }
+  }
+}
+
+// ---------------- gyro tab
+const GH = [];                      // [t ms, rate, yaw since zero, encoder yaw since zero]
+let gz0 = null;                     // {yaw, encL, encR} at "Zero"
+const R_WHEEL_MM = 21.5, HALF_TRACK_MM = 62;
+function encYawDeg(s) {
+  if (!gz0) return 0;
+  const mpt = 2 * Math.PI * R_WHEEL_MM / s.cal.cpr;
+  return ((s.enc[1] - gz0.encR) - (s.enc[0] - gz0.encL)) * mpt / (2 * HALF_TRACK_MM) * 57.2958;
+}
+function gyroFeed(s) {
+  if (!gz0) gz0 = { yaw: s.yaw, encL: s.enc[0], encR: s.enc[1] };
+  GH.push([Date.now(), s.gz, s.yaw - gz0.yaw, encYawDeg(s)]);
+  while (GH.length && Date.now() - GH[0][0] > 20000) GH.shift();
+}
+$("#gzero").onclick = async () => { await api("api/ctl?zero=1"); await sleep(150); gz0 = null; GH.length = 0; };
+$("#gbias").onclick = async () => { $("#gbias").textContent = "measuring... keep still"; await api("api/ctl?gyro=1"); await sleep(2200); $("#gbias").textContent = "Re-measure bias (keep still 2 s)"; };
+document.querySelectorAll("[data-grun]").forEach(b => b.onclick = async () => {
+  const r = await api("api/routine?name=" + b.dataset.grun);
+  if (r.status !== 200) alert(await r.text());
+});
+function handTest(startId, doneId, msgId, want, tol, name) {
+  let y0 = null;
+  $(startId).onclick = () => { y0 = S.yaw; $(msgId).textContent = "turn it LEFT now, then press Done"; };
+  $(doneId).onclick = () => {
+    if (y0 === null) return;
+    const d = S.yaw - y0, ok = Math.abs(d - want) <= tol;
+    let t = `gyro read ${d >= 0 ? "+" : ""}${d.toFixed(1)}° for ${want}° left. `;
+    if (d < -tol) t += "NEGATIVE: if you really turned it LEFT (anticlockwise seen from above), the gyro reads left as right: upside down or wrong sign - tell Claude.";
+    else if (ok) t += "PASS.";
+    else t += `Off by ${(100 * (d - want) / want).toFixed(1)} %. ` + (want === 360 ? `If you repeat it and get the same, in mega_body.ino change the 0.0175f in GYRO_SCALE to ${(0.0175 * want / d).toFixed(5)}f.` : "Do it again more carefully, or run the 360° test.");
+    $(msgId).textContent = t;
+    rep(name, (ok ? "PASS " : "CHECK ") + t);
+    y0 = null;
+  };
+}
+handTest("#h90s", "#h90d", "#h90m", 90, 2, "hand 90");
+handTest("#h360s", "#h360d", "#h360m", 360, 6, "hand 360");
+function renderGyro(s) {
+  const yz = s.yaw - (gz0 ? gz0.yaw : 0), ey = encYawDeg(s);
+  $("#gnow").innerHTML = kv([["heading (since Zero)", `${yz.toFixed(1)}°`], ["rate", `${s.gz.toFixed(1)} °/s`],
+    ["encoders think", `${ey.toFixed(1)}°`], ["encoder / gyro", Math.abs(yz) > 10 ? (ey / yz).toFixed(2) + " (1.00 ideal, on the floor)" : "-"],
+    ["gyro", s.flags & 2 ? "ok" : "MISSING"]]);
+  // dial
+  const c = $("#gdial"), g = c.getContext("2d"), W = c.width, cx = W / 2, cy = W / 2, r = W / 2 - 12;
+  g.clearRect(0, 0, W, W);
+  g.strokeStyle = css("--line"); g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+  g.fillStyle = css("--muted"); g.font = "11px sans-serif"; g.textAlign = "center";
+  [["0", 0], ["90 L", 90], ["180", 180], ["90 R", -90]].forEach(([t, a]) => {
+    const q = -a * Math.PI / 180 - Math.PI / 2;
+    g.fillText(t, cx + (r - 14) * Math.cos(q), cy + (r - 14) * Math.sin(q) + 4);
+  });
+  const arrow = (deg, col, len) => {
+    const q = -deg * Math.PI / 180 - Math.PI / 2;
+    g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + len * Math.cos(q), cy + len * Math.sin(q)); g.stroke();
+  };
+  arrow(ey, css("--muted"), r - 30); arrow(yz, "#e07b00", r - 22);
+  g.lineWidth = 1; g.textAlign = "start";
+  // chart
+  const k = $("#gchart"), h = k.getContext("2d"), KW = k.width, KH = k.height, P = 34;
+  h.clearRect(0, 0, KW, KH);
+  if (GH.length < 2) return;
+  const t0 = GH[0][0], t1 = GH[GH.length - 1][0];
+  let lo = -10, hi = 10;
+  for (const p of GH) for (const v of [p[1], p[2], p[3]]) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const X = t => P + (KW - P - 6) * (t - t0) / Math.max(1, t1 - t0), Y = v => KH - 16 - (KH - 26) * (v - lo) / (hi - lo);
+  h.strokeStyle = css("--line"); h.beginPath(); h.moveTo(P, Y(0)); h.lineTo(KW - 6, Y(0)); h.stroke();
+  h.fillStyle = css("--muted"); h.font = "10px sans-serif"; h.fillText(hi.toFixed(0), 2, 12); h.fillText(lo.toFixed(0), 2, KH - 16);
+  [[1, "#2a78d6"], [2, "#e07b00"], [3, css("--muted")]].forEach(([i, col]) => {
+    h.strokeStyle = col; h.lineWidth = 2; h.beginPath();
+    GH.forEach((p, j) => { const x = X(p[0]), y = Y(p[i]); j ? h.lineTo(x, y) : h.moveTo(x, y); });
+    h.stroke();
+  });
+  h.lineWidth = 1;
+}
+
+$("#gflip").onclick = async () => {
+  if (!S || !S.diag) return;
+  const nb = (S.diag.bits & 15) | (S.diag.swap ? 16 : 0) | (S.diag.gflip ? 0 : 32);
+  const r = await api(`api/dir?bits=${nb}&save=1`);
+  if (r.status !== 200) { alert(await r.text()); return; }
+  rep("gyro sign", S.diag.gflip ? "gyro sign back to normal" : "gyro sign FLIPPED (upside-down gyro)");
+  alert((S.diag.gflip ? "Gyro sign back to normal" : "Gyro sign flipped") + " and saved in the Mega. Turn the robot LEFT by hand: the heading must go UP.");
+};
+$("#cprturn").onclick = async () => {
+  if (!S) return;
+  const l = Math.abs(S.enc[0]), r = Math.abs(S.enc[1]);
+  if (l < 100 || r < 100) { $("#cprturnm").textContent = "Turn EACH wheel exactly one turn first (both counts must be over 100)."; return; }
+  if (Math.abs(l - r) > 0.08 * Math.max(l, r)) { $("#cprturnm").textContent = `Left ${l} and right ${r} differ by more than 8 %: turn each exactly once more carefully (Zero first).`; return; }
+  const cpr = (l + r) / 2;
+  await api(`api/set?key=cpr&val=${cpr.toFixed(1)}`);
+  $("#cprturnm").textContent = `Saved ENC_CPR = ${cpr.toFixed(0)} (brain + Mega). Check it on the floor with Calibrate > Drive 1 m.`;
+  rep("ENC_CPR by hand", `one turn: left ${l}, right ${r} -> saved ${cpr.toFixed(0)}`);
+};
 
 // ---------------- log
 $("#logstart").onclick = () => api("api/log?secs=" + $("#logsecs").value);

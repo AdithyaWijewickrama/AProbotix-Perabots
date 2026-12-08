@@ -1,4 +1,4 @@
-// GuardianBot v4.5 - Arduino Mega 2560 pin map (the "body": all real-time I/O)
+// GuardianBot v4.6 - Arduino Mega 2560 pin map (the "body": all real-time I/O)
 // The Mega sits upside-down on the 9 x 15 cm perfboard mid deck (hardware/electronics_v4.5). Keep in sync with its README.
 #pragma once
 #include <stdint.h>
@@ -62,8 +62,20 @@ static const uint8_t PIN_KEY[4] = {47, 48, 49, 53};
 #define PIN_VBAT      A0    // 20k / 10k divider from the switched battery (3S 12.6 V -> 4.2 V)
 
 // ---- claw servo limits (7 Dec 2026, measured by the team). The Mega never drives a servo outside these, whatever
-//      the brain or the test page asks. GRIP: 35 = open, 0 = closed (holding the piece). LIFT: 0 = down, 20 = up.
+//      the brain or the test page asks. GRIP: bigger = more open, 0 = closed (holding the piece). LIFT: 0 = down,
+//      bigger = higher. The positions actually used (open / closed / down / up) are set on the test bench Calibrate tab.
 #define GRIP_MIN_DEG   0
-#define GRIP_MAX_DEG  35
+#define GRIP_MAX_DEG  55   // 8 Dec 2026: the team found 20 deg more opening room (was 35)
 #define LIFT_MIN_DEG   0
-#define LIFT_MAX_DEG  20
+#define LIFT_MAX_DEG  40   // 8 Dec 2026: 20 deg more lift room (was 20)
+
+// ---- wheel directions (v4.6, 8 Dec 2026). Bits as protocol.h DIR_*: 0x01 left motor, 0x02 right motor,
+//      0x04 left encoder, 0x08 right encoder; a set bit flips that sign. 0x10 = left / right swapped (the VNH_L
+//      and ENC_L plugs are on the RIGHT wheel): the Mega swaps both motors and both encoders (8 Dec 2026, team robot).
+//      0x20 = gyro upside down (yaw sign flipped). EEPROM 2-3 = encoder counts per wheel turn (test bench). The test bench "Wheel direction" check
+//      measures them and saves them in the Mega EEPROM (address 0 = 0x5A, 1 = bits); the EEPROM value wins over
+//      this default. 0x0F: the team's robot drove backwards on "forward" with the original signs (all four flipped).
+#define DIR_BITS_DEFAULT 0x0F
+#define EEPROM_DIR_ADDR  0
+#define BODY_FW_VERSION  46
+
