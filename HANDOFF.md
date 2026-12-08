@@ -1,6 +1,6 @@
 # HANDOFF – read this first (every Claude session)
 
-Last updated: 6 Dec 2026. Work happens in `Phase 02 - Final Round/`. Phase 01 is finished; don't change it.
+Last updated: 8 Dec 2026. Work happens in `Phase 02 - Final Round/`. Phase 01 is finished; don't change it.
 
 ## 1. Start with the knowledge graph
 
@@ -34,6 +34,28 @@ There's a graphify knowledge graph of `Phase 02 - Final Round/` in **`Phase 02 -
   - **Breadboard test version:** `breadboard_v46.md` / `.png`, checked against the deck netlist.
   - **Running the generators:** they read the pins from `firmware/mega_body/pins.h`. Run them in the cloud workspace, which has matplotlib and shapely; the VM doesn't.
 - **Simulation:** Webots R2025a, headless in the cloud. On v4.6, `main_controller` finishes the mission in about 100 s, the SIL brain in 114 s, and the claw self-test passes 10/10.
+
+## 2b. Hardware testing (8 Dec 2026)
+
+- The real robot is running: test bench v4.6, `mega_body` v4.6, and the brain's Section 1 with the real walls. Section 1 finished in 84 s and 101 s.
+- **Every test, error and change goes into `docs/GuardianBot_v4.6_hw_test_log.md`** (newest first), with the related guide updated in the same commit (team rule).
+- Guides:
+  - `docs/GuardianBot_v4.6_section1_guide.md`: Section 1 algorithm, web page, Wi-Fi upload, motion sliders;
+  - `docs/GuardianBot_v4.6_testbench_guide.md`;
+  - `docs/GuardianBot_v4.6_test_guide.md`;
+  - `docs/GuardianBot_v4.6_S1_practice.md`.
+- Calibration now:
+  - direction bits 0x2F;
+  - ENC_CPR 613;
+  - KFF 0.15, PWM_MIN 30;
+  - VBAT_CAL 0.786;
+  - claw grip 0–55° and lift 0–40°;
+  - tilt 60–90°.
+- **Open:**
+  - spins near the Section 1 exit (needs a map screenshot);
+  - the floor white capture (TCS3200) must be redone on the white floor;
+  - black boxes may be hard for the VL53L0X.
+- `Claude outputs/` is Claude's staging folder for writing to this Windows checkout. It's ignored by git.
 
 ## 3. Git
 
