@@ -5,7 +5,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 **Rule (team, 8 Dec 2026):** every firmware change and every error found gets a line here, the related guide is updated, and both go into git in the same commit. The simulation logs work the same way (`docs/sample_*_log.txt`).
 
 **Robot state now:**
-- Mega `mega_body` v4.6. Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
+- Mega `mega_body` v4.6 **build 49** (9 Dec: claw interlock, OLED one row per pass). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
 - **ENC_CPR 681.1** (9 Dec, was 613), saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
 - Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
@@ -14,6 +14,18 @@ Every test on the real robot, every error found, and the change that fixed it. N
 ---
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
+
+### Speed-step re-test with mega_body build 49 (uploaded by USB, verified)
+- **Result** (10.86 V, floor):
+  - Left: 90 % after 168 ms, overshoot **30 %** (was 66 %), holds 251. Right: 129 ms, overshoot **58 %** (was 78 %), holds 253.
+- **Telemetry gaps over 30 ms:** **none** (build 47: eight gaps of 52–59 ms in 2.2 s).
+- **Speed ripple, 0.7–1.5 s:**
+
+  | Wheel | Build 47 | Build 49 |
+  |---|---|---|
+  | Left | SD 19.4 mm/s, 214–300 | SD **11.6**, 230–275 |
+  | Right | SD 24.4 mm/s, 204–317 | SD **19.1**, 215–280 |
+- **Open:** the right wheel still ripples more than the left, and still needs more PWM. The start overshoot is still 30–58 %.
 
 ### Speed-step test (floor, 250 mm/s for 1.5 s): wobble = a 55 ms stall every 500 ms
 - **Measured** (ENC_CPR 681.1, 10.86 V):
