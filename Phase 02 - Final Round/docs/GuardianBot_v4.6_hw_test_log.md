@@ -13,6 +13,22 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 9 Dec 2026 (night, 2) – more user dimensions: front / back ToF, colour sensor, line array, weight
+
+### Geometry update 2 (brain + test bench)
+- **Given by the user:**
+  - front ToF 72 ahead, on the centre line;
+  - back ToF 22 behind the rear long edge (x −50) of the mid deck's rectangular cut-out → x −72;
+  - colour sensor 26 ahead and 19 to the right (both "+" in the user's frame: y forward, x right);
+  - line array 67 ahead, centred;
+  - robot weight 917 g.
+- **Changed (`config.h`, real robot only):**
+  - `tof_front` 0.072, `tof_back` −0.072;
+  - `TCS_FLOOR` (0.026, −0.019). The earlier (0.019, 0.026) had the axes swapped; the TCS pin slots in the cut are at y −22.
+  - `LINE_X` 0.067 (SIL keeps 0.045).
+- **Also updated:** test bench radar front/back ToF; `hardware/as_built` (model, views, calculations, README).
+- **Still assumed:** tilt axis x 38, wheel width 18, left back ToF −38.
+
 ## 9 Dec 2026 (night) – robot dimensions given by the user: firmware geometry updated (brain + test bench)
 
 ### The real robot's geometry is now the user-measured "as built" geometry

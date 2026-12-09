@@ -40,8 +40,13 @@
 | Tilt-servo axis | 43.4 above the top deck's top surface |
 | Tilt axis to the camera surface | 31.9, **the same at every servo angle** |
 | Camera chip to the left-most tangent | 83 |
-| Colour sensor (TCS3200) | x 19, y 26 |
-| Line array (QTR-8RC) | centred (y 0) |
+| Front ToF | 72 ahead of the axle, on the centre line |
+| Back ToF | 22 behind the rear long edge of the mid deck's rectangular cut-out (that edge is at x −50) → x −72 |
+| Colour sensor (TCS3200) | 26 ahead, 19 to the right |
+| Line array (QTR-8RC) | 67 ahead, centred |
+| Robot weight | 917 g |
+
+The user measured with y forward and x to the right. The tables here convert to the firmware frame (x forward, y left).
 
 ## Worked out (now in `config.h`)
 
@@ -52,21 +57,18 @@
 | Side ToFs | y = 123.15 / 2 = 61.6; x front +40, back 40 − 78 = −38 | (0.030 / −0.038, ±0.062) | **(0.040 / −0.038, ±0.0616)** |
 | `SIDE_PAIR_DX` | 78 | 0.068 | **0.078**: wall angles were 1.15 × too big |
 | Front diagonals | 98 / 2 = 49 on the cut's 45° stands → x 54.7 | (0.050, ±0.046) | **(0.0547, ±0.049)** |
-| Front / back ToF | the cut's stand slots at x ±70 → faces ±74 | 0.068 / −0.066 | **0.074 / −0.074** |
+| Front / back ToF | front 72 (measured); back −50 − 22 = −72 | 0.068 / −0.066 | **0.072 / −0.072** |
 | Sonar | face x = 56.1 (slot) + 0.8 + 12 (cans) = 68.9; centre z = 62.7 + 10 = 72.7 | `us_front` 0.075 | **0.069**; `us_back` marked **not fitted** (the Mega sends 2500 = no echo) |
 | Tilt axis | z = 128.7 + 43.4 = 172.1; x 38 (the top deck's SG90 cut-out, assumed) | 0.036, 0.1635 | **0.038, 0.1721** |
 | Camera (maze view, 0.50 rad down) | x = 38 + 31.9 cos 0.5 = 66.0; z = 172.1 − 31.9 sin 0.5 = 156.8; y = 75 − 83 = −8 | (0.062, 0, 0.1525) | **(0.0660, −0.008, 0.1568)**; new `CAM_Y` in the floor map and the board look |
-| Colour sensor | given | (0.021, −0.001) | **(0.019, 0.026)** |
-| Line array | centred | `LINE_X` 0.045 | x unchanged |
+| Colour sensor | 26 ahead, 19 right. Its pin slots in the cut are at y −22, which agrees. | (0.021, −0.001) | **(0.026, −0.019)** |
+| Line array | 67 ahead, centred | `LINE_X` 0.045 | **0.067** |
 
 All ToFs and the sonar sit under the 100 mm box and wall tops. The camera's optical axis now meets the floor 353 mm ahead (341 before).
 
 ## Assumed (not measured yet)
 
-- Front and back ToF x (taken from the cut).
 - Tilt axis x 38.
 - Wheel width 18.
 - The left back ToF at −38: "40 from the axle" and "78 apart" don't agree.
-- The colour sensor y taken as **left** (+26).
-- The line array x (stays 45).
 - Base top about 17 (only used for the picture).

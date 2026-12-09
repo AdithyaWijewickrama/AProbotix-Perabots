@@ -35,8 +35,11 @@ M_FRONT_DIAG = 98.0       # front-left 45 deg ToF to front-right 45 deg ToF
 M_MID_TOP, M_TOP_TOP = 77.5, 128.7   # deck top surfaces above the floor
 M_US_BOTTOM = 62.7        # HC-SR04 board bottom above the floor (front only, hanging in the mid-deck slot; 57 was a first guess)
 M_TOF_Z = {"front": 42.55, "back": 88.0, "other": 30.1}   # ToF heights above the floor
-M_TCS = (19.0, 26.0)      # colour sensor x, y (user: "x 19, y 26"; y taken as left)
-M_LINE_Y = 0.0            # line array centred (user); its x is not re-measured (firmware LINE_X 45)
+M_TCS = (26.0, -19.0)     # colour sensor: 26 ahead, 19 to the right (user's frame: y forward, x right; both +)
+M_LINE_X = 67.0           # line array 67 ahead of the axle, centred (user)
+M_FRONT_TOF_X = 72.0      # front ToF 72 ahead, on the centre line (user)
+M_BACK_TOF_X = -72.0      # back ToF 22 behind the rear long edge (x -50) of the mid deck's cut-out (user)
+M_WEIGHT_G = 917.0        # robot weight (user)
 M_TILT_ABOVE_TOP = 43.4   # tilt-servo axis above the top-deck top surface
 M_TILT_TO_CAM = 31.9      # tilt axis to the camera surface
 M_CAM_TO_LEFT = 83.0      # camera chip to the left-most tangent of the robot
@@ -60,8 +63,8 @@ LF_X = M_LF_X                                           # 40
 LR_X = M_LF_X - M_LEFT_PAIR                             # -38  (78 apart; the 'back 40' is 2 mm off)
 DIAG_Y = M_FRONT_DIAG / 2                               # 49
 DIAG_X = 54.7                                           # the cut's 45 deg stand: face (54.7, 48.7) is the slot that gives y 49
-FRONT = (74.0, 0.0)                                     # cut: stand slots x 70 -> face x 74 (board on the outer face)
-BACK = (-74.0, 0.0)                                     # cut: mid-deck stand slots x -70 -> face x -74
+FRONT = (M_FRONT_TOF_X, 0.0)                            # measured
+BACK = (M_BACK_TOF_X, 0.0)                              # measured: -50 - 22
 BACK_Z = M_TOF_Z["back"]                                # 88 (measured)
 US_X = 56.1 + A_US_PCB[2] / 2 + A_US_CAN[1]             # board centred in the slot (x 56.1), cans 12 forward -> 68.9
 US_Z = M_US_BOTTOM + A_US_PCB[1] / 2                    # 67
@@ -250,6 +253,8 @@ def views(path, D):
     a1.plot(*R(US_X, 0), "D", color="#2a7de1", ms=6); a1.text(*R(US_X - 6, -4), f"sonar ({US_X:.1f}, 0)", color="#2a7de1", fontsize=7)
     a1.plot(*R(CAM_X, CAM_Y), "*", color="#2ca02c", ms=12); a1.text(*R(CAM_X + 5, CAM_Y - 3), f"camera ({CAM_X:.1f}, {CAM_Y:.1f})", color="#2ca02c", fontsize=7)
     a1.plot(*R(*M_TCS), "h", color="#e69138", ms=9); a1.text(*R(M_TCS[0] - 7, M_TCS[1] + 4), f"colour sensor {M_TCS}", color="#e69138", fontsize=7)
+    a1.plot([R(M_LINE_X, 37.5)[0], R(M_LINE_X, -37.5)[0]], [M_LINE_X, M_LINE_X], color="#444", lw=3, alpha=0.6)
+    a1.text(*R(M_LINE_X + 3, 36), f"line array x {M_LINE_X:.0f}", color="#444", fontsize=7)
     a1.plot(*R(TILT_X, CAM_Y), "x", color="#d62728", ms=8); a1.text(*R(TILT_X - 6, CAM_Y - 3), f"tilt axis x {TILT_X}", color="#d62728", fontsize=7)
     dim(a1, R(-30, M_WHEEL_EDGES / 2), R(-30, -M_WHEEL_EDGES / 2), f"wheel edges {M_WHEEL_EDGES}")
     dim(a1, R(LF_X, SIDE_Y + 14), R(LR_X, SIDE_Y + 14), f"left pair {M_LEFT_PAIR}", off=0)
@@ -312,7 +317,8 @@ CALC = [
                      "(a 5.0 deg tilt read as 5.7 deg)"),
     ("Front diagonals", f"98 / 2 = {DIAG_Y:.0f} mm -> the cut's 45 deg stand face with y 48.7 has x 54.7 -> (54.7, +-49), "
                         f"r = {math.hypot(DIAG_X, DIAG_Y):.1f} (was (50, +-46))"),
-    ("Front / back", "faces x +74 / -74 on the centre line (cut stand slots at x +-70; was 68 / -66)"),
+    ("Front / back", "front 72 ahead (measured), back -50 - 22 = -72 (22 behind the mid deck cut-out's rear edge), both on the "
+                     "centre line (was 68 / -66)"),
     ("Heights", f"front {M_TOF_Z['front']}, back {M_TOF_Z['back']}, the other six {M_TOF_Z['other']} (measured): all under the "
                 "100 mm box / wall tops"),
     ("Sonar", f"one HC-SR04 (front), board centred in the mid-deck slot (x 56.1): can faces x = 56.1 + 0.8 + 12 = {US_X:.1f}; "
@@ -324,10 +330,11 @@ CALC = [
     ("Was", "CAM_X 62, CAM_Z 152.5, TILT_PX 36, TILT_PZ 163.5, on the centre line. New CAM_Y -0.008 in the camera floor map."),
     ("Floor hit", f"optical axis reaches the floor {GROUND_HIT:.0f} mm ahead of the axle (old numbers: "
                   f"{62 + 152.5 / math.tan(0.50):.0f})"),
-    ("Floor sensors", f"colour sensor (x 19, y 26) (was 21, -1; y sign taken as left); line array centred (y 0), x stays 45"),
+    ("Floor sensors", "colour sensor 26 ahead, 19 right -> (26, -19) (was 21, -1; its pin slots in the cut are at y -22); "
+                      "line array 67 ahead, centred -> LINE_X 0.067 (was 0.045)"),
+    ("Weight", "917 g (user)"),
     ("Decks", f"mid deck top 77.5 (v4.6 design 74.0), top deck top 128.7 (design 121.5); base top ~{BASE_TOP:.1f} (assumed)"),
-    ("Not measured", "front / back ToF x (cut), tilt axis x (38), wheel width (18), left back 40 vs 78, colour sensor y side, "
-                     "line array x"),
+    ("Not measured", "tilt axis x (38), wheel width (18), left back ToF (40 vs 78 -> -38)"),
 ]
 
 

@@ -125,19 +125,19 @@ static const SensDef SENS[N_SENS] = {   // v4.6 design (Webots model)
   {-0.066f, 0.0f, (float)M_PI, 1.20f, false},
 };
 #else
-// 9 Dec 2026: the robot AS BUILT (user-measured, hardware/as_built/README.md). Heights (not used by the code): front ToF
+// 9 Dec 2026: the robot AS BUILT (user-measured, hardware/as_built/README.md; robot weight 917 g). Heights (not used by the code): front ToF
 // 42.55, back ToF 88, the other six 30.1, sonar board bottom 62.7 (centre 72.7) above the floor.
 static const SensDef SENS[N_SENS] = {
   {0.069f, 0.0f, 0.0f, 2.50f, true},                  // front HC-SR04 in the mid-deck slot (x 56.1 + 0.8 board + 12 cans)
   {-0.075f, 0.0f, (float)M_PI, 2.50f, true},          // NOT FITTED (only one HC-SR04): the Mega sends 2500 mm = no echo
-  {0.074f, 0.0f, 0.0f, 1.20f, false},                 // front stand slots x 70 -> face 74 (from the cut, not measured)
+  {0.072f, 0.0f, 0.0f, 1.20f, false},                 // user: 72 ahead of the axle, on the centre line
   {0.0547f, 0.049f, (float)M_PI_4, 1.20f, false},     // diagonals 98 apart (user) on the cut's 45 deg stands
   {0.0547f, -0.049f, -(float)M_PI_4, 1.20f, false},
   {0.040f, 0.0616f, (float)M_PI_2, 1.20f, false},     // left / right 123.15 apart (user), front pair x +40 (user)
   {-0.038f, 0.0616f, (float)M_PI_2, 1.20f, false},    // left pair 78 apart (user): back pair at 40 - 78 = -38
   {0.040f, -0.0616f, -(float)M_PI_2, 1.20f, false},
   {-0.038f, -0.0616f, -(float)M_PI_2, 1.20f, false},
-  {-0.074f, 0.0f, (float)M_PI, 1.20f, false},         // mid-deck stand slots x -70 -> face -74 (from the cut), 88 high
+  {-0.072f, 0.0f, (float)M_PI, 1.20f, false},        // user: 22 behind the rear long edge of the mid deck's cut-out (x -50) -> -72; 88 high
 };
 #endif
 enum { US_FRONT = 0, US_BACK, TOF_FRONT, TOF_FL, TOF_FR, TOF_LF, TOF_LR, TOF_RF, TOF_RR, TOF_BACK };
@@ -153,12 +153,16 @@ static const float SIDE_PAIR_DX = 0.068f;  // tof_lf / tof_lr are 68 mm apart (v
 static const float TCS_FLOOR_X = 0.021f, TCS_FLOOR_Y = -0.001f;   // v4.5d floor TCS3200 position (v4.6 design)
 #else
 static const float SIDE_PAIR_DX = 0.078f;  // 9 Dec 2026 as built: left pair 78 apart (user); was 68 -> wall angles 1.15 x too big
-static const float TCS_FLOOR_X = 0.019f, TCS_FLOOR_Y = 0.026f;    // 9 Dec 2026 user: colour sensor x 19, y 26 (sign of y: left assumed)
+static const float TCS_FLOOR_X = 0.026f, TCS_FLOOR_Y = -0.019f;   // 9 Dec 2026 user: 26 ahead, 19 to the right (its pin slots in the cut: y -22)
 #endif
 
 // ---------------------------------------------------------------- line array (Pololu QTR-8RC)
 #define N_GS 8
-static const float LINE_X = 0.045f;        // line array ahead of the axle (9 Dec 2026 user: the array is centred, y 0; x not re-measured)
+#ifdef SIL
+static const float LINE_X = 0.045f;        // line array ahead of the axle (v4.6 design, Webots model)
+#else
+static const float LINE_X = 0.067f;        // 9 Dec 2026 user: line array 67 ahead of the axle, centred (y 0)
+#endif
 static const float GS_PITCH = 0.009525f;
 static const float QTR_TIMEOUT_US = 2500.0f;   // decay time: white short, black long -> GSV = 2500 - t
 #ifndef TCS_WHITE_DEFAULT

@@ -144,7 +144,8 @@ Serial monitors at 115200.
 - The user measured the real robot on 9 Dec 2026. `Phase 02 - Final Round/hardware/as_built/README.md` (+ `make_as_built.py`, 3-D model) is the
   source of truth for sensor positions, heights, track and camera geometry; `config.h` non-SIL values follow it (SIL keeps the v4.6 design).
 - Chassis = `hardware/hand drawn acrylic/Latest Cut 2 (as cut).dxf` (team's hand drawing + new mid deck). NOT `hardware/final_cut`, NOT `acrylic_v4.6`.
-- Key values: HALF_TRACK 0.0645, R_WHEEL 0.0215 (effective; wheels 44.1), SIDE_PAIR_DX 0.078, ToFs front (74, 0) z 42.55, diagonals
-  (54.7, +-49), sides (40 / -38, +-61.6) z 30.1, back (-74, 0) z 88, one front HC-SR04 (69, z 72.7; no back sonar), tilt axis (38, -8, 172.1),
-  camera 31.9 from the axis -> (66.0, -8, 156.8) at 0.50 rad, colour sensor (19, 26), line array centred.
+- Key values: HALF_TRACK 0.0645, R_WHEEL 0.0215 (effective; wheels 44.1), SIDE_PAIR_DX 0.078, ToFs front (72, 0) z 42.55, diagonals
+  (54.7, +-49), sides (40 / -38, +-61.6) z 30.1, back (-72, 0) z 88, one front HC-SR04 (69, z 72.7; no back sonar), tilt axis (38, -8, 172.1),
+  camera 31.9 from the axis -> (66.0, -8, 156.8) at 0.50 rad, colour sensor (26, -19), line array x 67 centred, weight 917 g.
+- The user measures with y FORWARD and x to the RIGHT: convert to the firmware frame (x forward, y left) before using a number.
 - If the robot is changed, re-measure with the user and update as_built + config.h + test bench together.

@@ -307,9 +307,9 @@ const api = (p) => fetch(p, { cache: "no-store" });
 
 // robot geometry (metres; x forward, y left) - the robot AS BUILT (9 Dec 2026, user-measured; config.h non-SIL values)
 const SENS = [["sonar front", .069, 0, 0, 2.5], ["sonar back (not fitted)", -.075, 0, Math.PI, 2.5],
-  ["ToF front", .074, 0, 0, 1.2], ["ToF front-left", .0547, .049, Math.PI / 4, 1.2], ["ToF front-right", .0547, -.049, -Math.PI / 4, 1.2],
+  ["ToF front", .072, 0, 0, 1.2], ["ToF front-left", .0547, .049, Math.PI / 4, 1.2], ["ToF front-right", .0547, -.049, -Math.PI / 4, 1.2],
   ["ToF left-front", .04, .0616, Math.PI / 2, 1.2], ["ToF left-rear", -.038, .0616, Math.PI / 2, 1.2],
-  ["ToF right-front", .04, -.0616, -Math.PI / 2, 1.2], ["ToF right-rear", -.038, -.0616, -Math.PI / 2, 1.2], ["ToF back", -.074, 0, Math.PI, 1.2]];
+  ["ToF right-front", .04, -.0616, -Math.PI / 2, 1.2], ["ToF right-rear", -.038, -.0616, -Math.PI / 2, 1.2], ["ToF back", -.072, 0, Math.PI, 1.2]];
 const CLS = { 0: "dark (line)", 1: "BLUE", 2: "GREEN", "-1": "-" };
 let S = null, lastOk = 0;
 
