@@ -15,6 +15,19 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
+### v4.6m – v4.6l run: no gap loop, but 23 cm short in y again; stuck check for far ranges
+- **Run (v4.6l, USB upload 6 s):**
+  - Start walls trusted: right 54, back 41 mm → (2.318, 0.113).
+  - Finished in 130.6 s, 25 legs, 2 no-path spins, no STUCK calls. Exit check passed with 2 matches, 0.05 m off.
+  - The brain's end was (0.207, 1.147). **Team: really at (223, 92) cm = arena (0.21, 0.92), so y is 23 cm short and x is right.**
+  - This is the third run in a row with the y error on the last drive north at x ≈ 0.2 (0.86, 0.79, 0.92).
+- **Cause:**
+  - Leg 22 drove "370 mm" north from (0.22, 0.80); the robot really got to about y 0.92.
+  - The stuck check had nothing to use: the front ToF looked through the gap, and the back ToF saw the start wall about 80 cm away (v4.6k limited the check to < 60 cm).
+  - The exit check cannot tell y at that x either: the front looks through the gap, and a short back reading looks like a box.
+  - **To find (team):** what stops the robot there, about 10 cm before the gap mouth at x ≈ 0.2 (a floor seam, the exit tape, something low the ToFs miss, or wheels slipping)?
+- **Change (brain v4.6m):** the stuck check uses far ToF readings (60–115 cm, front, else back) again, but over 10 cm of wheel travel with a 4 cm margin; far-ToF noise is about ±2 cm. Near readings keep 5 cm / 1.5 cm.
+
 ### v4.6l – Section 1 with the calibrated ToFs; wall hits closed the exit gap on the map
 - **Run 1 (v4.6k, offsets applied):**
   - Start walls agreed with the mark: right 58, back 53 mm → (2.314, 0.125). The "disagree" line is gone.

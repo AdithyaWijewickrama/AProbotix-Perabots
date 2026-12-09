@@ -1070,6 +1070,7 @@ bool s1ExitOk() {
 #endif
 }
 // front range for the stuck check: front ToF if it sees something, else the sonar; which = sensor used
+#define S1_FAR 100
 float s1FrontRange(int &which) {
   // v4.6k: only near ToF readings (< 60 cm): far ones jump by a few cm, which looked like "not moving" (two false
   // STUCK calls at 72 and 90 cm, run 9 Dec); the sonar is not used any more for the same reason
@@ -1077,6 +1078,11 @@ float s1FrontRange(int &which) {
   // v4.6j: back ToF as a stand-in (run 9 Dec: the front looked through the exit gap and saw nothing).
   // Returned negative so it also "shrinks" when the robot moves forward.
   if (D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < 0.60f) { which = TOF_BACK; return -D[TOF_BACK]; }
+  // v4.6l: far readings (60-115 cm) again, but checked over 10 cm with a 4 cm margin (S1_FAR flag; noise +-2 cm).
+  // Run 9 Dec: driving north into the gap the front saw nothing and the back wall was 80 cm away - no check at all,
+  // and the robot ended 23 cm short of where it thought.
+  if (D[TOF_FRONT] > TOF_MIN && D[TOF_FRONT] < 1.15f) { which = TOF_FRONT + S1_FAR; return D[TOF_FRONT]; }
+  if (D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < 1.15f) { which = TOF_BACK + S1_FAR; return -D[TOF_BACK]; }
   which = -1; return 0;
 }
 
@@ -1142,14 +1148,14 @@ void runS1() {
       if (newObs) { newObs = false; if (clearDirty) rebuildClear(); if (!lineOk(px, py, x0 + dist * cosf(hd), y0 + dist * sinf(hd), R_HARD)) break; }
       if (D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) break;
       if (chkW < 0) { chkR = s1FrontRange(chkW); chkM = moved; chkX = px; chkY = py; stuckWin = 0; }
-      else if (moved - chkM >= 0.05f) {                     // v4.6j: 5 cm windows (was 6)
+      else if (moved - chkM >= (chkW >= S1_FAR ? 0.10f : 0.05f)) {   // v4.6j: 5 cm windows; v4.6l: 10 cm when far
         int w; float r = s1FrontRange(w);
-        if (w == chkW && chkR - r < 0.015f && r - chkR < 0.03f) {
+        if (w == chkW && chkR - r < (w >= S1_FAR ? 0.04f : 0.015f) && r - chkR < 0.03f) {
           if (++stuckWin == 1) { sx = chkX; sy = chkY; }     // where it really was when it stopped moving
         } else stuckWin = 0;
         if (stuckWin >= (chkW == US_FRONT ? 2 : 1)) {        // v4.6j: one ToF window is enough (legs are short)
           logf_("S1: STUCK at %.3f %.3f - wheels turned %.0f mm but the front %s stayed at %.0f mm; position put back to %.3f %.3f, backing off",
-                px, py, (moved - chkM) * 1000 * stuckWin, w == TOF_FRONT ? "ToF" : w == TOF_BACK ? "back ToF" : "sonar", fabsf(r) * 1000, sx, sy);
+                px, py, (moved - chkM) * 1000 * stuckWin, w % S1_FAR == TOF_FRONT ? "ToF" : w % S1_FAR == TOF_BACK ? "back ToF" : "sonar", fabsf(r) * 1000, sx, sy);
           fullStop();
           px = sx; py = sy;
           for (int k = -4; k <= 4; k++) {                    // something blocks the front / front corners: mark it
