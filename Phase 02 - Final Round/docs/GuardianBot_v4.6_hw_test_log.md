@@ -15,6 +15,24 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
+### v4.6h – planner clearance for the real 85 mm body; Section 1 in 100.0 s
+- **Why:** the team measured the robot's widest point at **85 mm** from the centre. The planner assumed 75 mm, so the left-front corner caught a box corner (see below).
+- **Change (brain):** `R_BODY` 0.085.
+  - `R_HARD` 0.086 → **0.096**, `R_INF` 0.096 → **0.106**, `R_SOFT` 0.14 → **0.15**.
+  - Squeeze fallback 0.078 → `R_BODY` + 3 mm = **0.088**.
+  - That keeps the same 11 mm grid margin over the body as before. The narrowest planned gap grows from about 17 cm to about 19 cm; the squeeze fallback still tries down to about 17.6 cm.
+- Also in this upload: the turn report in two log lines.
+- **Upload:** USB (COM12, BOOT + RESET by hand). The Wi-Fi upload stalled at 24 % again.
+- **Section 1** (Mega build 50, 11.79 V, 1.5 / 0.6, acceleration 0.35, boxes as in the earlier run): `SECTION 1 finished: 100.0 s, 23 legs, 1 no-path spins, end 0.224 1.135`.
+  - It went round the box it hit before on the upper side: legs 2–8 via (2.07, 0.38), (1.93, 0.70), (1.74, 0.76).
+  - One no-path spin at (0.40, 0.83).
+- **Turns (23, two-line report):**
+  - Past the target 0.0–5.4°. The 5.4° and 4.9° turns took 6.4 / 4.9 s; most turns 0–2.6°. End errors ±0.9°.
+  - Peak 30–70°/s (asked max 34°/s).
+  - **Data age max 0 ms; skipped 0–49 old packets per turn.** So in Section 1 the brain does fall behind, and v4.6g throws that old data away. The idle test turns never showed it.
+  - **Peak PWM 78–104 at spin start** on the wheel going forward (a slow spin needs about 35–45). That is the Mega KI building up while the wheel is stuck.
+- **Open:** the team's observation of this run (any contact?).
+
 ### Mega build 50 = build 47 with the OLED switched off (team's choice)
 - **Why:** team: "for the test no need the OLED screen". On build 47 one OLED redraw is about 55 ms of I2C, every 500 ms (battery line) and on every brain text. It stalls the speed loop and the 200 Hz gyro (see the speed-step entry below).
 - **Change:**

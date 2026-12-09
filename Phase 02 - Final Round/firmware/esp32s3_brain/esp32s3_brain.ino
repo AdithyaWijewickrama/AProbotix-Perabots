@@ -780,7 +780,10 @@ void runMaze() {
 #define G 0.02f
 #define NX 122
 #define NY 68
-static const float R_HARD = 0.086f, R_INF = 0.096f, R_SOFT = 0.14f;   // 75 mm body + grid margin
+// v4.6h (9 Dec 2026): the real robot reaches 85 mm from its centre (team measurement), not 75 mm. Its left-front
+// corner caught a box corner on the arena. All radii +10 mm (same 11 mm grid margin over the body as before).
+static const float R_BODY = 0.085f;
+static const float R_HARD = 0.096f, R_INF = 0.106f, R_SOFT = 0.15f;   // 85 mm body + grid margin (was 0.086 / 0.096 / 0.14)
 uint8_t occ[NX * NY], wallCell[NX * NY];       // 8 KB each: internal RAM
 uint8_t hitC[NX * NY];                         // v4.6d: how often a cell was seen (2 = obstacle, carved back to 0 = free)
 bool clearDirty = false;                       // v4.6d: a cell was freed -> clearD must be rebuilt
@@ -989,7 +992,7 @@ void runS1() {
   while (!s1Done()) {
     if (clearDirty) rebuildClear();
     bool ok = astar(px, py, S1_GX, S1_GY);
-    if (!ok || apathN == 0) ok = astar(px, py, S1_GX, S1_GY, 0.078f);   // squeeze: body radius + 3 mm
+    if (!ok || apathN == 0) ok = astar(px, py, S1_GX, S1_GY, R_BODY + 0.003f);   // squeeze: body radius + 3 mm
     if (!ok || apathN == 0) {
       // v4.6c: escalate instead of spinning for ever: back off, then forget more and more of the sensed map
       noPath++;

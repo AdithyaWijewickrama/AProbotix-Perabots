@@ -141,7 +141,7 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 |---|---|---|
 | `start walls:` distances far from 50–60 mm (right, back) | a side or back ToF offset is wrong | test bench → Calibrate → ToF offsets |
 | `start pose` far from 2.32 0.13 | placed off the mark, or ToF wrong | place it exactly; check the line above |
-| many `no path … turning 90 deg` at one place | the map has no gap ≥ about 17 cm there | map screenshot: false orange = sensor noise; real boxes = the gap is too narrow |
+| many `no path … turning 90 deg` at one place | the map has no gap ≥ about 19 cm there (v4.6h: 85 mm body; the squeeze fallback tries down to about 17.6 cm) | map screenshot: false orange = sensor noise; real boxes = the gap is too narrow |
 | robot drives into a box | that box was never seen (orange missing) | check that sensor on the Sensors tab with the box at 20 cm |
 | wheels slip | acceleration or braking too high | lower the slider (see Motion settings) |
 | turns overshoot or wobble | turn speed too high, or the old-data bug (v4.6g fix) | check the `turn …` report line; lower Turn speed |
@@ -152,4 +152,5 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 - 9 Dec (free floor, no arena): first leg drives straight and stops as planned; turns on the spot overshoot (see Motion settings).
 - 9 Dec (late night): turns within 3.1° of the target at 1.5 / 0.6 and 5.0 / 1.6 (battery 11.79 V).
 - 9 Dec (late night), v4.6g, 1.5 / 0.6: Section 1 in **89.1 s**, 22 legs, 0 no-path spins; all 21 turns within 2.7° of the target.
+- 9 Dec (late night), v4.6h (85 mm body clearance), Mega build 50: Section 1 in **100.0 s**, 23 legs, 1 no-path spin; went round the box it had hit.
 - Open: the turn kick at low battery.
