@@ -44,12 +44,12 @@ def main():
                     if x not in lines[-80:]:
                         lines.append(x)
                 track.append((d['t'], d['x'], d['y'], d['h']))
-                if d['running']:
-                    seen_run = True
+                # the clock restarts at 0 when the run starts: only a drop WHILE running is an S3 restart
                 if seen_run and (not d['running'] or d['t'] < last_t - 1):
                     end = 'S3 restarted' if d['t'] < last_t - 1 else 'run ended'
                     break
                 last_t = d['t']
+                seen_run = seen_run or d['running']
                 if d['running'] and time.time() - last_map > 15:
                     m = get(base + '/api/map', 8)
                     if m:

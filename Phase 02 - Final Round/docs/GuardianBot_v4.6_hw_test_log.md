@@ -13,6 +13,15 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~01:25) – v4.6q Section 1 run 5 (17 boxes): pose good until ~80 s, then a far back-ToF STUCK; phantom obstacles closed the exit lane; stopped at 174 s
+
+- Recorded by Claude with `firmware/tools/s1_run_logger.py`: `docs/runs/2026-12-10_v46q_s1_run5_full.log`, map `..._run5_final.map` (just before the stop). Robot placed straight (team). Start heading measured 1.0 deg off and used. Plug firm: no restart this time. Stopped from the PC at 174 s (team asked).
+- 0–80 s: 15 legs from START to (0.9, 0.8). The map matches the placed boxes: boxes 2, 3, 9, 10, 12, 13, 15 within 0–7 mm (median), so the **pose was good**. The v4.6q "not stuck" check fired correctly 3 times (front ToF 451 / 458 / 584 mm, back ToF moved 43–53 mm).
+- 77.6 s: "motion saved: acceleration 0.20" – the acceleration slider on the page was changed during the run.
+- 80.2 s: **STUCK by the back ToF at 585 mm** (wheels 55 mm), pose put back. This far reading is the same kind as the false STUCKs, but v4.6q only asks the back ToF for a second opinion, and here the window sensor *was* the back ToF.
+- After that: boxes 7 and 8 were mapped ~12–15 cm **west** of their real places (pose now off). **Phantom obstacle cells appeared in the empty exit lane** (x 0.13–0.31, y 0.69–1.07, where no box is). 240 ghost cells in all. From 128 s: no-path spins and forgets around (0.48–0.56, 0.62–0.74), which never cleared the way to the gap.
+- Note: every route to the gap in this layout passes a ~20 cm gap (box 7–box 8, box 7–box 6). That is only ~3 cm wider than the robot, tight with the 25 deg ToF cones.
+
 ## 10 Dec 2026 (~01:20) – v4.6q Section 1 run 4 (17 boxes): S3 BROWN-OUT restart at ~102 s; the false-STUCK fix worked; pose still off near box 7
 
 - Full log kept: `docs/runs/2026-12-10_v46q_s1_run4.log` (read from `/api/s` every 4 s).
