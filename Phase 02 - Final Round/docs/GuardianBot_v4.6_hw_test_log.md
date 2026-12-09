@@ -13,6 +13,34 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 9 Dec 2026 (evening) – the robot is the team's "Latest Cut 2", not the v4.6 design: firmware geometry checked
+
+### Firmware geometry vs the chassis as cut (no code change yet)
+- **Seen (team):** the robot is cut from the team's hand drawing, now saved as `hardware/hand drawn acrylic/Latest Cut 2 (as cut).dxf`.
+  - It is `Latest Cut final.dxf` with a new **mid deck**: a back ToF stand at x −70, the front cut flat at x 70.7, and the 43.5 × 8.5 slot centred at x 56.1.
+  - The `hardware/final_cut` sheet (with our sonar hanger slots) was **not** cut.
+  - The firmware's geometry came from the generated v4.6 design, which was never cut either.
+- **Checked:** `hardware/final_cut/compare_firmware.py` measures the cut decks against `config.h`. The table and picture are in `hardware/final_cut/chassis_vs_firmware.md`.
+- **Same:** deck size (Ø 150), motor bracket pitch, rear pocket (`POCKET_OFF` within 1.3 mm), `R_BODY` 85 (already measured).
+- **Different:**
+  - **Front ToF:** at x 74, not 68, and 4 mm to one side.
+  - **Back ToF:** on the mid deck at x −74, not −66, and 4 mm to one side.
+  - **Front diagonals:** about 5 mm further out (r 73, not 68).
+  - **Side pairs:** 65.5 mm apart, not 68 (`SIDE_PAIR_DX`).
+  - **Wheels:** the notches put the wheel centres at about ±64.7 mm, not ±62 (`HALF_TRACK`). The test bench spin-360 measured 65 on 8 Dec.
+  - **No sonar hanger slots:** sonar positions unknown.
+  - **No camera mast foot:** the team's own camera plate and servo holder are used, so `CAM_X` / `TILT_PX` / heights are unconfirmed.
+  - **No TCS3200 / QTR cut-outs** at the firmware positions.
+- **Waiting for the team:**
+  - where the sonars are;
+  - which slot each ToF board sits over (or each chip's x, y);
+  - the camera lens and tilt axis position and height;
+  - the deck heights;
+  - the TCS and QTR positions;
+  - the wheel centre distance.
+
+  Then `config.h` (`SENS[]`, `SIDE_PAIR_DX`, `HALF_TRACK`, `CAM_*`, `TILT_*`, `TCS_FLOOR_*`, `LINE_X`) and the test bench `HALF_TRACK` get updated in one commit.
+
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
 ### v4.6i – the robot got lost by ~35 cm and said "Section 1 done" in the wrong place
