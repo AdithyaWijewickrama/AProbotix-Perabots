@@ -32,7 +32,10 @@ Every test on the real robot, every error found, and the change that fixed it. N
   | 5.0 / 1.6 | 2 × +90, 2 × −90 | 112–140°/s | 0.0–1.5° | ±0.5° | 2.4–2.5 s |
 
   Same as build 47. Robot left at 1.5 / 0.6.
-- **Not checked yet:** a straight leg with build 50.
+- **Section 1 start with build 50** (1.5 / 0.6, on START, stopped by the PC at the start of leg 3):
+  - Leg 1 (135°) drove 0.43 m to (1.95, 0.44), heading 136–140°, the same as build 47.
+  - Then the robot stopped short of the box it hit in the earlier run and went around it on the upper side: leg 2 turned to 90° (−47°, 0.0° past the target) and drove 71 mm.
+  - Turns: +45° 0.0° past, −47° 0.0° past.
 - **Odd:** the battery on the web page read exactly 11790 mV in every reading this session (Mega serial on USB only: 2328). Check against a meter.
 
 ### Section 1 run: collision and early finish (team's observations)
