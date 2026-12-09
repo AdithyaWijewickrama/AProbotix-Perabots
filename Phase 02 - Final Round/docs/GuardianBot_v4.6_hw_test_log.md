@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~01:20) – v4.6q Section 1 run 4 (17 boxes): S3 BROWN-OUT restart at ~102 s; the false-STUCK fix worked; pose still off near box 7
+
+- Full log kept: `docs/runs/2026-12-10_v46q_s1_run4.log` (read from `/api/s` every 4 s).
+- **The S3 restarted at ~102 s, just after a 178 deg turn: `S3 start reason: BROWN-OUT: supply dipped (9)`.** Battery 11.27 V afterwards. Run 1's restart (WATCHDOG) also came in a turn. Most likely the S3's 5 V supply dips when the motors pull hard (turn starts). Check the PWR lead/connector (it was just re-plugged after USB), and the buck output during a turn; add a 470 uF cap at the S3 5 V pin. The map was lost with the restart.
+- **v4.6q check worked:** at 4.6 s and 4.8 s, "front ToF stayed at 464 / 487 mm but the back ToF moved 42 / 57 mm with the wheels - not stuck". The old code would have called 2 false STUCKs. One STUCK at 13.1 s (back ToF at 487 mm, 60 mm of wheel travel).
+- **Pose still drifted:** leg 11 (48.7 s) drove west along y 0.87 from x 0.91 to 0.61, through where box 7 really is (0.658–0.758, 0.841–0.941), without stopping. So the real robot was ~10 cm away from its believed pose by then (probably further south). After that it did 6 no-path spins and forgets (up to the whole map) around (0.6–0.7, 0.78–0.88), i.e. against box 7 on its map. Turn at 53.9 s overshot 10.7 deg with 145 skipped telemetry frames. The start heading was 7.5 deg off and not trusted ("assuming straight"). A 7.5 deg heading error gives ~10 cm sideways over 80 cm, so it is the first suspect.
+
 ## 10 Dec 2026 (00:30) – brain v4.6q: far-range STUCK needs the back ToF to agree (not on the robot yet)
 
 - Change (stuck check): when the front ToF reading is over 40 cm, a "stayed the same" window is checked against the back ToF. If the back ToF grew by at least 60 % of the wheel travel, the robot is moving: no STUCK, no pose put-back (log "front ToF stayed at … but the back ToF moved … - not stuck"). With no usable back reading, a far STUCK needs 2 windows (10 cm) instead of 1.
