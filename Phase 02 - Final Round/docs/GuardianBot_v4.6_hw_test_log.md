@@ -13,6 +13,16 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~03:00) – v4.6r Section 1 run 6 (17 boxes): reached the exit gap at 250 s, exit check moved it 12 cm back, then the S3 CRASHED (panic) at ~277 s
+
+- Full log: `docs/runs/2026-12-10_v46r_s1_run6_full.log` (+ track, last map). The brown-out start reason at the top is from swapping USB for the PWR lead before the run.
+- **Start heading measured 1.7 deg and used** (was "7.5 deg, too much to trust" before the right-front offset fix). Right pair at START 71 / 71 mm.
+- 0–60 s: 15 legs from START to (1.09, 0.74), clean turns (end within ±0.6 deg).
+- 64–105 s: at (0.81, 0.74) legs 16–21 turned to −131…−141 deg and the turns took 8–16 s for small angles: the robot was held (against box 9 / box 7 corner?).
+- 113–160 s: no-path spins around (0.57–0.64, 0.62–0.83), between boxes 7 and 8. 164 s "stuck 3 legs". 188 s **STUCK** (front ToF 482 mm) and a **STUCK refit** (5 matches vs 1) moved the pose to (0.399, 1.021) and cleared the box map.
+- 238–249 s: legs 54–57 to (0.17–0.22, 1.07–1.125), into the exit gap (x 0.101–0.339). **250.7 s exit check: "ToF do NOT fit the walls at 0.221 1.125 (1 match) – lost; best fit 0.181 1.005 (3 m…)" – it moved the pose 12 cm south.** The last saved map shows the gap walls drawn ~10 cm too far south (ghost cells at y ~1.1, x 0.3–0.4), and boxes 7 and 8 in their right places. So the robot was most likely really in the gap, and **the exit-check move was wrong** (as in the SIL runs near the gap). After it: no-path spins, forgets up to the whole map, then leg 59.
+- **~277 s: S3 restarted, `S3 start reason: CRASH (panic) (4)`.** Not seen before. It came right after "forgetting obstacles within 900 cm" and the start of leg 59 at (0.27, 0.98). The STOP from the PC came after the restart. Cause not known yet.
+
 ## 10 Dec 2026 (~02:30) – sensor calibration: ToF / sonar ranges, gyro scale; brain v4.6r (not on the robot yet)
 
 Measured on the robot over Wi-Fi: `firmware/tools/sensor_cal.py` (20 readings per step) and `gyro_cal.py`. Data: `docs/runs/2026-12-10_sensor_cal.csv`, `docs/runs/2026-12-10_gyro_cal.txt`. Distances are from each sensor's face. Targets: front on a 10 cm white card box and on a 50×40×20 cm styrofoam box ("big"); sides, back and diagonals on the big box or a wall. Readings include the offsets already saved on the robot (before this session: -5 -32 -10 -10 -38 -13 -10 -63 mm, order F FL FR LF LR RF RR B).

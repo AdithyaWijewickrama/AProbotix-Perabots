@@ -44,8 +44,9 @@ def main():
                     if x not in lines[-80:]:
                         lines.append(x)
                 track.append((d['t'], d['x'], d['y'], d['h']))
-                # the clock restarts at 0 when the run starts: only a drop WHILE running is an S3 restart
-                if seen_run and (not d['running'] or d['t'] < last_t - 1):
+                        # an S3 restart (or the end) leaves the robot not running; a clock drop while still running is
+                # just the run starting (its clock restarts at 0)
+                if seen_run and not d['running']:
                     end = 'S3 restarted' if d['t'] < last_t - 1 else 'run ended'
                     break
                 last_t = d['t']
