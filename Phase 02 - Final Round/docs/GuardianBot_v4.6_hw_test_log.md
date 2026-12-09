@@ -13,6 +13,22 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~04:00) – ground-truth tests, part A + first drive: S3 BROWN-OUT during a 500 mm drive
+
+Data: `docs/ground_truth/results.json` (website page ground_truth.html). Tool: `firmware/tools/truth_test.py`.
+
+| Test | Firmware | Real (team) | Difference |
+|---|---|---|---|
+| Battery, S3 on USB (not the run setup) | 11.38 V | 11.1 V | +0.28 V (+2.5 %) |
+| Battery, run setup (USB out) | 11.01 V | 11.1 V | −0.09 V (−0.8 %); VBAT_CAL 0.786 kept (exact would be 0.792) |
+| Encoders, 5 hand turns forward | L 3078, R 3075 ticks = 615.6 / 615.0 per turn | 613 (ENC_CPR) | +0.4 %, within the hand-marking error: **ENC_CPR 613 confirmed** |
+| Wheels in the air 0.1 / 0.2 / 0.3 m/s (2 runs) | L = R within 0.3 % every run | – | speed itself not valid: the v4.6s wheel test counted 20 ms per brain step, and web polling makes steps longer (fixed to real time, not uploaded yet) |
+| Gyro still 60 s on the floor | −0.18 deg/min | 0 | as on 10 Dec (0.25 deg/min) |
+| Drive +500 mm | encoders L 551, R 541 mm | 550 mm, straight, angle 0 | L +0.2 %, R −1.6 % |
+
+- **The S3 browned out in the 500 mm drive** ("S3 start reason: BROWN-OUT: supply dipped"): the brain restarted mid-drive, the Mega lost the link and eased to a stop at 550 mm instead of 500. Odometry and gyro of that drive were lost. The S3 runs from an LM2596 5 V buck (both bucks on the robot are LM2596). The 10 Dec run 6 also ended in an S3 restart (panic). Check: the 5 V at the S3 under motor start (scope / min-hold meter), a large capacitor (470–1000 uF) at the S3 5 V input, and the ground path from the battery to the S3.
+- Right encoder 1.6 % short of the left on the same straight 550 mm: one wheel or tyre slightly smaller, or slip. The brain takes its heading from the gyro, so this mostly affects distance (−0.8 % on the average).
+
 ## 10 Dec 2026 (~03:30) – brain v4.6s: ground-truth test tools (web build only); results go on the team website
 
 - `esp32s3_brain_web` (WEB_DEBUG only, not in the competition build): `/api/drive?mm=N` = straight drive on odometry only (no line / wall fixes), one log line with ticks per wheel, odometry forward / sideways and the Mega gyro change; `/api/wheels?l=&r=&ms=` = wheel speed test (WHEELS IN THE AIR), log line with the measured speed of each wheel. `/api/s` now also gives encoder ticks (eL, eR), the raw Mega gyro angle (gr), ENC_CPR, R_WHEEL, HALF_TRACK. Calibration unchanged.

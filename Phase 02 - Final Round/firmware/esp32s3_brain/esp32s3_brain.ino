@@ -2068,8 +2068,8 @@ void loop() {
   if (webWheelMs) {                             // v4.6s wheel speed test: hold wheels(L, R), measure the last 60 %
     int ms = webWheelMs; webWheelMs = 0; webRunning = true;
     int n = ms / 20, n0 = n * 2 / 5; int32_t l0 = 0, r0 = 0;
-    for (int i = 0; i < n; i++) { wheels(webWheelL, webWheelR); step(); if (i == n0) { l0 = tele.encL; r0 = tele.encR; } }
-    float mpt = 2.0f * PI_F * R_WHEEL / ENC_CPR, tm = (n - n0) * STEP_S;
+    uint32_t m0 = 0; for (int i = 0; i < n; i++) { wheels(webWheelL, webWheelR); step(); if (i == n0) { l0 = tele.encL; r0 = tele.encR; m0 = millis(); } }
+    float mpt = 2.0f * PI_F * R_WHEEL / ENC_CPR, tm = (millis() - m0) / 1000.0f;   // real time, not 20 ms per step
     logf_("wheel test set %.3f / %.3f m/s: measured L %.3f R %.3f m/s (%ld / %ld ticks in %.2f s)", webWheelL, webWheelR,
           (tele.encL - l0) * mpt / tm, (tele.encR - r0) * mpt / tm, (long)(tele.encL - l0), (long)(tele.encR - r0), tm);
     fullStop();
