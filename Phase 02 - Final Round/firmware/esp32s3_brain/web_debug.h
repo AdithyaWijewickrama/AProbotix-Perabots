@@ -240,6 +240,15 @@ void webBegin() {
       teleFresh = bweb.arg("v").toInt() != 0;
       logf_("telemetry: %s", teleFresh ? "newest packet (v4.6g fix)" : "OLD way, one packet per step (before/after test only)");
     }
+    if (k == "tofadd") {                      // v4.6k: add a correction (mm) to ToF offset i and save it ("tofo")
+      int i = bweb.arg("i").toInt();
+      if (i >= 0 && i < 8) {
+        TOF_OFF_MM[i] = (int16_t)constrain(TOF_OFF_MM[i] + bweb.arg("v").toInt(), -150, 150);
+        prefs.begin("gb", false); prefs.putBytes("tofo", TOF_OFF_MM, sizeof(TOF_OFF_MM)); prefs.end();
+        logf_("ToF offsets saved: %d %d %d %d %d %d %d %d mm", TOF_OFF_MM[0], TOF_OFF_MM[1], TOF_OFF_MM[2], TOF_OFF_MM[3],
+              TOF_OFF_MM[4], TOF_OFF_MM[5], TOF_OFF_MM[6], TOF_OFF_MM[7]);
+      }
+    }
     if (k == "vmax") V_MAX = constrain(bweb.arg("v").toFloat(), 0.10f, 0.45f);
     float v = bweb.arg("v").toFloat();
     bool mot = true;

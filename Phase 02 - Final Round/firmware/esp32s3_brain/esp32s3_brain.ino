@@ -1067,12 +1067,12 @@ bool s1ExitOk() {
 }
 // front range for the stuck check: front ToF if it sees something, else the sonar; which = sensor used
 float s1FrontRange(int &which) {
-  if (D[TOF_FRONT] > TOF_MIN && D[TOF_FRONT] < 1.15f) { which = TOF_FRONT; return D[TOF_FRONT]; }
-  // sonar only for far things: its 30 deg cone can hold a box beside the robot, whose range hardly changes
-  if (D[US_FRONT] > 1.0f && D[US_FRONT] < 2.3f) { which = US_FRONT; return D[US_FRONT]; }
+  // v4.6k: only near ToF readings (< 60 cm): far ones jump by a few cm, which looked like "not moving" (two false
+  // STUCK calls at 72 and 90 cm, run 9 Dec); the sonar is not used any more for the same reason
+  if (D[TOF_FRONT] > TOF_MIN && D[TOF_FRONT] < 0.60f) { which = TOF_FRONT; return D[TOF_FRONT]; }
   // v4.6j: back ToF as a stand-in (run 9 Dec: the front looked through the exit gap and saw nothing).
   // Returned negative so it also "shrinks" when the robot moves forward.
-  if (D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < 1.15f) { which = TOF_BACK; return -D[TOF_BACK]; }
+  if (D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < 0.60f) { which = TOF_BACK; return -D[TOF_BACK]; }
   which = -1; return 0;
 }
 
@@ -1103,6 +1103,9 @@ void runS1() {
       webSpins++;
       logf_("S1: no path from %.3f %.3f - turning 90 deg to look around", px, py);
 #endif
+      // v4.6k: after forgetting the whole map, plan at once: turning first re-sensed the same cells and it spun
+      // 20 times at one spot (run 9 Dec). The drive still stops at the front ToF / sonar if something is really there.
+      if (rad > 1.0f && fails == 0) { newObs = false; continue; }
       turnTo(wrapA(yaw + 1.6f)); newObs = false; continue;
     }
     fails = 0; noPath = 0;

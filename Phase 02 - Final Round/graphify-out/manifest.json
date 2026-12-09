@@ -2298,9 +2298,9 @@
     "semantic_hash": ""
   },
   "firmware/esp32s3_brain/web_debug.h": {
-    "mtime": 1796806998.4156184,
-    "seen": 1796807359.5608647,
-    "ast_hash": "1125b3d479010e7ad7500bc2b2b99803",
+    "mtime": 1796822023.775088,
+    "seen": 1796823011.430197,
+    "ast_hash": "d9b81fd83518cf5fff61fe69df2ded98",
     "semantic_hash": ""
   },
   "firmware/hostcheck/ArduinoOTA.h": {
@@ -2334,9 +2334,9 @@
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_hw_test_log.md": {
-    "mtime": 1796820889.179198,
-    "seen": 1796820905.9799368,
-    "ast_hash": "98046b922d326e3b4a6906e68409ffbe",
+    "mtime": 1796823007.8405042,
+    "seen": 1796823011.4305124,
+    "ast_hash": "53dc93e6df98d069afd5ef3ec347cf61",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_section1_guide.md": {

@@ -15,6 +15,39 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
+### v4.6k – v4.6j run stuck in a no-path loop; ToF calibration (offsets up to 63 mm)
+- **Run (v4.6j, build 50):** 20 legs to (0.50, 0.70) in 100 s, then 20 "no path → turn 90°" cycles at about (0.33–0.42, 0.83–0.90). It forgot the whole map 8 times and still found no path. Stopped by hand at 204 s.
+  - **Two false STUCK calls:**
+    - at 4.7 s: front ToF at 904 mm;
+    - at 42.8 s: front ToF at 724 mm.
+  - Far ToF readings jump a few cm from one reading to the next, which looked like "not moving". Each false call put the position back about 5 cm and marked fake boxes.
+- **ToF calibration (team, 9 Dec):** flat wall at a ruler distance; the readings below are the mean of 10 via the web page, with the old stored offsets included.
+
+  | Sensor | Real | Read | Correction |
+  |---|---|---|---|
+  | front | 150 | 155 | −5 |
+  | front-left (45°) | 238 / 164 (wall in front / at the left) | 270 / 196 | −32 |
+  | front-right (45°) | 238 / 164 | 242 / 178 | −10 (−4 / −14) |
+  | left-front | 100 | 110 | −10 |
+  | left-rear | 100 | 138 | −38 |
+  | right-front | 100 | 113 | −13 |
+  | right-rear | 100 | 110 | −10 |
+  | back | 100 | 163 | −63 |
+
+  - The sonar read 143 at 150.
+  - The back (+63) and left-rear (+38) errors explain the "start walls disagree with the START mark" line at every start (back read 122 for about 53).
+  - Long readings also break the wall fixes and the exit check (a reading longer than the wall = "impossible").
+- **Change (brain v4.6k):**
+  - The web command `/api/set?k=tofadd&i=<0-7>&v=<mm>` adds a correction to the stored offset and saves it ("tofo").
+  - The stuck check uses only ToF readings under 60 cm (front, else back); the sonar is no longer used for it.
+  - After the whole map is forgotten, the robot plans at once instead of turning first: the turn re-sensed the same cells.
+- **Applied:** the corrections were saved on the robot by the web command. The old stored offsets were all 0, so the saved offsets are now −5 −32 −10 −10 −38 −13 −10 −63 mm (front, FL, FR, LF, LR, RF, RR, back). Check: the back ToF reads 99 mm at 100 (was 163).
+- **Uploads (Wi-Fi vs USB):**
+  - OTA over the home Wi-Fi: about 15 min for 1.3 MB, or it broke off with `WinError 10053` (2 of 4 tries).
+  - USB: written in 6 s.
+  - Ping from the PC: the router answers in 3 ms, the robot in 88 ms on average (up to 324 ms). The robot's own Wi-Fi link is the weak part. espota waits for an answer for each 1.4 KB piece, so a slow link means a slow upload.
+  - To try: robot next to the router with the S3 antenna clear, or the robot's own network (GuardianBot-brain) with a laptop that does not need internet.
+
 ### v4.6j – v4.6i on the robot: lost again (28 cm in y); stuck check made shorter, turn-slip and exit-check fixes
 - **Upload:** v4.6i went over Wi-Fi (OTA, home Wi-Fi 192.168.1.24) in about 15 min, with the warning `Unexpected response from device: '864'` at 100 %. The brain restarted with "software / upload (3)" and the link was OK.
 - **Run (v4.6i, build 50):** Section 1 in 125.3 s, 20 legs, 3 no-path spins (at about 0.55/0.52/0.48, 0.81–0.84).
