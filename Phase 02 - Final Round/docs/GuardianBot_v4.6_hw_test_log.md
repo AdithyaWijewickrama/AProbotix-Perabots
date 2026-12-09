@@ -27,6 +27,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
   - The exit check cannot tell y at that x either: the front looks through the gap, and a short back reading looks like a box.
   - **To find (team):** what stops the robot there, about 10 cm before the gap mouth at x ≈ 0.2 (a floor seam, the exit tape, something low the ToFs miss, or wheels slipping)?
 - **Change (brain v4.6m):** the stuck check uses far ToF readings (60–115 cm, front, else back) again, but over 10 cm of wheel travel with a 4 cm margin; far-ToF noise is about ±2 cm. Near readings keep 5 cm / 1.5 cm.
+- **Run (v4.6m, USB):**
+  - Finished in 189.7 s, 35 legs, 12 no-path spins, end (0.222, 1.129) after a weak exit check (1 match). The team has not measured the real end yet.
+  - Leg 22 drove "293 mm" north from (0.24, 0.84) to (0.17, 1.14). The exit check said lost (0.07 m off) and **put it at (0.183, 0.921), almost exactly the team's measured stop in the last run (0.21, 0.92)**.
+  - The next try got STUCK at about (0.17, 1.10): front ToF stayed at 337 mm. Then about 70 s of no-path spins around (0.3–0.5, 0.95–1.06) before the weak finish.
+  - **In four runs the robot never got past about y 0.92–1.0 at x 0.15–0.25**, 20–30 cm before the gap mouth, while no ToF sees anything there. Something physical and low is blocking it (floor seam, tape, the foot of a box, or the claw / chassis catching). The team is checking.
 
 ### v4.6l – Section 1 with the calibrated ToFs; wall hits closed the exit gap on the map
 - **Run 1 (v4.6k, offsets applied):**
