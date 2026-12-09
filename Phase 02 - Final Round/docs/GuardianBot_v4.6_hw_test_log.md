@@ -13,6 +13,37 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 9 Dec 2026 (night) – robot measured by the team: as-built model for checking
+
+### As-built dimensions and 3-D model (no firmware change yet)
+- **Measured (team):**
+  - wheel Ø 44.1, wheel outer edges 147;
+  - side ToFs: front pair at x +40, left pair 78 apart, left to right 123.15;
+  - front 45° ToFs 98 apart;
+  - deck top surfaces: mid 77.5, top 128.7 above the floor;
+  - one HC-SR04 (front only) hanging in the mid-deck slot, bottom 57 above the floor;
+  - tilt axis 43.4 above the top deck, 31.9 from the camera surface;
+  - camera chip 83 from the left tangent.
+- **Made:** `hardware/as_built/`: 3-D views, top and side views, and the calculation page (`as_built_dimensions.pdf`), for the team to check.
+- **Worked out:**
+  - `HALF_TRACK` 64.5 (was 62);
+  - `SIDE_PAIR_DX` 78 (was 68: wall angles were 1.15 × too big);
+  - side ToFs (40 / −38, ±61.6);
+  - diagonals (54.7, ±49);
+  - sonar face (68.9, z 67);
+  - tilt axis z 172.1;
+  - camera (65.9, −8, 156.6) in the maze view.
+  - `R_WHEEL` stays 21.5 (the effective rolling radius from the 1 m runs; nominal 22.05).
+- **Open:**
+  - front and back ToF positions (the back ToF may sit at about 101 mm, above a 100 mm box);
+  - "left back 40" vs "78 apart";
+  - tilt axis x;
+  - the camera angle reference;
+  - wheel width;
+  - the TCS / QTR positions.
+
+  `config.h` and the test bench change after the team checks the model.
+
 ## 9 Dec 2026 (evening) – the robot is the team's "Latest Cut 2", not the v4.6 design: firmware geometry checked
 
 ### Firmware geometry vs the chassis as cut (no code change yet)
