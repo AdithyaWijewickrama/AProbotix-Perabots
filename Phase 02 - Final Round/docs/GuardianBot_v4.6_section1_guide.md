@@ -151,4 +151,5 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 - 8 Dec, 21:48: Section 1 finished in 83.6 s and 101.4 s.
 - 9 Dec (free floor, no arena): first leg drives straight and stops as planned; turns on the spot overshoot (see Motion settings).
 - 9 Dec (late night): turns within 3.1° of the target at 1.5 / 0.6 and 5.0 / 1.6 (battery 11.79 V).
-- Open: spins near the exit; the turn kick at low battery.
+- 9 Dec (late night), v4.6g, 1.5 / 0.6: Section 1 in **89.1 s**, 22 legs, 0 no-path spins; all 21 turns within 2.7° of the target.
+- Open: the turn kick at low battery.

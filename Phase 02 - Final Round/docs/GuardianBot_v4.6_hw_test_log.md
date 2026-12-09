@@ -15,6 +15,17 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
+### Section 1 on the arena with v4.6g: 89.1 s, 22 legs, 0 no-path spins
+- **Setup:** Mega build 47, 11.79 V, `esp32s3_brain_web` v4.6g (fix on), cruise 0.30, acceleration 0.35, braking 0.90, turns 1.5 / 0.60. Started from the PC over Wi-Fi, "stop after Section 1".
+- **Result:** `SECTION 1 finished: 89.1 s, 22 legs, 0 no-path spins, end 0.221 1.157` (the exit gap is x 0.10–0.34 at y 1.22).
+- **Turns (21, from the turn report):**
+  - 33–95°: past the target **0.0–2.7°** (median about 0.5°), end errors −0.8 to +1.8°.
+  - Peak 42–73°/s (asked max 34°/s), 1.7–5.2 s each.
+  - No overshoot like 9 Dec.
+- Start pose: the start walls disagreed with the mark by more than 6 cm, so the mark was used; the side ToF said 6.5° off. "link lost - waiting for the Mega" again at the start.
+- For comparison: 8 Dec runs 83.6 s and 101.4 s (12 spins); 9 Dec run 2: 22 legs in 112 s, then "no path" spins.
+- Not checked: whether the robot really left through the exit gap (the team watched it).
+
 ### Robot test: before / after (Mega build 47, battery 11.79 V, arena floor, acceleration 0.35)
 - **Upload:** `esp32s3_brain_web` v4.6g by USB (COM12). The S3 needed BOOT + RESET by hand. Two Wi-Fi uploads to the test bench (192.168.1.24) broke off at 14–27 %, and one to the brain crawled to 31 % and was stopped. The home Wi-Fi link to the robot is weak (ping 50–140 ms).
 - **Test turns** (web page buttons, driven from the PC over Wi-Fi):
