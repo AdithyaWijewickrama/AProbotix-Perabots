@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (00:00) – brain v4.6p + as-built geometry UPLOADED to the robot (not run yet)
+
+- The team asked for it. Merged `origin/fw/as-built-geometry` (the user's measured dimensions) into v4.6p (commit 828cca8). Host check: brain + mega_body compile, shared headers identical. The test bench host check fails only in the hostcheck WiFi stub (`setSleep` / `disconnect` missing); this was already the case before. SIL brain builds. No Webots run.
+- Upload: `esp32s3_brain_web_ota_home` over the home Wi-Fi (192.168.1.24), 2.5 min, Success.
+- After boot, the web page (`/api/s`) shows: "GuardianBot brain v4.6p (as-built geometry) ready", S3 start reason software / upload, **Mega link OK**, battery 11.6 V, ENC_CPR 613, acc 0.35 / brk 0.90 / tacc 1.5 / tw 0.60 (kept), start pose 2.315 0.125. Mega not touched (build 50, calibration unchanged).
+- **Section 1 not run yet.**
+
 ## 9 Dec 2026 (midnight) – brain v4.6p: "forget obstacles" can clear the STUCK blocker marks + SIMULATION map check (17 boxes)
 
 **Robot run with v4.6o (team's web log, 59–155 s):** the robot stayed boxed in at x ~2.0, y 0.38–1.02. About 14 "no path – turning 90 deg" spins in 100 s; "no way out – forgetting obstacles within 80 cm" did not help. Turns ended within ±1 deg, so the pose was fine. Cause: v4.6o's grey blocker marks (left after a STUCK) were never cleared, not even by the 80 cm forget.
