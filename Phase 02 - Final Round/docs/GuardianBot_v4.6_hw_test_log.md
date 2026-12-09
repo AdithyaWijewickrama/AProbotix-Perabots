@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~03:30) – brain v4.6s: ground-truth test tools (web build only); results go on the team website
+
+- `esp32s3_brain_web` (WEB_DEBUG only, not in the competition build): `/api/drive?mm=N` = straight drive on odometry only (no line / wall fixes), one log line with ticks per wheel, odometry forward / sideways and the Mega gyro change; `/api/wheels?l=&r=&ms=` = wheel speed test (WHEELS IN THE AIR), log line with the measured speed of each wheel. `/api/s` now also gives encoder ticks (eL, eR), the raw Mega gyro angle (gr), ENC_CPR, R_WHEEL, HALF_TRACK. Calibration unchanged.
+- `firmware/tools/truth_test.py`: runs one move or check at a time over Wi-Fi and prints the firmware's numbers; the measured values go into `docs/ground_truth/results.json`.
+- Website: new page `ground_truth.html` (versions/build_site.py, linked from the main page): results table (firmware, real, difference, % error), firmware-vs-real bars, ToF reading vs real distance, test-drive path vs real end point, wheel speed and heading over a move, battery. Seeded with the 10 Dec sensor calibration (ToF / sonar sweep, gyro). Goes live when merged to main.
+- Upload: Wi-Fi upload timed out again (espota invitation, PC on the home Wi-Fi); uploaded over USB (COM12). The S3 stayed silent after the USB flash until the RST button was pressed. After the restart: "brain v4.6s ... ready", but **"link lost – waiting for the Mega"** (battery 0 V) – check the Mega's power.
+
 ## 10 Dec 2026 (~03:15) – ToF offsets made the code default; results sheet filled
 
 - The robot's ToF offsets (−5 −32 −10 −10 −38 −19 −10 −63 mm, order F FL FR LF LR RF RR B, incl. today's RF −6) were only in the S3 flash ("tofo"). Now they are the default in `esp32s3_brain/config.h` `TOF_OFF_MM` (not in SIL builds) and in the test bench `cal.tofo`, so a new or erased S3 starts calibrated. The flash value still wins when present, so the robot needs no re-upload.
