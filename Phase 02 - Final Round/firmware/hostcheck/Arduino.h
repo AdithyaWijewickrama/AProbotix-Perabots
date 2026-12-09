@@ -82,7 +82,9 @@ extern volatile uint8_t PINB, PINE, PIND, PCMSK0, PCICR;
 extern volatile uint8_t PINA, PORTA, DDRA, TCCR3B, TCCR4B;
 inline void ledcAttach(int, int, int) {}
 inline void ledcWrite(int, int) {}
+#ifndef __MINGW32__                         // MinGW (Webots g++ on Windows) has its own
 inline size_t strnlen_s(const char *s, size_t n) { return strnlen(s, n); }
+#endif
 inline bool psramFound() { return true; }
 // ---- v4.1 additions (test bench: String, WiFi, WebServer, ESP)
 #include <string>

@@ -7,7 +7,7 @@ How Section 1 works on the brain, how to run and watch it from the web page, and
 | Env | What it is | Upload |
 |---|---|---|
 | `esp32s3_brain` | competition: no Wi-Fi | USB |
-| `esp32s3_brain_web` | competition brain + Wi-Fi `GuardianBot-brain` + web page; **not for competition** (rule 4.2) | USB |
+| `esp32s3_brain_web` | competition brain + Wi-Fi `GuardianBot-brain` + web page. **Team decision 10 Dec: also used in the competition** (Wi-Fi for the 30–40 min calibration time; confirm rule 4.2 with the organisers). v4.6t: LIGHT page during runs (no map / beams / path, only new log lines, poll 1 s; map shown when the run ends; "slowest page request" shows the web load) | USB |
 | `esp32s3_brain_web_ota` | the same, uploaded over Wi-Fi | Wi-Fi |
 | `esp32s3_brain_web_ota_home` | the same, while the robot is on the home Wi-Fi (v4.6f) | Wi-Fi |
 | `esp32s3_brain_s1practice` / `_ota` | carpet practice (no walls) + web page | USB / Wi-Fi |

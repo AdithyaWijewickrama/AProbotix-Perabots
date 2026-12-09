@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~05:00) – brain v4.6t: LIGHT web page during runs (team decision: compete with the web build)
+
+- **Team decision:** the competition gives 30–40 min of calibration time before the runs, where Wi-Fi is OK. From now on the robot runs the web build (`esp32s3_brain_web`) in tests **and** in the competition, so the timing is the same as tested. **Check with the organisers that Wi-Fi may stay on during the runs (rule 4.2).**
+- **Why:** the page handler runs inside the 20 ms control step. Before, it sent 3–6 KB every 250 ms (60 log lines, sensor beams, path) plus the 8 KB map every 700 ms while running. Each request pauses the loop (est. 2–50 ms; Mega packets get skipped, > 200 ms = "link lost"), Wi-Fi transmits in 0.4–0.5 A bursts (brown-outs), and big replies use stack/heap (run 6 crash suspect).
+- **Change:** while a section runs, `/api/s` sends no beams and no path, and only the log lines after `?since=` (page and `s1_run_logger.py` keep the rest themselves). The page polls every 1 s during a run and does not ask for the map (it updates when the run ends). The logger still saves the map every 15 s. Idle: full page as before (calibration, settings, test turns).
+- **Measured from now on:** slowest page request of the run (`wmax`, µs) in `/api/s`, on the page ("slowest page request"), at the end of the "SECTION 1 finished" line and in the logger track CSV (`web_max_us`).
+- Built: esp32s3_brain_web, esp32s3_brain, esp32s3_brain_s1practice; host check. Start-up text says v4.6t. Not on the robot yet (upload when the battery is charged).
+
 ## 10 Dec 2026 (~03:40) – brain v4.6s: exit-check fix at the gap, bigger stack against the run 6 crash (not on the robot yet)
 
 - **Team report on run 6:** the robot physically stopped exactly at the Section 2 entrance (where it was when the S3 crashed). So the pose at the gap mouth was right and the exit check's 12 cm move back was wrong.

@@ -30,20 +30,21 @@ def main():
     base = 'http://%s' % o.ip
     if o.start:
         print('start:', get(base + '/api/start?s1only=1', 10))
-    lines, track, last_t, last_map, t0, seen_run = [], [], -1, 0, time.time(), False
+    lines, track, last_t, last_map, t0, seen_run, seq = [], [], -1, 0, time.time(), False, 0
     end = 'time limit'
     while time.time() - t0 < o.tmax:
-        r = get(base + '/api/s')
+        r = get(base + '/api/s?since=%d' % seq)   # v4.6t light page: only new log lines
         if r:
             try:
                 d = json.loads(r, strict=False)
             except ValueError:
                 d = None
             if d:
+                seq = d.get('seq', 0)           # after an S3 restart it starts again from 0
                 for x in d.get('log', []):
                     if x not in lines[-80:]:
                         lines.append(x)
-                track.append((d['t'], d['x'], d['y'], d['h'], d.get('stk', ''), d.get('heap', ''), d.get('blk', '')))
+                track.append((d['t'], d['x'], d['y'], d['h'], d.get('stk', ''), d.get('heap', ''), d.get('blk', ''), d.get('wmax', '')))
                 # an S3 restart (or the end) leaves the robot not running; a clock drop while still running is
                 # just the run starting (its clock restarts at 0)
                 if seen_run and not d['running']:
@@ -63,7 +64,7 @@ def main():
             open(o.out + '.map', 'w').write(m)
     open(o.out + '.log', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
     with open(o.out + '.track.csv', 'w') as f:
-        f.write('t,x,y,h,stack_free,heap_free_min,heap_block\n' + ''.join('%s,%s,%s,%s,%s,%s,%s\n' % p for p in track))
+        f.write('t,x,y,h,stack_free,heap_free_min,heap_block,web_max_us\n' + ''.join('%s,%s,%s,%s,%s,%s,%s,%s\n' % p for p in track))
     print('%s after %.0f s: %d log lines -> %s.log' % (end, time.time() - t0, len(lines), o.out))
 
 

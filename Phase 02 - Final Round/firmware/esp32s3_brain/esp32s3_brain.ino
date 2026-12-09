@@ -2039,7 +2039,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6s (as-built geometry, sensor cal 10 Dec) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6t (as-built geometry, sensor cal 10 Dec) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
@@ -2066,7 +2066,7 @@ void loop() {
   if (rise & (KEY_START | KEY_MAZE | KEY_S3)) {
     bool s3 = rise & KEY_S3;
 #ifdef WEB_DEBUG
-    webRunning = true; webLegs = webReplans = webSpins = 0;
+    webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs = 0;
 #endif
     show(s3 ? "SECTION 3 RESTART" : "GO", "keep still 1.4 s");
     out.out = OUT_TCS_FLOOR; out.ctl = CTL_ZERO_ODOM | CTL_GYRO_CAL;
@@ -2087,7 +2087,7 @@ void loop() {
         char r1[24], r2[24];
         snprintf(r1, sizeof(r1), "S1 DONE %.1f s", tSim);
         snprintf(r2, sizeof(r2), "at %.2f %.2f", px, py);
-        logf_("SECTION 1 finished: %.1f s, %d legs, %d no-path spins, end %.3f %.3f", tSim, webLegs, webSpins, px, py);
+        logf_("SECTION 1 finished: %.1f s, %d legs, %d no-path spins, end %.3f %.3f, slowest page request %.1f ms", tSim, webLegs, webSpins, px, py, webPollMaxUs / 1000.0f);
         out.out |= OUT_BUZZER | OUT_LED_GREEN; waitS(0.6f); out.out &= ~OUT_BUZZER;
         show(r1, r2); waitS(3.0f); out.out &= ~OUT_LED_GREEN;
         senseHook = nullptr; out.out &= ~OUT_TCS_FLOOR; webRunning = false;

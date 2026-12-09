@@ -16,6 +16,9 @@ static const int WLOG_N = 60;
 static char wlog[WLOG_N][120];
 static int wlogHead = 0, wlogCount = 0;
 static uint32_t wlogSeq = 0;
+// v4.6t (team 10 Dec): LIGHT web page during runs - the page and the logger read only new log lines (?since=seq),
+// no sensor rays, no path and no map while a section runs. webPollMaxUs = slowest page request in this run (us).
+static uint32_t webPollMaxUs = 0;
 static char webState[24] = "READY";
 
 // v4.6s (run 6 crash): breadcrumbs that survive a crash / watchdog restart (RTC memory): the last log line and the
@@ -54,6 +57,7 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 <div class="grid">
  <div class="card" style="grid-column:1/-1"><h3>Section 1 map (top view, START bottom-right, exit top-left)</h3>
   <canvas id="map" width="1220" height="680"></canvas>
+  <div class="note">LIGHT mode (v4.6t): while a section runs the map, beams and path are not sent (they would slow the 20 ms control loop); the map updates when the run ends.</div>
   <div class="note">Grey = arena walls (from the rulebook), orange = obstacles the robot has sensed, blue = its planned path,
    thin lines = the 8 ToF + sonar beams now (red end = a hit), green = exit gap. If orange appears where there is nothing,
    that sensor gives false readings; if a box never turns orange, its sensor does not see it (black boxes reflect little IR).</div></div>
@@ -82,7 +86,7 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 </div>
 <script>
 "use strict";
-const $=s=>document.querySelector(s);let S=null,map=null,lastMap=0;
+const $=s=>document.querySelector(s);let S=null,map=null,lastMap=0,seq=0,LOG=[],wasRun=false;
 const api=u=>fetch(u,{cache:"no-store"});
 $("#go").onclick=()=>api("api/start?s1only="+($("#s1only").checked?1:0));
 $("#stop").onclick=()=>api("api/stop");
@@ -97,11 +101,13 @@ document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();
 const kv=r=>r.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join("");
 async function poll(){
  try{
-  S=await (await api("api/s")).json();
-  if(Date.now()-lastMap>(S.running?700:2500)){lastMap=Date.now();const t=await (await api("api/map")).text();map=t;}
+  S=await (await api("api/s?since="+seq)).json();
+  if(S.seq<seq)LOG=[];LOG=LOG.concat(S.log).slice(-300);seq=S.seq;
+  if(wasRun&&!S.running)lastMap=0;wasRun=S.running;
+  if(!S.running&&Date.now()-lastMap>2500){lastMap=Date.now();const t=await (await api("api/map")).text();map=t;}
   render();
  }catch(e){$("#st").textContent="NO CONNECTION";$("#st").className="pill bad"}
- setTimeout(poll,250);
+ setTimeout(poll,S&&S.running?1000:250);
 }
 function render(){
  $("#st").textContent=S.state+(S.running?" "+S.t.toFixed(1)+" s":"");$("#st").className="pill "+(S.running?"ok":"");
@@ -111,10 +117,10 @@ function render(){
  if(S.fresh!==undefined)$("#fresh").checked=S.fresh;
  if(document.activeElement!==$("#vmax")){$("#vmax").value=S.vmax;$("#vmaxv").textContent=S.vmax.toFixed(2)}
  $("#run").innerHTML=kv([["pose",`x ${(S.x*100).toFixed(1)} cm, y ${(S.y*100).toFixed(1)} cm, heading ${S.h.toFixed(1)}°`],
-  ["legs / replans / no-path spins",`${S.legs} / ${S.replans} / ${S.spins}`],["path left",`${S.path.length} points`],["time",S.t.toFixed(1)+" s"]]);
+  ["legs / replans / no-path spins",`${S.legs} / ${S.replans} / ${S.spins}`],["path left",`${S.path.length} points`],["time",S.t.toFixed(1)+" s"],["slowest page request (run)",(S.wmax/1000).toFixed(1)+" ms"]]);
  const N=["sonar front","ToF front","ToF front-left","ToF front-right","ToF left-front","ToF left-rear","ToF right-front","ToF right-rear","ToF back"];
  $("#sens").innerHTML=kv(N.map((n,i)=>[n,S.d[i]>=2400?"-":Math.round(S.d[i])]).concat([["yaw rate",S.gz.toFixed(1)+" °/s"]]));
- $("#log").textContent=S.log.join("\n");$("#log").scrollTop=1e9;
+ $("#log").textContent=LOG.join("\n");$("#log").scrollTop=1e9;
  draw();
 }
 function draw(){
@@ -136,20 +142,20 @@ poll();
 
 void webStatus() {
   String s;
-  s.reserve(6000);
+  s.reserve(webRunning ? 1500 : 6000);
   char b[400];
   snprintf(b, sizeof(b), "{\"state\":\"%s\",\"running\":%s,\"t\":%.2f,\"x\":%.4f,\"y\":%.4f,\"h\":%.2f,\"gz\":%.2f,\"vbat\":%u,"
-           "\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"stk\":%u,\"heap\":%u,\"blk\":%u,\"d\":[",
+           "\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"stk\":%u,\"heap\":%u,\"blk\":%u,\"seq\":%u,\"wmax\":%u,\"d\":[",
            webState, webRunning ? "true" : "false", tSim, px, py, yaw * 57.2958f, tele.gz * 57.2958f, tele.vbat_mv,
            WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, teleFresh ? "true" : "false", webLegs, webReplans, webSpins,
-           (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk);
+           (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk, (unsigned)wlogSeq, (unsigned)webPollMaxUs);
   s += b;
   bool firstD = true;
   for (int n = 0; n < N_SENS; n++) { if (n == US_BACK) continue; snprintf(b, sizeof(b), "%s%.0f", firstD ? "" : ",", D[n] * 1000); s += b; firstD = false; }
   s += "],\"rays\":[";
   bool first = true;
   for (int n = 0; n < N_SENS; n++) {
-    if (n == US_BACK) continue;
+    if (n == US_BACK || webRunning) continue;            // v4.6t: no rays during a run
     float ox, oy, a; ray(n, ox, oy, a);
     float d = fminf(D[n], SENS[n].sonar ? 1.0f : 1.2f);
     bool hit = D[n] < rngMax(n);
@@ -159,14 +165,18 @@ void webStatus() {
   s += "],\"path\":[";
   int step = apathN > 60 ? apathN / 60 + 1 : 1;
   first = true;
-  if (webRunning) for (int k = 0; k < apathN; k += step) {
+  if (!webRunning) for (int k = 0; k < apathN; k += step) {   // v4.6t: path only when idle (the last plan)
     snprintf(b, sizeof(b), "%s[%.3f,%.3f]", first ? "" : ",", cellX(apath[k]), cellY(apath[k]));
     s += b; first = false;
   }
   s += "],\"log\":[";
+  uint32_t since = bweb.hasArg("since") ? (uint32_t)bweb.arg("since").toInt() : 0;   // v4.6t: only new lines
+  if (since > wlogSeq) since = 0;                // the client saw a log from before a restart: send all
+  bool firstL = true;
   for (int i = 0; i < wlogCount; i++) {
+    if (wlogSeq - wlogCount + 1 + i <= since) continue;
     const char *l = wlog[(wlogHead - wlogCount + i + WLOG_N) % WLOG_N];
-    s += i ? ",\"" : "\"";
+    s += firstL ? "\"" : ",\""; firstL = false;
     for (const char *p = l; *p; p++) { if (*p == '"' || *p == '\\') s += '\\'; s += (*p >= 32 ? *p : ' '); }
     s += "\"";
   }
@@ -305,7 +315,10 @@ void webPoll() {
   rtcCrumbStk = uxTaskGetStackHighWaterMark(NULL);                 // lowest free stack so far (bytes on the ESP32)
   rtcCrumbHeap = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
   rtcCrumbBlk = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  uint32_t wt0 = micros();
   bweb.handleClient();
+  uint32_t wdt = micros() - wt0;
+  if (webRunning && wdt > webPollMaxUs) webPollMaxUs = wdt;
   if (!webRunning) ArduinoOTA.handle();       // uploads only while the robot is not running a section
   if (webStopReq) {
     out.vL = out.vR = 0; out.ctl = 0;
