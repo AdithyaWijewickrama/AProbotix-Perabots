@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~04:30) – CAUSE of the S3 brown-outs: 0.4 V lost between the 5 V buck and the S3 (idle)
+
+- The S3 browned out again **with the motors off** (start reason BROWN-OUT right after the USB was unplugged). Measured by the team, robot idle: **LM2596 output 5.0 V, S3 5 V pin 4.6 V**. 0.4 V at ~0.1–0.15 A = roughly 3 ohm in the path (buck -> deck -> Mega 5V1 R7C23 -> S3PWR R5C43 -> PWR cable -> S3; GND back via S3PWR.2 R5C44). Wi-Fi transmit peaks (0.4–0.5 A) then drop it by >1 V: brown-out. Also explains the earlier "S3 restarted" runs.
+- Fix proposed (not done yet): find the bad hop (volts across each joint, idle; a good one < 0.05 V); a short soldered 5 V + GND pair from the buck to the S3 carrier; 470–1000 uF across 5 V / GND at the S3.
+- Drive +500 mm repeat (test 71) **invalid**: the USB cable snagged and held the right side (left 743 / right 397 mm, gyro +52 deg).
+- After a USB flash the S3 stays silent until RST is pressed (esptool's RTS reset does not start it); Wi-Fi uploads (espota) keep timing out.
+
 ## 10 Dec 2026 (~04:00) – ground-truth tests, part A + first drive: S3 BROWN-OUT during a 500 mm drive
 
 Data: `docs/ground_truth/results.json` (website page ground_truth.html). Tool: `firmware/tools/truth_test.py`.
