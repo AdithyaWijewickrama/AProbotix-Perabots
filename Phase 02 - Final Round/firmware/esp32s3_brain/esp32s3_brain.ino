@@ -888,7 +888,11 @@ void s1Sense() {
                  (faces[f] < 1 || hx < 0.09f || hx > 0.35f)) py += 0.25f * (faces[f] - hy);
       }
     }
-    if (hx > 0.012f && hx < S1_W - 0.012f && hy > 0.012f && hy < S1_H - 0.012f) {
+    // v4.6l: hits within 4.5 cm of a wall face are the wall itself (beam width + 1-2 cm pose error), not a box.
+    // Run 9 Dec: such hits lined the left wall and the gap mouth and closed the 4.6 cm the 85 mm body has there.
+    // A real box that near a wall leaves no way past anyway; its far face is still mapped.
+    const float WM = 0.045f;
+    if (hx > WM && hx < S1_W - WM && hy > WM && hy < S1_H - WM) {
       hit((int)(hx / G), (int)(hy / G));
       if (SENS[n].sonar) hit((int)((hx + 0.01f * cosf(a)) / G), (int)((hy + 0.01f * sinf(a)) / G));
     }

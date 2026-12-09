@@ -15,6 +15,21 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
+### v4.6l – Section 1 with the calibrated ToFs; wall hits closed the exit gap on the map
+- **Run 1 (v4.6k, offsets applied):**
+  - Start walls agreed with the mark: right 58, back 53 mm → (2.314, 0.125). The "disagree" line is gone.
+  - Finished in 117.7 s, 19 legs, 2 no-path spins, end (0.220, 1.150). The real end was not measured.
+  - One STUCK at (0.83, 0.75): back ToF 386 mm.
+  - One exit-check move: 1 match at (0.21, 1.15), moved to (0.09, 1.05) with 5 matches, then drove back to the gap; the second check passed with 2 matches.
+- **Run 2 (v4.6k):**
+  - Reached the gap mouth (0.20, 1.14) at 109 s. The exit check moved it to (0.24, 1.10) (0.15 m of impossible readings at the old pose).
+  - Then 20+ "no path" turns between (0.25–0.49, 0.95–1.10), even after forgetting the whole map. Stopped by hand at about 175 s.
+- **Cause (the map at the stop):**
+  - The sensed obstacle cells lined the left wall (x 2–4 cm, y 0.92–1.20) and lay across the gap mouth (y 1.18–1.20, x 4–20 cm). Those were wall hits 1.5–4 cm inside the walls: beam width plus 1–2 cm of pose error. Only hits within 1.2 cm of a wall face were ignored.
+  - With the 85 mm body the gap leaves about 4.6 cm of room for the centre, so these cells closed it. They came back on every turn after "forget".
+- **Change (brain v4.6l):** hits within 4.5 cm of a wall face count as the wall, not a box. A real box that close to a wall leaves no way past anyway, and its far face is still mapped.
+- **Uploads:** USB from now on (OTA was too slow / broke off).
+
 ### v4.6k – v4.6j run stuck in a no-path loop; ToF calibration (offsets up to 63 mm)
 - **Run (v4.6j, build 50):** 20 legs to (0.50, 0.70) in 100 s, then 20 "no path → turn 90°" cycles at about (0.33–0.42, 0.83–0.90). It forgot the whole map 8 times and still found no path. Stopped by hand at 204 s.
   - **Two false STUCK calls:**
