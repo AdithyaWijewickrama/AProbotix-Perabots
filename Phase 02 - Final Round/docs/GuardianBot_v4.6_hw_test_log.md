@@ -15,7 +15,9 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (night) – SIMULATION: Section 1 position loss in Webots with the real brain (v4.6o, brain only, not on the robot)
 
-**All of this is SIMULATION** (Webots R2025a on the team PC, software-in-the-loop: the real `esp32s3_brain` code compiled for the PC drives the Webots robot, `mega_sil` plays the Mega). Nothing was flashed; the robot still runs v4.6n.
+**The runs below are SIMULATION** (Webots R2025a on the team PC, software-in-the-loop: the real `esp32s3_brain` code compiled for the PC drives the Webots robot, `mega_sil` plays the Mega).
+
+**Uploaded to the robot (team's request, 9 Dec 23:25):** `esp32s3_brain_web` v4.6o over the home Wi-Fi (`esp32s3_brain_web_ota_home`, upload port 192.168.1.24, 3.5 min, Success). The robot answers on the web page afterwards. **Not run on the robot yet.** The next run will be filmed.
 
 **Set-up (new):**
 - `firmware/sil/build_sil.sh` now builds `brain_sil.exe` on Windows with Webots' own MinGW g++ (no extra install). `mega_sil.py` runs on Windows, logs the brain's pose against the true Webots pose every step, and stops after Section 1.
