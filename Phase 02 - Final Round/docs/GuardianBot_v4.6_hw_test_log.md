@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~03:40) – brain v4.6s: exit-check fix at the gap, bigger stack against the run 6 crash (not on the robot yet)
+
+- **Team report on run 6:** the robot physically stopped exactly at the Section 2 entrance (where it was when the S3 crashed). So the pose at the gap mouth was right and the exit check's 12 cm move back was wrong.
+- **Exit check:** in the last 15 cm before the gap (y > 1.064, x inside the gap 0.101–0.339) and with no impossible reading (< 0.04 m off) the pose is trusted, even if only 1 reading matches a wall. Run 6 had 0.00 m off, 1 match. A real loss (v4.6i: 35 cm) gives impossible readings and is still corrected.
+- **Crash (panic, run 6 at ~277 s):** no backtrace (it goes to USB serial only). Everything runs on the Arduino loop task (8 KB stack), and the web handlers run deep inside it (runS1 → step → webPoll → WebServer). A stack overflow is the likeliest cause: the loop task now has 16 KB (`SET_LOOP_TASK_STACK_SIZE`).
+- **To find it if it happens again:** the web build keeps the last log line, the lowest free loop stack and the lowest free internal heap in RTC memory. After a crash, watchdog or brown-out restart it logs `before the restart: lowest free stack … B, heap … B (largest block … B); last log: …`. `/api/s` also gives `stk`, `heap`, `blk`, and `s1_run_logger.py` writes them into the track CSV.
+- Builds: esp32s3_brain and esp32s3_brain_web (PlatformIO), host check and SIL compile. Start-up text says v4.6s. Code commit 8818002.
+
 ## 10 Dec 2026 (~03:15) – ToF offsets made the code default; results sheet filled
 
 - The robot's ToF offsets (−5 −32 −10 −10 −38 −19 −10 −63 mm, order F FL FR LF LR RF RR B, incl. today's RF −6) were only in the S3 flash ("tofo"). Now they are the default in `esp32s3_brain/config.h` `TOF_OFF_MM` (not in SIL builds) and in the test bench `cal.tofo`, so a new or erased S3 starts calibrated. The flash value still wins when present, so the robot needs no re-upload.
