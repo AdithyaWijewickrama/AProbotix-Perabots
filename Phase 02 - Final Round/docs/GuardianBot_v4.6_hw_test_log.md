@@ -39,7 +39,7 @@ Measured on the robot over Wi-Fi: `firmware/tools/sensor_cal.py` (20 readings pe
 - **Right side pair:** the right-front reads 5–7 mm more than the right-rear at 5–40 cm. At START (~7 cm from the right wall), this made a straight robot look **~5–7 deg crooked**: the "side ToF say 7.5 deg off – too much to trust" of runs 1, 3, 4. **Fixed on the robot: right-front offset −6 mm (saved, now -19).** Left pair within 1–2 mm.
 - **Gyro (L3G4200D, ±500 deg/s set on the Mega):** still 30 s: 0.1 deg (0.25 deg/min), noise 0.17 deg/s. Hand-turned 360s: anticlockwise 355.2 and 354.8 deg (1.4 % low), clockwise 359.6 deg. Top rate not measured (hand turns reached 67 deg/s; robot turns use ~35–80).
 
-**Brain v4.6r (commit below, not uploaded):** the per-direction gyro scale (anticlockwise × 1.0141, clockwise × 1.0011) is applied to the Mega heading. Far ToF readings (stuck check, exit wall fit) are trusted up to 1.00 m instead of 1.15 m (`TOF_FAR_MAX`). The start-up text says v4.6r. SIL builds keep scale 1.0. Host check and SIL build compile.
+**Brain v4.6r (commit below, not uploaded):** the per-direction gyro scale (anticlockwise × 1.0141, clockwise × 1.0011) is applied to the Mega heading. Far ToF readings (stuck check, exit wall fit) are trusted up to 1.00 m instead of 1.15 m (`TOF_FAR_MAX`). The start-up text says v4.6r. SIL builds keep scale 1.0. Host check and SIL build compile. **Uploaded over USB (COM12) at ~02:45 after the Wi-Fi upload failed again. The robot says "brain v4.6r ... ready", Mega link OK, 11.36 V.**
 
 ## 10 Dec 2026 (~01:25) – v4.6q Section 1 run 5 (17 boxes): pose good until ~80 s, then a far back-ToF STUCK; phantom obstacles closed the exit lane; stopped at 174 s
 
