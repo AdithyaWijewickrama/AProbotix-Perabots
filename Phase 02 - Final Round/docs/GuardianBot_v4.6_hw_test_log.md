@@ -19,6 +19,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - Why: run 3 had STUCKs with the front ToF at 555 and 618 mm, and its map drifted ~15 cm.
 - **Not proven to be the whole cause:** the 268.6 s STUCK may have been real. With the ~15 cm drift, the robot really was next to box 9 then. The drift may have started earlier. The log before 264 s was not kept.
 - Checks: SIL brain (sim + robot motion) and host check compile. No Webots run (team rule: ask first). Start-up text says v4.6q.
+- **Uploaded 10 Dec ~01:10 over USB.** The home Wi-Fi upload failed twice (authentication timed out after ~70 s on a weak link). The first USB tries failed because the S3 changed COM port (COM11 -> COM12 in upload mode after BOOT + RST); the upload to COM12 worked and was verified, then RST to start. Start-up log: "brain v4.6q (as-built geometry) ready", Mega link OK, battery 11.56 V. Section 1 not run yet.
 
 ## 10 Dec 2026 (00:20) – v4.6p Section 1 runs 2–3 (17-box layout): pose ~15 cm off, robot hit box 9, many no-path spins
 
