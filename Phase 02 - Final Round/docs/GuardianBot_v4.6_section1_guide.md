@@ -166,7 +166,9 @@ The brain code runs on the PC and drives the Webots robot; `mega_sil` plays the 
      - `--brain <exe>`: another brain build;
      - `--suffix _x`: name the run.
    - Layouts are listed in the script. The `low_*` layouts are artificial blockers for testing the checks, not part of the arena.
-3. Look at a run: `python simulation/tools/sil_drift.py <tag>` lists where the error grew, with the log lines. The logs and pose traces are in `simulation/controllers/mega_sil/sil_runs/`.
+   - `seed17`: 17 boxes of 10 cm in a seeded spread (no team layout recorded): >= 30 cm apart, START area and exit approach clear.
+3. Map check: `python simulation/tools/sil_map.py <tag> <layout>` compares the brain's map with the true boxes (found / missed, how far the blocked cells sit from the box outline, ghost cells) and writes `sil_runs/<tag>_map.svg`.
+4. Look at a run: `python simulation/tools/sil_drift.py <tag>` lists where the error grew, with the log lines. The logs and pose traces are in `simulation/controllers/mega_sil/sil_runs/`.
 
 Results and what they showed: test log, 9 Dec 2026 (night) – SIMULATION.
 

@@ -13,6 +13,23 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 9 Dec 2026 (midnight) – brain v4.6p: "forget obstacles" can clear the STUCK blocker marks + SIMULATION map check (17 boxes)
+
+**Robot run with v4.6o (team's web log, 59–155 s):** the robot stayed boxed in at x ~2.0, y 0.38–1.02. About 14 "no path – turning 90 deg" spins in 100 s; "no way out – forgetting obstacles within 80 cm" did not help. Turns ended within ±1 deg, so the pose was fine. Cause: v4.6o's grey blocker marks (left after a STUCK) were never cleared, not even by the 80 cm forget.
+
+**Fix v4.6p (brain only, NOT on the robot yet):** the 80 cm (and whole-map) "no way out" forget also clears the blocker marks in that radius. Normal planning still keeps them.
+
+**SIMULATION checks (Webots SIL, as-built robot):**
+
+| Run | Time | End: believed vs true | Notes |
+|---|---|---|---|
+| normal (43 rulebook boxes), sim motion | 34.5 s | 15 mm | 0 no-path, 0 STUCK |
+| mid (south route closed), sim motion | 36.7 s | 7 mm | 0 no-path, 0 STUCK |
+| low_exit (artificial 25 mm strip, not in the arena) | 43.8 s | **277 mm** | with the as-built body the stuck check did not fire; exit check moved twice and finished. **Still open.** |
+| seed17 (17 boxes, seeded spread), real motion (acc 0.35, tacc 1.5, tw 0.6) | 65.6 s | 1 mm | 21 legs, 0 no-path, 0 STUCK |
+
+**Map check, seed17 run** (`simulation/tools/sil_map.py`, picture `docs/sim/seed17_robot_map.svg`): arena 2.44 × 1.22 m, 12 mm walls, exit gap x 0.101–0.339. **14 of 17 boxes found.** The blocked cells sit on the true outline: median error 0–8 mm, max 9–29 mm. **0 ghost cells.** The 3 missed boxes (0.179 0.496 / 0.285 0.203 / 2.058 1.058) were 53–71 cm from the robot's path, beyond the 45 cm map range. The brain only maps what it passes, so this is not an error.
+
 ## 9 Dec 2026 (night) – SIMULATION: Section 1 position loss in Webots with the real brain (v4.6o, brain only, not on the robot)
 
 **The runs below are SIMULATION** (Webots R2025a on the team PC, software-in-the-loop: the real `esp32s3_brain` code compiled for the PC drives the Webots robot, `mega_sil` plays the Mega).

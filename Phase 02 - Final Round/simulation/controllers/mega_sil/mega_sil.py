@@ -88,6 +88,7 @@ log = open(os.path.join(RUNS, TAG + '.log') if TAG else os.path.join(HERE, 'sil_
 trace = open(os.path.join(RUNS, TAG + '.csv'), 'w') if TAG else None
 benv = dict(os.environ)
 if TAG:                                      # fresh prefs per run (sil_prefs.bin format of firmware/sil/Preferences.h)
+    benv['SIL_MAP'] = os.path.join(RUNS, TAG + '.map')
     benv['SIL_PREFS'] = os.path.join(RUNS, TAG + '.prefs')
     with open(benv['SIL_PREFS'], 'wb') as f:
         for k, v in sorted(PREFS.items()):

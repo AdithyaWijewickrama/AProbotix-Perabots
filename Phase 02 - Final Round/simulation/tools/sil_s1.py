@@ -17,6 +17,7 @@ Outputs: simulation/controllers/mega_sil/sil_runs/<tag>.log (brain log) and <tag
 The original perabots_arena.wbt is never changed.
 """
 import os
+import math
 import re
 import subprocess
 import sys
@@ -47,6 +48,25 @@ LAYOUTS = {
     # a low strip in the middle passage (x 0.25-0.45 at y 1.00)
     'mid_low_mid': SOUTH_WALL + [('low', None, 0.35, 1.00, 0.20, 0.02, 0.025)],
 }
+
+
+def seeded17(seed=17):
+    # 17 boxes of 10 cm, seeded spread (no team layout recorded): centres >= 0.12 m from the walls, >= 0.30 m apart
+    # (>= 20 cm free between boxes; the robot is 17 cm wide), the START area (x > 2.0, y < 0.45) and the exit
+    # approach (x < 0.45, y > 0.80) kept clear.
+    import random
+    r = random.Random(seed)
+    out = []
+    while len(out) < 17:
+        x, y = r.uniform(0.12, 2.32), r.uniform(0.12, 1.10)
+        if (x > 2.0 and y < 0.45) or (x < 0.45 and y > 0.80):
+            continue
+        if all(math.hypot(x - a, y - b) >= 0.30 for a, b in out):
+            out.append((round(x, 3), round(y, 3)))
+    return [('clear', None, 0, 0)] + [('add', None, x, y) for x, y in out]
+
+
+LAYOUTS['seed17'] = seeded17()
 
 
 def read_boxes():
@@ -110,7 +130,9 @@ def asbuilt_proto():
 def make_world(tag, layout, args, asbuilt=False):
     boxes = read_boxes()
     for op, name, x, y, *dim in LAYOUTS[layout]:
-        if op == 'add':
+        if op == 'clear':
+            boxes.clear()
+        elif op == 'add':
             boxes.append(['extra_%d' % len(boxes), x, y])
         elif op == 'low':
             boxes.append(['low_%d' % len(boxes), x, y] + dim)

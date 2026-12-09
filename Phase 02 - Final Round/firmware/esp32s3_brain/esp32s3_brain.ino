@@ -1150,6 +1150,10 @@ void runS1() {
       float rad = noPath >= 6 ? 9.0f : noPath >= 4 ? 0.80f : 0.35f;
       if (++fails >= 2) {
         logf_("S1: no way out on the map at %.3f %.3f - forgetting obstacles within %.0f cm", px, py, rad * 100);
+        // v4.6p (robot 9 Dec): STUCK blocker marks (wallCell 2) boxed the robot in for 100 s - the 80 cm forget clears them too
+        if (rad >= 0.80f)
+          for (int k = 0; k < NX * NY; k++)
+            if (wallCell[k] == 2 && hypotf(cellX(k) - px, cellY(k) - py) < rad) { wallCell[k] = 0; occ[k] = 0; hitC[k] = 0; }
         forgetNear(rad); fails = 0;
 #ifdef S1_LOG
         webReplans++;
