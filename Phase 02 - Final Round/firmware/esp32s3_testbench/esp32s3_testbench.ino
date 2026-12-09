@@ -65,7 +65,7 @@ Preferences prefs;
 struct Cal {
   float cpr = 613, lens = 0.90f;      // 9 Dec 2026: team's calibration ENC_CPR 613
   uint8_t grip[4] = {35, 0, 0, 20};      // claw: grip open, grip closed, lift down, lift up (7 Dec 2026 limits)
-  int16_t tofo[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+  int16_t tofo[8] = {-5, -32, -10, -10, -38, -19, -10, -63};   // robot values 10 Dec 2026 (brain config.h TOF_OFF_MM)
   float whiteF[3] = {300, 300, 300}, whiteX[3] = {300, 300, 300};   // whiteX: old front sensor, kept for the flash layout
   CamGain cam;
 } cal;

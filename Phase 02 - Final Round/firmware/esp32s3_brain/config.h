@@ -191,7 +191,14 @@ static const float QTR_TIMEOUT_US = 2500.0f;   // decay time: white short, black
 static uint8_t GRIP_OPEN = 30, GRIP_CLOSED = 0;
 static uint8_t LIFT_DOWN = 0, LIFT_UP = 20;
 static const uint8_t GRIP_LIMIT = 50, LIFT_LIMIT = 34;   // 8 Dec 2026: +20 deg room each (pins.h); open/up stay as calibrated   // saved values above these are ignored (old v4.3 calibration)
-static int16_t TOF_OFF_MM[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // per-sensor offsets from the test bench (flash "tofo")
+// per-sensor ToF offsets (mm, order F FL FR LF LR RF RR B). The robot's flash ("tofo", set on the test bench / web
+// page) wins when it has them; these defaults are the robot's values of 10 Dec 2026 (sensor calibration, hw test log)
+// so a new or erased S3 starts calibrated. SIL / Webots ToFs are ideal: no offsets there.
+#ifdef SIL
+static int16_t TOF_OFF_MM[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+#else
+static int16_t TOF_OFF_MM[8] = {-5, -32, -10, -10, -38, -19, -10, -63};
+#endif
 static const float POCKET_OFF = 0.0475f;   // held piece centre behind the axle (v4.6 claw: stop face at x -22.5 mm, jaws 9 mm back for the hand-drawn pocket)
 
 // ---------------------------------------------------------------- arena (world frame, metres)

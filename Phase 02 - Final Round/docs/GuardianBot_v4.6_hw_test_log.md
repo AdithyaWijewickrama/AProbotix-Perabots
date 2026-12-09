@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~03:15) – ToF offsets made the code default; results sheet filled
+
+- The robot's ToF offsets (−5 −32 −10 −10 −38 −19 −10 −63 mm, order F FL FR LF LR RF RR B, incl. today's RF −6) were only in the S3 flash ("tofo"). Now they are the default in `esp32s3_brain/config.h` `TOF_OFF_MM` (not in SIL builds) and in the test bench `cal.tofo`, so a new or erased S3 starts calibrated. The flash value still wins when present, so the robot needs no re-upload.
+- Results sheet in `GuardianBot_v4.6_test_guide.md` filled from the 10 Dec calibration: 3.2 ToF, 3.3 gyro, 3.5 sonar, 4 gyro scale and drift, 7 ToF offsets.
+- Host check (brain) and SIL build compile.
+
 ## 10 Dec 2026 (~03:00) – v4.6r Section 1 run 6 (17 boxes): reached the exit gap at 250 s, exit check moved it 12 cm back, then the S3 CRASHED (panic) at ~277 s
 
 - Full log: `docs/runs/2026-12-10_v46r_s1_run6_full.log` (+ track, last map). The brown-out start reason at the top is from swapping USB for the PWR lead before the run.

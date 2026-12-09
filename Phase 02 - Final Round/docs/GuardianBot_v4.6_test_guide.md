@@ -223,10 +223,10 @@ Everything is saved in the S3's flash, and the brain loads it.
 | 1 Cold checks (no shorts, GNDs joined) | | |
 | 2 VBAT / 5.00 V / 5.50 V / 3V3 / GPIO41 idle | | … / … / … / … / … V |
 | 3.1 I2C (0x29, 0x69, 0x3C) | | |
-| 3.2 ToF × 8 (front, FL, FR, LF, LR, RF, RR, back) | | 100 mm …, 300 mm … |
-| 3.3 Gyro quick check | | 90° reads … |
+| 3.2 ToF × 8 (front, FL, FR, LF, LR, RF, RR, back) | PASS (10 Dec) | 100 mm: 103, 92, 95, 104, 106, 107 (before RF −6), 102, 105; 400 mm: 412, 398, 407, 412, 406, 415, 410, 420. Min ~35 mm (nearer reads ~30), max ~1.0 m on a wall (front on a 10 cm box ~0.6 m); LR reads short past 60 cm (tilted?) |
+| 3.3 Gyro quick check | PASS (10 Dec) | hand 360°: anticlockwise 355.2 / 354.8°, clockwise 359.6° |
 | 3.4 OLED | | |
-| 3.5 Sonar front | | 200 mm reads … |
+| 3.5 Sonar front | PASS (10 Dec) | 200 mm reads 191; 50–400 mm about 1 cm short, 600–800 mm about 3 cm short; not reliable under 5 cm or past ~80 cm |
 | 3.6 QTR-8RC | | white …, black … µs |
 | 3.7 TCS3200 floor | | white R G B C … |
 | 3.8 Encoders L / R | | counts / 10 turns … / … |
@@ -234,10 +234,10 @@ Everything is saved in the S3's flash, and the brain loads it.
 | 3.10 GRIP 0–35 / LIFT 0–20 | | |
 | 3.11 Keypad, 3.12 LEDs + buzzer | | |
 | 3.13 Battery A0 vs meter | | … V / … V |
-| 4 Gyro: self-test, bias, noise, scale, 90°, drift | | GYRO_SCALE …, drift … °/min |
+| 4 Gyro: self-test, bias, noise, scale, 90°, drift | scale + drift measured (10 Dec) | still 30 s: 0.25 °/min, noise 0.17 °/s; scale anticlockwise ×1.0141, clockwise ×1.0011 (brain GYRO_K_CCW / GYRO_K_CW, v4.6r) |
 | 5 N20 tester: ENC_CPR / PWM_MIN / KFF | | … / … / … |
 | 6 S1–S5 (board, camera, tilt, loopback, link) | | msg/s …, bad …, lost … |
-| 7 Test bench + calibration | | ENC_CPR …, spin …°, ToF offsets … |
+| 7 Test bench + calibration | ToF offsets (10 Dec) | ENC_CPR 613 (9 Dec); ToF offsets −5 −32 −10 −10 −38 −19 −10 −63 mm (F FL FR LF LR RF RR B; RF −6 added 10 Dec, now the code default) |
 | 8 Brain dry run | | |
 
 ## When something fails
