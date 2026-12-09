@@ -48,7 +48,8 @@ void webLog(const char *s); void webPoll(); void webSetState(const char *s); voi
 bool webRunning = false; uint32_t lastTeleMs = 0;
 int webLegs = 0, webReplans = 0, webSpins = 0;
 volatile bool webStartReq = false, webStopReq = false;
-bool webS1Only = true;                         // stop after Section 1 (do not go on into the maze)
+volatile int webTurnReq = 0;                   // v4.6g "Test turn" button: degrees to turn on the spot (0 = none)
+bool webS1Only = true;                        // stop after Section 1 (do not go on into the maze)
 #define WEB_LINK_OK() (millis() - lastTeleMs < 400)   // a macro, not a function: a function here would make the
                                                       // .ino converter put every prototype above the struct types
 #endif
@@ -174,10 +175,19 @@ void logf_(const char *fmt, ...) {
 }
 
 // ============================================================ link
+// v4.6g (9 Dec 2026): the Mega sends telemetry every 20 ms whatever the brain does. The brain used to take ONE
+// packet per step, so every slow step (web page request, log, planning) left packets waiting in the 1024-byte
+// buffer, and the brain then ran on old yaw / gyro data for the rest of the run (up to ~12 packets = ~240 ms).
+// Turns overshot 24-52 deg. Now every packet already waiting is read and the newest one is used.
+// teleFresh = false brings back the old behaviour (web page switch, for before/after tests only).
+bool teleFresh = true;
+uint16_t teleStale = 0;        // fresh mode: old packets skipped in the last readTelemetry() call
+uint16_t teleWait = 0;         // packets still waiting after the last read = how old the data in use is (x 20 ms)
 bool readTelemetry(uint32_t timeoutMs) {
   static uint8_t buf[128];
   static uint8_t st = 0, type = 0, len = 0, pos = 0;
   uint32_t t0 = millis();
+  uint16_t got = 0;
   while (millis() - t0 < timeoutMs) {
     while (Link.available()) {
       uint8_t b = Link.read();
@@ -198,10 +208,17 @@ bool readTelemetry(uint32_t timeoutMs) {
             lastDiag = tele.diag[0];
             if (rise) logf_("MEGA: %s wheel ran the wrong way and was stopped - check the wheel directions on the test bench",
                             (rise & DIAG_RUNAWAY_L) ? "LEFT" : "RIGHT");
-            return true;
+            got++;
+            if (!teleFresh) break;
           }
         } break;
       }
+      if (got && !teleFresh) break;
+    }
+    if (got) {                               // fresh: the newest complete packet is in tele (a partial one waits)
+      teleStale = got - 1;
+      teleWait = Link.available() / (sizeof(Telemetry) + 5);
+      return true;
     }
     delay(0);
   }
@@ -235,7 +252,7 @@ void step() {
 #ifdef WEB_DEBUG
   lastTeleMs = millis();
 #endif
-  tSim += STEP_S;
+  tSim += STEP_S * (1 + teleStale);           // skipped packets are 20 ms each of real time
   float y2 = wrapA(tele.yaw + yawOff);
   if (!firstStep) {
     float mpt = 2.0f * PI_F * R_WHEEL / ENC_CPR;
@@ -289,10 +306,22 @@ void turnTo(float target, float tol = 0.02f) {
   fullStop();
   uint32_t n = 0;
   float wPrev = 0;
+  // v4.6g turn report (one log line per turn): peak rate, how far past the target, data age, peak wheel PWM
+  float e0 = wrapA(target - yaw), sgn0 = e0 >= 0 ? 1.0f : -1.0f, tStart = tSim;
+  float pkRate = 0, pkPast = 0;
+  uint16_t pkWait = 0, sumStale = 0;
+  int pkPwmL = 0, pkPwmR = 0;
   while (true) {
     step();
     if (senseHook) senseHook();
     float e = wrapA(target - yaw);
+    pkRate = fmaxf(pkRate, fabsf(gyroZ()));
+    pkPast = fmaxf(pkPast, -sgn0 * e);
+    if (teleWait > pkWait) pkWait = teleWait;
+    sumStale += teleStale;
+    int pl = ((int)(tele.diag[3] & 0xFF) - 128) * 2, pr = ((int)(tele.diag[3] >> 8) - 128) * 2;
+    if (abs(pl) > abs(pkPwmL)) pkPwmL = pl;
+    if (abs(pr) > abs(pkPwmR)) pkPwmR = pr;
 #ifdef SIL
     if (fabsf(e) < tol && fabsf(gyroZ()) < 0.3f) break;
 #else
@@ -323,6 +352,10 @@ void turnTo(float target, float tol = 0.02f) {
 #endif
   }
   fullStop();
+  logf_("turn %+.0f deg [spin-up %.1f speed %.2f %s]: peak %.0f deg/s, past target %.1f deg, end %+.1f deg, %.2f s, "
+        "data age max %u ms, skipped %u, peak PWM L %d R %d",
+        e0 * 57.2958f, TURN_ACC, TURN_WCAP, teleFresh ? "newest" : "OLD", pkRate * 57.2958f, pkPast * 57.2958f,
+        wrapA(target - yaw) * 57.2958f, tSim - tStart, pkWait * 20u, sumStale, pkPwmL, pkPwmR);
 }
 
 void ray(int n, float &ox, float &oy, float &a) {
@@ -1805,6 +1838,12 @@ void loop() {
   show("READY 1:GO 3:S3 4:CAL", l2);
 #ifdef WEB_DEBUG
   if (webStartReq) { webStartReq = false; rise |= KEY_START; }    // "Start Section 1" on the web page = K1
+  if (webTurnReq) {                             // v4.6g: turn on the spot from where it stands; the report goes to the log
+    float d = webTurnReq * (PI_F / 180.0f);
+    webTurnReq = 0; webRunning = true;
+    turnTo(wrapA(yaw + d), 0.012f);
+    webRunning = false;
+  }
 #endif
   if (rise & (KEY_START | KEY_MAZE | KEY_S3)) {
     bool s3 = rise & KEY_S3;

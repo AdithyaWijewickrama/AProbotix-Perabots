@@ -65,6 +65,17 @@ How Section 1 works on the brain, how to run and watch it from the web page, and
 
 **9 Dec 2026:** with 5.0 / 1.6 the first 45° turn overshot by about 52°, and lowering only the turn speed to 1.0 did not stop it (the wheels kicked to about 250°/s). The kick comes from the Mega's wheel speed loop, not these sliders. The robot is left at turn spin-up **1.5** and turn speed **0.6** until that is fixed. Details in the test log.
 
+**v4.6g (9 Dec 2026, brain only): turns used old Mega data.** The Mega sends its data every 20 ms, and the brain took one message per step. Every slow step (web page request, log, planning) left messages waiting, so the brain steered on yaw up to ~0.24 s old for the rest of the run. The brain now always uses the newest message. To find out if this fixes the overshoot, turn it off and on with the web page switch and compare.
+
+### Test turns (web page, v4.6g)
+- **Test turn on the spot:** −90° / −45° / +45° / +90° buttons in the Run card. They work only while no section is running. Put the robot on the floor first: in the air the gyro sees no turn and it spins until the 12 s safety stop (press STOP).
+- **Turn report:** after every turn (test turns and Section 1 turns) the log shows one line:
+  `turn +90 deg [spin-up 1.5 speed 0.60 newest]: peak 45 deg/s, past target 0.8 deg, end +0.3 deg, 2.10 s, data age max 0 ms, skipped 3, peak PWM L -80 R 85`
+  - *past target*: how far it went beyond the target (the overshoot). *end*: error when it stopped.
+  - *data age max*: how old the Mega data got (only grows in the old way). *skipped*: old messages thrown away (new way).
+  - *peak PWM*: the biggest wheel PWM. Far above ~45 on a slow spin means the Mega's wheel loop kicked (wheel stuck, then KI builds up).
+- **Switch "use the newest Mega data":** ticked = the fix (default at every boot). Unticked = the old way, for before/after tests only. Not saved.
+
 - **When they apply:** at once, even during a run.
 - **Saved as:** S3 prefs `acc`, `brk`, `tacc`, `tw`.
 - **Reset:** **Motion defaults** puts them back.
@@ -129,7 +140,7 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 | many `no path … turning 90 deg` at one place | the map has no gap ≥ about 17 cm there | map screenshot: false orange = sensor noise; real boxes = the gap is too narrow |
 | robot drives into a box | that box was never seen (orange missing) | check that sensor on the Sensors tab with the box at 20 cm |
 | wheels slip | acceleration or braking too high | lower the slider (see Motion settings) |
-| turns overshoot or wobble | turn speed too high | lower Turn speed |
+| turns overshoot or wobble | turn speed too high, or the old-data bug (v4.6g fix) | check the `turn …` report line; lower Turn speed |
 | `link lost - waiting for the Mega` | Mega reset or cable | check the Mega power and the Serial2 link |
 
 **Results so far:** see the test log.

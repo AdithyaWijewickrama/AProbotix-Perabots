@@ -9,7 +9,35 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **ENC_CPR 613** (9 Dec: confirmed by a ~1000 mm 1 m run; 681.1 was tried and rolled back), saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
 - Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
-- S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition.
+- S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition. v4.6g (newest Mega data + turn report) is in git, not yet on the robot.
+
+---
+
+## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
+
+### Found in the code: turns steered on Mega data up to ~0.24 s old
+- **How it worked:** the Mega sends telemetry every 20 ms whatever the brain does. The brain's `readTelemetry()` took the **first** waiting message, one per 20 ms step.
+- **What went wrong:** every slow step (web page request every 0.25 s, map every 0.7 s, logs, planning) left messages waiting in the 1024-byte buffer (82 bytes each, up to ~12 = ~240 ms). The backlog never cleared, so `yaw` and the gyro rate stayed late for the rest of the run.
+- **Why the test bench was fine:** its `linkPoll()` reads every waiting message, i.e. always the newest. That is why the test bench Turn 90 ends within 0.2°, while brain turns wobbled (8 Dec) and overshot (9 Dec).
+- **Second part, Mega (not changed):** on a slow spin the wheel targets are only 37–99 mm/s. A wheel that sticks lets the KI term build up (it can add up to 160 PWM, i clamp ±40). When the wheel breaks free it runs 2–4× too fast. That would explain peaks of 180–250°/s when the brain asked for at most 57–92°/s. The team asked to keep build 47 and its values, so this is only measured for now (the turn report shows peak PWM).
+- **Model, not a measurement** (Python, scratch only: brain turn loop + Mega PI + a wheel that needs 45 or 100 PWM to break free):
+  - Old data (240 ms): 3–13° past the target, and the turn never settles before the 12 s safety stop (hunting).
+  - Newest data: 0° past, ends within 0.5°, 1.6–3.3 s.
+  - The start kick stays (up to ~175°/s with 100 PWM breakaway), but with fresh data the brain catches it before the target.
+  - Letting `turnTo` slow down faster than it speeds up made no difference in the model, so it was left out.
+
+### Change v4.6g (brain only; Mega build 47 and all calibration values unchanged)
+- `readTelemetry()` reads every waiting message and keeps the newest. `tSim` counts the skipped ones as time.
+- **Turn report:** one log line after every `turnTo` (test turns and Section 1): peak rate, degrees past the target, end error, time, max data age, messages skipped, peak wheel PWM L / R.
+- **Web page (test builds only):** Test turn buttons −90 / −45 / +45 / +90, and the switch "use the newest Mega data" (on at every boot; off = the old way, for before/after tests).
+- **Compile check:** `firmware/hostcheck/check.sh` had been failing since v4.6f (no `esp_system.h` stub, missing WiFi `localIP` / `RSSI` stubs). The stubs were added; it passes now.
+- Built: `esp32s3_brain_web` OK. **Not yet tested on the robot** (battery charging).
+- **Test plan:**
+  1. Upload by USB.
+  2. Wheels in the air: +45 once, check the wheels spin opposite ways, then STOP.
+  3. Floor, switch off (old way): +90 ×3 and −90 ×3 at 1.5 / 0.6, then at 5.0 / 1.6.
+  4. The same with the switch on.
+  5. A straight leg (Section 1 start), to check it is still as good.
 
 ---
 
