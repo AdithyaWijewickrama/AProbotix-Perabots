@@ -146,6 +146,7 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 | wheels slip | acceleration or braking too high | lower the slider (see Motion settings) |
 | turns overshoot or wobble | turn speed too high, or the old-data bug (v4.6g fix) | check the `turn …` report line; lower Turn speed |
 | `S1: STUCK at …` (v4.6i) | the wheels turned but the front range did not change: pushing a box or slipping | normal recovery (position put back, back off, replan); many of them at one place = a box the sensors miss |
+| `turn slipped: …` (v4.6j) | during a turn the wheels said the centre moved more than a pivot allows: one wheel slipped (pinned against a box) | position put back to the turn start; many of them = the robot rubs boxes while turning |
 | `S1 exit check: ToF do NOT fit the walls …` (v4.6i) | the robot thought it was at the gap but the walls say otherwise: it was lost | it moves its position to the best wall fit and keeps going; check for slipping / stuck spots before that |
 | `link lost - waiting for the Mega` | Mega reset or cable | check the Mega power and the Serial2 link |
 

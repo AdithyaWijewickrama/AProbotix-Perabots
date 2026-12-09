@@ -15,6 +15,27 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
+### v4.6j – v4.6i on the robot: lost again (28 cm in y); stuck check made shorter, turn-slip and exit-check fixes
+- **Upload:** v4.6i went over Wi-Fi (OTA, home Wi-Fi 192.168.1.24) in about 15 min, with the warning `Unexpected response from device: '864'` at 100 %. The brain restarted with "software / upload (3)" and the link was OK.
+- **Run (v4.6i, build 50):** Section 1 in 125.3 s, 20 legs, 3 no-path spins (at about 0.55/0.52/0.48, 0.81–0.84).
+  - The brain's end position was (0.198, 1.145) and the exit check passed weakly (1 match, 0.05 m off).
+  - **Team: really at (224, 86) cm from the right wall = arena (0.20, 0.86): y 28.5 cm short, x right.**
+  - Five turns took 8–15 s (normal 2–4 s): −47° at 15.5 s, +45° at 25.5 s, −51° at 55.2 s (ended 4° off), −46° at 104.9 s, −2° at 124.1 s.
+- **Cause (from the pose trace):**
+  - The 14.7 s "turn −2°" was the robot hunting ±2° at (0.233, 1.025) with no position drift.
+  - The error came from the last two short legs. Legs 19 (67 mm) and 20 (105 mm) took the brain from y 0.90 to 1.145 while the robot hardly moved, so it was stuck.
+  - The v4.6i stuck check missed it, for two reasons:
+    - it needs 2 windows of 6 cm (12 cm) inside one leg;
+    - the front ToF looked through the exit gap and saw nothing.
+  - The exit check could not see it either. At x 0.20 facing north the front ToF looks through the gap, the left ToF matches at both y, and the short back ToF (0.79 vs 1.08 m) looks like a box. With only walls, y there is ambiguous.
+- **Change (brain v4.6j):**
+  - **Stuck check:**
+    - one 5 cm window with a ToF is enough; the sonar still needs 2;
+    - if the front ToF sees nothing, the back ToF is used: it must read longer as the robot drives forward.
+  - **Turn slip:** a turn on the spot cannot move the centre more than a pivot round one wheel (62 mm × angle + 1 cm). More than that = the wheels slipped, and the position is put back to where the turn started. Log: `turn slipped: …`.
+  - **Exit check:** a pass needs at least 2 wall matches. On a weak fit the robot moves only if a pose with no impossible readings and 2 or more extra matches is found; otherwise it accepts.
+- **Not yet tested on the robot.** Open: the 8–15 s turns (pinned against boxes or hunting at the 2° tolerance) need the team to watch where they happen.
+
 ### v4.6i – the robot got lost by ~35 cm and said "Section 1 done" in the wrong place
 - **Seen (team):** at the end of the 100.0 s run the robot really stood at about x 0.30, y 0.79 m (team: "214, 79" from the right wall). The web page (and the brain) had it at (0.224, 1.135), in the exit gap, ready for Section 2.
 - **Cause:**

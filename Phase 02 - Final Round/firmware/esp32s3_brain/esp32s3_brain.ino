@@ -308,6 +308,7 @@ void turnTo(float target, float tol = 0.02f) {
   float wPrev = 0;
   // v4.6g turn report (one log line per turn): peak rate, how far past the target, data age, peak wheel PWM
   float e0 = wrapA(target - yaw), sgn0 = e0 >= 0 ? 1.0f : -1.0f, tStart = tSim;
+  float tx0 = px, ty0 = py, yaw0 = yaw;                    // v4.6j: where the turn started
   float pkRate = 0, pkPast = 0;
   uint16_t pkWait = 0, sumStale = 0;
   int pkPwmL = 0, pkPwmR = 0;
@@ -352,6 +353,14 @@ void turnTo(float target, float tol = 0.02f) {
 #endif
   }
   fullStop();
+  // v4.6j: a turn on the spot cannot move the centre more than a pivot round one wheel (HALF_TRACK x angle).
+  // Run 9 Dec: pinned against a box, one wheel spun while the other stalled - the average counted as
+  // forward driving and put the robot 28 cm too far north (it said "at the gap", it was at y 0.86).
+  float tdrift = hypotf(px - tx0, py - ty0), tmax = HALF_TRACK * fabsf(wrapA(yaw - yaw0)) + 0.01f;
+  if (tdrift > tmax) {
+    logf_("turn slipped: wheels moved the centre %.0f mm (a pivot allows %.0f) - position put back", tdrift * 1000, tmax * 1000);
+    px = tx0; py = ty0;
+  }
   // two lines: the web log keeps about 110 characters per line
   logf_("turn %+.0f deg [%.1f/%.2f %s]: peak %.0f deg/s, past %.1f deg, end %+.1f deg, %.2f s",
         e0 * 57.2958f, TURN_ACC, TURN_WCAP, teleFresh ? "new" : "OLD", pkRate * 57.2958f, pkPast * 57.2958f,
@@ -1030,7 +1039,7 @@ bool s1ExitOk() {
   float Dm[N_SENS] = {0};
   for (int k = 0; k < 6; k++) { step(); for (int n = 0; n < N_SENS; n++) Dm[n] += D[n] / 6.0f; }
   int good; float bad = s1PoseBad(Dm, px, py, good);
-  if (bad < 0.08f) { logf_("S1 exit check: ToF fit the walls here (%d match, %.2f m off)", good, bad); return true; }
+  if (bad < 0.08f && good >= 2) { logf_("S1 exit check: ToF fit the walls here (%d match, %.2f m off)", good, bad); return true; }
   float bx = px, by = py, bs = 1e9f; int bg = 0;
   for (float dy = -0.40f; dy <= 0.401f; dy += 0.02f)
     for (float dx = -0.40f; dx <= 0.401f; dx += 0.02f) {
@@ -1041,6 +1050,10 @@ bool s1ExitOk() {
       if (sc < bs) { bs = sc; bx = x; by = y; bg = g; }
     }
   int g2; float b2 = s1PoseBad(Dm, bx, by, g2);
+  if (bad < 0.08f && !(b2 < 0.04f && g2 >= good + 2)) {   // v4.6j: weak fit here, nothing clearly better
+    logf_("S1 exit check: weak fit here (%d match, %.2f m off), no better pose (%d match) - accepting", good, bad, g2);
+    return true;
+  }
   if (++s1ExitFails >= 3) {
     logf_("S1 exit check failed 3 times (%.2f m off) - finishing anyway", bad);
     return true;
@@ -1057,6 +1070,9 @@ float s1FrontRange(int &which) {
   if (D[TOF_FRONT] > TOF_MIN && D[TOF_FRONT] < 1.15f) { which = TOF_FRONT; return D[TOF_FRONT]; }
   // sonar only for far things: its 30 deg cone can hold a box beside the robot, whose range hardly changes
   if (D[US_FRONT] > 1.0f && D[US_FRONT] < 2.3f) { which = US_FRONT; return D[US_FRONT]; }
+  // v4.6j: back ToF as a stand-in (run 9 Dec: the front looked through the exit gap and saw nothing).
+  // Returned negative so it also "shrinks" when the robot moves forward.
+  if (D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < 1.15f) { which = TOF_BACK; return -D[TOF_BACK]; }
   which = -1; return 0;
 }
 
@@ -1119,14 +1135,14 @@ void runS1() {
       if (newObs) { newObs = false; if (clearDirty) rebuildClear(); if (!lineOk(px, py, x0 + dist * cosf(hd), y0 + dist * sinf(hd), R_HARD)) break; }
       if (D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) break;
       if (chkW < 0) { chkR = s1FrontRange(chkW); chkM = moved; chkX = px; chkY = py; stuckWin = 0; }
-      else if (moved - chkM >= 0.06f) {
+      else if (moved - chkM >= 0.05f) {                     // v4.6j: 5 cm windows (was 6)
         int w; float r = s1FrontRange(w);
         if (w == chkW && chkR - r < 0.015f && r - chkR < 0.03f) {
           if (++stuckWin == 1) { sx = chkX; sy = chkY; }     // where it really was when it stopped moving
         } else stuckWin = 0;
-        if (stuckWin >= 2) {
+        if (stuckWin >= (chkW == US_FRONT ? 2 : 1)) {        // v4.6j: one ToF window is enough (legs are short)
           logf_("S1: STUCK at %.3f %.3f - wheels turned %.0f mm but the front %s stayed at %.0f mm; position put back to %.3f %.3f, backing off",
-                px, py, (moved - chkM) * 2000, w == TOF_FRONT ? "ToF" : "sonar", r * 1000, sx, sy);
+                px, py, (moved - chkM) * 1000 * stuckWin, w == TOF_FRONT ? "ToF" : w == TOF_BACK ? "back ToF" : "sonar", fabsf(r) * 1000, sx, sy);
           fullStop();
           px = sx; py = sy;
           for (int k = -4; k <= 4; k++) {                    // something blocks the front / front corners: mark it
