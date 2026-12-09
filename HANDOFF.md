@@ -101,6 +101,7 @@ There's a graphify knowledge graph of `Phase 02 - Final Round/` in **`Phase 02 -
   - **Breadboard test version:** `breadboard_v46.md` / `.png`, checked against the deck netlist.
   - **Running the generators:** they read the pins from `firmware/mega_body/pins.h`. Run them in the cloud workspace, which has matplotlib and shapely; the VM doesn't.
 - **Simulation:** Webots R2025a, headless in the cloud. On v4.6, `main_controller` finishes the mission in about 100 s, the SIL brain in 114 s, and the claw self-test passes 10/10.
+  - **9 Dec 2026:** the SIL brain also runs on the Windows PC: `sh firmware/sil/build_sil.sh`, then `python simulation/tools/sil_s1.py normal mid` (Section 1, headless, about 1 min per run; see the Section 1 guide). Results: test log, "SIMULATION" entry of 9 Dec.
 
 ## 2b. Hardware testing (8 Dec 2026)
 

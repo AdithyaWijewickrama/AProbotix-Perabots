@@ -47,7 +47,7 @@ static float V_MAX            = 0.20f;     // practice build: slower cruising fo
 #else
 static float V_MAX            = 0.30f;     // m/s cruising (web test build: the speed slider changes it)
 #endif
-#ifdef SIL
+#if defined(SIL) && !defined(SIL_ROBOT)   // SIL_ROBOT: SIL build with the real robot's motion (sil_s1.py --robot)
 static float ACC              = 1.6f;      // m/s^2 used for the stopping profile
 static float WHEEL_ACC        = 2.5f;      // m/s^2 wheel slew limit (speeding up)
 static float WHEEL_BRK        = 3.75f;     // m/s^2 wheel slew limit (slowing down)

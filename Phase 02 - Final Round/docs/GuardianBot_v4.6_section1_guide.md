@@ -127,6 +127,7 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
      2. turn 90° to look around;
      3. if it keeps failing, forget sensed obstacles within 35 cm, then 80 cm, then all of them.
    - **3 legs with < 1 cm movement:** back up about 8 cm.
+   - **Stuck check while driving (v4.6i–o):** every 5 cm of wheel travel (10 cm for ranges over 60 cm), the front ToF (or the back ToF) must have changed by the distance driven. v4.6o: one window keeps one sensor. After a STUCK, v4.6o fits the walls, marks the spot ahead as a blocker that "forget" keeps, and backs off 6 cm.
 7. **Finish:** within 10 cm of the far wall and 3 cm of x = 22 cm. Log: `SECTION 1 finished: time, legs, no-path spins, end x y`.
 
 **Position:**
@@ -146,9 +147,28 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 | wheels slip | acceleration or braking too high | lower the slider (see Motion settings) |
 | turns overshoot or wobble | turn speed too high, or the old-data bug (v4.6g fix) | check the `turn …` report line; lower Turn speed |
 | `S1: STUCK at …` (v4.6i) | the wheels turned but the front range did not change: pushing a box or slipping | normal recovery (position put back, back off, replan); many of them at one place = a box the sensors miss |
+| `S1: STUCK refit: walls fit … better` (v4.6o) | after a STUCK the walls fitted another pose clearly better (3+ matches): the position is moved there and the box map cleared | fine once; if it happens often, check for false STUCK lines (v4.6o is tested in simulation only) |
 | `turn slipped: …` (v4.6j) | during a turn the wheels said the centre moved more than a pivot allows: one wheel slipped (pinned against a box) | position put back to the turn start; many of them = the robot rubs boxes while turning |
-| `S1 exit check: ToF do NOT fit the walls …` (v4.6i) | the robot thought it was at the gap but the walls say otherwise: it was lost | it moves its position to the best wall fit and keeps going; check for slipping / stuck spots before that |
+| `S1 exit check: ToF do NOT fit the walls …` (v4.6i) | the robot thought it was at the gap but the walls say otherwise: it was lost | it moves its position to the best wall fit and keeps going; check for slipping / stuck spots before that. v4.6o: it moves only for 3+ matches and more than 12 cm, and never when the robot is already inside the gap passage |
 | `link lost - waiting for the Mega` | Mega reset or cable | check the Mega power and the Serial2 link |
+
+## Simulation of Section 1 with the real brain (SIL, 9 Dec 2026)
+
+The brain code runs on the PC and drives the Webots robot; `mega_sil` plays the Mega. Nothing is flashed.
+
+1. Build (Git Bash, Windows or Linux): `sh firmware/sil/build_sil.sh`. On Windows it uses Webots' MinGW g++ (`C:\Program Files\Webots`).
+   - For the real robot's motion: `SIL_OUT=brain_sil_robot sh firmware/sil/build_sil.sh -DSIL_ROBOT`.
+2. Run: `python simulation/tools/sil_s1.py normal mid mid_tight`.
+   - Each run is about 1 min, headless. It prints time, legs, no-path spins, STUCK and exit-check counts, and the brain's end pose against the true (Webots) end pose.
+   - Options:
+     - `--asbuilt`: the team's measured robot, 85 mm body;
+     - `--robot`: real motion settings;
+     - `--brain <exe>`: another brain build;
+     - `--suffix _x`: name the run.
+   - Layouts are listed in the script. The `low_*` layouts are artificial blockers for testing the checks, not part of the arena.
+3. Look at a run: `python simulation/tools/sil_drift.py <tag>` lists where the error grew, with the log lines. The logs and pose traces are in `simulation/controllers/mega_sil/sil_runs/`.
+
+Results and what they showed: test log, 9 Dec 2026 (night) – SIMULATION.
 
 **Results so far:** see the test log.
 - 8 Dec, 21:48: Section 1 finished in 83.6 s and 101.4 s.

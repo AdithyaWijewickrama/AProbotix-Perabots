@@ -20,6 +20,12 @@ simulation/wokwi/test/_deps/
 versions/v4.2_camera_tilt/archive/hardware/spice/_*.txt
 # software-in-the-loop / test-bench run-time files
 firmware/sil/brain_sil
+firmware/sil/brain_sil*.exe
+firmware/sil/brain_sil_*
+simulation/controllers/mega_sil/sil_runs/
+simulation/worlds/sil_s1_*.wbt
+simulation/worlds/.sil_s1_*
+simulation/protos/GuardianBotAsBuilt.proto
 simulation/controllers/mega_sil/sil_log.txt
 simulation/controllers/mega_sil/sil_prefs.bin
 simulation/controllers/testbench_sim/cal.json

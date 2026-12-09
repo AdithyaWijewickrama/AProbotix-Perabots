@@ -13,6 +13,66 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 9 Dec 2026 (night) – SIMULATION: Section 1 position loss in Webots with the real brain (v4.6o, brain only, not on the robot)
+
+**All of this is SIMULATION** (Webots R2025a on the team PC, software-in-the-loop: the real `esp32s3_brain` code compiled for the PC drives the Webots robot, `mega_sil` plays the Mega). Nothing was flashed; the robot still runs v4.6n.
+
+**Set-up (new):**
+- `firmware/sil/build_sil.sh` now builds `brain_sil.exe` on Windows with Webots' own MinGW g++ (no extra install). `mega_sil.py` runs on Windows, logs the brain's pose against the true Webots pose every step, and stops after Section 1.
+- `simulation/tools/sil_s1.py <layouts>` makes a copy of `perabots_arena.wbt` (the original is not changed), runs Webots headless and prints one line per run. About 1 min per run.
+- `--asbuilt` = the robot as the team measured it (origin/fw/as-built-geometry): sensor positions and heights, 129 mm track, **85 mm body radius**. `--robot` = the real robot's motion (acceleration 0.35, spin-up 1.5, turn 0.6 rad/s, the real turn controller).
+- Fixed on the way: the SIL Mega used ENC_CPR 2800 (old motors), the brain 613. The SIL build had been broken since v4.6f (esp_reset_reason).
+
+**Layouts:**
+- `normal` = rulebook boxes.
+- `mid` = south route closed, so the robot goes through the middle like the real runs (legs at (0.78, 0.82), (0.55, 0.75)).
+- `mid_tight` = the middle boxes 3–4 cm closer.
+- `low_exit` / `low_exit_left` = an **artificial** 25 mm strip at y 0.95 (full gap width / left half), lower than every ToF beam. **It is not in the arena or the rulebook.** It stands for "something the ToFs cannot see stops the robot while the wheels slip" (box corner missed by the beam, chassis or claw catching). It tests whether the stuck and exit checks notice.
+
+**Results (end pose: brain vs true, metres):**
+
+| Brain | Robot model | Layout | Runs | Time s | End error | What happened |
+|---|---|---|---|---|---|---|
+| v4.6n | design | normal / mid / mid_tight | 6 | 31–42 | 0–3 mm | all fine, 0 no-path spins |
+| v4.6n | design | low_exit | 2 | 37, 40 | **267 mm** | robot stuck at y 0.866, brain "done" at 1.13. Exit check found the real spot twice (4 matches), then "failed 3 times – finishing anyway". STUCK never fired |
+| v4.6n | design | low_exit_left | 2 | 61, 74 | 1, 62 mm | got past on the right |
+| v4.6n | as built | normal / mid / mid_tight | 6 | 29–46 | 4–8 mm, **one 110 mm** | the 110 mm one: the exit check moved a correct pose 8 cm sideways on a 3-match fit |
+| v4.6o | as built | normal / mid / mid_tight | 9 | 34–41 | 3–19 mm | all fine |
+| v4.6o | as built | low_exit_left | 3 | 51–78 | 6–45 mm | STUCK fired; ended in the gap |
+| v4.6o | as built | low_exit (full width) | 2 | 40 | 279 mm | no way past at all; still ends wrong after 3 exit checks |
+| v4.6o | as built, real motion | normal / mid / mid_tight | 6 | 57–98 | 1–11 mm (one 178 mm before the last fix) | the 178 mm: robot really in the gap passage, exit check moved it 18 cm back; fixed (below) |
+| v4.6o | as built, real motion | low_exit | 2 | 108, 206 | 62, 63 mm | STUCK fired, crossed the strip at an angle, ended in the gap |
+
+**What we learned:**
+- **With rulebook boxes only, the wheel/gyro position never drifted more than about 2 cm** in about 40 runs (design and as-built robot, both brains, both motion settings), and the heading stayed within 1°. The only bad ends with rulebook boxes came from the exit check moving a correct pose (110 mm and 178 mm), and both are fixed in v4.6o. The position only drifts when something stops the robot while the wheels turn, which these sim runs do not do on their own.
+- The Webots body was only **75 mm** radius (the base plate is its only collision shape), while the real robot and the planner use 85 mm. So the model always had 1 cm more room than the real robot. `--asbuilt` uses 85 mm.
+- **Why the checks missed a stopped robot (v4.6n):**
+  1. **Stuck check:** when the robot rocks against something, the front ToF suddenly gets a reading. The 10 cm window then switched from the back ToF to the front ToF and counted that as "moving". It never fired, while the wheels slipped 25 cm.
+  2. **After a STUCK:** the position is put back to the start of the window, which was already 14 cm too far. The marks in front of the robot were wiped by the next "forget obstacles", so it drove into the same spot again.
+  3. **Exit check:** it found the true pose (4–5 matches), but after 3 tries it finished anyway. Near the gap it also moved correct poses: 8 cm sideways on a 3-match fit, and 18 cm back for a robot already inside the gap passage (the search cannot place it past the gap mouth).
+- A first try that needed half the wheel travel on the ToF gave a **false STUCK** from the 3 % ToF noise at 55 cm. It was dropped; the old margins (1.5 cm near, 4 cm far) stay.
+
+**Change (brain v4.6o, Section 1 only, tested in SIL only):**
+- Stuck check: each window keeps the sensor it started with (`s1RangeOf`).
+- After a STUCK:
+  - fit the walls standing still and move there if clearly better (3+ matches, more than 6 cm away);
+  - mark the cells ahead as a **blocker that "forget obstacles" keeps**;
+  - back off 6 cm by distance, not by steps.
+- Exit check:
+  - moves the pose only for 3+ matches and a jump over 12 cm (the real losses were 20–35 cm);
+  - inside the gap passage (y > 1.24) with no impossible reading, it accepts;
+  - the log line now shows the match count at the believed pose.
+- SIL-only additions (no effect on robot builds): Section 1 log lines in SIL (`S1_LOG`), `-DSIL_ROBOT` (real-robot motion in SIL), pose frames to `mega_sil`.
+- Checked:
+  - the host compile check passes (normal and PRACTICE_S1);
+  - PlatformIO builds `esp32s3_brain` and `esp32s3_brain_web` (compile only, not uploaded).
+
+**Open / for the team:**
+- **Before uploading v4.6o:** it was only tested in simulation. On the robot, check the first runs for false `S1: STUCK` lines, and for `STUCK refit` lines that move the pose.
+- **What really stops the robot in the middle** is still not known. The sim shows it must be something that holds the robot while the wheels turn. If a video shows it, we can put that exact case into the sim.
+- The Webots ToFs are single rays. The real VL53L0X sees a 25° cone, so box corners and the floor can give short readings that the sim never shows.
+- The SIL turn controller (Webots profile) is only used without `--robot`.
+
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
 ### v4.6n on the robot – a slow, messy run (stopped by hand at 243 s)

@@ -11,20 +11,30 @@ So the exact C++ that will be flashed to the ESP32-S3 drives the simulated robot
 
 Use: build the brain (firmware/sil/build_sil.sh), set the robot's controller to
 "mega_sil" (controllerArgs "section3" = hold CAL+START for a Section 3 restart).
+
+Section 1 study (9 Dec 2026), controllerArgs (robot node with supervisor TRUE, see simulation/tools/sil_s1.py):
+  s1only      stop the run (and quit Webots) when the brain logs "section 1 done"
+  tmax=<s>    give up after this many simulated seconds
+  tag=<name>  write sil_runs/<name>.log (brain log) and sil_runs/<name>.csv (brain pose vs true pose, 4 per s)
+  wslip=<f>   wheels report f x the real turn (f > 1 = slipping/pinned wheels that spin faster than the robot moves)
+  brain=<exe> brain binary in firmware/sil (default brain_sil[.exe]; e.g. brain_sil_robot.exe = -DSIL_ROBOT build)
+  acc= brk= tacc= tw=   motion prefs for the brain (as the web page sliders save them), written to sil_runs/<tag>.prefs
+Works on Linux and on Windows (brain_sil.exe from Webots' MinGW; the camera pipe goes over an inherited handle).
 """
 import math
 import os
 import struct
 import subprocess
 import sys
-from controller import Robot
+import threading
+from controller import Supervisor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.normpath(os.path.join(HERE, '..', '..', '..', 'firmware', 'sil',
                                       'brain_sil.exe' if os.name == 'nt' else 'brain_sil'))
 TELE = struct.Struct('<Iiiff2H8H8H4H4HHBBB')     # firmware/mega_body/protocol.h (v4.0)
 CMD = struct.Struct('<hhBBBB')
-ENC_CPR, R_WHEEL = 2800.0, 0.0215
+ENC_CPR, R_WHEEL = 613.0, 0.0215       # 9 Dec 2026: the brain's ENC_CPR (config.h) is 613 now (was 2800 for the old motors)
 # ---- v4.3 claw: servo degrees -> model (same defaults as esp32s3_brain/config.h)
 GRIP_OPEN_DEG, GRIP_CLOSED_DEG, LIFT_DOWN_DEG, LIFT_UP_DEG = 35, 0, 0, 20   # 7 Dec 2026 limits
 JAW_OPEN_RAD, JAW_CLOSED_RAD = -0.262, 0.035
@@ -38,7 +48,16 @@ def claw_from_servos(sl, sr, g=(GRIP_OPEN_DEG, GRIP_CLOSED_DEG, LIFT_DOWN_DEG, L
     h = 0.015 * (sr - g[2]) / float(g[3] - g[2] or 1)
     return jaw, max(0.0, min(0.015, h))
 
-robot = Robot()
+robot = Supervisor()
+me = robot.getSelf()                          # None when the robot node has supervisor FALSE (no true pose then)
+ARGS = dict(a.split('=', 1) if '=' in a else (a, '1') for a in sys.argv[1:])
+S1ONLY = 's1only' in ARGS
+TMAX = float(ARGS.get('tmax', '0'))
+TAG = ARGS.get('tag')
+WSLIP = float(ARGS.get('wslip', '1'))
+if 'brain' in ARGS:
+    BRAIN = os.path.join(os.path.dirname(BRAIN), ARGS['brain'])
+PREFS = {k: float(ARGS[k]) for k in ('acc', 'brk', 'tacc', 'tw') if k in ARGS}
 TS = int(robot.getBasicTimeStep())
 dev = robot.getDevice
 lm, rm = dev('left_wheel_motor'), dev('right_wheel_motor')
@@ -62,11 +81,66 @@ lift = dev('claw_lift')
 led_b, led_g = dev('led_blue'), dev('led_green')
 
 section3 = 'section3' in sys.argv[1:]
-log = open(os.path.join(HERE, 'sil_log.txt'), 'w')
+RUNS = os.path.join(HERE, 'sil_runs')
+if TAG:
+    os.makedirs(RUNS, exist_ok=True)
+log = open(os.path.join(RUNS, TAG + '.log') if TAG else os.path.join(HERE, 'sil_log.txt'), 'w')
+trace = open(os.path.join(RUNS, TAG + '.csv'), 'w') if TAG else None
+benv = dict(os.environ)
+if TAG:                                      # fresh prefs per run (sil_prefs.bin format of firmware/sil/Preferences.h)
+    benv['SIL_PREFS'] = os.path.join(RUNS, TAG + '.prefs')
+    with open(benv['SIL_PREFS'], 'wb') as f:
+        for k, v in sorted(PREFS.items()):
+            f.write(b'%s 4\n' % k.encode() + struct.pack('<f', v) + b'\n')
+if trace:
+    trace.write('t_sim,brain_t,brain_x,brain_y,brain_yaw_deg,true_x,true_y,true_yaw_deg,err_m,tof_front,tof_back,wheel_mm\n')
 cam_r, cam_w = os.pipe()                     # camera stream: the brain reads fd SIL_CAM_FD
-brain = subprocess.Popen([BRAIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
-                         cwd=HERE, bufsize=0, pass_fds=(cam_r,), env=dict(os.environ, SIL_CAM_FD=str(cam_r)))
+if os.name == 'nt':                          # Windows: no pass_fds; hand the pipe's HANDLE to the child
+    import msvcrt
+    h = msvcrt.get_osfhandle(cam_r)
+    os.set_handle_inheritable(h, True)
+    si = subprocess.STARTUPINFO()
+    si.lpAttributeList = {'handle_list': [h]}
+    brain = subprocess.Popen([BRAIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             cwd=HERE, bufsize=0, startupinfo=si, env=dict(benv, SIL_CAM_FD=str(h)))
+else:
+    brain = subprocess.Popen([BRAIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             cwd=HERE, bufsize=0, pass_fds=(cam_r,), env=dict(benv, SIL_CAM_FD=str(cam_r)))
 os.close(cam_r)
+bpose = [None]                               # newest pose (t, x, y, yaw) from the brain ('P' frames on the link)
+s1done = [None]                              # the brain's "section 1 done" line
+
+
+def brain_log():
+    """The brain's Serial log (stderr): copy to the log file, keep its pose, spot the end of Section 1."""
+    for raw in iter(brain.stderr.readline, b''):
+        line = raw.decode('ascii', 'replace').rstrip()
+        log.write(line + '\n')
+        log.flush()
+        if 'section 1 done' in line or 'SECTION 1 finished' in line:
+            s1done[0] = line
+
+
+threading.Thread(target=brain_log, daemon=True).start()
+
+
+def true_pose():
+    if not me:
+        return None
+    x, y, _ = me.getPosition()
+    m = me.getOrientation()
+    return x, y, math.atan2(m[3], m[0])
+
+
+def trace_row():
+    tp, bp = true_pose(), bpose[0]
+    if not (trace and tp and bp):
+        return None
+    err = math.hypot(tp[0] - bp[1], tp[1] - bp[2])
+    trace.write('%.3f,%.3f,%.4f,%.4f,%.1f,%.4f,%.4f,%.1f,%.4f,%d,%d,%.0f\n' % (robot.getTime(), bp[0], bp[1], bp[2],
+                math.degrees(bp[3]), tp[0], tp[1], math.degrees(tp[2]), err, TOF[0].getValue(), TOF[7].getValue(),
+                1000 * R_WHEEL * (le.getValue() + re_.getValue()) / 2))
+    return err
 cam_seq = 0
 cam_pending = None
 
@@ -143,6 +217,13 @@ def read_commands():
                 print('OLED | %s | %s' % (txt[:21].rstrip(), txt[21:].rstrip()), flush=True)
                 rx = rx[47:]
                 continue
+            if t == 0x50 and n == 16:                # SIL only: the brain's pose (t, x, y, yaw), firmware/sil/main.cpp
+                if len(rx) < 21:
+                    break
+                if (t + n + sum(rx[4:20])) & 0xFF == rx[20]:
+                    bpose[0] = list(struct.unpack('<4f', bytes(rx[4:20])))
+                rx = rx[21:]
+                continue
             if t == 0x53 and n == 2:                 # Fix 4: tilt servo angle from the S3 (its own pin, not the Mega)
                 if len(rx) < 7:
                     break
@@ -180,7 +261,7 @@ while robot.step(TS) != -1:
     btn = 1 if 10 <= k < 16 and not section3 else 0   # K1 = START
     if section3 and 10 <= k < 16:
         btn |= 4                                      # K3 = Section 3 restart
-    ticks = [int((le.getValue() - enc0[0]) / (2 * math.pi) * ENC_CPR), int((re_.getValue() - enc0[1]) / (2 * math.pi) * ENC_CPR)]
+    ticks = [int(WSLIP * (le.getValue() - enc0[0]) / (2 * math.pi) * ENC_CPR), int(WSLIP * (re_.getValue() - enc0[1]) / (2 * math.pi) * ENC_CPR)]
     us = [min(2500, int(d.getValue())) for d in US] + [2500]   # [front, back = none]
     tof = [max(30, min(1200, int(d.getValue()))) for d in TOF]
     # QTR-8RC: decay time in us, short on white, long (2500) on black; the model reads 0..1023 white-high
@@ -217,4 +298,20 @@ while robot.step(TS) != -1:
     lift.setPosition(h)
     led_b.set(1 if out & 1 else 0)
     led_g.set(1 if out & 2 else 0)
+    if k % 16 == 0:
+        trace_row()
+    if (S1ONLY and s1done[0]) or (TMAX and robot.getTime() > TMAX):
+        err = trace_row()
+        tp, bp = true_pose(), bpose[0]
+        res = 'S1RESULT tag=%s t=%.1f done=%s brain=(%.3f,%.3f,%.0f) true=(%.3f,%.3f,%.0f) err=%.3f' % (
+            TAG, robot.getTime(), 'yes' if s1done[0] else 'TIMEOUT', bp[1], bp[2], math.degrees(bp[3]),
+            tp[0], tp[1], math.degrees(tp[2]), err if err is not None else -1)
+        print(res, flush=True)
+        log.write(res + '\n')
+        log.flush()
+        if trace:
+            trace.close()
+        brain.kill()
+        robot.simulationQuit(0)
+        break
 brain.kill()
