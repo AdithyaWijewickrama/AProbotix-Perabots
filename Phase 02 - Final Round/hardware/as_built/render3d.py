@@ -101,10 +101,11 @@ def dims(pl):
     L.append(((-45, -A.M_WHEEL_EDGES / 2, 0.5), (-45, A.M_WHEEL_EDGES / 2, 0.5), f"wheel edges {A.M_WHEEL_EDGES}"))
     for s in (1, -1):
         L.append(((-45, s * A.M_WHEEL_EDGES / 2, 0.5), (0, s * A.M_WHEEL_EDGES / 2, 0.5), ""))
-    L.append(((A.LF_X, A.SIDE_Y + 14, A.A_TOF_Z), (A.LR_X, A.SIDE_Y + 14, A.A_TOF_Z), f"{A.M_LEFT_PAIR}"))
-    L.append(((A.LF_X, A.SIDE_Y, A.A_TOF_Z + 12), (A.LF_X, -A.SIDE_Y, A.A_TOF_Z + 12), f"{A.M_SIDE_ACROSS}"))
-    L.append(((A.DIAG_X, A.DIAG_Y, A.A_TOF_Z + 6), (A.DIAG_X, -A.DIAG_Y, A.A_TOF_Z + 6), f"{A.M_FRONT_DIAG}"))
+    L.append(((A.LF_X, A.SIDE_Y + 14, A.ZO), (A.LR_X, A.SIDE_Y + 14, A.ZO), f"{A.M_LEFT_PAIR}"))
+    L.append(((A.LF_X, A.SIDE_Y, A.ZO + 12), (A.LF_X, -A.SIDE_Y, A.ZO + 12), f"{A.M_SIDE_ACROSS}"))
+    L.append(((A.DIAG_X, A.DIAG_Y, A.ZO + 6), (A.DIAG_X, -A.DIAG_Y, A.ZO + 6), f"{A.M_FRONT_DIAG}"))
     L.append(((A.US_X + 2, 30, 0), (A.US_X + 2, 30, A.M_US_BOTTOM), f"sonar bottom {A.M_US_BOTTOM}"))
+    L.append(((-A.BACK[0] * 0 + A.BACK[0], 20, 0), (A.BACK[0], 20, A.BACK_Z), f"back ToF {A.BACK_Z:.0f}"))
     L.append(((A.TILT_X, A.CAM_Y - 30, A.M_TOP_TOP), (A.TILT_X, A.CAM_Y - 30, A.TILT_Z), f"{A.M_TILT_ABOVE_TOP}"))
     for p0, p1, t in L:
         if not t:
@@ -142,7 +143,7 @@ def shot(M, path, cam, title, with_dims=True):
 if __name__ == "__main__":
     M = build()
     shot(M, os.path.join(HERE, "as_built_3d.png"), [(330, -290, 230), (10, 0, 75), (0, 0, 1)],
-         "GuardianBot as built - front right (mm). Decks: Latest Cut 2 (as cut).dxf; sizes: team 9 Dec 2026")
+         "GuardianBot as built - front right (mm). Decks: Latest Cut 2 (as cut).dxf; sizes: user-measured 9 Dec 2026")
     shot(M, os.path.join(HERE, "as_built_3d_rear.png"), [(-300, 300, 210), (0, 0, 75), (0, 0, 1)],
          "GuardianBot as built - rear left (mm)")
     print("ok")

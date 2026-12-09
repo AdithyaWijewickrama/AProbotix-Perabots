@@ -1,5 +1,7 @@
 # Chassis as cut vs firmware geometry (9 Dec 2026)
 
+> **Superseded (9 Dec 2026, night):** the user measured the robot. The real dimensions and the firmware values now in use are in `../as_built/README.md`. This page stays as the record of the comparison with the cut.
+
 The robot is built from the team's hand drawing **`../hand drawn acrylic/Latest Cut 2 (as cut).dxf`** (team, 9 Dec 2026: "this is the correct one").
 
 It is `Latest Cut final.dxf` with one deck changed: the **mid deck (H1)**.

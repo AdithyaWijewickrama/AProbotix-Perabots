@@ -1,5 +1,6 @@
 """
-make_as_built.py - GuardianBot as built (team measurements 9 Dec 2026 + the cut 'Latest Cut 2 (as cut).dxf').
+make_as_built.py - GuardianBot as built (user measurements 9 Dec 2026 + the cut 'Latest Cut 2 (as cut).dxf').
+These are the robot's official dimensions: firmware/esp32s3_brain/config.h (non-SIL) and the test bench use them.
 
 Writes  as_built_views.png       top view (sensor positions) + side view (heights)
         as_built_dimensions.pdf  both pictures + the calculation page
@@ -32,7 +33,10 @@ M_LEFT_PAIR = 78.0        # left front ToF to left back ToF
 M_SIDE_ACROSS = 123.15    # left ToF to right ToF (front pair and back pair)
 M_FRONT_DIAG = 98.0       # front-left 45 deg ToF to front-right 45 deg ToF
 M_MID_TOP, M_TOP_TOP = 77.5, 128.7   # deck top surfaces above the floor
-M_US_BOTTOM = 57.0        # HC-SR04 board bottom above the floor (front only, hanging in the mid-deck slot)
+M_US_BOTTOM = 62.7        # HC-SR04 board bottom above the floor (front only, hanging in the mid-deck slot; 57 was a first guess)
+M_TOF_Z = {"front": 42.55, "back": 88.0, "other": 30.1}   # ToF heights above the floor
+M_TCS = (19.0, 26.0)      # colour sensor x, y (user: "x 19, y 26"; y taken as left)
+M_LINE_Y = 0.0            # line array centred (user); its x is not re-measured (firmware LINE_X 45)
 M_TILT_ABOVE_TOP = 43.4   # tilt-servo axis above the top-deck top surface
 M_TILT_TO_CAM = 31.9      # tilt axis to the camera surface
 M_CAM_TO_LEFT = 83.0      # camera chip to the left-most tangent of the robot
@@ -41,12 +45,10 @@ M_CAM_TO_LEFT = 83.0      # camera chip to the left-most tangent of the robot
 T = 3.0                   # acrylic thickness
 A_WHEEL_W = 18.0          # wheel width (147 edges and the 54.7 notch allow at most 18.8; part list said 19)
 A_SHAFT_ABOVE_BASE = 5.0  # N20 shaft centre above the base top (v4.6 design)
-A_TOF_Z = 40.0            # base ToF sensor height (hand stands, v4.6 design value)
-A_STAND_RISE = A_TOF_Z - 16.5   # sensor above the deck it stands on (v4.6: base top 16.5 -> sensor 40)
 A_US_PCB = (45.0, 20.0, 1.6)  # HC-SR04 board, cans 16 dia x 12, centres 26 apart
 A_US_CAN = (16.0, 12.0, 26.0)
 A_SERVO_CUT = (38.0, 10.8)    # the top deck's 12.1 x 24.4 SG90 cut-out (tilt servo lying on its side, shaft along y)
-A_TILT_LEVEL, A_TILT_MAZE = 79.0, 108.0   # servo degrees: camera level / maze view (9 Dec test log)
+A_PITCH_MAZE = 0.50      # rad down in the maze view (firmware CAM_PITCH; servo 108 vs level 79 = 29 deg). 31.9 holds at any angle.
 
 # ------------------------------------------------------------------ DERIVED
 R_NOM = M_WHEEL_D / 2                                   # 22.05
@@ -60,20 +62,21 @@ DIAG_Y = M_FRONT_DIAG / 2                               # 49
 DIAG_X = 54.7                                           # the cut's 45 deg stand: face (54.7, 48.7) is the slot that gives y 49
 FRONT = (74.0, 0.0)                                     # cut: stand slots x 70 -> face x 74 (board on the outer face)
 BACK = (-74.0, 0.0)                                     # cut: mid-deck stand slots x -70 -> face x -74
-BACK_Z = M_MID_TOP + A_STAND_RISE                       # ~101 (if it stands on top of the mid deck)
+BACK_Z = M_TOF_Z["back"]                                # 88 (measured)
 US_X = 56.1 + A_US_PCB[2] / 2 + A_US_CAN[1]             # board centred in the slot (x 56.1), cans 12 forward -> 68.9
 US_Z = M_US_BOTTOM + A_US_PCB[1] / 2                    # 67
 TILT_X = A_SERVO_CUT[0]
 TILT_Z = M_TOP_TOP + M_TILT_ABOVE_TOP                   # 172.1
 CAM_Y = 75.0 - M_CAM_TO_LEFT                            # -8 (left tangent = deck edge y 75)
-PITCH = math.radians(A_TILT_MAZE - A_TILT_LEVEL)        # 29 deg down in the maze view
+PITCH = A_PITCH_MAZE
 CAM_X = TILT_X + M_TILT_TO_CAM * math.cos(PITCH)        # 65.9
 CAM_Z = TILT_Z - M_TILT_TO_CAM * math.sin(PITCH)        # 156.6
 GROUND_HIT = CAM_X + CAM_Z / math.tan(PITCH)            # optical axis meets the floor
 
-TOF = {"front": (*FRONT, A_TOF_Z, 0), "fl": (DIAG_X, DIAG_Y, A_TOF_Z, 45), "fr": (DIAG_X, -DIAG_Y, A_TOF_Z, -45),
-       "lf": (LF_X, SIDE_Y, A_TOF_Z, 90), "lr": (LR_X, SIDE_Y, A_TOF_Z, 90),
-       "rf": (LF_X, -SIDE_Y, A_TOF_Z, -90), "rr": (LR_X, -SIDE_Y, A_TOF_Z, -90), "back": (*BACK, BACK_Z, 180)}
+ZO = M_TOF_Z["other"]
+TOF = {"front": (*FRONT, M_TOF_Z["front"], 0), "fl": (DIAG_X, DIAG_Y, ZO, 45), "fr": (DIAG_X, -DIAG_Y, ZO, -45),
+       "lf": (LF_X, SIDE_Y, ZO, 90), "lr": (LR_X, SIDE_Y, ZO, 90),
+       "rf": (LF_X, -SIDE_Y, ZO, -90), "rr": (LR_X, -SIDE_Y, ZO, -90), "back": (*BACK, BACK_Z, 180)}
 FW = {"front": (68, 0), "fl": (50, 46), "fr": (50, -46), "lf": (30, 62), "lr": (-38, 62), "rf": (30, -62),
       "rr": (-38, -62), "back": (-66, 0)}
 
@@ -246,6 +249,7 @@ def views(path, D):
     a1.plot([], [], "s", color="#d02020", ms=4, label="old firmware ToF")
     a1.plot(*R(US_X, 0), "D", color="#2a7de1", ms=6); a1.text(*R(US_X - 6, -4), f"sonar ({US_X:.1f}, 0)", color="#2a7de1", fontsize=7)
     a1.plot(*R(CAM_X, CAM_Y), "*", color="#2ca02c", ms=12); a1.text(*R(CAM_X + 5, CAM_Y - 3), f"camera ({CAM_X:.1f}, {CAM_Y:.1f})", color="#2ca02c", fontsize=7)
+    a1.plot(*R(*M_TCS), "h", color="#e69138", ms=9); a1.text(*R(M_TCS[0] - 7, M_TCS[1] + 4), f"colour sensor {M_TCS}", color="#e69138", fontsize=7)
     a1.plot(*R(TILT_X, CAM_Y), "x", color="#d62728", ms=8); a1.text(*R(TILT_X - 6, CAM_Y - 3), f"tilt axis x {TILT_X}", color="#d62728", fontsize=7)
     dim(a1, R(-30, M_WHEEL_EDGES / 2), R(-30, -M_WHEEL_EDGES / 2), f"wheel edges {M_WHEEL_EDGES}")
     dim(a1, R(LF_X, SIDE_Y + 14), R(LR_X, SIDE_Y + 14), f"left pair {M_LEFT_PAIR}", off=0)
@@ -277,14 +281,15 @@ def views(path, D):
     a2.plot([CAM_X - 17 * u[0], CAM_X + 17 * u[0]], [CAM_Z - 17 * u[1], CAM_Z + 17 * u[1]], color="#2ca02c", lw=4)
     a2.plot([CAM_X, CAM_X + 70 * math.cos(PITCH)], [CAM_Z, CAM_Z - 70 * math.sin(PITCH)], color="#2ca02c", ls=":")
     for z, t in ((M_TOP_TOP, f"top deck top {M_TOP_TOP}"), (M_MID_TOP, f"mid deck top {M_MID_TOP}"),
-                 (TILT_Z, f"tilt axis {TILT_Z:.1f} = {M_TOP_TOP} + {M_TILT_ABOVE_TOP}"), (US_Z, f"sonar centre {US_Z:.0f} = {M_US_BOTTOM} + 10"),
+                 (TILT_Z, f"tilt axis {TILT_Z:.1f} = {M_TOP_TOP} + {M_TILT_ABOVE_TOP}"), (US_Z, f"sonar centre {US_Z:.1f} = {M_US_BOTTOM} + 10"),
                  (M_US_BOTTOM, f"sonar bottom {M_US_BOTTOM}"), (AXLE_Z, f"axle {AXLE_Z:.2f} = {M_WHEEL_D}/2"),
-                 (A_TOF_Z, f"base ToFs ~{A_TOF_Z:.0f} (assumed)"), (BACK_Z, f"back ToF ~{BACK_Z:.0f} (assumed)"),
+                 (ZO, f"side + diagonal ToFs {ZO}"), (M_TOF_Z["front"], f"front ToF {M_TOF_Z['front']}"),
+                 (BACK_Z, f"back ToF {BACK_Z:.0f}"),
                  (100, "box / maze wall top 100")):
         a2.plot([-95, 115], [z, z], color="#bbb", lw=0.5, ls="--")
         a2.text(-93, z + 1, t, fontsize=7.5, color="#333")
     dim(a2, (TILT_X, TILT_Z), (CAM_X, CAM_Z), f"{M_TILT_TO_CAM}", off=6, col="#d62728")
-    a2.text(CAM_X + 4, CAM_Z + 14, f"camera ({CAM_X:.1f}, z {CAM_Z:.1f}) at 29 deg down", color="#2ca02c", fontsize=8)
+    a2.text(CAM_X + 4, CAM_Z + 14, f"camera ({CAM_X:.1f}, z {CAM_Z:.1f}) at 0.50 rad down", color="#2ca02c", fontsize=8)
     a2.set_aspect("equal"); a2.set_xlim(-100, 120); a2.set_ylim(-5, 200); a2.grid(lw=0.25)
     a2.set_xlabel("x mm (front ->)"); a2.set_ylabel("z mm above the floor")
     a2.set_title("SIDE VIEW (from the left) - heights", fontsize=11)
@@ -293,34 +298,36 @@ def views(path, D):
 
 
 CALC = [
+    ("Source", "user measurements 9 Dec 2026 (the robot's official dimensions) + the cut decks; firmware config.h (non-SIL) uses them"),
     ("Wheels", ""),
     ("Nominal radius", f"44.1 / 2 = {R_NOM:.2f} mm (firmware R_WHEEL 21.5)"),
     ("Effective radius", "keep R_WHEEL 0.0215: ENC_CPR 613 was counted by hand (one wheel turn = 619 / 607) and the 1 m drive "
                          "reads ~1000 mm with 21.5, so the tyre rolls at 21.5 (0.55 mm squashed, -2.5 %)."),
     ("Wheel centres", f"147 / 2 - {A_WHEEL_W:.0f} / 2 = {HALF_TRACK:.1f} mm -> HALF_TRACK 0.0645 (was 0.062; test bench "
-                      "spin-360 measured 65). Turns asked at w really spin at 62 / 64.5 = 0.96 w today."),
-    ("Side ToFs", ""),
-    ("y", f"123.15 / 2 = {SIDE_Y:.2f} mm (was 62)"),
-    ("x", f"left front 40 (measured); left back = 40 - 78 = {LR_X:.0f} (78 apart measured; 'back 40' would make 80)"),
-    ("SIDE_PAIR_DX", f"0.078 (was 0.068): the wall angle atan((d_back - d_front) / DX) was 78 / 68 = 1.15 x too big "
+                      "spin-360 measured 65). Turns asked at w spun at 62 / 64.5 = 0.96 w before."),
+    ("ToFs", ""),
+    ("Side y", f"123.15 / 2 = {SIDE_Y:.2f} mm (was 62)"),
+    ("Side x", f"front pair 40 (measured); back pair = 40 - 78 = {LR_X:.0f} (78 apart measured)"),
+    ("SIDE_PAIR_DX", "0.078 (was 0.068): the wall angle atan((d_back - d_front) / DX) was 78 / 68 = 1.15 x too big "
                      "(a 5.0 deg tilt read as 5.7 deg)"),
     ("Front diagonals", f"98 / 2 = {DIAG_Y:.0f} mm -> the cut's 45 deg stand face with y 48.7 has x 54.7 -> (54.7, +-49), "
-                        f"r = {math.hypot(DIAG_X, DIAG_Y):.1f} (was (50, +-46), r 67.9)"),
-    ("Front / back ToF", "not measured: from the cut, slots at x +-70 -> faces x +-74 on the centre line (was 68 / -66). "
-                         f"Back ToF stands on the mid deck: sensor ~{BACK_Z:.0f} mm high - at or above a 100 mm box top!"),
+                        f"r = {math.hypot(DIAG_X, DIAG_Y):.1f} (was (50, +-46))"),
+    ("Front / back", "faces x +74 / -74 on the centre line (cut stand slots at x +-70; was 68 / -66)"),
+    ("Heights", f"front {M_TOF_Z['front']}, back {M_TOF_Z['back']}, the other six {M_TOF_Z['other']} (measured): all under the "
+                "100 mm box / wall tops"),
     ("Sonar", f"one HC-SR04 (front), board centred in the mid-deck slot (x 56.1): can faces x = 56.1 + 0.8 + 12 = {US_X:.1f}; "
-              f"centre z = 57 + 20 / 2 = {US_Z:.0f}. No back sonar (firmware us_back must be ignored)."),
+              f"bottom 62.7 -> centre z = 62.7 + 20 / 2 = {US_Z:.1f}. No back sonar (the Mega sends 2500 mm for it)."),
     ("Camera", ""),
     ("Tilt axis", f"z = 128.7 + 43.4 = {TILT_Z:.1f}; x = {TILT_X:.0f} (assumed: centre of the top deck's SG90 cut-out)"),
-    ("Lens (maze view)", f"servo 108 - level 79 = 29 deg down: x = 38 + 31.9 cos 29 = {CAM_X:.1f}, "
-                         f"z = 172.1 - 31.9 sin 29 = {CAM_Z:.1f}; y = 75 - 83 = {CAM_Y:.0f} (8 mm right of centre)"),
-    ("Was", "CAM_X 62, CAM_Z 152.5, TILT_PX 36, TILT_PZ 163.5, CAM_PITCH 0.50, on the centre line"),
+    ("Lens (maze view)", f"0.50 rad down (servo 108, level 79); 31.9 from the axis at any angle: x = 38 + 31.9 cos 0.5 = "
+                         f"{CAM_X:.1f}, z = 172.1 - 31.9 sin 0.5 = {CAM_Z:.1f}; y = 75 - 83 = {CAM_Y:.0f} (8 mm right)"),
+    ("Was", "CAM_X 62, CAM_Z 152.5, TILT_PX 36, TILT_PZ 163.5, on the centre line. New CAM_Y -0.008 in the camera floor map."),
     ("Floor hit", f"optical axis reaches the floor {GROUND_HIT:.0f} mm ahead of the axle (old numbers: "
-                  f"{62 + 152.5 / math.tan(0.50):.0f}); a 25 cm maze cell edge is seen 7 mm off"),
-    ("Heights", f"mid deck top 77.5 (v4.6 design 74.0), top deck top 128.7 (design 121.5); base top ~{BASE_TOP:.1f} (assumed: "
-                "axle - 5 mm)"),
-    ("Still to measure", "front + back ToF x, y and the back ToF height; tilt axis x; camera position at a known servo angle; "
-                         "wheel width; TCS3200 lens (x, y) and the QTR-8RC line x"),
+                  f"{62 + 152.5 / math.tan(0.50):.0f})"),
+    ("Floor sensors", f"colour sensor (x 19, y 26) (was 21, -1; y sign taken as left); line array centred (y 0), x stays 45"),
+    ("Decks", f"mid deck top 77.5 (v4.6 design 74.0), top deck top 128.7 (design 121.5); base top ~{BASE_TOP:.1f} (assumed)"),
+    ("Not measured", "front / back ToF x (cut), tilt axis x (38), wheel width (18), left back 40 vs 78, colour sensor y side, "
+                     "line array x"),
 ]
 
 

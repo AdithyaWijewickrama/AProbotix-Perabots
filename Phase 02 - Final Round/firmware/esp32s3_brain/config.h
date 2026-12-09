@@ -1,5 +1,7 @@
 // GuardianBot v4.2 - ESP32-S3 N16R8 brain configuration (OV7670 camera, SG90 tilt servo)
-// Geometry matches hardware/cad/guardianbot_geometry.py and the Webots model.
+// Geometry: the REAL robot (non-SIL builds) uses the team's measurements of the robot as built (9 Dec 2026,
+// hardware/as_built/README.md). SIL / Webots builds keep the v4.6 design geometry of hardware/cad/guardianbot_geometry.py
+// and the Webots model (#ifdef SIL below), so the simulation still matches its own robot.
 #pragma once
 #include <math.h>
 #include <stdint.h>
@@ -21,7 +23,14 @@
 #define LENS_HFOV_DEF 0.90f
 #endif
 static float LENS_HFOV = LENS_HFOV_DEF;   // test-bench calibration (flash "gb"/"lens") overrides it
-static const float CAM_X = 0.062f, CAM_Z = 0.1525f, CAM_PITCH = 0.50f;   // v4.6: top deck 12.5 mm higher (was 0.140)
+#ifdef SIL
+static const float CAM_X = 0.062f, CAM_Y = 0.0f, CAM_Z = 0.1525f, CAM_PITCH = 0.50f;   // v4.6 design (Webots model)
+#else
+// 9 Dec 2026, robot as built (user-measured): tilt axis 43.4 above the top deck top (128.7) = z 172.1, x 38 (centre of the
+// top deck's SG90 cut-out, not measured); camera surface 31.9 from the axis at every servo angle; camera chip 83 from the
+// left tangent (deck edge y 75) -> y -8. Maze view 0.50 rad down: x = 38 + 31.9 cos 0.5, z = 172.1 - 31.9 sin 0.5.
+static const float CAM_X = 0.0660f, CAM_Y = -0.008f, CAM_Z = 0.1568f, CAM_PITCH = 0.50f;
+#endif
 static float CAM_FOV = LENS_HFOV_DEF < 0.90f ? LENS_HFOV_DEF : 0.90f;
 
 // ---------------------------------------------------------------- camera tilt servo (Fix 4)
@@ -36,11 +45,20 @@ static float TILT_DEG_MAZE = 108.0f; // servo angle for the maze view (28.6 deg 
 static float TILT_DIR = -1.0f;      // +1 or -1: the direction that lifts the camera (-1: smaller angle = camera up)
 static const float TILT_MIN_DEG = 60.0f, TILT_MAX_DEG = 115.0f;  // 9 Dec 2026 (team): 60 = up stop, 115 = down stop, 79 = level
 static const float TILT_MAX = 0.506f, TILT_LOOK = 0.25f;   // rad: hard stop, board look
-static const float TILT_PX = 0.036f, TILT_PZ = 0.1635f;     // servo shaft (tilt axis), robot frame (v4.6: +12.5 mm)
+#ifdef SIL
+static const float TILT_PX = 0.036f, TILT_PZ = 0.1635f;     // servo shaft (tilt axis), robot frame (v4.6 design)
+#else
+static const float TILT_PX = 0.038f, TILT_PZ = 0.1721f;     // 9 Dec 2026 as built: 128.7 + 43.4 (x 38 assumed, see CAM_X)
+#endif
 
 // ---------------------------------------------------------------- drive (N20 6 V ~300 rpm on 2S via DRV8833)
-static const float R_WHEEL    = 0.0215f;   // 43 mm wheels
-static const float HALF_TRACK = 0.062f;    // 124 mm track
+static const float R_WHEEL    = 0.0215f;   // effective rolling radius. 9 Dec 2026: wheels are 44.1 mm (r 22.05) but ENC_CPR 613
+                                           // (hand-counted turns) + 1 m runs reading ~1000 mm give 21.5: keep it (tyre squash)
+#ifdef SIL
+static const float HALF_TRACK = 0.062f;    // 124 mm track (v4.6 design, Webots model)
+#else
+static const float HALF_TRACK = 0.0645f;   // 9 Dec 2026 as built: wheel outer edges 147 (user) - 18 mm wheel width (assumed) = 129
+#endif
 static float ENC_CPR          = 613.0f;    // ticks per wheel revolution (must match mega_body; test bench "cpr"). 9 Dec 2026: team's calibration (1 m drive ~1000 mm, no wobble)
 #ifdef PRACTICE_S1
 static float V_MAX            = 0.20f;     // practice build: slower cruising for the first runs
@@ -93,18 +111,35 @@ static const float CARRY_W = 2.0f, CARRY_WACC = 10.0f;   // v4.3: spin limits wh
 // index: 0 us_front 1 us_back | 2 tof_front 3 tof_fl 4 tof_fr 5 tof_lf 6 tof_lr 7 tof_rf 8 tof_rr 9 tof_back
 #define N_SENS 10
 struct SensDef { float x, y, a, maxr; bool sonar; };
-static const SensDef SENS[N_SENS] = {
+#ifdef SIL
+static const SensDef SENS[N_SENS] = {   // v4.6 design (Webots model)
   {0.075f, 0.0f, 0.0f, 2.50f, true},
   {-0.075f, 0.0f, (float)M_PI, 2.50f, true},
   {0.068f, 0.0f, 0.0f, 1.20f, false},
   {0.050f, 0.046f, (float)M_PI_4, 1.20f, false},
   {0.050f, -0.046f, -(float)M_PI_4, 1.20f, false},
-  {0.030f, 0.062f, (float)M_PI_2, 1.20f, false},     // v4.6: side boards on the hand-drawn stands (2 mm in)
-  {-0.038f, 0.062f, (float)M_PI_2, 1.20f, false},    // v4.6: rear pair 2 mm further back
+  {0.030f, 0.062f, (float)M_PI_2, 1.20f, false},
+  {-0.038f, 0.062f, (float)M_PI_2, 1.20f, false},
   {0.030f, -0.062f, -(float)M_PI_2, 1.20f, false},
   {-0.038f, -0.062f, -(float)M_PI_2, 1.20f, false},
-  {-0.066f, 0.0f, (float)M_PI, 1.20f, false},    // v4.5: back ToF at the back centre
+  {-0.066f, 0.0f, (float)M_PI, 1.20f, false},
 };
+#else
+// 9 Dec 2026: the robot AS BUILT (user-measured, hardware/as_built/README.md). Heights (not used by the code): front ToF
+// 42.55, back ToF 88, the other six 30.1, sonar board bottom 62.7 (centre 72.7) above the floor.
+static const SensDef SENS[N_SENS] = {
+  {0.069f, 0.0f, 0.0f, 2.50f, true},                  // front HC-SR04 in the mid-deck slot (x 56.1 + 0.8 board + 12 cans)
+  {-0.075f, 0.0f, (float)M_PI, 2.50f, true},          // NOT FITTED (only one HC-SR04): the Mega sends 2500 mm = no echo
+  {0.074f, 0.0f, 0.0f, 1.20f, false},                 // front stand slots x 70 -> face 74 (from the cut, not measured)
+  {0.0547f, 0.049f, (float)M_PI_4, 1.20f, false},     // diagonals 98 apart (user) on the cut's 45 deg stands
+  {0.0547f, -0.049f, -(float)M_PI_4, 1.20f, false},
+  {0.040f, 0.0616f, (float)M_PI_2, 1.20f, false},     // left / right 123.15 apart (user), front pair x +40 (user)
+  {-0.038f, 0.0616f, (float)M_PI_2, 1.20f, false},    // left pair 78 apart (user): back pair at 40 - 78 = -38
+  {0.040f, -0.0616f, -(float)M_PI_2, 1.20f, false},
+  {-0.038f, -0.0616f, -(float)M_PI_2, 1.20f, false},
+  {-0.074f, 0.0f, (float)M_PI, 1.20f, false},         // mid-deck stand slots x -70 -> face -74 (from the cut), 88 high
+};
+#endif
 enum { US_FRONT = 0, US_BACK, TOF_FRONT, TOF_FL, TOF_FR, TOF_LF, TOF_LR, TOF_RF, TOF_RR, TOF_BACK };
 static const float TOF_MIN = 0.031f;       // VL53L0X reads 30 mm for anything nearer
 static const float TOF_MAP_MAX = 0.80f;    // map only the first 80 cm (noise grows with range)
@@ -113,12 +148,17 @@ static const float S1_TOF_MAP = 0.45f;     // v4.6d Section 1 map ranges: wide b
 static const float S1_US_MAP = 0.25f;
 static const float US_STOP = 0.035f;       // front bumper distances
 static const float TOF_STOP = 0.036f;
-static const float SIDE_PAIR_DX = 0.068f;  // tof_lf / tof_lr are 68 mm apart (v4.6; wall-angle fix)
-static const float TCS_FLOOR_X = 0.021f, TCS_FLOOR_Y = -0.001f;   // v4.5d floor TCS3200 position (robot frame; was 0.012, 0.030)
+#ifdef SIL
+static const float SIDE_PAIR_DX = 0.068f;  // tof_lf / tof_lr are 68 mm apart (v4.6 design)
+static const float TCS_FLOOR_X = 0.021f, TCS_FLOOR_Y = -0.001f;   // v4.5d floor TCS3200 position (v4.6 design)
+#else
+static const float SIDE_PAIR_DX = 0.078f;  // 9 Dec 2026 as built: left pair 78 apart (user); was 68 -> wall angles 1.15 x too big
+static const float TCS_FLOOR_X = 0.019f, TCS_FLOOR_Y = 0.026f;    // 9 Dec 2026 user: colour sensor x 19, y 26 (sign of y: left assumed)
+#endif
 
 // ---------------------------------------------------------------- line array (Pololu QTR-8RC)
 #define N_GS 8
-static const float LINE_X = 0.045f;        // line array ahead of the axle
+static const float LINE_X = 0.045f;        // line array ahead of the axle (9 Dec 2026 user: the array is centred, y 0; x not re-measured)
 static const float GS_PITCH = 0.009525f;
 static const float QTR_TIMEOUT_US = 2500.0f;   // decay time: white short, black long -> GSV = 2500 - t
 #ifndef TCS_WHITE_DEFAULT

@@ -303,11 +303,11 @@ setTab("sensors");
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const api = (p) => fetch(p, { cache: "no-store" });
 
-// robot geometry (metres; x forward, y left) - same as firmware/esp32s3_brain/config.h
-const SENS = [["sonar front", .075, 0, 0, 2.5], ["sonar back", -.075, 0, Math.PI, 2.5],
-  ["ToF front", .068, 0, 0, 1.2], ["ToF front-left", .05, .046, Math.PI / 4, 1.2], ["ToF front-right", .05, -.046, -Math.PI / 4, 1.2],
-  ["ToF left-front", .03, .064, Math.PI / 2, 1.2], ["ToF left-rear", -.036, .064, Math.PI / 2, 1.2],
-  ["ToF right-front", .03, -.064, -Math.PI / 2, 1.2], ["ToF right-rear", -.036, -.064, -Math.PI / 2, 1.2], ["ToF back", -.066, .03, Math.PI, 1.2]];
+// robot geometry (metres; x forward, y left) - the robot AS BUILT (9 Dec 2026, user-measured; config.h non-SIL values)
+const SENS = [["sonar front", .069, 0, 0, 2.5], ["sonar back (not fitted)", -.075, 0, Math.PI, 2.5],
+  ["ToF front", .074, 0, 0, 1.2], ["ToF front-left", .0547, .049, Math.PI / 4, 1.2], ["ToF front-right", .0547, -.049, -Math.PI / 4, 1.2],
+  ["ToF left-front", .04, .0616, Math.PI / 2, 1.2], ["ToF left-rear", -.038, .0616, Math.PI / 2, 1.2],
+  ["ToF right-front", .04, -.0616, -Math.PI / 2, 1.2], ["ToF right-rear", -.038, -.0616, -Math.PI / 2, 1.2], ["ToF back", -.074, 0, Math.PI, 1.2]];
 const CLS = { 0: "dark (line)", 1: "BLUE", 2: "GREEN", "-1": "-" };
 let S = null, lastOk = 0;
 
@@ -801,7 +801,7 @@ function renderTests(s) {
 // ---------------- gyro tab
 const GH = [];                      // [t ms, rate, yaw since zero, encoder yaw since zero]
 let gz0 = null;                     // {yaw, encL, encR} at "Zero"
-const R_WHEEL_MM = 21.5, HALF_TRACK_MM = 62;
+const R_WHEEL_MM = 21.5, HALF_TRACK_MM = 64.5;   // 9 Dec 2026 as built
 function encYawDeg(s) {
   if (!gz0) return 0;
   const mpt = 2 * Math.PI * R_WHEEL_MM / s.cal.cpr;

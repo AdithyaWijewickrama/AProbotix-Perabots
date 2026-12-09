@@ -1,27 +1,30 @@
-# GuardianBot as built (9 Dec 2026) – check this before the firmware is changed
+# GuardianBot as built – the robot's dimensions (user-given, 9 Dec 2026)
 
-The robot as the team built it:
-- **decks:** from the cut file `../hand drawn acrylic/Latest Cut 2 (as cut).dxf`;
-- **sizes:** measured by the team on 9 Dec 2026.
+> **For everyone working on this project (people and Claude sessions):** these are the robot's real dimensions, **given by the user (team) on 9 Dec 2026**. They replace the v4.6 design geometry for the real robot.
+> - The firmware uses them: `firmware/esp32s3_brain/config.h` (non-SIL builds) and the test bench (`HALF_TRACK`, radar).
+> - Don't change them from the old design drawings. If the robot changes, measure again and update this file, `make_as_built.py` and `config.h` together.
+> - The Webots / SIL simulation still uses the v4.6 design robot (`#ifdef SIL` in `config.h`, `hardware/cad/guardianbot_geometry.py`).
 
-**Please check the pictures and the numbers.** Once they are right, `config.h`, the test bench and the docs get these values (list at the end).
-
-| File | What |
-|---|---|
-| `as_built_3d.png`, `as_built_3d_rear.png` | 3-D views with the main dimensions (`render3d.py`, pyvista) |
-| `as_built_views.png` | top view (every sensor with its x, y) and side view (every height) |
-| `as_built_dimensions.pdf` | the 4 pictures + the calculation page |
-| `make_as_built.py` | every number: MEASURED, ASSUMED or DERIVED, with the sums |
+**Sources:**
+- **decks:** the cut file `../hand drawn acrylic/Latest Cut 2 (as cut).dxf`;
+- **everything else:** measured by the user.
 
 **Frame:**
 - mm;
 - origin on the floor under the axle centre (the base circle centre);
 - x forward, y left, z up.
 
+| File | What |
+|---|---|
+| `as_built_3d.png`, `as_built_3d_rear.png` | 3-D views with the main dimensions (`render3d.py`, pyvista + mapbox_earcut) |
+| `as_built_views.png` | top view (every sensor with its x, y) and side view (every height) |
+| `as_built_dimensions.pdf` | the 4 pictures + the calculation page |
+| `make_as_built.py` | every number: MEASURED, ASSUMED or DERIVED, with the sums. Run `render3d.py`, then `make_as_built.py` |
+
 ![3-D](as_built_3d.png)
 ![views](as_built_views.png)
 
-## Measured by the team
+## Given by the user
 
 | What | Value |
 |---|---|
@@ -31,46 +34,39 @@ The robot as the team built it:
 | Left front ToF to left back ToF | 78 |
 | Left ToF to right ToF (front pair and back pair) | 123.15 |
 | Front-left 45° ToF to front-right 45° ToF | 98 |
+| ToF heights above the floor | back **88**, front **42.55**, the other six **30.1** |
 | Mid deck top, top deck top (from the floor) | 77.5, 128.7 |
-| HC-SR04 | one, front only, hanging in the centre of the mid deck's open slot; board bottom 57 from the floor |
+| HC-SR04 | **one, front only**, hanging in the centre of the mid deck's open slot; board bottom **62.7** from the floor |
 | Tilt-servo axis | 43.4 above the top deck's top surface |
-| Tilt axis to the camera surface | 31.9 |
+| Tilt axis to the camera surface | 31.9, **the same at every servo angle** |
 | Camera chip to the left-most tangent | 83 |
+| Colour sensor (TCS3200) | x 19, y 26 |
+| Line array (QTR-8RC) | centred (y 0) |
 
-## Worked out (calculations)
+## Worked out (now in `config.h`)
 
-| Value | Calculation | Firmware now | Effect |
+| Value | Calculation | Before | In the firmware now |
 |---|---|---|---|
-| Wheel radius | 44.1 / 2 = **22.05** nominal | `R_WHEEL` 21.5 | **Keep 21.5.** `ENC_CPR` 613 was counted by hand (one wheel turn = 619 / 607), and the 1 m drive reads about 1000 mm with 21.5. So the tyre rolls at 21.5: squashed 0.55 mm, −2.5 %. Changing it would make every distance 2.6 % long. |
-| Wheel centres | 147 / 2 − 18 / 2 = **64.5** (wheel 18 wide, assumed) | `HALF_TRACK` 62 | A turn asked at rate w really spins at 62 / 64.5 = 0.96 w. The test bench spin measured 65. → **0.0645** |
-| Side ToF y | 123.15 / 2 = **±61.6** | ±62 | 0.4 mm |
-| Side ToF x | front **+40** (measured); back = 40 − 78 = **−38** | +30, −38 | The front pair was 10 mm too far back. |
-| `SIDE_PAIR_DX` | **78** (measured) | 68 | The wall angle atan((d_back − d_front) / DX) came out 78 / 68 = **1.15 × too big**: a 5.0° tilt read as 5.7°. → **0.078** |
-| Front diagonals | 98 / 2 = **±49**. The cut's 45° stand face with y 48.7 has x 54.7 → **(54.7, ±49)**, r 73.4 | (50, ±46), r 67.9 | 5.5 mm further out |
-| Front ToF | not measured. The cut's stand slots at x 70 → face **(74, 0)** | (68, 0) | 6 mm further forward: front stop distance and start pose |
-| Back ToF | not measured. The mid-deck stand slots at x −70 → face **(−74, 0)**. Height **~101** (assumed: the stand on top of the mid deck) | (−66, 0) | 8 mm further back. **At about 101 mm it may look over a 100 mm box.** |
-| Sonar | board centred in the mid-deck slot (x 56.1), cans 12 mm in front: face x = 56.1 + 0.8 + 12 = **68.9**; centre z = 57 + 20 / 2 = **67** | `us_front` (75, 0); `us_back` (−75, 0) | **There is no back sonar**: `us_back` must be ignored (the Mega already sends 2500 for it). |
-| Tilt axis | z = 128.7 + 43.4 = **172.1**; x = **38** (assumed: the centre of the top deck's SG90 cut-out) | `TILT_PX` 36, `TILT_PZ` 163.5 | 8.6 mm higher |
-| Camera (maze view, servo 108, level 79 → 29° down) | x = 38 + 31.9 cos 29° = **65.9**; z = 172.1 − 31.9 sin 29° = **156.6**; y = 75 − 83 = **−8** (8 mm right of centre) | `CAM_X` 62, `CAM_Z` 152.5, `CAM_PITCH` 0.50, y 0 | The optical axis meets the floor **348** mm ahead (firmware: 341). A new `CAM_Y` = −0.008 is needed for the camera's floor map. |
-| Base top | axle 22.05 − 5 (N20 shaft above the base, v4.6 design) = **~17** (assumed) | — | only for the picture |
+| Wheel radius | 44.1 / 2 = 22.05 nominal | `R_WHEEL` 21.5 | **21.5 kept.** `ENC_CPR` 613 was counted by hand and the 1 m drive reads about 1000 mm with 21.5, so the tyre rolls at 21.5 (squashed 0.55 mm). |
+| Wheel centres | 147 / 2 − 18 / 2 (wheel width 18 assumed) = 64.5 | `HALF_TRACK` 0.062 | **0.0645** (the test bench spin measured 65) |
+| Side ToFs | y = 123.15 / 2 = 61.6; x front +40, back 40 − 78 = −38 | (0.030 / −0.038, ±0.062) | **(0.040 / −0.038, ±0.0616)** |
+| `SIDE_PAIR_DX` | 78 | 0.068 | **0.078**: wall angles were 1.15 × too big |
+| Front diagonals | 98 / 2 = 49 on the cut's 45° stands → x 54.7 | (0.050, ±0.046) | **(0.0547, ±0.049)** |
+| Front / back ToF | the cut's stand slots at x ±70 → faces ±74 | 0.068 / −0.066 | **0.074 / −0.074** |
+| Sonar | face x = 56.1 (slot) + 0.8 + 12 (cans) = 68.9; centre z = 62.7 + 10 = 72.7 | `us_front` 0.075 | **0.069**; `us_back` marked **not fitted** (the Mega sends 2500 = no echo) |
+| Tilt axis | z = 128.7 + 43.4 = 172.1; x 38 (the top deck's SG90 cut-out, assumed) | 0.036, 0.1635 | **0.038, 0.1721** |
+| Camera (maze view, 0.50 rad down) | x = 38 + 31.9 cos 0.5 = 66.0; z = 172.1 − 31.9 sin 0.5 = 156.8; y = 75 − 83 = −8 | (0.062, 0, 0.1525) | **(0.0660, −0.008, 0.1568)**; new `CAM_Y` in the floor map and the board look |
+| Colour sensor | given | (0.021, −0.001) | **(0.019, 0.026)** |
+| Line array | centred | `LINE_X` 0.045 | x unchanged |
 
-## Please check / measure
+All ToFs and the sonar sit under the 100 mm box and wall tops. The camera's optical axis now meets the floor 353 mm ahead (341 before).
 
-1. **Front and back ToF:** x and y of the chip, and **the back ToF height**. If it's about 101 mm (above a 100 mm box), it should be lowered.
-2. **Side ToF x:** "left back 40" and "78 apart" don't agree (40 + 40 = 80). I used front +40, back −38. Is the back one 38 or 40?
-3. **Tilt axis x** (from the axle), and is it on the line y = −8 like the camera?
-4. **Camera:** is 31.9 measured along the camera's view direction (axis to the lens front)? At which servo angle? I assumed level = 79 and maze view = 108 (29° down).
-5. **Wheel width:** I assumed 18. The cut's notch allows at most 18.8.
-6. **Floor sensors:** the TCS3200 lens centre (x, y) and the QTR-8RC sensor line x.
+## Assumed (not measured yet)
 
-## What changes in the firmware after the check
-
-- **`config.h`:**
-  - `SENS[]` (front 0.074; fl / fr (0.0547, ±0.049); lf / rf (0.040, ±0.0616); lr / rr (−0.038, ±0.0616); back −0.074; sonar 0.069);
-  - `SIDE_PAIR_DX` 0.078;
-  - `HALF_TRACK` 0.0645;
-  - `TILT_PX` 0.038, `TILT_PZ` 0.1721;
-  - `CAM_X` 0.0659, `CAM_Z` 0.1566, new `CAM_Y` −0.008;
-  - the back sonar marked as not fitted.
-- **Test bench:** `HALF_TRACK` 0.0645 (`esp32s3_testbench.ino` and `HALF_TRACK_MM` on its page).
-- **Docs:** the test log, HANDOFF and CLAUDE.md (robot geometry), and `hardware/final_cut/chassis_vs_firmware.md`.
+- Front and back ToF x (taken from the cut).
+- Tilt axis x 38.
+- Wheel width 18.
+- The left back ToF at −38: "40 from the axle" and "78 apart" don't agree.
+- The colour sensor y taken as **left** (+26).
+- The line array x (stays 45).
+- Base top about 17 (only used for the picture).

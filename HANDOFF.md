@@ -1,8 +1,10 @@
 # HANDOFF – read this first (every Claude session)
 
-Last updated: 8 Dec 2026, 23:45. Work happens in `Phase 02 - Final Round/`. Phase 01 is finished; don't change it.
+Last updated: 9 Dec 2026, 22:30. Work happens in `Phase 02 - Final Round/`. Phase 01 is finished; don't change it.
 
 **Moving to another computer (8 Dec 2026):** the team is switching PCs. Do section 0 once on the new one. After that, read sections 2b and 5 for where the work is.
+
+> **Robot dimensions (9 Dec 2026): the user gave the real robot's dimensions. They are in `Phase 02 - Final Round/hardware/as_built/README.md` (3-D model, views, calculations) and in `firmware/esp32s3_brain/config.h` (non-SIL). Use them; don't take sensor positions, heights or the track from the old v4.6 design drawings. The robot was cut from `hardware/hand drawn acrylic/Latest Cut 2 (as cut).dxf`, not from `hardware/final_cut` or `acrylic_v4.6`. The Webots / SIL model still uses the v4.6 design (`#ifdef SIL`).**
 
 ## 0. Setting up a new computer
 

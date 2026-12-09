@@ -13,6 +13,42 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 9 Dec 2026 (night) – robot dimensions given by the user: firmware geometry updated (brain + test bench)
+
+### The real robot's geometry is now the user-measured "as built" geometry
+- **Given by the user (team):**
+  - ToF heights: back 88, front 42.55, the other six 30.1;
+  - sonar: one HC-SR04, front only, board bottom 62.7;
+  - tilt axis to the camera surface: 31.9 at every servo angle;
+  - colour sensor at x 19, y 26;
+  - line array centred;
+  - plus the first set: wheels Ø 44.1 / 147 over the edges, side ToFs (40, 78 apart, 123.15 across), diagonals 98 apart, decks 77.5 / 128.7, tilt axis 43.4 above the top deck, camera 83 from the left tangent.
+- **Changed (`config.h`, real robot only; SIL / Webots keeps the v4.6 design under `#ifdef SIL`):**
+  - `SENS[]`:
+    - sonar 0.069 (`us_back` marked not fitted);
+    - ToF front 0.074, back −0.074;
+    - diagonals (0.0547, ±0.049);
+    - sides (0.040 / −0.038, ±0.0616).
+  - `SIDE_PAIR_DX` 0.078 (wall angles were 1.15 × too big).
+  - `HALF_TRACK` 0.0645.
+  - `TILT_PX` 0.038, `TILT_PZ` 0.1721.
+  - `CAM_X` 0.0660, `CAM_Z` 0.1568, new `CAM_Y` −0.008 (used in the floor map and the board look).
+  - `TCS_FLOOR` (0.019, 0.026).
+  - `R_WHEEL` stays 0.0215: the effective radius from the 1 m runs.
+- **Test bench:** `HALF_TRACK` 0.0645 (sketch and page) and the radar sensor positions. `web_page.h` regenerated.
+- **Docs:** `hardware/as_built/` (3-D model, views, calculations) now carries the user's numbers and is marked as the robot's official dimensions. HANDOFF and CLAUDE.md point to it.
+- **Assumed (not measured):**
+  - front / back ToF x (from the cut);
+  - tilt axis x 38;
+  - wheel width 18;
+  - left back ToF −38 (40 vs 78);
+  - colour sensor y on the left;
+  - line array x 45.
+- **To do on the robot:**
+  - upload `esp32s3_brain_web` and the test bench;
+  - check the start pose (`start walls:` log line) and the wall-angle fix with the robot placed 5° crooked;
+  - check that a 90° test turn still ends within 3°.
+
 ## 9 Dec 2026 (night) – robot measured by the team: as-built model for checking
 
 ### As-built dimensions and 3-D model (no firmware change yet)
