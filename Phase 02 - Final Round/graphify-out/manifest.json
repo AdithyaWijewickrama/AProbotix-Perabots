@@ -2334,15 +2334,15 @@
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_hw_test_log.md": {
-    "mtime": 1796807328.5469913,
-    "seen": 1796807359.561423,
-    "ast_hash": "032b82c469b832ade894fb7cb4dea841",
+    "mtime": 1796817751.470779,
+    "seen": 1796817762.319652,
+    "ast_hash": "be283094ae3e36ca95b8faec6a05fba1",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_section1_guide.md": {
-    "mtime": 1796807311.8414836,
-    "seen": 1796807359.561425,
-    "ast_hash": "65a6c68f3aa54ed0cb78e33790fc42ae",
+    "mtime": 1796817751.5220592,
+    "seen": 1796817762.319654,
+    "ast_hash": "c5a87661e446ddcebefa843166c5e29f",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_test_guide.md": {
@@ -3987,12 +3987,6 @@
     "mtime": 1796806783.9411318,
     "seen": 1796807359.5608702,
     "ast_hash": "95efb9e5127fd60c4ce016ac2984f7e2",
-    "semantic_hash": ""
-  },
-  "firmware/esp32s3_brain/esp32s3_brain.ino.cpp": {
-    "mtime": 1796807294.836265,
-    "seen": 1796807359.5608552,
-    "ast_hash": "346eca2cbb25c8b9c2ea129bc6157929",
     "semantic_hash": ""
   },
   "firmware/hostcheck/esp_system.h": {

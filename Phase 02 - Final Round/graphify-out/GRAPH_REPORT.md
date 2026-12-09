@@ -1,18 +1,18 @@
 # Graph Report - Phase 02 - Final Round  (2026-12-09)
 
 ## Corpus Check
-- 356 files · ~330,390 words
+- 355 files · ~317,524 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 321 file(s) not represented in the graph (top: .proto 93, .dxf 84, .wbt 50)
-- WARNING: 321 of 988 files seen (32%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- WARNING: 321 of 987 files seen (33%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 2215 nodes · 4376 edges · 157 communities (123 shown, 34 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 285 edges (avg confidence: 0.85)
+- 2086 nodes · 3945 edges · 150 communities (114 shown, 36 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 261 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e9a5575e`
+- Built from commit: `c3d587da`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -57,18 +57,18 @@
 - GuardianBot v4.6 – Section 1 with the real walls (web test build)
 - os
 - GuardianBot v4.5 – the whole robot in 3 mm acrylic (cut file + assembly)
-- draw_claw.py
+- mcu_drive
 - Telemetry
 - chips/l3g4200d.chip.c
 - guardian_hw_test.py
 - detect.py
 - HardwareSerial
-- claw_check.py
+- electronics_v4.5/s3_carrier.py
 - perf_deck_v45.py
 - breadboard_v46.py
 - perf_deck_v46.py
 - Stream
-- make_claw_parts.py
+- electronics_v4.6/s3_carrier.py
 - chips/vl53l0x.chip.c
 - card_buddy.cpp
 - GuardianBot v4.6 – full test guide (everything connected)
@@ -76,7 +76,6 @@
 - GuardianBot v4.5 – electronics: two VNH5019 motor drivers, no back sonar, no front colour sensor
 - look
 - project/vl53l0x.chip.c
-- esp32s3_brain.ino.cpp
 - testbench_sim.py
 - ArduinoOTAClass
 - acrylic_v4.6/make_dimension_pdf.py
@@ -84,18 +83,18 @@
 - SSD1306AsciiWire
 - GuardianBot v4.3: geared claw + lift, all acrylic (build, set-up and test)
 - GuardianBot v4.5 – test guide (the built robot)
-- logf_
+- board_from_image
 - deck_design.py
 - GuardianBot test plan
 - GuardianBot v4.6 – Mega circuit on a breadboard (test version)
 - yaw
-- runPhase3
+- 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 - MPin
 - The four things that matter
 - README.md
 - GuardianBot v4.6 – electronics build guide (solder, wire, power up, test)
 - 5. Wire everything together
-- edge
+- make_world.py
 - GuardianBot v4.6 (merged) – acrylic body
 - matplotlib_patches
 - GuardianBot v4.5 perfboard deck – every wire, in soldering order
@@ -117,12 +116,11 @@
 - GuardianBot v4.5 ESP32-S3 carrier – every wire, in soldering order
 - GuardianBot v4.6 ESP32-S3 carrier – every wire, in soldering order
 - GuardianBot final cut
-- esp_camera.h
 - GuardianBot v4.5 in Wokwi (circuit simulation, like Tinkercad)
-- string
+- Sonar
 - Net
 - GuardianBot v4.5 – 3-D model
-- placed
+- Timer
 - Hand-drawn acrylic
 - mega_pins
 - test – Final Round test harness (docs/TEST_PLAN.md)
@@ -133,57 +131,52 @@
 - build_hex.sh
 - GuardianBot v4.6 – test bench guide
 - nest.py
-- setup
+- web_debug.h
 - serenade.py
-- P2
+- esp_reset_reason
 - WiFiClass
-- esp32s3_selftest/cam_ov7670.h
+- esp_camera.h
 - GuardianBot v4.6 – Section 1 practice on the carpet (no walls)
-- esp_camera_fb_get
 - 6. Gyro tab
-- mega_sil.py
 - make_wokwi.py
 - section2_fair
 - esp32s3_fun/README.md
 - 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
 - esp32s3_brain/cam_ov7670.h
-- CamPose
-- project/l3g4200d.chip.c
+- stdlib
 - project/brainstub.chip.c
 - Note
-- PQ
-- Fixes after the Phase C findings (test plan Phase F)
+- sys
 - 7. Claw servos (grip and lift)
-- Off
 
 ## God Nodes (most connected - your core abstractions)
 1. `App` - 45 edges
-2. `logf_()` - 28 edges
-3. `Part` - 27 edges
-4. `Sheet` - 26 edges
-5. `Part` - 25 edges
-6. `Sheet` - 25 edges
-7. `turnTo()` - 24 edges
-8. `step()` - 23 edges
-9. `rect()` - 22 edges
-10. `build()` - 21 edges
+2. `Part` - 27 edges
+3. `Sheet` - 26 edges
+4. `Part` - 25 edges
+5. `Sheet` - 25 edges
+6. `rect()` - 22 edges
+7. `build()` - 21 edges
+8. `TwoWire` - 19 edges
+9. `build()` - 18 edges
+10. `timer_start()` - 18 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Change v4.6g (brain only; Mega build 47 and all calibration values unchanged)` --references--> `turnTo()`  [INFERRED]
-  docs/GuardianBot_v4.6_hw_test_log.md → firmware/esp32s3_brain/esp32s3_brain.ino.cpp
-- `Found in the code: turns steered on Mega data up to ~0.24 s old` --references--> `turnTo()`  [INFERRED]
-  docs/GuardianBot_v4.6_hw_test_log.md → firmware/esp32s3_brain/esp32s3_brain.ino.cpp
-- `Turns on the spot kick and overshoot` --references--> `turnTo()`  [INFERRED]
-  docs/GuardianBot_v4.6_hw_test_log.md → firmware/esp32s3_brain/esp32s3_brain.ino.cpp
-- `Fix 1 – crooked start (kept)` --references--> `start_heading()`  [INFERRED]
-  test/FIXES.md → simulation/controllers/main_controller/main_controller.py
 - `Simulation (Webots R2025a)` --references--> `claw_lift()`  [INFERRED]
   docs/GuardianBot_v4.3_claw_guide.md → simulation/make_guardianbot.py
+- `Fix 1 – crooked start (kept)` --references--> `start_heading()`  [INFERRED]
+  test/FIXES.md → simulation/controllers/main_controller/main_controller.py
+- `Fix 4 camera study: can the OV7670 read the Section 3 board?` --references--> `board_look()`  [INFERRED]
+  test/results/fix4_camera_study.md → simulation/controllers/main_controller/main_controller.py
+- `Found in the code: turns steered on Mega data up to ~0.24 s old` --references--> `readTelemetry()`  [INFERRED]
+  docs/GuardianBot_v4.6_hw_test_log.md → firmware/esp32s3_fun/card_buddy.cpp
+- `Change v4.6g (brain only; Mega build 47 and all calibration values unchanged)` --references--> `readTelemetry()`  [INFERRED]
+  docs/GuardianBot_v4.6_hw_test_log.md → firmware/esp32s3_fun/card_buddy.cpp
 
 ## Import Cycles
 - None detected.
 
-## Communities (157 total, 34 thin omitted)
+## Communities (150 total, 36 thin omitted)
 
 ### Community 0 - "App"
 Cohesion: 0.05
@@ -206,15 +199,15 @@ Cohesion: 0.21
 Nodes (9): camBegin(), CamGain, b, g, r, camRGB(), camSetup(), camSpeed() (+1 more)
 
 ### Community 5 - "electronics_v4.5/perfroute.py"
-Cohesion: 0.06
-Nodes (19): build_wires(), collect(), draw_board(), pg(), upg(), _isint(), label_point(), legend() (+11 more)
+Cohesion: 0.10
+Nodes (14): build_wires(), collect(), draw_board(), pg(), upg(), _isint(), label_point(), legend() (+6 more)
 
 ### Community 6 - "electronics_v4.6/perfroute.py"
-Cohesion: 0.06
-Nodes (19): build_wires(), collect(), draw_board(), pg(), upg(), _isint(), label_point(), legend() (+11 more)
+Cohesion: 0.10
+Nodes (14): build_wires(), collect(), draw_board(), pg(), upg(), _isint(), label_point(), legend() (+6 more)
 
 ### Community 7 - "matplotlib_pyplot"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (18): sheet(), draw(), load(), pack(), transform(), page(), deck(), main() (+10 more)
 
 ### Community 8 - "make_guardianbot.py"
@@ -222,68 +215,68 @@ Cohesion: 0.12
 Nodes (24): chassis_polys(), lens_at_tilt(), accent(), _bb(), box(), build(), _bx(), claw_fixed_visuals() (+16 more)
 
 ### Community 9 - "turn_to"
-Cohesion: 0.15
-Nodes (20): aim(), board_look(), calibrate_line(), drive_line(), drive_lr(), go(), grip_set(), inspect_board() (+12 more)
+Cohesion: 0.12
+Nodes (22): aim(), board_look(), calibrate_line(), drive_line(), drive_lr(), go(), grip_set(), hidden_cells() (+14 more)
 
 ### Community 10 - "json"
-Cohesion: 0.15
+Cohesion: 0.43
 Nodes (4): load(), main(), ok(), row()
 
 ### Community 11 - "edge"
 Cohesion: 0.12
-Nodes (24): can_see(), cell_of(), centre(), edge(), edge_ref(), end_bonus(), end_goal(), explore_goal() (+16 more)
+Nodes (22): edge(), edge_ref(), end_bonus(), end_goal(), explore_goal(), in_grid(), maze_clues(), n_open() (+14 more)
 
 ### Community 12 - "re"
-Cohesion: 0.09
-Nodes (4): pins(), s3_pins(), mega_pins(), s3_pins()
+Cohesion: 0.11
+Nodes (3): pins(), s3_pins(), s3_pins()
 
 ### Community 13 - "mock_wokwi.cpp"
-Cohesion: 0.09
-Nodes (29): buffer_t, pin_t, spi_config_t, spi_dev_t, on_twi(), buffer_read(), buffer_write(), drives() (+21 more)
+Cohesion: 0.12
+Nodes (23): buffer_t, pin_t, spi_config_t, spi_dev_t, on_twi(), buffer_read(), buffer_write(), drives() (+15 more)
 
 ### Community 14 - "hw_test_runner.py"
-Cohesion: 0.23
-Nodes (9): Board, find_ports(), log(), main(), mega_test(), run_link(), run_mega(), run_s3() (+1 more)
+Cohesion: 0.22
+Nodes (10): Board, find_pio(), find_ports(), log(), main(), mega_test(), run_link(), run_mega() (+2 more)
 
 ### Community 15 - "main_controller.py"
-Cohesion: 0.12
-Nodes (20): corners(), forget_near(), graph_nodes(), hidden_cells(), mark(), mark_rect(), maze_ray(), maze_sense() (+12 more)
+Cohesion: 0.15
+Nodes (18): corners(), forget_near(), graph_nodes(), mark(), mark_rect(), maze_ray(), maze_sense(), near_cardinal() (+10 more)
 
 ### Community 16 - "test_chips.cpp"
-Cohesion: 0.15
-Nodes (15): begin_chip(), chip_count(), conflicts(), run_us(), set_attr(), delay(), millis(), count_rising() (+7 more)
+Cohesion: 0.22
+Nodes (7): run_for_ns(), run_us(), count_rising(), main(), test_brain(), test_motor(), test_tcs()
 
 ### Community 17 - "claw_acrylic.py"
-Cohesion: 0.16
-Nodes (15): arm(), bridge(), carrier_lower(), carrier_upper(), circle(), fin(), gear(), gear_points() (+7 more)
+Cohesion: 0.05
+Nodes (39): arm(), bridge(), carrier_lower(), carrier_upper(), circle(), fin(), gear(), gear_points() (+31 more)
 
 ### Community 18 - "gen.py"
 Cohesion: 0.16
 Nodes (15): build(), clue_turns(), env_range(), is_open(), make_board(), maze_edges_from_official(), n_open(), piece() (+7 more)
 
 ### Community 19 - "wokwi-api.h"
-Cohesion: 0.09
-Nodes (20): freq(), tick(), edge, BOTH, FALLING, RISING, i2c_config_t, i2c_dev_t (+12 more)
+Cohesion: 0.10
+Nodes (18): edge, BOTH, FALLING, RISING, i2c_config_t, i2c_dev_t, pin_value, HIGH (+10 more)
 
 ### Community 20 - "cosim.cpp"
-Cohesion: 0.17
-Nodes (10): ddr_addr(), main(), on_avr_pin(), pwm_pin(), pwm_step(), run_ms(), sim_ns(), sync_directions() (+2 more)
+Cohesion: 0.13
+Nodes (5): on_avr_pin(), on_uart0(), on_uart2(), pwm_pin(), uart_inject()
 
 ### Community 21 - "hostcheck/Arduino.h"
-Cohesion: 0.11
-Nodes (3): EspClass, HardwareSerial_, ledcWrite()
+Cohesion: 0.10
+Nodes (4): EspClass, HardwareSerial_, ledcAttach(), ledcWrite()
 
 ### Community 22 - "Sheet"
-Cohesion: 0.12
-Nodes (9): col(), main(), mega_pins(), Sheet, sheet_circuits(), sheet_mega(), sheet_modules(), sheet_power() (+1 more)
+Cohesion: 0.14
+Nodes (8): col(), main(), Sheet, sheet_circuits(), sheet_mega(), sheet_modules(), sheet_power(), sheet_s3()
 
 ### Community 23 - "mega_wiring_v46.py"
 Cohesion: 0.16
 Nodes (14): down(), draw_path(), flag(), hdr_pin(), module(), mxy(), ortho(), power_stub() (+6 more)
 
 ### Community 24 - "reference.py"
-Cohesion: 0.24
-Nodes (10): stop_pins(), stop_pins(), polyline_time(), reference(), section1(), section2(), section3(), t_straight() (+2 more)
+Cohesion: 0.26
+Nodes (8): polyline_time(), reference(), section1(), section2(), section3(), t_straight(), t_turn(), wrap()
 
 ### Community 25 - "TwoWire"
 Cohesion: 0.11
@@ -306,8 +299,8 @@ Cohesion: 0.19
 Nodes (9): build(), score(), circle_centre(), finish(), hand_parts(), is_round(), preview(), rect_dims() (+1 more)
 
 ### Community 30 - "step"
-Cohesion: 0.23
-Nodes (15): astar(), back_off(), enter_maze(), full_stop(), line_ok(), log_tick(), main(), pick_seg() (+7 more)
+Cohesion: 0.20
+Nodes (18): astar(), back_off(), enter_maze(), full_stop(), fwd_count(), line_ok(), log_tick(), main() (+10 more)
 
 ### Community 31 - "chips/brainstub.chip.c"
 Cohesion: 0.33
@@ -322,8 +315,8 @@ Cohesion: 0.19
 Nodes (12): analyze(), classify(), clearance(), gap_split(), load_path(), maze_coverage(), plot(), robot_counts() (+4 more)
 
 ### Community 35 - "pin_mode"
-Cohesion: 0.12
-Nodes (15): heap_caps_malloc(), decay_us(), on_edge(), on_timer(), pin_mode, ANALOG, INPUT, INPUT_PULLDOWN (+7 more)
+Cohesion: 0.14
+Nodes (14): decay_us(), on_edge(), on_timer(), pin_mode, ANALOG, INPUT, INPUT_PULLDOWN, INPUT_PULLUP (+6 more)
 
 ### Community 36 - "acrylic_v4.5/make_dimension_pdf.py"
 Cohesion: 0.31
@@ -334,16 +327,16 @@ Cohesion: 0.29
 Nodes (7): Builds (`firmware/esp32s3_brain/platformio.ini`), GuardianBot v4.6 – Section 1 with the real walls (web test build), How the algorithm works, Motion settings (web page, saved on the robot), Reading the log / what goes wrong, Running it, Test turns (web page, v4.6g)
 
 ### Community 39 - "os"
-Cohesion: 0.14
-Nodes (7): add_sonar_slots(), hand_set(), main(), note(), preview(), piece(), world()
+Cohesion: 0.19
+Nodes (5): add_sonar_slots(), hand_set(), main(), note(), preview()
 
 ### Community 40 - "GuardianBot v4.5 – the whole robot in 3 mm acrylic (cut file + assembly)"
 Cohesion: 0.13
 Nodes (14): 1. Before you cut (10 minutes, saves the sheet), 2. Parts on the sheet, 3. Heights (set on the M3 threaded rods with a nut above and below each deck), 4. Build order, 5. What you need besides the sheet, 6. VNH5019 carriers (v4.5), 7. Earlier fixes kept from v4.4b, Connectors: room for the Dupont plugs (v4.5c, checked in 3-D) (+6 more)
 
-### Community 41 - "draw_claw.py"
-Cohesion: 0.26
-Nodes (9): colour(), draw_rear(), draw_side(), draw_top(), iso(), parts(), posed_parts(), vertical_outlines() (+1 more)
+### Community 41 - "mcu_drive"
+Cohesion: 0.18
+Nodes (17): ddr_addr(), main(), pwm_step(), run_ms(), sim_ns(), sync_directions(), begin_chip(), chip_count() (+9 more)
 
 ### Community 42 - "Telemetry"
 Cohesion: 0.13
@@ -354,8 +347,8 @@ Cohesion: 0.43
 Nodes (3): on_read(), read_reg(), sample()
 
 ### Community 44 - "guardian_hw_test.py"
-Cohesion: 0.29
-Nodes (11): check(), dbg(), drive(), grip(), lift_to(), piece_state(), run(), step() (+3 more)
+Cohesion: 0.10
+Nodes (14): check(), dbg(), drive(), grip(), lift_to(), piece_state(), run(), step() (+6 more)
 
 ### Community 45 - "detect.py"
 Cohesion: 0.22
@@ -365,9 +358,9 @@ Nodes (8): calibrate(), classify(), detect(), fill_hidden(), hidden_cells(), hit
 Cohesion: 0.17
 Nodes (6): HardwareSerial, buf, in, n, outFd, p
 
-### Community 47 - "claw_check.py"
-Cohesion: 0.28
-Nodes (9): carrier_parts(), check(), circle(), is_joint(), jaw_parts(), lift_fixed_parts(), overlap(), piece() (+1 more)
+### Community 47 - "electronics_v4.5/s3_carrier.py"
+Cohesion: 0.18
+Nodes (5): Carrier, firmware_pins(), main(), nets_for_gpio(), render()
 
 ### Community 48 - "perf_deck_v45.py"
 Cohesion: 0.20
@@ -381,17 +374,17 @@ Nodes (10): check(), die(), draw(), hole(), p_rail(), xy(), lead_target(), net_a
 Cohesion: 0.15
 Nodes (3): Deck, main(), render()
 
-### Community 52 - "make_claw_parts.py"
-Cohesion: 0.21
-Nodes (4): bought_parts(), export_assembly(), posed_parts(), solid()
+### Community 52 - "electronics_v4.6/s3_carrier.py"
+Cohesion: 0.18
+Nodes (5): Carrier, firmware_pins(), main(), nets_for_gpio(), render()
 
 ### Community 53 - "chips/vl53l0x.chip.c"
 Cohesion: 0.29
 Nodes (8): measure(), on_read(), on_write(), on_xshut(), read_reg(), reset(), write_reg(), timer_stop()
 
 ### Community 54 - "card_buddy.cpp"
-Cohesion: 0.17
-Nodes (22): clampf(), isCard(), logf_(), lookAtFrame(), loop(), playStep(), readTelemetry(), remoteStep() (+14 more)
+Cohesion: 0.18
+Nodes (22): clampf(), isCard(), logf_(), lookAtFrame(), loop(), playStep(), remoteStep(), sendCommand() (+14 more)
 
 ### Community 55 - "GuardianBot v4.6 – full test guide (everything connected)"
 Cohesion: 0.17
@@ -402,20 +395,16 @@ Cohesion: 0.18
 Nodes (10): Files, Firmware (already done), GuardianBot v4.5 – electronics: two VNH5019 motor drivers, no back sonar, no front colour sensor, How to build the deck, Modules: what plugs in where, Power, Regenerate, The ESP32-S3 carrier (5 × 7 cm, 18 × 24 holes) (+2 more)
 
 ### Community 58 - "look"
-Cohesion: 0.13
-Nodes (10): board_from_image(), cam_calibrate(), cam_hit(), cam_project(), cam_ray(), classify(), decide_colour(), look() (+2 more)
+Cohesion: 0.20
+Nodes (8): can_see(), cell_of(), centre(), classify(), decide_colour(), look(), piece_colour(), tcs_rgb()
 
 ### Community 59 - "project/vl53l0x.chip.c"
 Cohesion: 0.31
 Nodes (7): measure(), on_read(), on_write(), on_xshut(), read_reg(), reset(), write_reg()
 
-### Community 60 - "esp32s3_brain.ino.cpp"
-Cohesion: 0.15
-Nodes (28): axisSens(), carve(), cellX(), cellY(), decideColour(), floorColour(), forgetNear(), fwdCount() (+20 more)
-
 ### Community 61 - "testbench_sim.py"
-Cohesion: 0.15
-Nodes (11): cal_save(), classify(), claw_from_servos(), grid_json(), H, log_csv(), routine_step(), start_routine() (+3 more)
+Cohesion: 0.13
+Nodes (12): cal_save(), cam_frame(), classify(), claw_from_servos(), grid_json(), H, log_csv(), routine_step() (+4 more)
 
 ### Community 63 - "acrylic_v4.6/make_dimension_pdf.py"
 Cohesion: 0.31
@@ -433,9 +422,9 @@ Nodes (8): Bench test (add to the results sheet), Build, Firmware (v4.3), Guardi
 Cohesion: 0.22
 Nodes (8): 1. Power-up (no modules plugged in), 2. Mega self-test (`firmware/selftest/mega_selftest`, 115200 baud), 3. N20 motors: measure the numbers the firmware needs, 4. ESP32-S3 (`firmware/selftest/esp32s3_selftest`, then the test bench), 5. The whole robot, GuardianBot v4.5 – test guide (the built robot), Results sheet, When something fails
 
-### Community 69 - "logf_"
-Cohesion: 0.28
-Nodes (22): calibrateLine(), camPoll(), enterMaze(), frontColour(), fullStop(), logf_(), lookColour(), loop() (+14 more)
+### Community 69 - "board_from_image"
+Cohesion: 0.25
+Nodes (5): board_from_image(), cam_calibrate(), cam_hit(), cam_project(), cam_ray()
 
 ### Community 70 - "deck_design.py"
 Cohesion: 0.28
@@ -451,15 +440,15 @@ Nodes (7): 1. Jumpers on the breadboard, 2. Parts (deck values), 3. Mega → bre
 
 ### Community 73 - "yaw"
 Cohesion: 0.29
-Nodes (4): crossing_correct(), gs_dark(), line_correct(), line_reading()
+Nodes (5): yaw(), crossing_correct(), gs_dark(), line_correct(), line_reading()
 
-### Community 74 - "runPhase3"
-Cohesion: 0.22
-Nodes (20): boardLook(), clampf(), crossingCorrect(), driveLine(), driveLR(), go(), gripSet(), gsDark() (+12 more)
+### Community 74 - "9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)"
+Cohesion: 0.50
+Nodes (5): 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only), Change v4.6g (brain only; Mega build 47 and all calibration values unchanged), Found in the code: turns steered on Mega data up to ~0.24 s old, Robot test: before / after (Mega build 47, battery 11.79 V, arena floor, acceleration 0.35), readTelemetry()
 
 ### Community 75 - "MPin"
-Cohesion: 0.17
-Nodes (11): MPin, bit, irq, net, out, outv, port, pu (+3 more)
+Cohesion: 0.25
+Nodes (8): MPin, bit, irq, net, out, outv, port, pu
 
 ### Community 76 - "The four things that matter"
 Cohesion: 0.25
@@ -476,10 +465,6 @@ Nodes (7): 2. Before you start, 4. Build the ESP32-S3 carrier, 6. First power-up
 ### Community 79 - "5. Wire everything together"
 Cohesion: 0.29
 Nodes (7): 5.1 Battery harness (20 AWG), 5.2 Buck converters (22 AWG; under the mid deck), 5.3 The two VNH5019 motor drivers (top deck), 5.4 The 5 V / GND bus on the base deck, 5.5 Modules → deck headers (female–female Dupont), 5.6 Deck ↔ S3 carrier (3 cables), 5. Wire everything together
-
-### Community 80 - "edge"
-Cohesion: 0.16
-Nodes (20): canSee(), cellOf(), centre(), edge(), edgeRef(), endBonus(), exploreGoal(), inGrid() (+12 more)
 
 ### Community 81 - "GuardianBot v4.6 (merged) – acrylic body"
 Cohesion: 0.29
@@ -530,8 +515,8 @@ Cohesion: 0.33
 Nodes (5): Boards and libraries, First power-up checklist, GuardianBot v4.2 firmware, Keypad (1 × 4), Link protocol (`protocol.h`)
 
 ### Community 95 - "claw_geometry.py"
-Cohesion: 0.40
-Nodes (3): lift_for_theta(), pin_xz(), theta_for_lift()
+Cohesion: 0.31
+Nodes (5): stop_pins(), stop_pins(), lift_for_theta(), pin_xz(), theta_for_lift()
 
 ### Community 96 - "Phase 02 – Final Round: "The Nine Seals of Pera""
 Cohesion: 0.33
@@ -557,16 +542,12 @@ Nodes (4): GuardianBot v4.6 ESP32-S3 carrier – every wire, in soldering order,
 Cohesion: 0.40
 Nodes (4): Files, GuardianBot final cut, Not changed, What's on the sheet
 
-### Community 102 - "esp_camera.h"
-Cohesion: 0.14
-Nodes (6): cameraTask(), cameraTask(), setup(), ledcAttach(), vTaskDelay(), xTaskCreatePinnedToCore()
-
 ### Community 103 - "GuardianBot v4.5 in Wokwi (circuit simulation, like Tinkercad)"
 Cohesion: 0.40
 Nodes (4): Checked without Wokwi, GuardianBot v4.5 in Wokwi (circuit simulation, like Tinkercad), Run it in VS Code (Wokwi for VS Code extension), Run it on wokwi.com (no install)
 
-### Community 104 - "string"
-Cohesion: 0.18
+### Community 104 - "Sonar"
+Cohesion: 0.40
 Nodes (5): Sonar, echo, fall, mm, trig
 
 ### Community 105 - "Net"
@@ -576,6 +557,10 @@ Nodes (11): uart_config_t, Net, net(), level, mcu, mcu_pu, pins, Uart (+3 more)
 ### Community 106 - "GuardianBot v4.5 – 3-D model"
 Cohesion: 0.50
 Nodes (3): GuardianBot v4.5 – 3-D model, Interference (v4.5b, 1 Dec 2026), What changed from v4.4
+
+### Community 107 - "Timer"
+Cohesion: 0.40
+Nodes (5): Timer, due, on, period, ud
 
 ### Community 108 - "Hand-drawn acrylic"
 Cohesion: 0.50
@@ -594,44 +579,32 @@ Cohesion: 0.20
 Nodes (10): 0. What changed on 8 Dec 2026, 10. When something is wrong, 1. Upload, 2. Power on and connect, 3. The page, 4. Test order (do it once in this order), 5. Tests tab, 8. Camera, Calibrate and Log tabs (+2 more)
 
 ### Community 128 - "nest.py"
-Cohesion: 0.27
+Cohesion: 0.24
 Nodes (3): nest(), _polys(), _raster()
 
-### Community 129 - "setup"
-Cohesion: 0.11
-Nodes (16): setAccel(), setBrake(), bigAlloc(), buildPix(), gridAlloc(), loadCalibration(), mazeInit(), s3Init() (+8 more)
+### Community 129 - "web_debug.h"
+Cohesion: 0.16
+Nodes (4): setAccel(), setBrake(), webBegin(), webLogLastStop()
 
 ### Community 130 - "serenade.py"
 Cohesion: 0.31
 Nodes (10): angle_of(), frame(), get(), hold(), jingle(), look(), main(), rc() (+2 more)
 
-### Community 131 - "P2"
-Cohesion: 0.25
-Nodes (11): addNode(), onSeg(), P2, x, y, route(), Seg, a (+3 more)
-
 ### Community 132 - "WiFiClass"
 Cohesion: 0.20
 Nodes (3): IPAddress, Client, WiFiClass
 
-### Community 133 - "esp32s3_selftest/cam_ov7670.h"
-Cohesion: 0.24
-Nodes (9): esp_camera_sensor_get(), camBegin(), CamGain, b, g, r, camRGB(), camSetup() (+1 more)
+### Community 133 - "esp_camera.h"
+Cohesion: 0.13
+Nodes (18): cameraTask(), camGrab(), camPix(), esp_camera_fb_get(), esp_camera_fb_return(), esp_camera_sensor_get(), vTaskDelay(), xTaskCreatePinnedToCore() (+10 more)
 
 ### Community 134 - "GuardianBot v4.6 – Section 1 practice on the carpet (no walls)"
 Cohesion: 0.29
 Nodes (7): Before the first run (must be done), Good result, GuardianBot v4.6 – Section 1 practice on the carpet (no walls), If it goes wrong, Placing the boxes, Running it, What the practice build changes
 
-### Community 135 - "esp_camera_fb_get"
-Cohesion: 0.31
-Nodes (8): camGrab(), camPix(), camGrab(), camPix(), esp_camera_fb_get(), esp_camera_fb_return(), camGrab(), camPix()
-
 ### Community 136 - "6. Gyro tab"
 Cohesion: 0.33
 Nodes (6): 1. Still test (10 s), 2. Hand turn 90° (no motors), 3. Hand turn 360° = gyro scale (no motors), 4. Motor turns (on the floor), 6. Gyro tab, Live heading and chart
-
-### Community 138 - "mega_sil.py"
-Cohesion: 0.15
-Nodes (5): cam_frame(), claw_from_servos(), read_commands(), set_tilt(), cam_frame()
 
 ### Community 140 - "section2_fair"
 Cohesion: 0.48
@@ -639,19 +612,15 @@ Nodes (5): section2_fair(), op_k(), plan(), resolved(), reveals()
 
 ### Community 142 - "9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi"
 Cohesion: 0.04
-Nodes (48): 7–8 Dec 2026 – first power-up and test bench, 8 Dec 2026 (afternoon) – turning, 8 Dec 2026 (evening) – Section 1 with the real walls, 9 Dec 2026 – Card Buddy (fun / test sketch, not for competition), 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only), 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi, 9 Dec 2026 (night) – new PC, motion defaults, free-floor turn test, Battery read 14.5 V, meter 11.4 V (+40 more)
+Nodes (45): 7–8 Dec 2026 – first power-up and test bench, 8 Dec 2026 (afternoon) – turning, 8 Dec 2026 (evening) – Section 1 with the real walls, 9 Dec 2026 – Card Buddy (fun / test sketch, not for competition), 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi, 9 Dec 2026 (night) – new PC, motion defaults, free-floor turn test, Battery read 14.5 V, meter 11.4 V, Brain turns wobble ±20° (+37 more)
 
 ### Community 143 - "esp32s3_brain/cam_ov7670.h"
-Cohesion: 0.31
-Nodes (8): camBegin(), CamGain, b, g, r, camRGB(), camSetup(), camSpeed()
+Cohesion: 0.25
+Nodes (10): camBegin(), CamGain, b, g, r, camGrab(), camPix(), camRGB() (+2 more)
 
-### Community 144 - "CamPose"
-Cohesion: 0.31
-Nodes (9): boardCalibrate(), boardFrame(), camHit(), CamPose, x, y, yaw, camProject() (+1 more)
-
-### Community 145 - "project/l3g4200d.chip.c"
-Cohesion: 0.43
-Nodes (3): on_read(), read_reg(), sample()
+### Community 145 - "stdlib"
+Cohesion: 0.19
+Nodes (5): freq(), tick(), on_read(), read_reg(), sample()
 
 ### Community 148 - "project/brainstub.chip.c"
 Cohesion: 0.46
@@ -661,41 +630,29 @@ Nodes (5): on_done(), on_tick(), print_tele(), pump(), send()
 Cohesion: 0.67
 Nodes (3): Note, bits, ms
 
-### Community 150 - "PQ"
-Cohesion: 0.33
-Nodes (7): astar(), hpop(), hpush(), PQ, d, f, k
-
-### Community 154 - "Fixes after the Phase C findings (test plan Phase F)"
-Cohesion: 0.40
-Nodes (4): Fix 1 – crooked start (kept), Fix 4 – faster Section 3: camera board look on a tilt servo, no stops at crossings (kept, released as v4.2), Fixes after the Phase C findings (test plan Phase F), v4.2 camera mast re-run (all 64 runs)
-
 ### Community 155 - "7. Claw servos (grip and lift)"
 Cohesion: 0.50
 Nodes (4): 7. Claw servos (grip and lift), How to check a noisy or twitching servo, Limits and positions, Why the grip servo buzzed and twitched
 
-### Community 156 - "Off"
-Cohesion: 0.50
-Nodes (4): Off, dd, di, dj
-
 ## Knowledge Gaps
-- **105 isolated node(s):** `di`, `dj`, `dd`, `f`, `d` (+100 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 876 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **34 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **92 isolated node(s):** `echo`, `fall`, `mm`, `trig`, `level` (+87 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 873 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **36 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `turnTo()` connect `logf_` to `runPhase3`, `esp32s3_brain.ino.cpp`, `9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi`?**
-  _High betweenness centrality (0.110) - this node is a cross-community bridge._
-- **What connects `di`, `dj`, `dd` to the rest of the system?**
-  _105 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `readTelemetry()` connect `9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)` to `card_buddy.cpp`?**
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
+- **What connects `echo`, `fall`, `mm` to the rest of the system?**
+  _92 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App` be split into smaller, more focused modules?**
   _Cohesion score 0.05346164127238706 - nodes in this community are weakly interconnected._
-- **Why does `GuardianBot v4.6 – hardware test log` connect `9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi` to `GuardianBot_v4.6_section1_guide.md`?**
-  _High betweenness centrality (0.091) - this node is a cross-community bridge._
+- **Why does `GuardianBot v4.6 – hardware test log` connect `9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi` to `9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)`, `GuardianBot_v4.6_section1_guide.md`?**
+  _High betweenness centrality (0.079) - this node is a cross-community bridge._
 - **Should `acrylic_v4.6/make_full_acrylic.py` be split into smaller, more focused modules?**
   _Cohesion score 0.05844155844155844 - nodes in this community are weakly interconnected._
+- **Why does `9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)` connect `9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)` to `9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi`?**
+  _High betweenness centrality (0.079) - this node is a cross-community bridge._
 - **Should `acrylic_v4.5/make_full_acrylic.py` be split into smaller, more focused modules?**
   _Cohesion score 0.06306306306306306 - nodes in this community are weakly interconnected._
-- **Should `acrylic_v4.5/make_robot_3d.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08299240210403273 - nodes in this community are weakly interconnected._

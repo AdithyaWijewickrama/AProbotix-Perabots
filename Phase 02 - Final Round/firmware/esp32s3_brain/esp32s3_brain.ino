@@ -352,10 +352,11 @@ void turnTo(float target, float tol = 0.02f) {
 #endif
   }
   fullStop();
-  logf_("turn %+.0f deg [spin-up %.1f speed %.2f %s]: peak %.0f deg/s, past target %.1f deg, end %+.1f deg, %.2f s, "
-        "data age max %u ms, skipped %u, peak PWM L %d R %d",
-        e0 * 57.2958f, TURN_ACC, TURN_WCAP, teleFresh ? "newest" : "OLD", pkRate * 57.2958f, pkPast * 57.2958f,
-        wrapA(target - yaw) * 57.2958f, tSim - tStart, pkWait * 20u, sumStale, pkPwmL, pkPwmR);
+  // two lines: the web log keeps about 110 characters per line
+  logf_("turn %+.0f deg [%.1f/%.2f %s]: peak %.0f deg/s, past %.1f deg, end %+.1f deg, %.2f s",
+        e0 * 57.2958f, TURN_ACC, TURN_WCAP, teleFresh ? "new" : "OLD", pkRate * 57.2958f, pkPast * 57.2958f,
+        wrapA(target - yaw) * 57.2958f, tSim - tStart);
+  logf_("  data age max %u ms, skipped %u, peak PWM L %d R %d", pkWait * 20u, sumStale, pkPwmL, pkPwmR);
 }
 
 void ray(int n, float &ox, float &oy, float &a) {

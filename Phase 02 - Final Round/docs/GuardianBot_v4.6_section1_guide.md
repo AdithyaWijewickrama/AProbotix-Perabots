@@ -67,10 +67,14 @@ How Section 1 works on the brain, how to run and watch it from the web page, and
 
 **v4.6g (9 Dec 2026, brain only): turns used old Mega data.** The Mega sends its data every 20 ms, and the brain took one message per step. Every slow step (web page request, log, planning) left messages waiting, so the brain steered on yaw up to ~0.24 s old for the rest of the run. The brain now always uses the newest message. To find out if this fixes the overshoot, turn it off and on with the web page switch and compare.
 
+**Tested 9 Dec (late night), 11.79 V:** 25 turns, old way and new way. Every turn stopped within 3.1° of the target (peak rate up to 142°/s at 5.0 / 1.6). The 9 Dec overshoot did not come back in either mode. Leg 1 held 135–140°. The robot stays at 1.5 / 0.6. Repeat 5.0 / 1.6 with a low battery (~10.8 V) before raising them. Numbers in the test log.
+
 ### Test turns (web page, v4.6g)
 - **Test turn on the spot:** −90° / −45° / +45° / +90° buttons in the Run card. They work only while no section is running. Put the robot on the floor first: in the air the gyro sees no turn and it spins until the 12 s safety stop (press STOP).
 - **Turn report:** after every turn (test turns and Section 1 turns) the log shows one line:
-  `turn +90 deg [spin-up 1.5 speed 0.60 newest]: peak 45 deg/s, past target 0.8 deg, end +0.3 deg, 2.10 s, data age max 0 ms, skipped 3, peak PWM L -80 R 85`
+  `turn +90 deg [1.5/0.60 new]: peak 45 deg/s, past 0.8 deg, end +0.3 deg, 2.10 s`
+  `  data age max 0 ms, skipped 3, peak PWM L -80 R 85`
+  (two lines from the build after 9 Dec late night; the first robot build printed one long line, cut off in the web log)
   - *past target*: how far it went beyond the target (the overshoot). *end*: error when it stopped.
   - *data age max*: how old the Mega data got (only grows in the old way). *skipped*: old messages thrown away (new way).
   - *peak PWM*: the biggest wheel PWM. Far above ~45 on a slow spin means the Mega's wheel loop kicked (wheel stuck, then KI builds up).
@@ -146,4 +150,5 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 **Results so far:** see the test log.
 - 8 Dec, 21:48: Section 1 finished in 83.6 s and 101.4 s.
 - 9 Dec (free floor, no arena): first leg drives straight and stops as planned; turns on the spot overshoot (see Motion settings).
-- Open: spins near the exit; the turn kick.
+- 9 Dec (late night): turns within 3.1° of the target at 1.5 / 0.6 and 5.0 / 1.6 (battery 11.79 V).
+- Open: spins near the exit; the turn kick at low battery.

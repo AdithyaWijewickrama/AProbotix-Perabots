@@ -9,11 +9,47 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **ENC_CPR 613** (9 Dec: confirmed by a ~1000 mm 1 m run; 681.1 was tried and rolled back), saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
 - Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
-- S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition. v4.6g (newest Mega data + turn report) is in git, not yet on the robot.
+- S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition. **v4.6g** (newest Mega data + turn report + web test turns) on the robot since 9 Dec late night; turn spin-up 1.5, turn speed 0.60, acceleration 0.35.
 
 ---
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
+
+### Robot test: before / after (Mega build 47, battery 11.79 V, arena floor, acceleration 0.35)
+- **Upload:** `esp32s3_brain_web` v4.6g by USB (COM12). The S3 needed BOOT + RESET by hand. Two Wi-Fi uploads to the test bench (192.168.1.24) broke off at 14–27 %, and one to the brain crawled to 31 % and was stopped. The home Wi-Fi link to the robot is weak (ping 50–140 ms).
+- **Test turns** (web page buttons, driven from the PC over Wi-Fi):
+
+  | Setup | Turns | Peak rate | Past the target | End error | Time |
+  |---|---|---|---|---|---|
+  | Old way, 1.5 / 0.6 | +90, −90 | 60, 91°/s (asked max 34) | 0.0, 1.7° | +0.5, −0.5° | 4.0, 6.5 s |
+  | Old way, 5.0 / 1.6 | 3 × +90, 3 × −90 | 95–136°/s (asked max 92) | 0.0–2.2° | ±0.5° | 2.0–3.7 s |
+  | Old way, 5.0 / 1.6, web page load from the PC | −90, +90, −90 | 95–135°/s | 0.0–0.4° | ±0.4° | 2.5–2.8 s |
+  | New way (fix), 5.0 / 1.6 | 2 × +90, 2 × −90 | 116–142°/s | 0.0–1.2° | ±0.5° | 2.2–2.8 s |
+  | New way (fix), 1.5 / 0.6 | 2 × +90, 2 × −90 | 49–68°/s | 0.0–3.1° | ±0.5° | 3.5–4.7 s |
+
+- **Section 1 start, leg 1 turn (+45°):**
+
+  | Setup | Peak rate | Past the target | End error |
+  |---|---|---|---|
+  | Old way, 5.0 / 1.6 (robot about 25° off the mark) | 105°/s | 0.2° | −0.2° |
+  | Fix, 1.5 / 0.6, on the START mark | 57°/s | 1.9° | −0.5° |
+
+  The second turn (+39°, fix) went 2.1° past the target.
+- **Straight leg, fix on, 1.5 / 0.6:**
+  - Leg 1 drove from (2.30, 0.13) to (1.80, 0.58): 0.68 m by the encoders (672 mm planned), heading 135–140° (target 135°).
+  - Leg 2 drove 0.21 m at about 180°. STOP was pressed at the start of leg 3.
+  - The real distance was not measured.
+- **Result:**
+  - The **9 Dec overshoot (24–52°) did not come back**, in either mode. Every turn stopped within 3.1° of the target, so the fix shows no measurable difference today.
+  - The idle and leg-1 tests probably did not make the brain slow enough to fall behind. The data-age part of the report was cut off by the web log (110 characters per line), so that is not confirmed.
+  - **The start kick is real:** the peak rate is 1.2–2.7× the asked rate, highest at 0.6 rad/s. The brain catches it in time.
+  - **What differed on 9 Dec:** battery about 10.8 V (now 11.79 V), acceleration 0.60 (now 0.35), a different floor. A lower battery makes the wheels stick longer, so the Mega KI builds up more (see the model above).
+- **Kept:** the v4.6g brain (newest data; it is how the test bench already reads the link). Robot left at 1.5 / 0.6. The fix switch is on at every boot.
+- **Changed after the test, not yet on the robot:** the turn report is split into two log lines (`turn … past … end …` and `  data age max … peak PWM …`) so it fits the web log.
+- "link lost - waiting for the Mega" again at each Section 1 start (3 times).
+- **Open:**
+  - Repeat the 5.0 / 1.6 turns with the battery near 10.8 V. If the overshoot comes back, look at Mega KI anti-windup (needs the team's OK, build 47 is frozen).
+  - Measure leg 1 with a tape.
 
 ### Found in the code: turns steered on Mega data up to ~0.24 s old
 - **How it worked:** the Mega sends telemetry every 20 ms whatever the brain does. The brain's `readTelemetry()` took the **first** waiting message, one per 20 ms step.
@@ -31,7 +67,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **Turn report:** one log line after every `turnTo` (test turns and Section 1): peak rate, degrees past the target, end error, time, max data age, messages skipped, peak wheel PWM L / R.
 - **Web page (test builds only):** Test turn buttons −90 / −45 / +45 / +90, and the switch "use the newest Mega data" (on at every boot; off = the old way, for before/after tests).
 - **Compile check:** `firmware/hostcheck/check.sh` had been failing since v4.6f (no `esp_system.h` stub, missing WiFi `localIP` / `RSSI` stubs). The stubs were added; it passes now.
-- Built: `esp32s3_brain_web` OK. **Not yet tested on the robot** (battery charging).
+- Built: `esp32s3_brain_web` and `esp32s3_brain` OK. Tested on the robot: see above.
 - **Test plan:**
   1. Upload by USB.
   2. Wheels in the air: +45 once, check the wheels spin opposite ways, then STOP.
