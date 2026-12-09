@@ -15,6 +15,19 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
+### v4.6n on the robot – a slow, messy run (stopped by hand at 243 s)
+- **Run (v4.6n, USB):** 36 legs, several no-path spins. Stopped by hand at 243 s near (0.31–0.33, 0.96–0.99) in a no-path loop.
+- **Events:**
+  - 149.6 s: "stuck 3 legs" at (0.552, 0.752). The left-front ToF read 23 mm (a box against the left front corner).
+  - The back-off then went about 23 cm instead of the planned 8 cm (front ToF +22 cm, back ToF −25 cm, so the move was real). The loop counts steps, and the steps run long when the brain falls behind.
+  - 170.3 s: STUCK at a believed (0.058, 1.125). That is inside the wall clearance, so the pose was already wrong there.
+  - 189.6 s: the exit check said lost and moved the pose to (0.278, 0.988) with only 2 matches, then more no-path spins.
+- **Replay:** in the middle of the arena only 1–2 ToF see a wall, so the best wall fit jumps between about +0.2 and −0.3 m. Mid-run wall fixes cannot be trusted there; only near walls is the fit clear.
+- **Open:**
+  - What the robot keeps touching in the middle: boxes that are lower than the ToF beams, or box corners that the 25° beams miss?
+  - The back-off should go by distance, not by step count.
+  - With only 1–2 walls in range, the position has no check in the middle of the arena.
+
 ### v4.6n – fastest Section 1 yet (83.9 s), still 21 cm short; exit check now always searches for a better wall fit
 - **The arena and the robot are not the cause** (team): nothing touches along the path, the wheels are fine, and the box near the gap is at (196, 76) cm, away from the path.
 - **Start heading ruled out:** with the robot squared on START by a set square, the right pair reads RF 64.2 / RR 58.5 mm. That 5.7 mm difference is a pair bias (= "4.8° off"), so ignoring the "5–6° off" readings was right.
