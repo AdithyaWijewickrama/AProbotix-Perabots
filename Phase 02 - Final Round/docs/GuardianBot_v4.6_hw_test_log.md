@@ -24,7 +24,16 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **Uploaded** by USB (COM6), avrdude verified 26154 bytes.
   - Mega start-up: `ToF 8/8 gyro ok`, dir 0x2F.
   - Brain link OK after the battery was switched on (11.79 V).
-- **Not tested yet:** driving and turns with build 50.
+- **Test turns with build 50** (brain v4.6g, fix on):
+
+  | Setup | Turns | Peak rate | Past the target | End error | Time |
+  |---|---|---|---|---|---|
+  | 1.5 / 0.6 | 2 × +90, 2 × −90 | 53–61°/s | 0.0–3.4° | ±0.5° | 3.6–5.1 s |
+  | 5.0 / 1.6 | 2 × +90, 2 × −90 | 112–140°/s | 0.0–1.5° | ±0.5° | 2.4–2.5 s |
+
+  Same as build 47. Robot left at 1.5 / 0.6.
+- **Not checked yet:** a straight leg with build 50.
+- **Odd:** the battery on the web page read exactly 11790 mV in every reading this session (Mega serial on USB only: 2328). Check against a meter.
 
 ### Section 1 run: collision and early finish (team's observations)
 - **Collision**, team: at about x 69 cm, y 44 cm from the right wall.
