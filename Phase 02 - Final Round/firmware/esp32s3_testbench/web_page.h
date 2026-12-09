@@ -113,7 +113,7 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
       <div class="row"><label><input type="checkbox" id="sfull"> Full range 0–180° (test only, no limits)</label></div>
       <div class="row"><button class="b" id="soff" type="button">ALL SERVOS OFF (limp)</button></div>
       <div class="note">Ticked = the servo holds its angle; unticked = no pulses, the servo is limp and draws no current. The claw starts limp.
-      Limits (9 Dec): grip 0–50 (bigger = open) but only 0–30 while the lift is below 11, lift 0–34 (0 = down), tilt 60–115 (60 = up, 79 = level, 108 = maze view, 115 = down). The Mega closes the grip to 30 before the lift goes below 11, and opens it past 30 only once the lift is at 11 or more.
+      Limits (9 Dec): grip 0–50 (bigger = open) but only 0–30 while the lift is below 11, lift 0–34 (0 = down), tilt 60–115 (60 = up, 79 = level, 108 = maze view, 115 = down). This page keeps the grip at 30 or less while the lift is below 11 (the Mega, build 47, does not check it).
       Full range lifts all limits while this page is open (the Mega goes back to its limits 0.25 s after the page stops).
       A servo pushed against a stop pulls about 0.7 A and can reset the Mega / S3: use a low speed, watch it, and press OFF
       the moment it buzzes or stops moving.</div>

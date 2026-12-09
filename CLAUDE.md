@@ -113,7 +113,8 @@ Serial monitors at 115200.
 
 ## 8 Dec 2026: firmware v4.6 changes
 - Claw servo limits: GRIP 0-55, LIFT 0-40 (raised 8 Dec from 0-35 / 0-20), clamped in mega_body (pins.h GRIP_/LIFT_*_DEG).
-  9 Dec (measured): GRIP 0-50 but 0-30 while LIFT < 11, LIFT 0-34; interlock in mega_body build 48 (clawUpdate). GRIP_OPEN 30.
+  9 Dec (measured): GRIP 0-50 but 0-30 while LIFT < 11, LIFT 0-34; NOT enforced by the Mega: the team chose mega_body build 47 (0-55 / 0-40 clamps); brain + test bench keep inside the new limits. GRIP_OPEN 30.
+  Mega builds 48/49 (claw interlock, one-OLED-row redraw) were reverted 9 Dec (team: build 47 = no wobble + good 1 m).
   Servos on Timer5 hardware PWM (D46 lift, D45 grip) - the Servo library jittered.
 - Camera tilt servo limited to 60-90 deg (config.h TILT_MIN_DEG / TILT_MAX_DEG; 90 = maze view, 60 = camera up, TILT_DIR -1).
   9 Dec (measured): 60-115, 79 = level, maze view TILT_DEG_MAZE 108 (= 79 + 28.6 deg CAM_PITCH; check on the maze mark).

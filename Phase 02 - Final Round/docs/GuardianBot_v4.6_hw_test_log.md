@@ -5,7 +5,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 **Rule (team, 8 Dec 2026):** every firmware change and every error found gets a line here, the related guide is updated, and both go into git in the same commit. The simulation logs work the same way (`docs/sample_*_log.txt`).
 
 **Robot state now:**
-- Mega `mega_body` v4.6 **build 47** on the robot (9 Dec: rolled back from build 49; the code in git is build 49). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
+- Mega `mega_body` v4.6 **build 47** on the robot and in git (9 Dec: builds 48/49 reverted, team's choice). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
 - **ENC_CPR 613** (9 Dec: confirmed by a ~1000 mm 1 m run; 681.1 was tried and rolled back), saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
 - Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
@@ -14,6 +14,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 ---
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
+
+### Mega code back to build 47 (team's choice)
+- **Change:** `mega_body.ino` and `pins.h` restored from git `b2ea311` (build 47); the only difference is `ENC_CPR_DEFAULT` 613. `mega_selftest/pins.h` copied again, and its grip sweep still stops at 30.
+- **So the Mega no longer has** the build 48 claw interlock or the build 49 one-row OLED redraw. Its claw clamps are back to grip 0–55 / lift 0–40.
+- **Who keeps the claw inside the measured limits:** the brain (GRIP_OPEN 30, LIFT_UP 20) and the test bench (0–50 / 0–34, grip ≤ 30 while lift < 11).
+- `mega_body` and `mega_selftest` both build. The robot already runs build 47.
 
 ### Team: "no wobble and perfect calibration" – keep it for all future updates
 - **Team's verdict on run 3** (Mega build 47, ENC_CPR 613): no wobble, distance right.
