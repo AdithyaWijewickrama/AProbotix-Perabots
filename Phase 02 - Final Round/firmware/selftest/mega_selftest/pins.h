@@ -77,5 +77,5 @@ static const uint8_t PIN_KEY[4] = {47, 48, 49, 53};
 //      this default. 0x0F: the team's robot drove backwards on "forward" with the original signs (all four flipped).
 #define DIR_BITS_DEFAULT 0x0F
 #define EEPROM_DIR_ADDR  0
-#define BODY_FW_VERSION  47
+#define BODY_FW_VERSION  50
 

@@ -5,7 +5,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 **Rule (team, 8 Dec 2026):** every firmware change and every error found gets a line here, the related guide is updated, and both go into git in the same commit. The simulation logs work the same way (`docs/sample_*_log.txt`).
 
 **Robot state now:**
-- Mega `mega_body` v4.6 **build 47** on the robot and in git (9 Dec: builds 48/49 reverted, team's choice). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
+- Mega `mega_body` v4.6 **build 50** on the robot (= build 47 with the OLED redraw off, 9 Dec late night; builds 48/49 were reverted earlier, team's choice). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
 - **ENC_CPR 613** (9 Dec: confirmed by a ~1000 mm 1 m run; 681.1 was tried and rolled back), saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
 - Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
@@ -14,6 +14,29 @@ Every test on the real robot, every error found, and the change that fixed it. N
 ---
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
+
+### Mega build 50 = build 47 with the OLED switched off (team's choice)
+- **Why:** team: "for the test no need the OLED screen". On build 47 one OLED redraw is about 55 ms of I2C, every 500 ms (battery line) and on every brain text. It stalls the speed loop and the 200 Hz gyro (see the speed-step entry below).
+- **Change:**
+  - `mega_body.ino`: `#define OLED_ON 0`. After start-up the OLED shows the ToF / gyro line and "OLED off (build 50)" once, then is never redrawn.
+  - `pins.h`: `BODY_FW_VERSION` 50, copied to `mega_selftest`.
+  - Everything else is build 47 (speed loop, KFF 0.15 / KP 0.35 / KI 4.0 / PWM_MIN 30, ENC_CPR 613, claw clamps). `OLED_ON 1` gives back exactly build 47.
+- **Uploaded** by USB (COM6), avrdude verified 26154 bytes.
+  - Mega start-up: `ToF 8/8 gyro ok`, dir 0x2F.
+  - Brain link OK after the battery was switched on (11.79 V).
+- **Not tested yet:** driving and turns with build 50.
+
+### Section 1 run: collision and early finish (team's observations)
+- **Collision**, team: at about x 69 cm, y 44 cm from the right wall.
+  - The pose trace has it on leg 2: the robot crawled about 0.24 m in 10 s (2.11, 0.29) → (1.82, 0.47), and its heading swung from 135° to 160°. So its left-front corner pushed along a box corner.
+  - The box is on the robot's map at x 1.59–1.75, y 0.31–0.49. The leg passed its corner with the centre about 11 cm away.
+  - The planner assumes a 75 mm round body (`R_HARD` 0.086, `R_INF` 0.096).
+  - **Open:** measure the robot's widest point from the centre. Then raise the clearance and/or stop and replan when the robot pushes without moving.
+- **Finished before the gap**, team: the robot said "reached the exit" a little before the real gap.
+  - `s1Done()` is true when the centre is 10 cm before the exit line (y > 1.12) and within 3 cm of x 0.22. In a full run the maze code drives on from there. With "stop after Section 1" the robot stops there.
+  - End pose by the encoders: (0.221, 1.157).
+  - **Open:** a test-build-only drive of the last 15 cm through the gap.
+
 
 ### Section 1 on the arena with v4.6g: 89.1 s, 22 legs, 0 no-path spins
 - **Setup:** Mega build 47, 11.79 V, `esp32s3_brain_web` v4.6g (fix on), cruise 0.30, acceleration 0.35, braking 0.90, turns 1.5 / 0.60. Started from the PC over Wi-Fi, "stop after Section 1".

@@ -6,7 +6,7 @@ It replaces the v4.5 test guide for v4.6. What changed since v4.5:
 - **Link shifter:** a BC547 common-base transistor (Q1), not a 2N7000.
 - **Floor TCS3200:** OE is tied to GND, and there is no LED pin (D43 is not wired; its LEDs are always on).
 - **Camera:** mounted upright (`CAM_VFLIP 0`, `CAM_HMIRROR 0`).
-- **Claw limits (9 Dec, measured by the team):** GRIP 0–50 (0 = closed, bigger = more open) but **only 0–30 while the lift is below 11**; LIFT 0–34 (0 = down, bigger = up). **The Mega (build 47, team's choice 9 Dec) does NOT enforce these:** it still clamps to the older 0–55 / 0–40. The brain (GRIP_OPEN 30, LIFT_UP 20) and the test bench (sliders 0–50 / 0–34, grip ≤ 30 while lift < 11) stay inside them; never ask for more by hand. The Mega clamps every command to its limits, and drives both servos with Timer5 hardware PWM (no jitter). The positions used are saved on the test bench Calibrate tab.
+- **Claw limits (9 Dec, measured by the team):** GRIP 0–50 (0 = closed, bigger = more open) but **only 0–30 while the lift is below 11**; LIFT 0–34 (0 = down, bigger = up). **The Mega (build 47, team's choice 9 Dec; build 50 = 47 with the OLED off) does NOT enforce these:** it still clamps to the older 0–55 / 0–40. The brain (GRIP_OPEN 30, LIFT_UP 20) and the test bench (sliders 0–50 / 0–34, grip ≤ 30 while lift < 11) stay inside them; never ask for more by hand. The Mega clamps every command to its limits, and drives both servos with Timer5 hardware PWM (no jitter). The positions used are saved on the test bench Calibrate tab.
 - **Test bench guide:** `docs/GuardianBot_v4.6_testbench_guide.md` (every tab, the Gyro tab, claw servo checks).
 - **Camera tilt limit (9 Dec, measured):** 60–115° (60 = up stop, **79 = level**, 115 = down stop). Maze view = 28.6° down = **108** (`TILT_DEG_MAZE`; was 90 = only 11° down). Check the camera sits on its maze mark at 108. The brain, the test bench and the self-test all stay inside it.
 - **Wheel directions (8 Dec):** the motor and encoder signs are no longer fixed in the code. The test bench's **Tests → Wheel directions** check measures them and saves them in the Mega's EEPROM. Until then `mega_body` uses `DIR_BITS_DEFAULT 0x0F` in `pins.h` (all four flipped, because the robot drove backwards with the old signs). The Mega also stops a wheel that is driven hard but turns the wrong way (run-away guard).
@@ -164,7 +164,7 @@ Keys in the monitor:
 
 ## 7. The whole robot, on the test bench page
 
-1. Mega: upload **`mega_body`** by USB. The page shows "mega_body build 47". Build 46 works too, but then the claw can't do full range or OFF.
+1. Mega: upload **`mega_body`** by USB. The page shows "mega_body build 50" (build 47 with the OLED redraw off; the OLED shows its start-up line and then stays still). Build 47 is the same with the OLED on. Build 46 works too, but then the claw can't do full range or OFF.
 2. S3: upload **`esp32s3_testbench`**. Over Wi-Fi use `esp32s3_testbench_ota_home` (robot on the home Wi-Fi) or `esp32s3_testbench_ota` (PC on GuardianBot-test). The OTA name is `guardianbot-brain`, the same as the brain web build and the fun sketch.
 3. **Home Wi-Fi** (v4.6f, needs `esp32s3_brain/wifi_secrets.h`): the robot joins it and shows its address on the OLED. Open that address. If the home network isn't found in 10 s, join Wi-Fi **GuardianBot-test** (password `aprobotix26`) and open **http://192.168.4.1**.
 
