@@ -18,8 +18,13 @@ static int wlogHead = 0, wlogCount = 0;
 static uint32_t wlogSeq = 0;
 static char webState[24] = "READY";
 
+// v4.6s (run 6 crash): breadcrumbs that survive a crash / watchdog restart (RTC memory): the last log line and the
+// lowest free loop-task stack and internal heap seen. Printed after start-up when the S3 did not start normally.
+RTC_NOINIT_ATTR static uint32_t rtcCrumbMagic, rtcCrumbStk, rtcCrumbHeap, rtcCrumbBlk;
+RTC_NOINIT_ATTR static char rtcCrumbLog[120];
 void webLog(const char *s) {
   snprintf(wlog[wlogHead], sizeof(wlog[0]), "[%6.1f] %s", tSim, s);
+  memcpy(rtcCrumbLog, wlog[wlogHead], sizeof(rtcCrumbLog)); rtcCrumbMagic = 0xC0DE4601;
   wlogHead = (wlogHead + 1) % WLOG_N;
   if (wlogCount < WLOG_N) wlogCount++;
   wlogSeq++;
@@ -134,9 +139,10 @@ void webStatus() {
   s.reserve(6000);
   char b[400];
   snprintf(b, sizeof(b), "{\"state\":\"%s\",\"running\":%s,\"t\":%.2f,\"x\":%.4f,\"y\":%.4f,\"h\":%.2f,\"gz\":%.2f,\"vbat\":%u,"
-           "\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"d\":[",
+           "\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"stk\":%u,\"heap\":%u,\"blk\":%u,\"d\":[",
            webState, webRunning ? "true" : "false", tSim, px, py, yaw * 57.2958f, tele.gz * 57.2958f, tele.vbat_mv,
-           WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, teleFresh ? "true" : "false", webLegs, webReplans, webSpins);
+           WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, teleFresh ? "true" : "false", webLegs, webReplans, webSpins,
+           (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk);
   s += b;
   bool firstD = true;
   for (int n = 0; n < N_SENS; n++) { if (n == US_BACK) continue; snprintf(b, sizeof(b), "%s%.0f", firstD ? "" : ",", D[n] * 1000); s += b; firstD = false; }
@@ -191,6 +197,13 @@ RTC_NOINIT_ATTR static char rtcStopWho[96];
 void webLogLastStop() {
   if (rtcStopMagic == 0x5709AB01) { rtcStopWho[sizeof(rtcStopWho) - 1] = 0; logf_("last restart: %s", rtcStopWho); }
   rtcStopMagic = 0;
+  esp_reset_reason_t r = esp_reset_reason();
+  if (rtcCrumbMagic == 0xC0DE4601 && r != ESP_RST_POWERON && r != ESP_RST_SW) {
+    char last[120]; memcpy(last, rtcCrumbLog, sizeof(last)); last[sizeof(last) - 1] = 0;
+    logf_("before the restart: lowest free stack %u B, heap %u B (largest block %u B); last log: %s",
+          (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk, last);
+  }
+  rtcCrumbMagic = 0;
 }
 
 void webBegin() {
@@ -289,6 +302,9 @@ void webBegin() {
 
 // called every 20 ms control step and in the idle loop
 void webPoll() {
+  rtcCrumbStk = uxTaskGetStackHighWaterMark(NULL);                 // lowest free stack so far (bytes on the ESP32)
+  rtcCrumbHeap = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+  rtcCrumbBlk = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
   bweb.handleClient();
   if (!webRunning) ArduinoOTA.handle();       // uploads only while the robot is not running a section
   if (webStopReq) {

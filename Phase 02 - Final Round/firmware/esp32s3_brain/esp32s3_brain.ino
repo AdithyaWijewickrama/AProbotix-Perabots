@@ -34,6 +34,13 @@
 #ifndef SIL
 #include "esp_heap_caps.h"
 #include "esp_system.h"   // v4.6f: esp_reset_reason() in the start-up log
+// v4.6s (robot 10 Dec, run 6): the S3 restarted with "CRASH (panic)" in Section 1. Everything runs on the Arduino
+// loop task (8 KB stack by default), and the web page handlers run deep inside it (runS1 -> step -> webPoll ->
+// WebServer -> lwIP). A stack overflow is the likeliest panic: give it 16 KB. The web build records the lowest
+// free stack / heap and prints them after a crash (web_debug.h).
+#ifdef SET_LOOP_TASK_STACK_SIZE
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+#endif
 #endif
 #include "cam_ov7670.h"
 
@@ -1094,6 +1101,11 @@ bool s1ExitOk() {
   // v4.6o: already inside the gap passage (past the wall face at 1.214) with nothing impossible: the search cannot
   // place a robot there (SIL 9 Dec: a robot really at y 1.257 was moved 18 cm back into the field)
   if (bad < 0.08f && py > S1_H + 0.02f) better = false;
+  // v4.6s (robot 10 Dec, run 6): at the gap mouth (0.221, 1.125) nothing was impossible (0.00 m off) but only 1
+  // reading matched a wall, so a 3-match fit 12 cm south "won" - and the robot really was in the gap (the team saw it
+  // stop at the Section 2 entrance). In the last 15 cm before the gap the walls the ToFs can see are few: with no
+  // impossible reading, trust the pose. A real loss (v4.6i: 35 cm off) shows up as impossible readings (> 0.04 m).
+  if (bad < 0.04f && py > S1_H - 0.15f && px > 0.101f && px < 0.339f) better = false;
   if (bad < 0.08f && !better) {
     logf_("S1 exit check: ToF fit the walls here (%d match, %.2f m off; best elsewhere %d match at %.0f cm) - done", good, bad, g2,
           hypotf(bx - px, by - py) * 100);
@@ -2027,7 +2039,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6r (as-built geometry, sensor cal 10 Dec) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6s (as-built geometry, sensor cal 10 Dec) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

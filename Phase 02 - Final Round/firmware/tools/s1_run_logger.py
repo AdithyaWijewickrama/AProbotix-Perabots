@@ -6,7 +6,7 @@
 Reads /api/s every 3 s and keeps every log line (the page only shows the newest ones), and saves /api/map every
 15 s, so an S3 restart does not lose the map. Stops when the run ends or the S3 restarts (its clock goes back),
 or after 10 min. Writes <out>.log (all log lines in order), <out>.map (last map before the end) and
-<out>.track.csv (t, x, y, heading from the status). --start also starts Section 1 (s1only=1)."""
+<out>.track.csv (t, x, y, heading, lowest free stack / heap from the status). --start also starts Section 1 (s1only=1)."""
 import argparse
 import json
 import time
@@ -43,8 +43,8 @@ def main():
                 for x in d.get('log', []):
                     if x not in lines[-80:]:
                         lines.append(x)
-                track.append((d['t'], d['x'], d['y'], d['h']))
-                        # an S3 restart (or the end) leaves the robot not running; a clock drop while still running is
+                track.append((d['t'], d['x'], d['y'], d['h'], d.get('stk', ''), d.get('heap', ''), d.get('blk', '')))
+                # an S3 restart (or the end) leaves the robot not running; a clock drop while still running is
                 # just the run starting (its clock restarts at 0)
                 if seen_run and not d['running']:
                     end = 'S3 restarted' if d['t'] < last_t - 1 else 'run ended'
@@ -63,7 +63,7 @@ def main():
             open(o.out + '.map', 'w').write(m)
     open(o.out + '.log', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
     with open(o.out + '.track.csv', 'w') as f:
-        f.write('t,x,y,h\n' + ''.join('%s,%s,%s,%s\n' % p for p in track))
+        f.write('t,x,y,h,stack_free,heap_free_min,heap_block\n' + ''.join('%s,%s,%s,%s,%s,%s,%s\n' % p for p in track))
     print('%s after %.0f s: %d log lines -> %s.log' % (end, time.time() - t0, len(lines), o.out))
 
 
