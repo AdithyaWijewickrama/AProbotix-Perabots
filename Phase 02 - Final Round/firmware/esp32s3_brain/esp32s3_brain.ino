@@ -76,6 +76,7 @@ Preferences prefs;
 
 // ============================================================ state
 float px = START_X, py = START_Y, yaw = HP_F, yawOff = HP_F;
+float yawG = 0, lastTeleYaw = 0;               // v4.6r: Mega gyro heading with the per-direction scale (config.h GYRO_K_*)
 float tSim = 0;
 float D[N_SENS];
 float GSV[N_GS];
@@ -260,7 +261,10 @@ void step() {
   lastTeleMs = millis();
 #endif
   tSim += STEP_S * (1 + teleStale);           // skipped packets are 20 ms each of real time
-  float y2 = wrapA(tele.yaw + yawOff);
+  if (firstStep) yawG = tele.yaw;
+  else { float dy = wrapA(tele.yaw - lastTeleYaw); yawG = wrapA(yawG + dy * (dy > 0 ? GYRO_K_CCW : GYRO_K_CW)); }
+  lastTeleYaw = tele.yaw;
+  float y2 = wrapA(yawG + yawOff);
   if (!firstStep) {
     float mpt = 2.0f * PI_F * R_WHEEL / ENC_CPR;
     float d = ((tele.encL - lastEncL) + (tele.encR - lastEncR)) * 0.5f * mpt;
@@ -1031,7 +1035,7 @@ float s1PoseBad(const float *Dm, float x, float y, int &good) {
   good = 0;
   for (int n = TOF_FRONT; n <= TOF_BACK; n++) {
     float d = Dm[n];
-    if (d <= TOF_MIN || d >= 1.15f) continue;
+    if (d <= TOF_MIN || d >= TOF_FAR_MAX) continue;
     float ox = x + c * SENS[n].x - s * SENS[n].y, oy = y + s * SENS[n].x + c * SENS[n].y;
     float e = s1WallDist(ox, oy, yaw + SENS[n].a);
     if (e > 1.2f) continue;                                // open gap or out of range: says nothing
@@ -1118,8 +1122,8 @@ float s1FrontRange(int &which) {
   // v4.6l: far readings (60-115 cm) again, but checked over 10 cm with a 4 cm margin (S1_FAR flag; noise +-2 cm).
   // Run 9 Dec: driving north into the gap the front saw nothing and the back wall was 80 cm away - no check at all,
   // and the robot ended 23 cm short of where it thought.
-  if (D[TOF_FRONT] > TOF_MIN && D[TOF_FRONT] < 1.15f) { which = TOF_FRONT + S1_FAR; return D[TOF_FRONT]; }
-  if (D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < 1.15f) { which = TOF_BACK + S1_FAR; return -D[TOF_BACK]; }
+  if (D[TOF_FRONT] > TOF_MIN && D[TOF_FRONT] < TOF_FAR_MAX) { which = TOF_FRONT + S1_FAR; return D[TOF_FRONT]; }
+  if (D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < TOF_FAR_MAX) { which = TOF_BACK + S1_FAR; return -D[TOF_BACK]; }
   which = -1; return 0;
 }
 // v4.6o: the range of the sensor a stuck-check window started with (same sign rule as s1FrontRange); NAN if it
@@ -1128,7 +1132,7 @@ float s1FrontRange(int &which) {
 float s1RangeOf(int which) {
   int n = which % S1_FAR;
   float d = D[n];
-  if (d <= TOF_MIN || d >= 1.15f) return NAN;
+  if (d <= TOF_MIN || d >= TOF_FAR_MAX) return NAN;
   return n == TOF_BACK ? -d : d;
 }
 
@@ -1205,7 +1209,7 @@ void runS1() {
         // moves - false STUCKs put the pose back 3-4 cm each time and the map drifted ~15 cm. Far readings need a
         // second opinion: the back ToF growing with the wheels = moving; with no usable back reading, two windows.
         bool far = fabsf(r) > 0.40f;
-        bool backOk = chkB > TOF_MIN && chkB < 1.15f && D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < 1.15f;
+        bool backOk = chkB > TOF_MIN && chkB < TOF_FAR_MAX && D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < TOF_FAR_MAX;
         if (isnan(r)) stuckWin = 0;
         else if (chkR - r < (w >= S1_FAR ? 0.04f : 0.015f) && r - chkR < 0.03f) {
           if (far && backOk && D[TOF_BACK] - chkB > 0.6f * (moved - chkM)) {
@@ -2023,7 +2027,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6q (as-built geometry) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6r (as-built geometry, sensor cal 10 Dec) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

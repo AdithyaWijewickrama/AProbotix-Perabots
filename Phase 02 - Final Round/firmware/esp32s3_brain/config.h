@@ -141,6 +141,16 @@ static const SensDef SENS[N_SENS] = {
 };
 #endif
 enum { US_FRONT = 0, US_BACK, TOF_FRONT, TOF_FL, TOF_FR, TOF_LF, TOF_LR, TOF_RF, TOF_RR, TOF_BACK };
+// v4.6r sensor calibration (10 Dec 2026, docs/runs/2026-12-10_sensor_cal.csv): every ToF reads 30 mm or less for
+// anything nearer than ~3.5 cm, is within +-2 cm from 5 to 60 cm, and keeps to +-2 cm out to ~1.0 m on a large
+// target (front ToF on a 10 cm box only to ~0.6 m). Nothing past ~1.15 m. Far readings are trusted up to 1.0 m.
+static const float TOF_FAR_MAX = 1.00f;
+#if defined(SIL)
+static const float GYRO_K_CCW = 1.0f, GYRO_K_CW = 1.0f;
+#else
+// hand-turned 360s against a wall edge (10 Dec): anticlockwise read 355.2 and 354.8 deg, clockwise 359.6 deg
+static const float GYRO_K_CCW = 1.0141f, GYRO_K_CW = 1.0011f;
+#endif
 static const float TOF_MIN = 0.031f;       // VL53L0X reads 30 mm for anything nearer
 static const float TOF_MAP_MAX = 0.80f;    // map only the first 80 cm (noise grows with range)
 static const float US_MAP_MAX = 0.40f;

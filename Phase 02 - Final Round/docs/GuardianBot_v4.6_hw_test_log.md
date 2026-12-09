@@ -13,6 +13,34 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~02:30) – sensor calibration: ToF / sonar ranges, gyro scale; brain v4.6r (not on the robot yet)
+
+Measured on the robot over Wi-Fi: `firmware/tools/sensor_cal.py` (20 readings per step) and `gyro_cal.py`. Data: `docs/runs/2026-12-10_sensor_cal.csv`, `docs/runs/2026-12-10_gyro_cal.txt`. Distances are from each sensor's face. Targets: front on a 10 cm white card box and on a 50×40×20 cm styrofoam box ("big"); sides, back and diagonals on the big box or a wall. Readings include the offsets already saved on the robot (before this session: -5 -32 -10 -10 -38 -13 -10 -63 mm, order F FL FR LF LR RF RR B).
+
+| Sensor | 3 cm | 5 | 10 | 20 | 40 | 60 | 80 | 100 | 120 cm |
+|---|---|---|---|---|---|---|---|---|---|
+| ToF front (10 cm box) | 38 | 50 | 103 | 206 | 412 | 584 | 754 ±11 | 917 ±69, drop-outs | none |
+| ToF front (big box) | | | | | | 624 | 824 | 1017 | none |
+| Sonar front | 16 | 41 | 88 | 191 | 394 | 571 | 772 | 897 / 567* | 567* |
+| ToF left-front | 30 | 46 | 104 | 203 | 412 | 611 | 805 | 991 | 1186 (limit) |
+| ToF left-rear | 32 | 49 | 106 | 205 | 406 | 584 | 735 | 899 | 1046 |
+| ToF right-front | 40 | 53 | 107 | 210 | 415 | 608 | 791 | 962 | 1142 |
+| ToF right-rear | 31 | 49 | 102 | 205 | 410 | 601 | 782 | 963 | 1147 |
+| ToF back | 39 | 55 | 105 | 212 | 420 | 621 | 817 | 1009 | none |
+| ToF front-left diag | 22 | 39 | 92 | 200 | 398 | 608 | | 989 | |
+| ToF front-right diag | 25 | 39 | 95 | 201 | 407 | 606 | | 984 | |
+
+(* the sonar saw another object ~57 cm away in its wide beam, not the box.) Left-side readings at 7 cm: LF 70 / LR 71; right side: RF 76 / RR 69.
+
+**Limits found:**
+- **ToF minimum:** everything nearer than ~3.5 cm reads ~30 mm (the diagonals ~22–25 mm). Reliable from ~4.5 cm.
+- **ToF maximum:** ±2 cm out to ~1.0 m on a large target. Nothing past ~1.15 m. The front ToF on a 10 cm box is good only to ~0.6 m (±11 mm at 80 cm, drop-outs at 1 m). **The left-rear reads short from 60 cm on (−16 / −65 / −101 / −154 mm): check that it is not tilted down.**
+- **Sonar:** reliable 5–80 cm. It reads 1 cm short up to 40 cm and ~3 cm short at 60–80 cm. Under 5 cm it is not trustworthy. Past ~80 cm it reports the nearest thing anywhere in its wide beam.
+- **Right side pair:** the right-front reads 5–7 mm more than the right-rear at 5–40 cm. At START (~7 cm from the right wall), this made a straight robot look **~5–7 deg crooked**: the "side ToF say 7.5 deg off – too much to trust" of runs 1, 3, 4. **Fixed on the robot: right-front offset −6 mm (saved, now -19).** Left pair within 1–2 mm.
+- **Gyro (L3G4200D, ±500 deg/s set on the Mega):** still 30 s: 0.1 deg (0.25 deg/min), noise 0.17 deg/s. Hand-turned 360s: anticlockwise 355.2 and 354.8 deg (1.4 % low), clockwise 359.6 deg. Top rate not measured (hand turns reached 67 deg/s; robot turns use ~35–80).
+
+**Brain v4.6r (commit below, not uploaded):** the per-direction gyro scale (anticlockwise × 1.0141, clockwise × 1.0011) is applied to the Mega heading. Far ToF readings (stuck check, exit wall fit) are trusted up to 1.00 m instead of 1.15 m (`TOF_FAR_MAX`). The start-up text says v4.6r. SIL builds keep scale 1.0. Host check and SIL build compile.
+
 ## 10 Dec 2026 (~01:25) – v4.6q Section 1 run 5 (17 boxes): pose good until ~80 s, then a far back-ToF STUCK; phantom obstacles closed the exit lane; stopped at 174 s
 
 - Recorded by Claude with `firmware/tools/s1_run_logger.py`: `docs/runs/2026-12-10_v46q_s1_run5_full.log`, map `..._run5_final.map` (just before the stop). Robot placed straight (team). Start heading measured 1.0 deg off and used. Plug firm: no restart this time. Stopped from the PC at 174 s (team asked).

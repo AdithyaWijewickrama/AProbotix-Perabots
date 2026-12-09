@@ -1,0 +1,12 @@
+still 30 s: 90 readings in 30.9 s (one per 0.35 s)
+heading change +0.1 deg (+0.25 deg/min)
+yaw rate mean +0.03, noise 0.17, peak +0.8 deg/s
+hand 360: 317 readings in 46.7 s (one per 0.15 s)
+heading change +355.2 deg (+455.98 deg/min)
+yaw rate mean +12.18, noise 15.75, peak +66.9 deg/s
+hand 360 back: 146 readings in 45.1 s (one per 0.31 s)
+heading change -359.6 deg (-478.86 deg/min)
+yaw rate mean -7.39, noise 12.98, peak -58.0 deg/s
+hand 360 ccw again: 641 readings in 45.8 s (one per 0.07 s)
+heading change +354.8 deg (+465.18 deg/min)
+yaw rate mean +10.09, noise 16.38, peak +54.6 deg/s
