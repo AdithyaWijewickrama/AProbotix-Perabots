@@ -127,7 +127,7 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
      2. turn 90° to look around;
      3. if it keeps failing, forget sensed obstacles within 35 cm, then 80 cm, then all of them.
    - **3 legs with < 1 cm movement:** back up about 8 cm.
-   - **Stuck check while driving (v4.6i–o):** every 5 cm of wheel travel (10 cm for ranges over 60 cm), the front ToF (or the back ToF) must have changed by the distance driven. v4.6o: one window keeps one sensor. After a STUCK, v4.6o fits the walls, marks the spot ahead as a blocker that "forget" keeps, and backs off 6 cm.
+   - **Stuck check while driving (v4.6i–o):** every 5 cm of wheel travel (10 cm for ranges over 60 cm), the front ToF (or the back ToF) must have changed by the distance driven. v4.6o: one window keeps one sensor. After a STUCK, v4.6o fits the walls, marks the spot ahead as a blocker that "forget" keeps, and backs off 6 cm. v4.6q: a front reading over 40 cm needs a second opinion. If the back ToF grew with the wheels, the robot is moving and it is not a STUCK (log: "not stuck"). With no back reading it needs two windows. v4.6p: the 80 cm / whole-map "no way out" forget also clears the blocker marks.
 7. **Finish:** within 10 cm of the far wall and 3 cm of x = 22 cm. Log: `SECTION 1 finished: time, legs, no-path spins, end x y`.
 
 **Position:**

@@ -1186,7 +1186,7 @@ void runS1() {
     float x0 = px, y0 = py, moved = 0;
     // v4.6i stuck check: every 6 cm the wheels report, the front range must have shrunk (it shrinks by exactly the
     // distance driven when the robot moves along its beam). Two windows in a row without that = stuck.
-    int chkW = -1, stuckWin = 0; float chkR = 0, chkM = 0, chkX = px, chkY = py, sx = px, sy = py;
+    int chkW = -1, stuckWin = 0; float chkR = 0, chkB = 0, chkM = 0, chkX = px, chkY = py, sx = px, sy = py;
     while (true) {
       step(); s1Sense();
       if (s1Done()) { if (s1ExitOk()) return; break; }
@@ -1197,15 +1197,25 @@ void runS1() {
       // fallback legs on their first step (legs 12-14: three replans in 0.3 s without moving)
       if (newObs) { newObs = false; if (clearDirty) rebuildClear(); if (!lineOk(px, py, x0 + dist * cosf(hd), y0 + dist * sinf(hd), R_HARD)) break; }
       if (D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) break;
-      if (chkW < 0) { chkR = s1FrontRange(chkW); chkM = moved; chkX = px; chkY = py; stuckWin = 0; }
+      if (chkW < 0) { chkR = s1FrontRange(chkW); chkB = D[TOF_BACK]; chkM = moved; chkX = px; chkY = py; stuckWin = 0; }
       else if (moved - chkM >= (chkW >= S1_FAR ? 0.10f : 0.05f)) {   // v4.6j: 5 cm windows; v4.6l: 10 cm when far
         // v4.6o: the same sensor as at the window start (switching sensors counted as "moving")
         int w = chkW; float r = s1RangeOf(chkW);
+        // v4.6q (robot 10 Dec, run 3): beyond 40 cm the 25 deg ToF cone can stay on the same box while the robot really
+        // moves - false STUCKs put the pose back 3-4 cm each time and the map drifted ~15 cm. Far readings need a
+        // second opinion: the back ToF growing with the wheels = moving; with no usable back reading, two windows.
+        bool far = fabsf(r) > 0.40f;
+        bool backOk = chkB > TOF_MIN && chkB < 1.15f && D[TOF_BACK] > TOF_MIN && D[TOF_BACK] < 1.15f;
         if (isnan(r)) stuckWin = 0;
         else if (chkR - r < (w >= S1_FAR ? 0.04f : 0.015f) && r - chkR < 0.03f) {
-          if (++stuckWin == 1) { sx = chkX; sy = chkY; }     // where it really was when it stopped moving
+          if (far && backOk && D[TOF_BACK] - chkB > 0.6f * (moved - chkM)) {
+#ifdef S1_LOG
+            logf_("S1: front ToF stayed at %.0f mm but the back ToF moved %.0f mm with the wheels - not stuck", fabsf(r) * 1000, (D[TOF_BACK] - chkB) * 1000);
+#endif
+            stuckWin = 0;
+          } else if (++stuckWin == 1) { sx = chkX; sy = chkY; }     // where it really was when it stopped moving
         } else stuckWin = 0;
-        if (stuckWin >= (chkW == US_FRONT ? 2 : 1)) {        // v4.6j: one ToF window is enough (legs are short)
+        if (stuckWin >= (chkW == US_FRONT || (far && !backOk) ? 2 : 1)) {        // v4.6j: one ToF window is enough (legs are short)
           logf_("S1: STUCK at %.3f %.3f - wheels turned %.0f mm but the front %s stayed at %.0f mm; position put back to %.3f %.3f, backing off",
                 px, py, (moved - chkM) * 1000 * stuckWin, w % S1_FAR == TOF_FRONT ? "ToF" : w % S1_FAR == TOF_BACK ? "back ToF" : "sonar", fabsf(r) * 1000, sx, sy);
           fullStop();
@@ -1226,7 +1236,7 @@ void runS1() {
           moved = 0.02f;                                     // not "stuck 3 legs without moving"
           break;
         }
-        chkR = s1FrontRange(chkW); chkM = moved; chkX = px; chkY = py;   // v4.6o: next window picks its sensor afresh
+        chkR = s1FrontRange(chkW); chkB = D[TOF_BACK]; chkM = moved; chkX = px; chkY = py;   // v4.6o: next window picks its sensor afresh
       }
       setVW(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), 0);
     }
@@ -2013,7 +2023,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6p (as-built geometry) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6q (as-built geometry) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

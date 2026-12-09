@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (00:30) – brain v4.6q: far-range STUCK needs the back ToF to agree (not on the robot yet)
+
+- Change (stuck check): when the front ToF reading is over 40 cm, a "stayed the same" window is checked against the back ToF. If the back ToF grew by at least 60 % of the wheel travel, the robot is moving: no STUCK, no pose put-back (log "front ToF stayed at … but the back ToF moved … - not stuck"). With no usable back reading, a far STUCK needs 2 windows (10 cm) instead of 1.
+- Why: run 3 had STUCKs with the front ToF at 555 and 618 mm, and its map drifted ~15 cm.
+- **Not proven to be the whole cause:** the 268.6 s STUCK may have been real. With the ~15 cm drift, the robot really was next to box 9 then. The drift may have started earlier. The log before 264 s was not kept.
+- Checks: SIL brain (sim + robot motion) and host check compile. No Webots run (team rule: ask first). Start-up text says v4.6q.
+
 ## 10 Dec 2026 (00:20) – v4.6p Section 1 runs 2–3 (17-box layout): pose ~15 cm off, robot hit box 9, many no-path spins
 
 - Run 2 (started by the team after run 1's watchdog restart; the PC read `/api/s` every 2 s): no restart in 178 s. So the polling is probably not the cause of run 1's watchdog. 24 legs, 13 no-path spins by 178 s around x 0.75–1.2, y 0.45–0.92. STUCK at 154.5 s.
