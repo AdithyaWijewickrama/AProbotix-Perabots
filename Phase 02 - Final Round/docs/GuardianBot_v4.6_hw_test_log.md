@@ -6,7 +6,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 **Robot state now:**
 - Mega `mega_body` v4.6 **build 47** on the robot (9 Dec: rolled back from build 49; the code in git is build 49). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
-- **ENC_CPR 613** (9 Dec: tried 681.1, rolled back), saved in the Mega EEPROM and in the S3 prefs `cpr`.
+- **ENC_CPR 613** (9 Dec: confirmed by a ~1000 mm 1 m run; 681.1 was tried and rolled back), saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
 - Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
 - S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition.
@@ -14,6 +14,22 @@ Every test on the real robot, every error found, and the change that fixed it. N
 ---
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
+
+### Third 1 m drive after the rollback: ENC_CPR 613 is right
+- **Setup:** Mega build 47, ENC_CPR 613, 10.82 V, floor.
+- **Result:**
+  - Encoders said 1000 mm (left 989, right 1011; raw counts 4467 / 4587), heading drift 0.3°.
+  - The team measured **about 1000 mm** real → **ENC_CPR 613 kept**.
+- **All three 1 m runs:**
+
+  | Run | Setup | Real distance |
+  |---|---|---|
+  | 1 | 613, build 47 | 900 mm (wobbly) |
+  | 2 | 681.1, build 49 | 1450 mm |
+  | 3 | 613, build 47 | ~1000 mm |
+
+  Runs 1 and 3 had the same settings but differ by 10 %. Run 2 does not fit either.
+- **Open:** the spread between runs (wheel slip on the floor, how the distance was measured, or lost encoder counts). Before trusting a single 1 m run, repeat it 2–3 times and compare.
 
 ### Rolled back to the state after the first 1 m test (team's choice)
 - **Second 1 m drive** (ENC_CPR 681.1, build 49, 10.84 V): the encoders said 1000 mm (L 989, R 1011), heading drift 0.3°. The team measured **1450 mm** real.
