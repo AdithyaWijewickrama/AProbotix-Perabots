@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (00:10) – v4.6p Section 1 run 1 (17-box layout `docs/sim/seed17_placement.svg`): S3 restarted by a WATCHDOG in the first turn
+
+- Started from the PC (`/api/start?s1only=1`). The PC read `/api/s` every 2 s during the run.
+- Start: "side ToF say 7.8 deg off - too much to trust, assuming straight". Start walls right 70, back 54, front 515, left 302 mm (sonar 434) -> pose 2.302 0.132. Leg 1: turn to 135 deg, drive 290 mm (path 113 cells).
+- About 1–3 s into the run, during the leg 1 turn, the S3 restarted: **`S3 start reason: WATCHDOG (5)`** (5 = interrupt watchdog). The robot stopped facing about 137 deg; the run log before the restart is lost.
+- Not explained yet. v4.6o ran for 155 s without a restart. The v4.6p code changes (no-way-out forget, geometry numbers, start-up text) are not in this path. The only new thing in this run was the PC polling `/api/s` every 2 s.
+- Battery 11.3 V after the restart, Mega link OK.
+
 ## 10 Dec 2026 (00:00) – brain v4.6p + as-built geometry UPLOADED to the robot (not run yet)
 
 - The team asked for it. Merged `origin/fw/as-built-geometry` (the user's measured dimensions) into v4.6p (commit 828cca8). Host check: brain + mega_body compile, shared headers identical. The test bench host check fails only in the hostcheck WiFi stub (`setSleep` / `disconnect` missing); this was already the case before. SIL brain builds. No Webots run.
