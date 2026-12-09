@@ -18,7 +18,7 @@
 #include "protocol.h"           // identical copy of firmware/mega_body/protocol.h
 
 static const uint32_t LINK_BAUD = 250000UL;   // = pins.h LINK_BAUD
-static const float ENC_CPR = 2800.0f, WHEEL_D = 43.0f, MM_PER_TICK = PI * WHEEL_D / ENC_CPR;
+static const float ENC_CPR = 613.0f, WHEEL_D = 43.0f, MM_PER_TICK = PI * WHEEL_D / ENC_CPR;
 static const uint8_t GRIP_OPEN = 35, GRIP_CLOSED = 0, LIFT_DOWN = 0, LIFT_UP = 20;     // claw limits 7 Dec 2026: L = grip, R = lift
 
 Command cmd = {0, 0, GRIP_CLOSED, LIFT_DOWN, 0, 0};
@@ -150,7 +150,7 @@ void jobs() {
     int16_t v = d < 850 ? speed : 80;
     cmd.vL = v + corr; cmd.vR = v - corr; moveUntil = millis() + 500;
     if (d >= 1000) { cmd.vL = cmd.vR = 0; job = IDLE; Serial.print(F("done: encoders say ")); Serial.print(d, 0);
-      Serial.println(F(" mm. Measured more? ENC_CPR is too high (new = 2800 x 1000 / measured).")); }
+      Serial.println(F(" mm. Measured more? ENC_CPR is too high (new = 613 x 1000 / measured).")); }
   } else if (job == TURN360) {
     float a = (tele.yaw - jobYaw0) * 57.3f;
     int16_t v = a < 320 ? 120 : 50;

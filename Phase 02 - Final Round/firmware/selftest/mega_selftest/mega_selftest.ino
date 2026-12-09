@@ -23,7 +23,7 @@ int8_t sgn(uint8_t bit) { return (dirBits & bit) ? -1 : 1; }
 static const char *TOF_NAME[8] = {"front", "front-left", "front-right", "left-front",
                                   "left-rear", "right-front", "right-rear", "back"};
 static const uint8_t GYRO_ADDR = 0x69;
-static const float ENC_CPR = 2800.0f;        // same as mega_body.ino (update both after test 8)
+static const float ENC_CPR = 613.0f;         // same as mega_body.ino (9 Dec 2026 calibration) (update both after test 8)
 static const uint8_t SPARE_SERVO_PIN = 12;   // bench only: SG90 signal on D12 (on the robot: plug it into SV_L)
 
 VL53L0X tof[8];

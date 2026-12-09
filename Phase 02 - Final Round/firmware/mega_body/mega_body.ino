@@ -30,7 +30,7 @@
 // ----------------------------------------------------------------- tuning
 // Encoder counts per WHEEL revolution = 7 pulses x 4 edges x gear ratio.
 // v4.5: 12 V N20s. Measure: n20_tester_gui.py test 1 (or turn a wheel 10 times by hand, read "enc" on USB, / 10).
-static const float ENC_CPR_DEFAULT = 2800.0f; // v4.6c: only until the test bench saves the measured value in the EEPROM
+static const float ENC_CPR_DEFAULT = 613.0f;  // 9 Dec 2026 team calibration; the EEPROM value (test bench) still wins
 float encCpr = ENC_CPR_DEFAULT;               // counts per wheel turn in use (EEPROM addr 2-3, from the test bench)
 static const float WHEEL_D_MM  = 43.0f;
 // The right motor is mounted mirrored, so its encoder turns the other way; isrEncR() reads A/B in swapped

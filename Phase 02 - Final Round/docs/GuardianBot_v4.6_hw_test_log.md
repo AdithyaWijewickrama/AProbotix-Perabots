@@ -15,7 +15,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late) – test bench v4.6f: servos, resets, home Wi-Fi
 
-### Third 1 m drive after the rollback: ENC_CPR 613 is right
+### Team: "no wobble and perfect calibration" – keep it for all future updates
+- **Team's verdict on run 3** (Mega build 47, ENC_CPR 613): no wobble, distance right.
+- **Change:** ENC_CPR **613** is now the default in the code everywhere: `config.h`, the test bench `Cal`, `mega_body` `ENC_CPR_DEFAULT`, `mega_selftest`, `mega_fake_brain`, `n20_tester_gui.py` (was 2800). A fresh flash or cleared flash / EEPROM therefore starts from the team's calibration.
+- **Calibration to keep:** ENC_CPR 613, KFF 0.15 / KP 0.35 / KI 4.0 / PWM_MIN 30, dir bits 0x2F, VBAT_CAL 0.786, motion acceleration 0.60 / braking 0.90 m/s², turn spin-up 1.5 rad/s², turn speed 0.60 rad/s.
+
 - **Setup:** Mega build 47, ENC_CPR 613, 10.82 V, floor.
 - **Result:**
   - Encoders said 1000 mm (left 989, right 1011; raw counts 4467 / 4587), heading drift 0.3°.

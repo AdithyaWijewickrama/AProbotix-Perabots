@@ -28,7 +28,7 @@ WHEEL_D_MM = 43.0
 FB_V_PER_A = 0.525                                     # MC33926 current feedback
 DRIVERS = ["DRV8833 (robot driver)", "MC33926 (current sense)"]
 RUN_MS = 300                                           # step test: power on for 300 ms, then 500 ms to stop
-DEFAULT_CPR = 2800.0
+DEFAULT_CPR = 613.0
 G = 9.81
 COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#e377c2"]
 
@@ -687,7 +687,7 @@ class App(tk.Tk):
         d = {"count_10": cnt, "cpr": cpr, "errors": err, "forward_positive": ok}
         self.store("encoder", d)
         self.say("10 turns: %d counts  ->  %.0f counts per turn (CPR)\nencoder errors: %d %s\ndirection: %s\n\n"
-                 "mega_body.ino / config.h use ENC_CPR = 2800; if yours differs by more than 2 %%, use %.0f."
+                 "mega_body.ino / config.h use ENC_CPR = 613; if yours differs by more than 2 %%, use %.0f."
                  % (cnt, cpr, err, "(ok)" if err == 0 else "(some: check the encoder wires / 5 V)",
                     "forward counts UP (ok)" if ok else "forward counts DOWN: swap the encoder A and B wires", cpr))
 

@@ -63,7 +63,7 @@ Preferences prefs;
 
 // ---------------------------------------------------------------- calibration (shared with the brain)
 struct Cal {
-  float cpr = 2800, lens = 0.90f;
+  float cpr = 613, lens = 0.90f;      // 9 Dec 2026: team's calibration ENC_CPR 613
   uint8_t grip[4] = {35, 0, 0, 20};      // claw: grip open, grip closed, lift down, lift up (7 Dec 2026 limits)
   int16_t tofo[8] = {0, 0, 0, 0, 0, 0, 0, 0};
   float whiteF[3] = {300, 300, 300}, whiteX[3] = {300, 300, 300};   // whiteX: old front sensor, kept for the flash layout

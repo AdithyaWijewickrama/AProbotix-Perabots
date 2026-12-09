@@ -41,7 +41,7 @@ static const float TILT_PX = 0.036f, TILT_PZ = 0.1635f;     // servo shaft (tilt
 // ---------------------------------------------------------------- drive (N20 6 V ~300 rpm on 2S via DRV8833)
 static const float R_WHEEL    = 0.0215f;   // 43 mm wheels
 static const float HALF_TRACK = 0.062f;    // 124 mm track
-static float ENC_CPR          = 2800.0f;   // ticks per wheel revolution (must match mega_body; test bench "cpr")
+static float ENC_CPR          = 613.0f;    // ticks per wheel revolution (must match mega_body; test bench "cpr"). 9 Dec 2026: team's calibration (1 m drive ~1000 mm, no wobble)
 #ifdef PRACTICE_S1
 static float V_MAX            = 0.20f;     // practice build: slower cruising for the first runs
 #else
