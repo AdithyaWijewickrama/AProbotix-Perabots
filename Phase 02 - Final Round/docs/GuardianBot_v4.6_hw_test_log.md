@@ -15,6 +15,22 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
+### v4.6n – fastest Section 1 yet (83.9 s), still 21 cm short; exit check now always searches for a better wall fit
+- **The arena and the robot are not the cause** (team): nothing touches along the path, the wheels are fine, and the box near the gap is at (196, 76) cm, away from the path.
+- **Start heading ruled out:** with the robot squared on START by a set square, the right pair reads RF 64.2 / RR 58.5 mm. That 5.7 mm difference is a pair bias (= "4.8° off"), so ignoring the "5–6° off" readings was right.
+- **Gyro ruled out:** 4 × +90° then 4 × −90° by the web test turns. The right pair (real) moved +2.1° then back to +0.8°; the gyro said +0.5° then +1.4°. That is 2° or less per 360°.
+- **Run (v4.6m), sensors recorded 4×/s with the pose:**
+  - Finished in **83.9 s, 16 legs, 0 no-path spins**, one "turn slipped" reset.
+  - The brain's end was (0.235, 1.129). **Team: really (218, 92) cm = (0.26, 0.92), 21 cm short in y.**
+- **Replay** of the recorded ToF against the walls (scratch script):
+  - The pose fitted until 42 s (legs 1–8, within 6 cm).
+  - By 57 s (leg 11 at (0.77, 0.82), heading 180°) the readings put y 20–40 cm lower: FR read 785 mm where the wall should be about 500.
+  - The error came in during legs 8–10 between close boxes (front ToF 75 mm, side 38 mm). The wheel distance matched the front ToF, so the robot was not stuck. The exact cause is still open.
+  - At the end, the believed pose matched 2 readings, while (0.23, 0.91–0.95) matched 4–5. The exit check passed at once on its 2 matches.
+- **Change (brain v4.6n):** the exit check always searches ±40 cm. It moves if a pose with no impossible readings has at least 2 more matches and is more than 6 cm away.
+  - On this run's recorded data it moves to (0.23, 0.91–0.97); the team measured (0.26, 0.92).
+  - In the model with the robot really at the gap (headings 45–135°) it finishes normally.
+
 ### v4.6m – v4.6l run: no gap loop, but 23 cm short in y again; stuck check for far ranges
 - **Run (v4.6l, USB upload 6 s):**
   - Start walls trusted: right 54, back 41 mm → (2.318, 0.113).

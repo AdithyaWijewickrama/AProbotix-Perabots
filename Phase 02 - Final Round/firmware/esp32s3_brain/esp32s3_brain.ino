@@ -1043,7 +1043,7 @@ bool s1ExitOk() {
   float Dm[N_SENS] = {0};
   for (int k = 0; k < 6; k++) { step(); for (int n = 0; n < N_SENS; n++) Dm[n] += D[n] / 6.0f; }
   int good; float bad = s1PoseBad(Dm, px, py, good);
-  if (bad < 0.08f && good >= 2) { logf_("S1 exit check: ToF fit the walls here (%d match, %.2f m off)", good, bad); return true; }
+  // v4.6n: always search. Run 9 Dec: 2 matches here passed at once, but the real spot (21 cm back) matched 4-5.
   float bx = px, by = py, bs = 1e9f; int bg = 0;
   for (float dy = -0.40f; dy <= 0.401f; dy += 0.02f)
     for (float dx = -0.40f; dx <= 0.401f; dx += 0.02f) {
@@ -1054,8 +1054,9 @@ bool s1ExitOk() {
       if (sc < bs) { bs = sc; bx = x; by = y; bg = g; }
     }
   int g2; float b2 = s1PoseBad(Dm, bx, by, g2);
-  if (bad < 0.08f && !(b2 < 0.04f && g2 >= good + 2)) {   // v4.6j: weak fit here, nothing clearly better
-    logf_("S1 exit check: weak fit here (%d match, %.2f m off), no better pose (%d match) - accepting", good, bad, g2);
+  bool better = b2 < 0.04f && g2 >= good + 2 && hypotf(bx - px, by - py) > 0.06f;   // clearly better somewhere else
+  if (bad < 0.08f && !better) {
+    logf_("S1 exit check: ToF fit the walls here (%d match, %.2f m off; best elsewhere %d match) - done", good, bad, g2);
     return true;
   }
   if (++s1ExitFails >= 3) {
