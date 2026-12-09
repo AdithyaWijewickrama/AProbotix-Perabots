@@ -986,10 +986,85 @@ void pickSeg(float &hd, float &dist) {
 const float S1_GX = 0.22f, S1_GY = S1_H + 0.05f;
 bool s1Done() { return py > S1_H - 0.10f && fabsf(px - 0.22f) < 0.03f; }
 
+// ---- v4.6i (9 Dec 2026): the robot got lost by ~35 cm (wheels turned while it hardly moved) and said
+// "Section 1 done" at (0.22, 1.14) while it really stood at about (0.30, 0.79). Two checks:
+// (1) stuck check while driving: the front range must shrink by the distance the wheels report;
+// (2) exit check: before finishing, the ToF readings must fit the arena walls at the believed pose; if not,
+//     search +-40 cm for the pose that fits best, move there and forget the (shifted) box map.
+
+// distance from (ox, oy) along angle a to the arena walls (the exit gap counts as open: returns 9)
+float s1WallDist(float ox, float oy, float a) {
+  const float L = 0.006f, R = S1_W - 0.006f, B = 0.006f, T = S1_H - 0.006f;
+  float c = cosf(a), s = sinf(a), tx = 9, ty = 9;
+  if (c > 1e-4f) tx = (R - ox) / c; else if (c < -1e-4f) tx = (L - ox) / c;
+  if (s > 1e-4f) ty = (T - oy) / s; else if (s < -1e-4f) ty = (B - oy) / s;
+  if (ty < tx) {
+    if (s > 0) { float hx = ox + ty * c; if (hx > 0.101f && hx < 0.339f) return 9; }
+    return ty;
+  }
+  return tx;
+}
+// how badly the ToF readings Dm[] disagree with the walls if the robot stood at (x, y): readings LONGER than the
+// wall distance are impossible (a box can only make them shorter). good = readings that match a wall.
+float s1PoseBad(const float *Dm, float x, float y, int &good) {
+  float c = cosf(yaw), s = sinf(yaw), bad = 0;
+  good = 0;
+  for (int n = TOF_FRONT; n <= TOF_BACK; n++) {
+    float d = Dm[n];
+    if (d <= TOF_MIN || d >= 1.15f) continue;
+    float ox = x + c * SENS[n].x - s * SENS[n].y, oy = y + s * SENS[n].x + c * SENS[n].y;
+    float e = s1WallDist(ox, oy, yaw + SENS[n].a);
+    if (e > 1.2f) continue;                                // open gap or out of range: says nothing
+    float r = d - e;
+    if (r > 0.04f) bad += fminf(r, 0.30f);
+    else if (r > -0.04f) good++;
+  }
+  return bad;
+}
+int s1ExitFails = 0;
+bool s1ExitOk() {
+#ifdef PRACTICE_S1
+  return true;                                             // no real walls on the practice carpet
+#else
+  fullStop();
+  float Dm[N_SENS] = {0};
+  for (int k = 0; k < 6; k++) { step(); for (int n = 0; n < N_SENS; n++) Dm[n] += D[n] / 6.0f; }
+  int good; float bad = s1PoseBad(Dm, px, py, good);
+  if (bad < 0.08f) { logf_("S1 exit check: ToF fit the walls here (%d match, %.2f m off)", good, bad); return true; }
+  float bx = px, by = py, bs = 1e9f; int bg = 0;
+  for (float dy = -0.40f; dy <= 0.401f; dy += 0.02f)
+    for (float dx = -0.40f; dx <= 0.401f; dx += 0.02f) {
+      float x = px + dx, y = py + dy;
+      if (x < R_BODY || x > S1_W - R_BODY || y < R_BODY || y > S1_H - R_BODY + 0.03f) continue;
+      int g; float b = s1PoseBad(Dm, x, y, g);
+      float sc = b - 0.03f * g + 0.02f * hypotf(dx, dy);   // fewest impossible readings, most matches, smallest jump
+      if (sc < bs) { bs = sc; bx = x; by = y; bg = g; }
+    }
+  int g2; float b2 = s1PoseBad(Dm, bx, by, g2);
+  if (++s1ExitFails >= 3) {
+    logf_("S1 exit check failed 3 times (%.2f m off) - finishing anyway", bad);
+    return true;
+  }
+  logf_("S1 exit check: ToF do NOT fit the walls at %.3f %.3f (%.2f m off) - lost; best fit %.3f %.3f (%d match, %.2f m off): moved there, box map cleared",
+        px, py, bad, bx, by, bg, b2);
+  px = bx; py = by;
+  forgetNear(9.0f);
+  return false;
+#endif
+}
+// front range for the stuck check: front ToF if it sees something, else the sonar; which = sensor used
+float s1FrontRange(int &which) {
+  if (D[TOF_FRONT] > TOF_MIN && D[TOF_FRONT] < 1.15f) { which = TOF_FRONT; return D[TOF_FRONT]; }
+  // sonar only for far things: its 30 deg cone can hold a box beside the robot, whose range hardly changes
+  if (D[US_FRONT] > 1.0f && D[US_FRONT] < 2.3f) { which = US_FRONT; return D[US_FRONT]; }
+  which = -1; return 0;
+}
+
 void runS1() {
   senseHook = s1Sense;
   int stuck = 0, fails = 0, noPath = 0;
-  while (!s1Done()) {
+  s1ExitFails = 0;
+  while (!(s1Done() && s1ExitOk())) {
     if (clearDirty) rebuildClear();
     bool ok = astar(px, py, S1_GX, S1_GY);
     if (!ok || apathN == 0) ok = astar(px, py, S1_GX, S1_GY, R_BODY + 0.003f);   // squeeze: body radius + 3 mm
@@ -1030,9 +1105,12 @@ void runS1() {
     }
     newObs = false;
     float x0 = px, y0 = py, moved = 0;
+    // v4.6i stuck check: every 6 cm the wheels report, the front range must have shrunk (it shrinks by exactly the
+    // distance driven when the robot moves along its beam). Two windows in a row without that = stuck.
+    int chkW = -1, stuckWin = 0; float chkR = 0, chkM = 0, chkX = px, chkY = py, sx = px, sy = py;
     while (true) {
       step(); s1Sense();
-      if (s1Done()) return;
+      if (s1Done()) { if (s1ExitOk()) return; break; }
       moved = (px - x0) * cosf(hd) + (py - y0) * sinf(hd);
       float rem = dist - moved;
       if (rem < 0.004f) break;
@@ -1040,6 +1118,29 @@ void runS1() {
       // fallback legs on their first step (legs 12-14: three replans in 0.3 s without moving)
       if (newObs) { newObs = false; if (clearDirty) rebuildClear(); if (!lineOk(px, py, x0 + dist * cosf(hd), y0 + dist * sinf(hd), R_HARD)) break; }
       if (D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) break;
+      if (chkW < 0) { chkR = s1FrontRange(chkW); chkM = moved; chkX = px; chkY = py; stuckWin = 0; }
+      else if (moved - chkM >= 0.06f) {
+        int w; float r = s1FrontRange(w);
+        if (w == chkW && chkR - r < 0.015f && r - chkR < 0.03f) {
+          if (++stuckWin == 1) { sx = chkX; sy = chkY; }     // where it really was when it stopped moving
+        } else stuckWin = 0;
+        if (stuckWin >= 2) {
+          logf_("S1: STUCK at %.3f %.3f - wheels turned %.0f mm but the front %s stayed at %.0f mm; position put back to %.3f %.3f, backing off",
+                px, py, (moved - chkM) * 2000, w == TOF_FRONT ? "ToF" : "sonar", r * 1000, sx, sy);
+          fullStop();
+          px = sx; py = sy;
+          for (int k = -4; k <= 4; k++) {                    // something blocks the front / front corners: mark it
+            float aa = yaw + k * 0.17f, hx = px + (R_BODY + 0.02f) * cosf(aa), hy = py + (R_BODY + 0.02f) * sinf(aa);
+            if (hx > 0.012f && hx < S1_W - 0.012f && hy > 0.012f && hy < S1_H - 0.012f)
+              for (int h = 0; h < 4; h++) hit((int)(hx / G), (int)(hy / G));
+          }
+          for (int i = 0; i < 25; i++) { setVW(-0.10f, 0); step(); s1Sense(); if (D[TOF_BACK] < 0.08f) break; }
+          fullStop();
+          moved = 0.02f;                                     // not "stuck 3 legs without moving"
+          break;
+        }
+        chkR = r; chkW = w; chkM = moved; chkX = px; chkY = py;
+      }
       setVW(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), 0);
     }
     fullStop();

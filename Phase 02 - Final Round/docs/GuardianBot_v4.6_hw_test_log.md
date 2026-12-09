@@ -15,6 +15,24 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
+### v4.6i – the robot got lost by ~35 cm and said "Section 1 done" in the wrong place
+- **Seen (team):** at the end of the 100.0 s run the robot really stood at about x 0.30, y 0.79 m (team: "214, 79" from the right wall). The web page (and the brain) had it at (0.224, 1.135), in the exit gap, ready for Section 2.
+- **Cause:**
+  - After the no-path spin at (0.40, 0.83) the wheels reported about 45 cm of legs (19–23) while the robot moved only about 10 cm. It was stuck or slipping; the turns there show peak PWM 92–104.
+  - The position comes from the wheel encoders, and the wall corrections only fix errors under 3 cm. The box map is drawn from the same wrong position.
+- **Change (brain):**
+  - **Stuck check while driving.** Every 6 cm the wheels report, the front ToF range (or the sonar, for things over 1 m) must have shrunk; it shrinks by exactly the distance driven along the beam. Two windows in a row with less than 1.5 cm = **STUCK**. Then the robot:
+    - stops and puts the position back to where it stopped moving;
+    - marks the cells ahead and at the front corners as blocked;
+    - backs off about 6 cm and plans again.
+    - Log: `S1: STUCK at … wheels turned … mm but the front … stayed at … mm`.
+  - **Exit check before "Section 1 done".** The robot stands still for 6 steps and compares the averaged ToF readings with the arena walls at its believed position. A reading *longer* than the wall distance is impossible, while a box only makes it shorter.
+    - More than 8 cm of impossible readings = lost. It then searches ±40 cm in 2 cm steps for the pose that fits the walls best, moves there, forgets the sensed boxes (they were drawn from the wrong pose) and carries on.
+    - After 3 failed checks it finishes anyway. The practice build (no real walls) skips the check.
+    - Log: `S1 exit check: …`.
+  - **Model check** (Python, scratch only), this run's case: real (0.30, 0.79), believed (0.224, 1.135), headings 45 / 90 / 135°. It was detected as lost every time, and the best fit was within 2 cm of the real spot. At the real gap mouth it passes.
+- **Not yet tested on the robot.**
+
 ### v4.6h – planner clearance for the real 85 mm body; Section 1 in 100.0 s
 - **Why:** the team measured the robot's widest point at **85 mm** from the centre. The planner assumed 75 mm, so the left-front corner caught a box corner (see below).
 - **Change (brain):** `R_BODY` 0.085.
