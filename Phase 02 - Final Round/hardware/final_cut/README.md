@@ -1,5 +1,7 @@
 # GuardianBot final cut
 
+> **Not what the robot is built from (team, 9 Dec 2026).** The team cut `../hand drawn acrylic/Latest Cut 2 (as cut).dxf` (no sonar hanger slots, new mid deck). See `chassis_vs_firmware.md` for that cut against the firmware.
+
 The final cut sheet is the team's final hand-drawn design plus the 2 sonar brackets it doesn't have. Everything is nested on one 610 × 457 × 3 mm sheet (2 × 1.5 ft), the same way as v4.6.
 
 ## Files
@@ -10,6 +12,7 @@ The final cut sheet is the team's final hand-drawn design plus the 2 sonar brack
 | `GuardianBot_final_cut_1to1_A3.pdf` | 1:1 print on A3 to check the parts. Print at 100 % / Actual size. |
 | `sheet_preview.png` | Picture of the sheet with the part labels. |
 | `parts/*.dxf` | Each part on its own. |
+| `chassis_vs_firmware.md` / `.png` | The cut the robot is built from (`Latest Cut 2 (as cut).dxf`) compared with the firmware's `config.h`, and what to measure. `compare_firmware.py` makes it. |
 | `checks.txt` | The checks: sonar slots clear of the hand-drawn cuts, and every piece at least 2 mm from every other. |
 | `make_final_cut.py` | The generator. It reads `../hand drawn acrylic/Latest Cut final.dxf` and uses `../acrylic_v4.6` for the sonar hanger and the nesting. Set `INCLUDE_CLAW = True` in it to put our claw back on the sheet. |
 

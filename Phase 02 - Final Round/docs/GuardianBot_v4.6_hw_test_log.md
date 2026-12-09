@@ -92,6 +92,117 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - The Webots ToFs are single rays. The real VL53L0X sees a 25° cone, so box corners and the floor can give short readings that the sim never shows.
 - The SIL turn controller (Webots profile) is only used without `--robot`.
 
+## 9 Dec 2026 (night, 2) – more user dimensions: front / back ToF, colour sensor, line array, weight
+
+### Geometry update 2 (brain + test bench)
+- **Given by the user:**
+  - front ToF 72 ahead, on the centre line;
+  - back ToF 22 behind the rear long edge (x −50) of the mid deck's rectangular cut-out → x −72;
+  - colour sensor 26 ahead and 19 to the right (both "+" in the user's frame: y forward, x right);
+  - line array 67 ahead, centred;
+  - robot weight 917 g.
+- **Changed (`config.h`, real robot only):**
+  - `tof_front` 0.072, `tof_back` −0.072;
+  - `TCS_FLOOR` (0.026, −0.019). The earlier (0.019, 0.026) had the axes swapped; the TCS pin slots in the cut are at y −22.
+  - `LINE_X` 0.067 (SIL keeps 0.045).
+- **Also updated:** test bench radar front/back ToF; `hardware/as_built` (model, views, calculations, README).
+- **Still assumed:** tilt axis x 38, wheel width 18, left back ToF −38.
+
+## 9 Dec 2026 (night) – robot dimensions given by the user: firmware geometry updated (brain + test bench)
+
+### The real robot's geometry is now the user-measured "as built" geometry
+- **Given by the user (team):**
+  - ToF heights: back 88, front 42.55, the other six 30.1;
+  - sonar: one HC-SR04, front only, board bottom 62.7;
+  - tilt axis to the camera surface: 31.9 at every servo angle;
+  - colour sensor at x 19, y 26;
+  - line array centred;
+  - plus the first set: wheels Ø 44.1 / 147 over the edges, side ToFs (40, 78 apart, 123.15 across), diagonals 98 apart, decks 77.5 / 128.7, tilt axis 43.4 above the top deck, camera 83 from the left tangent.
+- **Changed (`config.h`, real robot only; SIL / Webots keeps the v4.6 design under `#ifdef SIL`):**
+  - `SENS[]`:
+    - sonar 0.069 (`us_back` marked not fitted);
+    - ToF front 0.074, back −0.074;
+    - diagonals (0.0547, ±0.049);
+    - sides (0.040 / −0.038, ±0.0616).
+  - `SIDE_PAIR_DX` 0.078 (wall angles were 1.15 × too big).
+  - `HALF_TRACK` 0.0645.
+  - `TILT_PX` 0.038, `TILT_PZ` 0.1721.
+  - `CAM_X` 0.0660, `CAM_Z` 0.1568, new `CAM_Y` −0.008 (used in the floor map and the board look).
+  - `TCS_FLOOR` (0.019, 0.026).
+  - `R_WHEEL` stays 0.0215: the effective radius from the 1 m runs.
+- **Test bench:** `HALF_TRACK` 0.0645 (sketch and page) and the radar sensor positions. `web_page.h` regenerated.
+- **Docs:** `hardware/as_built/` (3-D model, views, calculations) now carries the user's numbers and is marked as the robot's official dimensions. HANDOFF and CLAUDE.md point to it.
+- **Assumed (not measured):**
+  - front / back ToF x (from the cut);
+  - tilt axis x 38;
+  - wheel width 18;
+  - left back ToF −38 (40 vs 78);
+  - colour sensor y on the left;
+  - line array x 45.
+- **To do on the robot:**
+  - upload `esp32s3_brain_web` and the test bench;
+  - check the start pose (`start walls:` log line) and the wall-angle fix with the robot placed 5° crooked;
+  - check that a 90° test turn still ends within 3°.
+
+## 9 Dec 2026 (night) – robot measured by the team: as-built model for checking
+
+### As-built dimensions and 3-D model (no firmware change yet)
+- **Measured (team):**
+  - wheel Ø 44.1, wheel outer edges 147;
+  - side ToFs: front pair at x +40, left pair 78 apart, left to right 123.15;
+  - front 45° ToFs 98 apart;
+  - deck top surfaces: mid 77.5, top 128.7 above the floor;
+  - one HC-SR04 (front only) hanging in the mid-deck slot, bottom 57 above the floor;
+  - tilt axis 43.4 above the top deck, 31.9 from the camera surface;
+  - camera chip 83 from the left tangent.
+- **Made:** `hardware/as_built/`: 3-D views, top and side views, and the calculation page (`as_built_dimensions.pdf`), for the team to check.
+- **Worked out:**
+  - `HALF_TRACK` 64.5 (was 62);
+  - `SIDE_PAIR_DX` 78 (was 68: wall angles were 1.15 × too big);
+  - side ToFs (40 / −38, ±61.6);
+  - diagonals (54.7, ±49);
+  - sonar face (68.9, z 67);
+  - tilt axis z 172.1;
+  - camera (65.9, −8, 156.6) in the maze view.
+  - `R_WHEEL` stays 21.5 (the effective rolling radius from the 1 m runs; nominal 22.05).
+- **Open:**
+  - front and back ToF positions (the back ToF may sit at about 101 mm, above a 100 mm box);
+  - "left back 40" vs "78 apart";
+  - tilt axis x;
+  - the camera angle reference;
+  - wheel width;
+  - the TCS / QTR positions.
+
+  `config.h` and the test bench change after the team checks the model.
+
+## 9 Dec 2026 (evening) – the robot is the team's "Latest Cut 2", not the v4.6 design: firmware geometry checked
+
+### Firmware geometry vs the chassis as cut (no code change yet)
+- **Seen (team):** the robot is cut from the team's hand drawing, now saved as `hardware/hand drawn acrylic/Latest Cut 2 (as cut).dxf`.
+  - It is `Latest Cut final.dxf` with a new **mid deck**: a back ToF stand at x −70, the front cut flat at x 70.7, and the 43.5 × 8.5 slot centred at x 56.1.
+  - The `hardware/final_cut` sheet (with our sonar hanger slots) was **not** cut.
+  - The firmware's geometry came from the generated v4.6 design, which was never cut either.
+- **Checked:** `hardware/final_cut/compare_firmware.py` measures the cut decks against `config.h`. The table and picture are in `hardware/final_cut/chassis_vs_firmware.md`.
+- **Same:** deck size (Ø 150), motor bracket pitch, rear pocket (`POCKET_OFF` within 1.3 mm), `R_BODY` 85 (already measured).
+- **Different:**
+  - **Front ToF:** at x 74, not 68, and 4 mm to one side.
+  - **Back ToF:** on the mid deck at x −74, not −66, and 4 mm to one side.
+  - **Front diagonals:** about 5 mm further out (r 73, not 68).
+  - **Side pairs:** 65.5 mm apart, not 68 (`SIDE_PAIR_DX`).
+  - **Wheels:** the notches put the wheel centres at about ±64.7 mm, not ±62 (`HALF_TRACK`). The test bench spin-360 measured 65 on 8 Dec.
+  - **No sonar hanger slots:** sonar positions unknown.
+  - **No camera mast foot:** the team's own camera plate and servo holder are used, so `CAM_X` / `TILT_PX` / heights are unconfirmed.
+  - **No TCS3200 / QTR cut-outs** at the firmware positions.
+- **Waiting for the team:**
+  - where the sonars are;
+  - which slot each ToF board sits over (or each chip's x, y);
+  - the camera lens and tilt axis position and height;
+  - the deck heights;
+  - the TCS and QTR positions;
+  - the wheel centre distance.
+
+  Then `config.h` (`SENS[]`, `SIDE_PAIR_DX`, `HALF_TRACK`, `CAM_*`, `TILT_*`, `TCS_FLOOR_*`, `LINE_X`) and the test bench `HALF_TRACK` get updated in one commit.
+
 ## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
 
 ### v4.6n on the robot – a slow, messy run (stopped by hand at 243 s)

@@ -499,7 +499,7 @@ void buildPix() {
       float x = f, y = -(u + 0.5f - CAM_W / 2.0f), z = -(v + 0.5f - CAM_H / 2.0f);
       float x2 = x * cosf(CAM_PITCH) + z * sinf(CAM_PITCH), z2 = -x * sinf(CAM_PITCH) + z * cosf(CAM_PITCH);
       if (z2 >= -0.05f * sqrtf(x * x + y * y + z * z)) continue;
-      float t = -CAM_Z / z2, gx = CAM_X + t * x2, gy = t * y;
+      float t = -CAM_Z / z2, gx = CAM_X + t * x2, gy = CAM_Y + t * y;   // CAM_Y: camera off the centre line (as built -8 mm)
       if (gx < 0.75f && nPix < MAX_PIX) { pixIdx[nPix] = v * CAM_W + u; pixGx[nPix] = gx; pixGy[nPix] = gy; nPix++; }
     }
 }
@@ -533,7 +533,7 @@ void look() {
   float c_ = cosf(yaw), s_ = sinf(yaw);
   if (camNew) {
     camNew = false;
-    float camx = px + c_ * CAM_X, camy = py + s_ * CAM_X;
+    float camx = px + c_ * CAM_X - s_ * CAM_Y, camy = py + s_ * CAM_X + c_ * CAM_Y;
     int8_t ok[COLS][ROWS]; memset(ok, -1, sizeof(ok));
     for (int i = 0; i < nPix; i++) {
       uint16_t v = camImg[pixIdx[i]];
@@ -1660,14 +1660,14 @@ static bool camHit(float u, float v, float pitch, float zp, const CamPose &P, fl
   float x = f, y = -(u + 0.5f - CAM_HI_W / 2.0f), z = -(v + 0.5f - CAM_HI_H / 2.0f);
   float x2 = x * cosf(pitch) + z * sinf(pitch), z2 = -x * sinf(pitch) + z * cosf(pitch);
   if (z2 >= -1e-6f) return false;
-  float t = (zp - LOOK_Z) / z2, gx = LOOK_X + t * x2, gy = t * y;
+  float t = (zp - LOOK_Z) / z2, gx = LOOK_X + t * x2, gy = CAM_Y + t * y;
   float c = cosf(P.yaw), s_ = sinf(P.yaw);
   wx = P.x + c * gx - s_ * gy; wy = P.y + s_ * gx + c * gy;
   return true;
 }
 static bool camProject(float wx, float wy, float cp, float sp, const CamPose &P, float cy_, float sy_, int &u, int &v) {
   float dx = wx - P.x, dy = wy - P.y;
-  float X = cy_ * dx + sy_ * dy - LOOK_X, Y = -sy_ * dx + cy_ * dy, Z = -LOOK_Z;
+  float X = cy_ * dx + sy_ * dy - LOOK_X, Y = -sy_ * dx + cy_ * dy - CAM_Y, Z = -LOOK_Z;
   float x = X * cp - Z * sp, z = X * sp + Z * cp;
   if (x <= 0.01f) return false;
   float f = (CAM_HI_W / 2.0f) / tanf(CAM_FOV / 2);
@@ -2013,7 +2013,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot v4.6 brain ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6p (as-built geometry) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

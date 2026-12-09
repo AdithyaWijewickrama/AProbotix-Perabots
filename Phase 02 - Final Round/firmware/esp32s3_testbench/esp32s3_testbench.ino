@@ -40,7 +40,7 @@ static const char *AP_PASS = "aprobotix26";       // at least 8 characters
 #define LINK_RX_PIN 41
 #define LINK_TX_PIN 42
 #define LINK_BAUD 250000UL
-static const float R_WHEEL = 0.0215f, HALF_TRACK = 0.062f;
+static const float R_WHEEL = 0.0215f, HALF_TRACK = 0.0645f;   // 9 Dec 2026 as built (user: wheel edges 147, wheel 18 assumed); R_WHEEL = effective
 static const int V_LIMIT = 600;                   // mm/s, hard cap on anything the page asks for
 static const int PWM_LIMIT = 255;                 // raw PWM test cap
 #define TILT_PIN 21                               // camera tilt SG90 (deck TILT header, signal via T21)

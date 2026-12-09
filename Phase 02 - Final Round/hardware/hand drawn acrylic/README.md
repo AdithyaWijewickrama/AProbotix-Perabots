@@ -7,6 +7,7 @@ These are the team's own hand-drawn cut files, made in CorelDRAW. They are **not
 
 | File | What it is |
 |---|---|
+| `Latest Cut 2 (as cut).dxf` | **What the robot is built from (team, 9 Dec 2026).** `Latest Cut final.dxf` with a new mid deck: back ToF stand at x -70, front cut flat at x 70.7, the 43.5 x 8.5 slot centred at x 56.1. Compared with the firmware in `../final_cut/chassis_vs_firmware.md`. |
 | `Latest Cut.dxf` / `.cdr` | **Current drawing.** In **mm**, 453 × 368 mm, 33 parts. |
 | `cutt.dxf` / `.cdr` | The same drawing as `Latest Cut.dxf` (same geometry), also in mm now. `Backup_of_cutt.cdr` is CorelDRAW's backup. |
 | `hand_drawn_acrylic_1to1_A3.pdf` | 1:1 print of `Latest Cut.dxf` on 2 A3 pages. Print at **100 % / Actual size** and check the 100 mm ruler. |
