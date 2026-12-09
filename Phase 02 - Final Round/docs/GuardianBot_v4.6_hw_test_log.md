@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (00:20) – v4.6p Section 1 runs 2–3 (17-box layout): pose ~15 cm off, robot hit box 9, many no-path spins
+
+- Run 2 (started by the team after run 1's watchdog restart; the PC read `/api/s` every 2 s): no restart in 178 s. So the polling is probably not the cause of run 1's watchdog. 24 legs, 13 no-path spins by 178 s around x 0.75–1.2, y 0.45–0.92. STUCK at 154.5 s.
+- Run 3 (started from the PC, no polling): at 354 s, 54 legs, 25 no-path spins, 12 forgets. STUCKs at 268.6 s (front ToF "stayed" at 555 mm) and 293.2 s (618 mm), each putting the pose back 3–4 cm. **The robot hit box 9** (real 0.886 0.578) while it believed it was at (0.94–1.00, 0.41–0.48).
+- Map read from the robot (`/api/map`) against the placed boxes: boxes 11 and 16 (seen early) sit on their true places, but the later boxes are mapped ~15 cm east of where they are (box 9 drawn at ~1.03–1.11, 0.57–0.65). There is also a 70 cm diagonal line of hits from (0.51, 0.71) to (0.85, 0.09), where there is no box. So the believed pose drifted ~15 cm during the run. The STUCK "put back" (the robot was really moving, but the ToF cone stayed on the same far object at 55–62 cm) is the main suspect. No grey blocker cells were left at 354 s (the v4.6p 80 cm forget cleared them).
+
 ## 10 Dec 2026 (00:10) – v4.6p Section 1 run 1 (17-box layout `docs/sim/seed17_placement.svg`): S3 restarted by a WATCHDOG in the first turn
 
 - Started from the PC (`/api/start?s1only=1`). The PC read `/api/s` every 2 s during the run.
