@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Forward-only startup ramp built offline
+
+- The 1 m test applies the 0.5 s ramp to forward speed and then adds the full gyro correction. The correction is capped at the current forward target so both wheel targets stay at or above zero. The 4 mm/s per degree gain, 897 CPR, KFF 0.22 and wheel radius are unchanged.
+- Built the ESP32-S3 test bench and checked the ramp, heading correction in both directions, forward-only cap and stop offline. The loaded comparison is pending. No firmware was uploaded.
+
 ## 11 Dec 2026 – ESP ramp flashed and one-metre floor test run
 
 - Wi-Fi upload received no response. Flashed the ramp image to the ESP32-S3 on COM12 and verified all written flash regions using esptool. The Mega was not flashed.

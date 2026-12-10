@@ -193,7 +193,7 @@ Then the other tabs:
 | Sensors → status | S3 last start, Mega restarts seen, link drops | after a servo stall: "BROWN-OUT" = the S3 supply dipped; Mega restarts > 0 = the Mega reset. Note which one and the rail voltages in the log |
 
 Then **on the floor**, Calibrate tab, in this order:
-1. **Drive 1 m:** mark the floor and click **Run 1 m**. The 6 V ramp build brings both wheel targets up over 0.5 s after the gyro settles. Measure the forward distance and sideways offset from the marks. For a ramp comparison with the confirmed 6 V pair, keep the saved 897 CPR. **Compute + save** changes the calibration.
+1. **Drive 1 m:** mark the floor and click **Run 1 m**. The forward-ramp build brings the forward target up over 0.5 s after the gyro settles. It applies full gyro correction within a limit that keeps both wheel targets forward or zero. Measure the forward distance and sideways offset from the marks. For a ramp comparison with the confirmed 6 V pair, keep the saved 897 CPR. **Compute + save** changes the calibration.
 2. **Spin 360°:** it should end within ±5° of the start.
 3. **Claw angles:** check open / closed / down / up with a real piece.
 4. **ToF offsets:** box at a known distance in front of each sensor.

@@ -304,11 +304,12 @@ void routineStep() {
       snprintf(rMsg, sizeof(rMsg), "STOPPED: heading ran away to %.0f deg while driving straight. Wheels and gyro disagree (see Turn 90).", dyaw);
       finish(false); return;
     }
-    float steer = -dyaw * 4;                        // hold the heading on the gyro (mm/s per degree)
-    // t starts after the stationary gyro settle. Ramp both wheel targets together.
-    float startup = fminf(1.0f, t / 500.0f);
-    cmd.vL = (int16_t)((v - steer) * startup);
-    cmd.vR = (int16_t)((v + steer) * startup);
+    // t starts after the stationary gyro settle. Ramp the forward speed over 500 ms.
+    const float forward = v * fminf(1.0f, t / 500.0f);
+    // Keep the 4 mm/s per degree gyro gain and limit steering to forward wheel targets.
+    const float steer = constrain(-dyaw * 4.0f, -forward, forward);
+    cmd.vL = (int16_t)(forward - steer);
+    cmd.vR = (int16_t)(forward + steer);
     snprintf(rMsg, sizeof(rMsg), "driving... %.0f mm", d);
   } else if (routine == R_SPIN360) {
     if (dyaw < -20 || (t > 3000 && fabsf(dyaw) < 5)) {   // v4.6: turning the wrong way (or not at all) -> stop

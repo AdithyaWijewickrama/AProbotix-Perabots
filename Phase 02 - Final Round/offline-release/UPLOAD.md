@@ -9,7 +9,8 @@ The build files in this folder come from the local `chatgpt/offline-fixes` branc
 | `guardianbot-mega-6v-897cpr.hex` | Arduino Mega 2560 | Body firmware for the regulated 6 V N20 pair, with 897 default CPR, PWM_MIN 54 and KFF 0.22 |
 | `guardianbot-mega-build51.hex` | Arduino Mega 2560 | Earlier body firmware with per-conversion range telemetry |
 | `guardianbot-esp32s3-testbench.factory.bin` | ESP32-S3 N16R8 | Earlier diagnostic sketch |
-| `guardianbot-esp32s3-testbench-ramp.factory.bin` | ESP32-S3 N16R8 | Test bench with a 0.5 s ramp for Drive 1 m, 897 default CPR and the 6 V calibration tests. Built with the robot’s existing home Wi-Fi configuration and test bench access point fallback. |
+| `guardianbot-esp32s3-testbench-forward-ramp.factory.bin` | ESP32-S3 N16R8 | Drive 1 m with a 0.5 s forward-speed ramp and capped full gyro correction. Uses 897 default CPR, the 6 V test levels and the existing Wi-Fi configuration. |
+| `guardianbot-esp32s3-testbench-ramp.factory.bin` | ESP32-S3 N16R8 | Earlier comparison build, with the 0.5 s ramp applied to both forward speed and steering. |
 
 The brain can communicate with Mega build 50. Build 51 supplies the measurement freshness checks in full. The copied web source has the AP fallback configuration. An optional `wifi_secrets.h` can be created from the example in the copied brain directory and built locally for home Wi-Fi.
 
