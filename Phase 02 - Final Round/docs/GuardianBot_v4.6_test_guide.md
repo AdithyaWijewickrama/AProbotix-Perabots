@@ -119,6 +119,11 @@ Upload `mega_selftest` or `mega_body` again afterwards.
 
 ## 5. Motor numbers (`ENC_CPR`, `KFF`, `PWM_MIN`)
 
+> **11 Dec 2026: the robot now has a 6 V N20 pair, still on the 3S pack.** `mega_body` build 51 caps every motor
+> command at **PWM 120 / 255** (`PWM_MAX`, about 6 V average at 12.6 V). The test bench (Hold to run slider ±120,
+> Find PWM_MIN up to 120, Measure KFF at PWM 40/65/90/120) stays inside the cap. Never raise `PWM_MAX` with these motors.
+> All motor numbers (wheel directions, ENC_CPR, PWM_MIN, KFF, KP/KI) must be measured again for the 6 V pair.
+
 `firmware/mega_body/mega_body.ino` still has the old motors' values (`ENC_CPR 2800`, `KFF 0.33`, `PWM_MIN 18`), and `firmware/esp32s3_brain/config.h` has `ENC_CPR 2800`. **Measure them; don't guess them.**
 
 1. Use the tester in `firmware/selftest/n20_motor_test` with its own **MC33926** carrier, on the 3S pack through the fuse and switch. The robot's VNH5019s are not a tester option. Wiring: `docs/images/n20_motor_tester_mc33926_schematic.png`.
@@ -174,7 +179,7 @@ Keys in the monitor:
 |---|---|---|
 | 1 Robot check | robot still, press nothing, **Run robot check** (3 s) | every line PASS. WARN lines say what to look at |
 | 2 Wheel directions | **Spin LEFT wheel**, watch it, answer Forward / Backward / Did not turn; same for the right; **Save to the Mega**; spin each again; **Verify: forward 1 s** | after saving, both wheels turn forward and count up; Verify PASS and the robot really moved forward. **Do this before any driving.** |
-| 3 Motors | hold **Hold to run** at a few PWM values, each wheel; then **Find PWM_MIN** and **Measure KFF (6 s)** | both wheels turn, current shown. Copy the printed `PWM_MIN` and `KFF` into `mega_body.ino` |
+| 3 Motors | hold **Hold to run** at a few PWM values (max ±120, 6 V motors), each wheel; then **Find PWM_MIN** and **Measure KFF (6 s, PWM 40/65/90/120)** | both wheels turn, current shown. Copy the printed `PWM_MIN` and `KFF` into `mega_body.ino` |
 | 4 Speed step | **Run step** | both wheels reach 225 mm/s within 0.6 s and hold 250 ± 25 (chart: grey target, blue left, orange right) |
 | 5 Gyro (on the floor) | **Turn 90° left and back**; **Drift: still 10 s** | back within 2°; encoder/gyro about 1.00; drift under 2 °/min |
 | 6 Encoders by hand | **Zero**, turn each wheel one turn forward | both count up, about `ENC_CPR` each |

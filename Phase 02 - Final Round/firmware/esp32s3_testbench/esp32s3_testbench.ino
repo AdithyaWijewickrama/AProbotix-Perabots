@@ -32,6 +32,7 @@
 #if __has_include("../esp32s3_brain/wifi_secrets.h")
 #include "../esp32s3_brain/wifi_secrets.h"      // home Wi-Fi (git-ignored), see wifi_secrets.example.h
 #endif
+static const int TB_PWM_MAX = 120;    // 11 Dec 2026: 6 V N20 pair on 3S, same cap as mega_body PWM_MAX
 #include "web_page.h"           // index.html, made by tools/make_page_h.py from web/index.html
 
 // ---------------------------------------------------------------- settings
@@ -364,7 +365,7 @@ void routineStep() {
     int pwm = (int)(tp * 40);
     if (rPhase == 0 || rPhase == 2) {
       rCnt = v > 15 ? rCnt + 1 : 0;
-      if (rCnt >= 3 || pwm > 160) {
+      if (rCnt >= 3 || pwm > TB_PWM_MAX) {
         rVal[rSide] = rCnt >= 3 ? pwm : -1;
         setRaw(0, 0); rPhase++; rTp = millis(); rCnt = 0;
       } else setRaw(rSide ? 0 : pwm, rSide ? pwm : 0);
@@ -376,15 +377,15 @@ void routineStep() {
       setRaw(0, 0);
       int m = (int)fmaxf(rVal[0], rVal[1]);
       if (rVal[0] < 0 || rVal[1] < 0)
-        snprintf(rMsg, sizeof(rMsg), "A wheel did not turn up to PWM 160 (left %.0f, right %.0f; -1 = never). Check VIN, the motor wires and the encoder.", rVal[0], rVal[1]);
+        snprintf(rMsg, sizeof(rMsg), "A wheel did not turn up to PWM %d (left %.0f, right %.0f; -1 = never). Check VIN, the motor wires and the encoder.", TB_PWM_MAX, rVal[0], rVal[1]);
       else
-        snprintf(rMsg, sizeof(rMsg), "Wheels start turning at PWM left %.0f, right %.0f. In mega_body.ino set PWM_MIN = %d (now 18).", rVal[0], rVal[1], m);
+        snprintf(rMsg, sizeof(rMsg), "Wheels start turning at PWM left %.0f, right %.0f. In mega_body.ino set PWM_MIN = %d (now 30, old 12 V motors).", rVal[0], rVal[1], m);
       rVal[2] = m;
       finish(rVal[0] >= 0 && rVal[1] >= 0);
     }
   } else if (routine == R_KFF) {
-    // both wheels at raw PWM 60, 110, 160, 210 for 1.5 s each; mean speed over the last 0.7 s -> PWM per mm/s
-    static const int LV[4] = {60, 110, 160, 210};
+    // both wheels at raw PWM 40, 65, 90, 120 for 1.5 s each (6 V pair, Mega cap 120); mean speed over the last 0.7 s -> PWM per mm/s
+    static const int LV[4] = {40, 65, 90, TB_PWM_MAX};
     static float sumL[4], sumR[4];
     static int cntK[4];
     if (rPhase == 0) { memset(sumL, 0, sizeof(sumL)); memset(sumR, 0, sizeof(sumR)); memset(cntK, 0, sizeof(cntK)); rPhase = 1; }
@@ -404,8 +405,8 @@ void routineStep() {
       float km = (k[0] + k[1]) / 2;
       float mis = (vl[3] + vr[3]) > 0 ? 200.0f * fabsf(vl[3] - vr[3]) / (vl[3] + vr[3]) : 0;
       rVal[4] = mis;
-      snprintf(rMsg, sizeof(rMsg), "Speeds at PWM 60/110/160/210: L %.0f/%.0f/%.0f/%.0f, R %.0f/%.0f/%.0f/%.0f mm/s. "
-               "KFF %.3f (L %.3f, R %.3f), offset %.0f PWM, L/R differ %.0f %%. In mega_body.ino set KFF = %.2ff (now 0.33).",
+      snprintf(rMsg, sizeof(rMsg), "Speeds at PWM 40/65/90/120: L %.0f/%.0f/%.0f/%.0f, R %.0f/%.0f/%.0f/%.0f mm/s. "
+               "KFF %.3f (L %.3f, R %.3f), offset %.0f PWM, L/R differ %.0f %%. In mega_body.ino set KFF = %.2ff (now 0.15, old 12 V motors).",
                vl[0], vl[1], vl[2], vl[3], vr[0], vr[1], vr[2], vr[3], km, k[0], k[1], (a[0] + a[1]) / 2, mis, km);
       finish(k[0] > 0 && k[1] > 0);
       return;

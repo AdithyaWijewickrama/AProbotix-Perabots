@@ -151,7 +151,7 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
     <div class="card"><h3>3. Motors (wheels in the air)</h3>
       <div class="row">Wheel <select id="mside"><option value="both">both</option><option value="left">left</option><option value="right">right</option></select>
         PWM <b id="pwmv">80</b></div>
-      <input type="range" id="pwm" min="-255" max="255" value="80">
+      <input type="range" id="pwm" min="-120" max="120" value="80">
       <div class="row"><button class="b pri" id="rawrun" type="button">Hold to run (raw PWM, no speed control)</button></div>
       <div class="kv" id="motnow"></div>
       <div class="row"><button class="b" type="button" data-run="deadzone">Find PWM_MIN</button><button class="b" type="button" data-run="kff">Measure KFF (6 s)</button></div>

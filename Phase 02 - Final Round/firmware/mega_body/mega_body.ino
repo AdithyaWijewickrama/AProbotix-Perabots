@@ -44,7 +44,10 @@ uint8_t dirBits = DIR_BITS_DEFAULT;
 bool dirFromEeprom = false;
 bool swapLR = false;                         // DIR_SWAP: the "left" driver / encoder plugs are on the right wheel
 float gyroSign = 1.0f;                       // DIR_GYRO: -1 = gyro mounted upside down
-static const int   PWM_MAX = 255;  // v4.5: 12 V N20s on 3S (12.6 V full): full PWM allowed
+// 11 Dec 2026 (build 51): new 6 V N20 pair, still on 3S (12.6 V full) -> cap PWM at 120/255 (~5.9 V average at 12.6 V).
+// Every motor command (speed loop, test bench raw PWM) goes through this cap. Was 255 for the 12 V N20s.
+static const int   PWM_MAX = 120;
+// OLD 12 V motors - re-measure KFF / PWM_MIN / KP / KI / ENC_CPR for the 6 V pair.
 // 8 Dec 2026, test bench on the robot (ENC_CPR 613): PWM 60/110/160/210 -> about 210/555/912/1205 mm/s, fit KFF 0.150
 // + offset 27; wheels start at PWM 30 (L) / 44 (R). KP / KI scaled down with KFF (the old 0.60 / 6.0 overshot 58-122 %).
 static const float KFF = 0.15f;    // PWM per (mm/s)   (was 0.33)
@@ -489,6 +492,7 @@ void wheelPid() {
     guard(tL, vMeasL, outL, runCntL, runawayL, iL, 'L');
     guard(tR, vMeasR, outR, runCntR, runawayR, iR, 'R');
   }
+  outL = constrain(outL, -PWM_MAX, PWM_MAX); outR = constrain(outR, -PWM_MAX, PWM_MAX);
   pwmL = constrain(outL, pwmL - PWM_SLEW, pwmL + PWM_SLEW);
   pwmR = constrain(outR, pwmR - PWM_SLEW, pwmR + PWM_SLEW);
   if (runawayL) pwmL = 0;

@@ -13,6 +13,18 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – new 6 V N20 pair: PWM capped at 120 (mega_body build 51 + test bench)
+- Team: the robot now has a new **6 V** N20 pair. The VNH5019s still get the full 3S pack (12.6 V full), and mega_body allowed PWM 255
+  (12 V motors), so the old firmware could put about twice the rated voltage on the new motors.
+- Change: `mega_body.ino` **PWM_MAX 255 -> 120** (about 5.9 V average at 12.6 V), now also applied before the slew limit; **BODY_FW_VERSION 51**
+  (mega_body + mega_selftest pins.h). Test bench: Hold to run slider ±120, Find PWM_MIN stops at 120 (was 160), Measure KFF at PWM
+  40/65/90/120 (was 60/110/160/210; the old levels would sit on the cap and fit a wrong KFF). Result texts updated.
+- Built with PlatformIO, NOT uploaded yet. Host check not run (no g++ on this PC).
+- To do with the 6 V pair (wheels in the air first): wheel directions (EEPROM reads 0xF, log said 0x2F), ENC_CPR by hand, PWM_MIN, KFF,
+  speed step (KP / KI), brain top speeds. KFF 0.15 / PWM_MIN 30 / ENC_CPR 613 are the OLD 12 V motor values.
+- Left VNH5019 after the OUTA–OUTB short fix: Find PWM_MIN (build 50, before this change) gave 0 mA and 0 mm/s up to PWM 160;
+  right wheel started at PWM 63. Check the left driver before calibrating the left wheel.
+
 ## 11 Dec 2026 (~00:00) – left motor did not turn: OUTA–OUTB short on the left VNH5019, FIXED (team)
 - Test bench v4.6 at 192.168.1.24 (PC on 192.168.1.21), wheels in the air.
 - Robot check: 1 FAIL, 2 WARN. Link 50 fps 0 bad, Mega firmware reported **mega_body v5.0**, battery 11.79 V, gyro noise 0.00 °/s,
