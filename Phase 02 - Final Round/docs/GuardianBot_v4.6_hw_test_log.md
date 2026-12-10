@@ -13,6 +13,21 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~10:50) – TRUTH-TEST SESSION END: state handed to the new Section 2 session
+
+- **Robot runs brain v4.6s5** (web build `esp32s3_brain_web_ota_home`, 192.168.1.24) = v4.6s + R_WHEEL 21.8 + /api/drive,/api/wheels + maze-entrance x fix + maze centring (12 deg cap). Mega build 50 (unchanged).
+- **Calibration in use:** ENC_CPR 613 (confirmed), R_WHEEL 0.0218 (was 0.0215), HALF_TRACK 0.0645, GYRO_K_CCW 1.0141 / CW 1.0011, ToF offsets mm F FL FR LF LR RF RR B = -5 -32 -10 -10 -38 -19 -10 -63, VBAT_CAL 0.786, dir bits 0x2F, KFF 0.15 / KP 0.35 / KI 4.0 / PWM_MIN 30, motion acc 0.20 / brk 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s.
+- Ground truth: battery −0.8 % vs multimeter; encoders 615.6 / 615.0 ticks/turn (613 ok); motors L = R within 0.3 %; gyro drift −0.18 deg/min.
+- Ground truth: drives were 0.9–2.2 % short with 0.0215 → R_WHEEL 0.0218 → 1013 vs 1015 mm (−0.2 %); spins +90 / −90 / 180 / 360 within 1 deg (gyro scale ok); 0.5 m square 11 mm / 2 deg after 2 m.
+- Open drive issue: 15–35 mm left drift per 1 m drive (early ~2 deg yaw); right encoder 0.6–1 % low forward. S3 5 V: 0.4 V drop in the wiring (brown-outs) – solder + 470–1000 uF still to do.
+- Section 1 run 8: done in 136.8 s, end 1 cm off, map 0–1.7 cm on the real boxes; touched boxes 8 and 1 (legs 25 / 61 mm from them) – handed to the errors session.
+- **Open maze problems:** (1) runMaze keeps hitting walls: runs 2–4 had 4 / 2 / 12 "wiggle, no progress" (run 4 = 12 over 277 s, two "turn slipped" 48 / 12 mm); centring (v4.6s4/s5) not proven yet; (2) front ToF / sonar never stop it before the wall (3.6 cm stop not reached); (3) **camera saw no tiles: "explored. blue=0 green=0"** with 3 blue + 2 green on the maze; (4) "link lost" once in run 4 (106 s); (5) pose jumps (0.5 m in run 1) after hits. Track is only every ~3 s – log faster to diagnose.
+- Tools for the team: `firmware/tools/truth_gui.py` (guide `docs/GuardianBot_ground_truth_guide.md`), `s1_run_logger.py --start [--full]`, `s1_map_check.py`.
+
+## 10 Dec 2026 (~10:45) – v4.6s5 maze run 4: whole maze explored in 247 s, still 12 wall pushes, camera saw no tiles
+
+- Log `docs/runs/2026-12-10_v46s5_maze_run4.log` (+ track). 277 s until the S3 restart (stop). 12 × "wiggle, no progress", "turn slipped" 48 mm at 117.7 s, "link lost - waiting for the Mega" at 106.2 s, **"explored. blue=0 green=0 -> BLUE" at 246.8 s** (tiles not seen). Team's hit list for this run not recorded.
+
 ## 10 Dec 2026 (~10:35) – v4.6s4 maze run 3: hit the LEFT wall of c4 r3 -> v4.6s5 caps the centring at 12 deg
 
 - Log `docs/runs/2026-12-10_v46s4_maze_run3.log` (+ track). Start x 0.215 (right). Up column 1 to row 4, east to c4, south; 2 × "wiggle, no progress" (38, 57 s; was 4 in run 2). Team: **hit the left wall of c4 r3**, STOP at ~95 s.
