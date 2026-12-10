@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~10:00) – brain v4.6v = truth-test branch merged into the hand-off branch
+
+- `claude/robot-truth-test-bff0ca` (v4.6s2: ground-truth test drive, truth tools, R_WHEEL 0.0218, run 8) merged into `handoff/errors-2026-12-10` (v4.6u: light web page, A* escape-zone fix, error tracker).
+- Conflicts: start-up text (now **v4.6v**), `/api/s` (keeps both: truth fields eL/eR/gr/cpr/rw/ht and stk/heap/blk/seq/wmax), this log (entries of both in time order).
+- Not on the robot (robot runs v4.6s2). Builds: see the commit.
+
 ## 10 Dec 2026 (~09:40) – brain v4.6u: A* escape zone can only lead OUT (run 8 touched boxes 8 and 1); error tracker
 
 - **Run 8 (v4.6s2, robot-truth-test):** touched box 8 (legs 43–45: 40 / 38 / 156 mm, centre 65 mm from the box, body 85) and box 1 (leg 12: 61 mm), although both were on the map.
@@ -20,10 +26,36 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **Fix (v4.6u, not on the robot, no SIL run yet):** an escape cell must be no closer to anything than the robot is now (1 cm slack); with good clearance at the start there is no escape zone. Box 1 may also have been mapped late (no map at 45 s to check).
 - New tracker of all open errors: `docs/GuardianBot_v4.6_open_errors.md` (with the brown-out hardware steps). Hand-off: `docs/handoffs/2026-12-10_errors_session_handoff.md`.
 
+## 10 Dec 2026 (~09:30) – ground-truth tester GUI for the team (`firmware/tools/truth_gui.py`)
+
+- A window (Python tkinter, nothing to install) with every test of today: moves (±500/1000, spins, 360, squares), battery, ToF/sonar, encoders by hand, gyro drift / hand turn, wheels in the air, and Section 1 run + map check against the seed17 boxes (missing boxes can be skipped). Results go into `docs/ground_truth/results.json`; real values are typed in the table; "Charts" rebuilds and opens the website page. Guide: `docs/GuardianBot_ground_truth_guide.md`.
+- `s1_map_check.py --skip 10` for boxes not placed. The box-touch finding of run 8 was handed to the errors session.
+
 ## 10 Dec 2026 (~09:00) – v4.6t carries R_WHEEL 0.0218 (from the truth-test branch, team OK)
 
 - robot-truth-test put brain v4.6s2 (v4.6s + R_WHEEL 0.0218, commit 43cc738) on the robot for its drives; v4.6t is not on the robot now.
 - The R_WHEEL change (brain config.h non-SIL, test bench R_WHEEL_MM 21.8, as_built README) is copied into the v4.6t branch so the next v4.6t upload keeps it. Start-up text: "v4.6t (..., R_WHEEL 21.8)". The ground-truth test drive itself is still only in v4.6s2.
+
+## 10 Dec 2026 (~09:00) – v4.6s2 Section 1 run 8 (17 boxes, seed17): DONE in 136.8 s, map on the real boxes (median 0–1.7 cm)
+
+- Log `docs/runs/2026-12-10_v46s2_s1_run8.log` (+ track, map, `_final.map`), picture `docs/runs/2026-12-10_v46s2_s1_run8_map.svg`, check `..._mapcheck.json` with the new `firmware/tools/s1_map_check.py` (robot map vs `docs/sim/seed17_placement.svg`).
+- Start heading −1.8 deg (side ToF), start walls -> pose 2.299 0.153. 49 legs, 0 no-path spins, 2 "stuck 3 legs" (64.9 / 71.9 s at 0.88 0.80), exit check "ToF fit the walls here" -> **section 1 done t=136.8 s at 0.211 1.162** (in the exit gap). No brown-out (battery 11.8 V).
+- **Map vs real boxes: 16 of 17 mapped, median 0–1.7 cm from the true outline** (box 14 not passed; box 10 one cell). The pose stayed right all run (runs 4–7 drifted 10–15 cm).
+- **Real end (team):** x 22.0–22.2 cm, y 116–117 cm, heading about +45 deg; firmware 21.1 / 116.2 cm, last leg to +45 deg. **End error about 1 cm.** Box 10 was NOT placed this run (so 16 boxes, all mapped except 14; the 1 cell at box 10 is a ghost). **The robot touched boxes 8 and 1** although both were mapped on their true places: the planned clearance is too small for the real body (check the A* inflation / robot radius against the as-built 147 mm width and the claw corners).
+- Where the touches came from (legs from the log vs the real boxes): **box 8 – legs 43–45 (111–115 s) put the robot centre at (0.33–0.35, 0.65–0.73), only ~25 mm from box 8's left edge** (body reach 85 mm, R_HARD 96 mm), squeezing through the 12 cm gap between boxes 4 and 8 northwards. **Box 1 – legs 11–12 (45–50 s) passed 61–66 mm from it.** Both are inside R_BODY, so the planner either had these box faces not yet on the map when it planned the leg, or allowed the step (A* escape zone / short legs). To check in the planner; the map itself was right.
+- 301 ghost cells (> 4 cm from a box): mostly arcs / tails beside real boxes (ring round box 8, column between boxes 7 and 9, smears at 3, 4, 12, 13) = ToF hits drawn on the 25 deg cone centre line when the box is at the cone edge. The 2 stuck-legs were next to the 7–9 column. Not a pose error; it narrows gaps.
+
+## 10 Dec 2026 (~08:50) – check drive with R_WHEEL 0.0218: odometry now −0.2 % (was −1.2…−1.7 %)
+
+- Drive +1000 mm on v4.6s2: odometry 1013.1 mm (L 1017.4 / R 1009.1), gyro −1.6 deg; **tape 1015 mm**, end angle about −1 deg, **35 mm left** of the line. Distance error −0.2 % (L +0.2, R −0.6 %): the R_WHEEL fix works.
+- The 35 mm left offset with the end angle and the gyro both slightly right means the robot pointed ~2 deg left early in the drive (start alignment or a jerk at the start that the odometry did not see). Earlier 1 m drives: 15 mm and "slightly left". Not a calibration value; watch it in the Section 1 runs.
+- Ground-truth tests done; the robot is free for the other sessions.
+
+## 10 Dec 2026 (~08:40) – R_WHEEL 0.0215 -> 0.0218 (team OK), brain v4.6s2 uploaded over Wi-Fi
+
+- From the ground-truth drives below (odometry 0.9–2.2 % short, mean 1.3 %): brain `config.h` `R_WHEEL` 0.0218 (non-SIL; SIL keeps 0.0215), test bench `R_WHEEL_MM` 21.8, `hardware/as_built/README.md` updated. ENC_CPR 613, the Mega (WHEEL_D_MM 43, build 50) and the gyro scale unchanged.
+- Brain **v4.6s2** uploaded over Wi-Fi (battery 11.79 V, 41 s): "brain v4.6s2 ... R_WHEEL 21.8 ... ready", Mega link OK, /api/s rw 0.0218. Competition env builds.
+- **Check drive +1000 mm with 21.8: odometry 1013.1 mm (L 1017.4 / R 1009.1), tape 1015 mm (team typed "115", taken as 1015), 3.5 mm left: −0.2 %** (was −1.2 to −1.7 % with 21.5).
 
 ## 10 Dec 2026 (~07:50) – v4.6t uploaded (Wi-Fi, OK); S1 run 7 stopped at 56 s by the user: page requests still block the loop for up to 2.1 s
 
@@ -33,6 +65,29 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **Slowest page request (new `wmax`): 0.18 s at 1.5 s, 1.6 s by 6 s, 2.1 s by 8 s**, although the light page sends < 1.5 KB. So it is not the reply size: `WebServer.handleClient()` itself blocks (waiting on a slow / kept-open Wi-Fi client) inside the 20 ms control step. Turns skipped 12–43 Mega packets (0.25–0.9 s with no new data). Lowest free internal heap 11 KB, largest block 7.7 KB.
 - **Next fix (proposed):** run the web server and OTA in their own task on core 0, so a slow client can never stop the control loop; the loop only reads the start/stop flags.
 
+## 10 Dec 2026 (~05:45) – ground-truth test drives (brain v4.6s, battery 11.8 V): odometry 1–2 % short, gyro good
+
+Tool `firmware/tools/truth_test.py`, data `docs/ground_truth/results.json` (website page ground_truth.html). Tape / angle by the team. Drives are odometry-only (no line or wall fixes).
+
+| Move | Firmware | Real | Error |
+|---|---|---|---|
+| Drive +500 | odometry 510.4 mm (L 512.4 / R 508.6), gyro −0.1 deg | 515 mm, straight | −0.9 % (L −0.5, R −1.2) |
+| Drive +1000 | 1013.1 mm (L 1018.3 / R 1008.0), gyro −1.4 deg | 1025 mm, slightly LEFT | −1.2 % (L −0.7, R −1.7) |
+| Drive +1000 (repeat) | 1011.1 mm (L 1014.4 / R 1007.8), gyro −0.3 deg | 1029 ±3 mm, 15 mm off the line, angle ~0 | −1.7 % |
+| Drive −500 | −511.6 mm (L = R), gyro −0.1 deg | −523 mm, 5 mm left, angle ~0 | −2.2 % |
+| Spin +90 | brain 90.2 / raw gyro 89.0 / encoders 88.0 | ~90 | brain +0.3 %, encoders −2.2 % |
+| Spin −90 | −90.6 / −90.5 / −89.0 | −90 | brain −0.7 % |
+| Spin +180 | 179.7 / 177.2 / 175.2 | 179 | brain +0.4 %, raw −1.0 %, encoders −2.1 % |
+| Spin 360 (4 × +90) | raw 355.6 (× 1.0141 = 360.6), encoders 350.6 | 362 | scaled −0.4 %, raw −1.8 %, encoders −3.2 % |
+| Square 0.5 m, left turns | end 3.8 mm fwd, 16.1 mm left, turn raw 353.0 (scaled 358.0) | 3 mm back, 25 mm left, 3–5 deg clockwise (~356) | ~11 mm and ~2 deg after 2 m |
+
+What it points to:
+- **Distance: the robot travels 1–2 % further than the odometry says** (mean of the 5 valid drives −1.3 %; backwards −2.2 %). The encoder turn angles are low by the same amount (2–3 %), so it is the wheel size, not the track. **Proposal (NOT applied, needs the team's OK): brain `R_WHEEL` 0.0215 -> 0.0218 m** (+1.3 %, config.h non-SIL + test bench R_WHEEL_MM), ENC_CPR 613 and the Mega (WHEEL_D_MM 43) unchanged.
+- **Gyro: the per-direction scale of v4.6r is right** (brain heading within 0.3–0.7 % at ±90 / 180 / 360; the raw gyro is 1–1.8 % low anticlockwise). No change.
+- **Left vs right:** on straight drives the right encoder reads 0.6–1.0 % less than the left (0 % backwards). The gyro keeps it straight, so it only costs a little distance. HALF_TRACK not changed (the heading comes from the gyro).
+- **Stopping:** drives overrun the target by 10–13 mm by odometry (25–29 mm real on 1 m); turns end within ±1 deg (one +90 in the 360 took 12 s: held for a moment).
+- **Invalid runs (kept, marked):** the first +500 (S3 brown-out), one +500 (USB cable snagged), one +1000 (started while the robot was being carried back).
+
 ## 10 Dec 2026 (~05:00) – brain v4.6t: LIGHT web page during runs (team decision: compete with the web build)
 
 - **Team decision:** the competition gives 30–40 min of calibration time before the runs, where Wi-Fi is OK. From now on the robot runs the web build (`esp32s3_brain_web`) in tests **and** in the competition, so the timing is the same as tested. **Check with the organisers that Wi-Fi may stay on during the runs (rule 4.2).**
@@ -41,6 +96,34 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **Measured from now on:** slowest page request of the run (`wmax`, µs) in `/api/s`, on the page ("slowest page request"), at the end of the "SECTION 1 finished" line and in the logger track CSV (`web_max_us`).
 - Built: esp32s3_brain_web, esp32s3_brain, esp32s3_brain_s1practice; host check. Start-up text says v4.6t. Not on the robot yet (upload when the battery is charged).
 
+## 10 Dec 2026 (~05:00) – Wi-Fi uploads failed because the battery was LOW; at 11.8 V the Wi-Fi upload works
+
+- Team: the earlier Wi-Fi (espota) upload failures and the S3 dropping off Wi-Fi were caused by the **low battery** (it read ~11.0 V). After charging (robot reads 11.79 V) the Wi-Fi upload of brain v4.6s worked first time and the S3 was back on the page 35 s later; it then stayed up 60 s with no restart and drove 500 mm without a brown-out. Fits the 0.4 V drop found between the 5 V buck and the S3: with a lower battery the margin was gone. **Rule: charge before uploading over Wi-Fi or testing.**
+- Brain v4.6t (errors session) was on the robot; replaced by v4.6s for the ground-truth drives (team's choice, no merge).
+
+## 10 Dec 2026 (~04:30) – CAUSE of the S3 brown-outs: 0.4 V lost between the 5 V buck and the S3 (idle)
+
+- The S3 browned out again **with the motors off** (start reason BROWN-OUT right after the USB was unplugged). Measured by the team, robot idle: **LM2596 output 5.0 V, S3 5 V pin 4.6 V**. 0.4 V at ~0.1–0.15 A = roughly 3 ohm in the path (buck -> deck -> Mega 5V1 R7C23 -> S3PWR R5C43 -> PWR cable -> S3; GND back via S3PWR.2 R5C44). Wi-Fi transmit peaks (0.4–0.5 A) then drop it by >1 V: brown-out. Also explains the earlier "S3 restarted" runs.
+- Fix proposed (not done yet): find the bad hop (volts across each joint, idle; a good one < 0.05 V); a short soldered 5 V + GND pair from the buck to the S3 carrier; 470–1000 uF across 5 V / GND at the S3.
+- Drive +500 mm repeat (test 71) **invalid**: the USB cable snagged and held the right side (left 743 / right 397 mm, gyro +52 deg).
+- After a USB flash the S3 stays silent until RST is pressed (esptool's RTS reset does not start it); Wi-Fi uploads (espota) keep timing out.
+
+## 10 Dec 2026 (~04:00) – ground-truth tests, part A + first drive: S3 BROWN-OUT during a 500 mm drive
+
+Data: `docs/ground_truth/results.json` (website page ground_truth.html). Tool: `firmware/tools/truth_test.py`.
+
+| Test | Firmware | Real (team) | Difference |
+|---|---|---|---|
+| Battery, S3 on USB (not the run setup) | 11.38 V | 11.1 V | +0.28 V (+2.5 %) |
+| Battery, run setup (USB out) | 11.01 V | 11.1 V | −0.09 V (−0.8 %); VBAT_CAL 0.786 kept (exact would be 0.792) |
+| Encoders, 5 hand turns forward | L 3078, R 3075 ticks = 615.6 / 615.0 per turn | 613 (ENC_CPR) | +0.4 %, within the hand-marking error: **ENC_CPR 613 confirmed** |
+| Wheels in the air 0.1 / 0.2 / 0.3 m/s (2 runs) | L = R within 0.3 % every run | – | speed itself not valid: the v4.6s wheel test counted 20 ms per brain step, and web polling makes steps longer (fixed to real time, not uploaded yet) |
+| Gyro still 60 s on the floor | −0.18 deg/min | 0 | as on 10 Dec (0.25 deg/min) |
+| Drive +500 mm | encoders L 551, R 541 mm | 550 mm, straight, angle 0 | L +0.2 %, R −1.6 % |
+
+- **The S3 browned out in the 500 mm drive** ("S3 start reason: BROWN-OUT: supply dipped"): the brain restarted mid-drive, the Mega lost the link and eased to a stop at 550 mm instead of 500. Odometry and gyro of that drive were lost. The S3 runs from an LM2596 5 V buck (both bucks on the robot are LM2596). The 10 Dec run 6 also ended in an S3 restart (panic). Check: the 5 V at the S3 under motor start (scope / min-hold meter), a large capacitor (470–1000 uF) at the S3 5 V input, and the ground path from the battery to the S3.
+- Right encoder 1.6 % short of the left on the same straight 550 mm: one wheel or tyre slightly smaller, or slip. The brain takes its heading from the gyro, so this mostly affects distance (−0.8 % on the average).
+
 ## 10 Dec 2026 (~03:40) – brain v4.6s: exit-check fix at the gap, bigger stack against the run 6 crash (not on the robot yet)
 
 - **Team report on run 6:** the robot physically stopped exactly at the Section 2 entrance (where it was when the S3 crashed). So the pose at the gap mouth was right and the exit check's 12 cm move back was wrong.
@@ -48,6 +131,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **Crash (panic, run 6 at ~277 s):** no backtrace (it goes to USB serial only). Everything runs on the Arduino loop task (8 KB stack), and the web handlers run deep inside it (runS1 → step → webPoll → WebServer). A stack overflow is the likeliest cause: the loop task now has 16 KB (`SET_LOOP_TASK_STACK_SIZE`).
 - **To find it if it happens again:** the web build keeps the last log line, the lowest free loop stack and the lowest free internal heap in RTC memory. After a crash, watchdog or brown-out restart it logs `before the restart: lowest free stack … B, heap … B (largest block … B); last log: …`. `/api/s` also gives `stk`, `heap`, `blk`, and `s1_run_logger.py` writes them into the track CSV.
 - Builds: esp32s3_brain and esp32s3_brain_web (PlatformIO), host check and SIL compile. Start-up text says v4.6s. Code commit 8818002.
+
+## 10 Dec 2026 (~03:30) – brain v4.6s: ground-truth test tools (web build only); results go on the team website
+
+- `esp32s3_brain_web` (WEB_DEBUG only, not in the competition build): `/api/drive?mm=N` = straight drive on odometry only (no line / wall fixes), one log line with ticks per wheel, odometry forward / sideways and the Mega gyro change; `/api/wheels?l=&r=&ms=` = wheel speed test (WHEELS IN THE AIR), log line with the measured speed of each wheel. `/api/s` now also gives encoder ticks (eL, eR), the raw Mega gyro angle (gr), ENC_CPR, R_WHEEL, HALF_TRACK. Calibration unchanged.
+- `firmware/tools/truth_test.py`: runs one move or check at a time over Wi-Fi and prints the firmware's numbers; the measured values go into `docs/ground_truth/results.json`.
+- Website: new page `ground_truth.html` (versions/build_site.py, linked from the main page): results table (firmware, real, difference, % error), firmware-vs-real bars, ToF reading vs real distance, test-drive path vs real end point, wheel speed and heading over a move, battery. Seeded with the 10 Dec sensor calibration (ToF / sonar sweep, gyro). Goes live when merged to main.
+- Upload: Wi-Fi upload timed out again (espota invitation, PC on the home Wi-Fi); uploaded over USB (COM12). The S3 stayed silent after the USB flash until the RST button was pressed. After the restart: "brain v4.6s ... ready", but **"link lost – waiting for the Mega"** (battery 0 V) – check the Mega's power.
+
 
 ## 10 Dec 2026 (~03:15) – ToF offsets made the code default; results sheet filled
 

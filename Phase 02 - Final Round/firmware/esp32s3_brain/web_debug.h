@@ -143,10 +143,11 @@ poll();
 void webStatus() {
   String s;
   s.reserve(webRunning ? 1500 : 6000);
-  char b[400];
+  char b[640];
   snprintf(b, sizeof(b), "{\"state\":\"%s\",\"running\":%s,\"t\":%.2f,\"x\":%.4f,\"y\":%.4f,\"h\":%.2f,\"gz\":%.2f,\"vbat\":%u,"
-           "\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"stk\":%u,\"heap\":%u,\"blk\":%u,\"seq\":%u,\"wmax\":%u,\"d\":[",
+           "\"eL\":%ld,\"eR\":%ld,\"gr\":%.2f,\"cpr\":%.1f,\"rw\":%.4f,\"ht\":%.4f,\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"stk\":%u,\"heap\":%u,\"blk\":%u,\"seq\":%u,\"wmax\":%u,\"d\":[",
            webState, webRunning ? "true" : "false", tSim, px, py, yaw * 57.2958f, tele.gz * 57.2958f, tele.vbat_mv,
+           (long)tele.encL, (long)tele.encR, tele.yaw * 57.2958f, ENC_CPR, R_WHEEL, HALF_TRACK,
            WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, teleFresh ? "true" : "false", webLegs, webReplans, webSpins,
            (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk, (unsigned)wlogSeq, (unsigned)webPollMaxUs);
   s += b;
@@ -255,6 +256,16 @@ void webBegin() {
   bweb.on("/api/turn", []() {                 // v4.6g test turn (only while idle)
     int d = constrain(bweb.arg("d").toInt(), -180, 180);
     if (!webRunning && d) webTurnReq = d;
+    bweb.send(200, "text/plain", webRunning ? "busy" : "ok");
+  });
+  bweb.on("/api/drive", []() {                // v4.6s truth test: straight drive, mm (- = back), only while idle
+    int d = constrain(bweb.arg("mm").toInt(), -2000, 2000);
+    if (!webRunning && d) webDriveReq = d;
+    bweb.send(200, "text/plain", webRunning ? "busy" : "ok");
+  });
+  bweb.on("/api/wheels", []() {               // v4.6s wheel speed test: l, r m/s, ms (WHEELS IN THE AIR)
+    if (!webRunning) { webWheelL = constrain(bweb.arg("l").toFloat(), -0.5f, 0.5f); webWheelR = constrain(bweb.arg("r").toFloat(), -0.5f, 0.5f);
+                       webWheelMs = constrain(bweb.arg("ms").toInt(), 200, 10000); }
     bweb.send(200, "text/plain", webRunning ? "busy" : "ok");
   });
   bweb.on("/api/set", []() {

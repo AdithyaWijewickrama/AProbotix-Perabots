@@ -56,6 +56,8 @@ bool webRunning = false; uint32_t lastTeleMs = 0;
 int webLegs = 0, webReplans = 0, webSpins = 0;
 volatile bool webStartReq = false, webStopReq = false;
 volatile int webTurnReq = 0;                   // v4.6g "Test turn" button: degrees to turn on the spot (0 = none)
+volatile int webDriveReq = 0;                  // v4.6s truth test: drive straight this many mm (- = back)
+volatile int webWheelMs = 0; volatile float webWheelL = 0, webWheelR = 0;   // v4.6s: wheel speed test (m/s, wheels in the air)
 bool webS1Only = true;                        // stop after Section 1 (do not go on into the maze)
 #define WEB_LINK_OK() (millis() - lastTeleMs < 400)   // a macro, not a function: a function here would make the
                                                       // .ino converter put every prototype above the struct types
@@ -2045,7 +2047,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6u (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6v (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
@@ -2066,6 +2068,29 @@ void loop() {
     float d = webTurnReq * (PI_F / 180.0f);
     webTurnReq = 0; webRunning = true;
     turnTo(wrapA(yaw + d), 0.012f);
+    webRunning = false;
+  }
+  if (webDriveReq) {                            // v4.6s truth test: straight drive on odometry only (no line / wall fixes)
+    float d = webDriveReq / 1000.0f, h = yaw;
+    int32_t l0 = tele.encL, r0 = tele.encR; float x0 = px, y0 = py, g0 = tele.yaw;
+    webDriveReq = 0; webRunning = true;
+    driveLine(px + d * cosf(h), py + d * sinf(h), S3_V, d < 0, false);
+    for (int i = 0; i < 25; i++) step();        // 0.5 s settle so the last ticks arrive
+    float mpt = 2.0f * PI_F * R_WHEEL / ENC_CPR;
+    logf_("test drive %+.0f mm: ticks L %ld R %ld = %.1f / %.1f mm, odom %.1f mm fwd %.1f mm side, gyro %+.2f deg",
+          d * 1000, (long)(tele.encL - l0), (long)(tele.encR - r0), (tele.encL - l0) * mpt * 1000, (tele.encR - r0) * mpt * 1000,
+          ((px - x0) * cosf(h) + (py - y0) * sinf(h)) * 1000, (-(px - x0) * sinf(h) + (py - y0) * cosf(h)) * 1000,
+          (tele.yaw - g0) * 57.2958f);
+    webRunning = false;
+  }
+  if (webWheelMs) {                             // v4.6s wheel speed test: hold wheels(L, R), measure the last 60 %
+    int ms = webWheelMs; webWheelMs = 0; webRunning = true;
+    int n = ms / 20, n0 = n * 2 / 5; int32_t l0 = 0, r0 = 0;
+    uint32_t m0 = 0; for (int i = 0; i < n; i++) { wheels(webWheelL, webWheelR); step(); if (i == n0) { l0 = tele.encL; r0 = tele.encR; m0 = millis(); } }
+    float mpt = 2.0f * PI_F * R_WHEEL / ENC_CPR, tm = (millis() - m0) / 1000.0f;   // real time, not 20 ms per step
+    logf_("wheel test set %.3f / %.3f m/s: measured L %.3f R %.3f m/s (%ld / %ld ticks in %.2f s)", webWheelL, webWheelR,
+          (tele.encL - l0) * mpt / tm, (tele.encR - r0) * mpt / tm, (long)(tele.encL - l0), (long)(tele.encR - r0), tm);
+    fullStop();
     webRunning = false;
   }
 #endif

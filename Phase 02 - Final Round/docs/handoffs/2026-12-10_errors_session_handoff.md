@@ -5,6 +5,8 @@ most dangerous first). Every test is in `docs/GuardianBot_v4.6_hw_test_log.md` (
 Rules: commit as `AdithyaWijewickrama <adithyawi3@gmail.com>`, no Claude co-author line; log every change/error in the hw
 test log; plain short English for the team.
 
+**Update 10 Dec ~10:00:** the truth-test branch is MERGED into this branch: brain **v4.6v** = v4.6s2 (truth-test drive, R_WHEEL 0.0218) + v4.6u (light web page, escape-zone fix). Builds (web + competition env), host check and SIL compile pass. Not on the robot yet (the robot runs v4.6s2). Next step 4 below is done; upload v4.6v and record an S1 run.
+
 ## Branches
 | Branch | What | Brain |
 |---|---|---|

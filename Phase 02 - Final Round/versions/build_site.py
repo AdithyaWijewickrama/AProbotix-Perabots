@@ -177,7 +177,8 @@ footer { margin-top: 40px; color: var(--text-muted); font-size: 12.5px; }
   <p class="sub">PeraBots 2026 University Final, team AProbotix. Speeds are from the same Webots arena with a neutral
   judge supervisor (Section 1 = robot enters the maze, Section 2 = robot leaves the maze, END = reaches the END point).
   Latest version: <b id="latestname"></b>.
-  <a class="viewlink" href="viewer.html">Open the PCBs, printed parts and decks in 3-D &rarr;</a></p>
+  <a class="viewlink" href="viewer.html">Open the PCBs, printed parts and decks in 3-D &rarr;</a>
+  <a class="viewlink" href="ground_truth.html" style="margin-left:18px">Ground truth: firmware vs the real robot &rarr;</a></p>
 
   <h2>Versions</h2>
   <div class="grid" id="cards"></div>
@@ -413,6 +414,18 @@ def build_viewer(vs):
     print("viewer: %d versions, %d models" % (len(models), n))
 
 
+def build_ground_truth():
+    """ground_truth.html from docs/ground_truth/results.json (firmware vs measured, written by firmware/tools/truth_test.py)."""
+    import datetime
+    src = os.path.join(ROOT, "docs", "ground_truth", "results.json")
+    data = json.load(open(src, encoding="utf-8")) if os.path.exists(src) else {"tests": []}
+    page = open(os.path.join(HERE, "ground_truth.html"), encoding="utf-8").read()
+    data_js = json.dumps(data, ensure_ascii=False).replace("</", "<" + chr(92) + "/")
+    page = page.replace("__DATA__", data_js).replace("__BUILT__", datetime.date.today().isoformat())
+    open(os.path.join(OUT, "ground_truth.html"), "w", encoding="utf-8").write(page)
+    print("ground truth: %d tests" % len(data["tests"]))
+
+
 if __name__ == "__main__":
     import datetime
     if os.path.isdir(OUT):
@@ -424,4 +437,5 @@ if __name__ == "__main__":
     open(os.path.join(OUT, "index.html"), "w", encoding="utf-8").write(page)
     open(os.path.join(OUT, ".nojekyll"), "w").write("")
     build_viewer(vs)
+    build_ground_truth()
     print("built %d versions -> %s" % (len(vs), os.path.join(OUT, "index.html")))
