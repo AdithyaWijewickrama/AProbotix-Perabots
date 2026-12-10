@@ -5691,7 +5691,7 @@
   {
    "group": "drive",
    "name": "drive 1000 mm",
-   "notes": "check drive with R_WHEEL 0.0218 (v4.6s2) team typed 115, taken as 1015 mm (to confirm); 3.5 mm left",
+   "notes": "check drive with R_WHEEL 0.0218 (v4.6s2) team typed 115, taken as 1015 mm (to confirm); 3.5 mm left tape 1015 mm, 35 mm left, end angle about -1 deg",
    "m": [
     {
      "name": "distance (odometry)",
@@ -5718,14 +5718,14 @@
      "name": "sideways (+ left)",
      "key": "s",
      "fw": 1.1,
-     "real": 3.5,
+     "real": 35.0,
      "unit": "mm"
     },
     {
      "name": "heading change (gyro)",
      "key": "a",
      "fw": -1.59,
-     "real": null,
+     "real": -1.0,
      "unit": "deg"
     }
    ],
@@ -5851,7 +5851,7 @@
    "id": "2026-12-10 08:41:59 drive 1000 mm",
    "real_end": {
     "fwd": 1015.0,
-    "left": 3.5
+    "left": 35.0
    }
   }
  ]

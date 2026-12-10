@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~08:50) – check drive with R_WHEEL 0.0218: odometry now −0.2 % (was −1.2…−1.7 %)
+
+- Drive +1000 mm on v4.6s2: odometry 1013.1 mm (L 1017.4 / R 1009.1), gyro −1.6 deg; **tape 1015 mm**, end angle about −1 deg, **35 mm left** of the line. Distance error −0.2 % (L +0.2, R −0.6 %): the R_WHEEL fix works.
+- The 35 mm left offset with the end angle and the gyro both slightly right means the robot pointed ~2 deg left early in the drive (start alignment or a jerk at the start that the odometry did not see). Earlier 1 m drives: 15 mm and "slightly left". Not a calibration value; watch it in the Section 1 runs.
+- Ground-truth tests done; the robot is free for the other sessions.
+
 ## 10 Dec 2026 (~08:40) – R_WHEEL 0.0215 -> 0.0218 (team OK), brain v4.6s2 uploaded over Wi-Fi
 
 - From the ground-truth drives below (odometry 0.9–2.2 % short, mean 1.3 %): brain `config.h` `R_WHEEL` 0.0218 (non-SIL; SIL keeps 0.0215), test bench `R_WHEEL_MM` 21.8, `hardware/as_built/README.md` updated. ENC_CPR 613, the Mega (WHEEL_D_MM 43, build 50) and the gyro scale unchanged.
