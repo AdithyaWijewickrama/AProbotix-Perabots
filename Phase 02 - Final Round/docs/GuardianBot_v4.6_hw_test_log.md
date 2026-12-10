@@ -18,6 +18,10 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - Change (log only, no behaviour change): after each inspection pass, the log shows the step count, how many side-ToF readings (LF/LR/RF/RR) were under 20 cm, and each sensor's minimum. After both passes it shows the hits for positions 1-9 (3 hits = occupied).
 - Next run with the ToF inspection: read these lines to see whether the ToFs saw the pieces (then the hit-to-cell match is wrong) or not (sensor/height/timing).
 
+## 10 Dec 2026 (~20:15) – camera run 15 (v4.6x15, started on the robot by the team) stopped: camera cell means = noise; v4.6x16 = floor sensor tiles again
+- Run 15 (only the .map was saved; the live logger was closed hard): the terminal view (`--live --cam`) worked. Per-cell camera means had random hues at 1-29 % saturation; the maze ended early (~149 s) and Section 3 got "clue 4 value 0 unusable". Team: "this is not working, stop".
+- v4.6x16: CAM_TILES 0 (floor TCS tiles, as in the good runs 8 / 9 / 11), keeps the terminal live view and no camera pictures during runs; merged the Section 3 inspection log (5389a99). Host check OK. Camera work moved to the camera session (parked bench test). Not uploaded yet (the camera session has the robot).
+
 ## 10 Dec 2026 (~19:45) – camera run 14 (v4.6x14): no crash in 109 s, but the camera decided NO tiles -> v4.6x15 camera as text in the terminal
 - Log `docs/runs/2026-12-10_v46x14_cam_run14.log` (stopped by the team at 109.8 s). Run 13 before it crashed (panic) 21 s in; a serial monitor on the S3's USB could not catch a crash (the USB port drops on every reset); 4 RST starts were clean.
 - Per-cell mean colours: noise gone, but tile means (mixed with floor at the edges, washed-out OV7670 colour) fall under the 20 % saturation limit -> no tile. The OV7670's tile colour is at the noise level.
