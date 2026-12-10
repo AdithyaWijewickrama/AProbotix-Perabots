@@ -1312,8 +1312,13 @@ int whereAmI() {
     wd[q] = D[ax[i]]; wox[q] = ox - px; woy[q] = oy - py;
   }
   float e = wd[0], w = wd[2], so = wd[3];
-  if (!(e < 0.3f && so < 0.3f) && w < 0.2f) {
-    px = 0.101f + w - wox[2];
+  if (!(e < 0.3f && so < 0.3f) && w < 0.3f) {
+    // v4.6s3 (10 Dec 2026): the left ToF sees either the gap / maze left wall (x 0.101) or, where that wall is
+    // not beside it, the arena wall (x 0.006) - maze run 1 took the wrong one and started 9 cm off. Take the one
+    // that puts the centre nearest the middle of the 0.101-0.339 gap.
+    float xa = 0.101f + w - wox[2], xb = 0.006f + w - wox[2];
+    px = fabsf(xa - 0.22f) <= fabsf(xb - 0.22f) ? xa : xb;
+    logf_("maze entrance x: left ToF %.3f -> %.3f (gap wall) or %.3f (arena wall): using %.3f", w, xa, xb, px);
     turnTo(-HP_F, 0.01f); stopNow(3);
     py = D[US_FRONT] < 0.3f ? 1.214f + D[US_FRONT] + SENS[US_FRONT].x : 1.275f;
     logf_("starting at the maze entrance y~%.3f", py);
@@ -2029,7 +2034,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6s2 (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6s3 (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, maze-entrance x) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
