@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – PWM_MIN and KFF measured for the 6 V drive motors
+
+- Both drive wheels lifted, regulated 6 V motor supply, 897 CPR. The test bench measured breakaway PWM 54 left and 47 right and recommends a shared PWM_MIN of 54. The deployed bench swept PWM 40, 65, 90 and 120. Left speeds were 0, 123, 225 and 363 mm/s. Right speeds were 35, 150, 266 and 407 mm/s.
+- Fitted KFF was 0.228 left and 0.215 right, with a mean of 0.221 PWM per mm/s. The running fit offset was about 35 PWM. The bench recommends KFF = 0.22f. At PWM 120 the no-load speed mismatch was about 12%. Both outputs returned to PWM 0. No firmware was uploaded and neither value was applied.
+
 ## 11 Dec 2026 – One-metre drive confirmed at 897 CPR
 
 - Team marked a 1 m path on a clear floor. With Mega build 51 and 897 CPR, the test bench reported 1000 mm (left 1010 mm, right 990 mm) and 0.2° final heading drift. The largest sampled heading change was 4.6° shortly after starting. The team confirmed that the centre of the front bumper stopped on the 1 m tape mark and was centred.
