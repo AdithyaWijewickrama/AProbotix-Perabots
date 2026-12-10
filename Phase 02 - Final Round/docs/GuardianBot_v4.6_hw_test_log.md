@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Mega build with 6 V motor calibration prepared offline
+
+- Set the Mega's default CPR to 897, PWM_MIN to 54 and KFF to 0.22. A valid EEPROM calibration still takes precedence over the CPR default. The motor PWM range assumes the regulated 6 V motor rail.
+- Built the Arduino Mega 2560 target offline and verified the copied Intel HEX in `offline-release/guardianbot-mega-6v-897cpr.hex`. No firmware was uploaded. Loaded speed-control behaviour with the new constants remains to be measured.
+
 ## 11 Dec 2026 – PWM_MIN and KFF measured for the 6 V drive motors
 
 - Both drive wheels lifted, regulated 6 V motor supply, 897 CPR. The test bench measured breakaway PWM 54 left and 47 right and recommends a shared PWM_MIN of 54. The deployed bench swept PWM 40, 65, 90 and 120. Left speeds were 0, 123, 225 and 363 mm/s. Right speeds were 35, 150, 266 and 407 mm/s.

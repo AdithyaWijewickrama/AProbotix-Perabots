@@ -4,7 +4,7 @@
 //
 // Job: everything that must be on time, every time.
 //   * 4x quadrature decoding of both N20 hall encoders (interrupts)
-//   * 100 Hz wheel speed PI + feed-forward on 2 x VNH5019 (19.6 kHz PWM, 12 V N20s on 3S), slew limit,
+//   * 100 Hz wheel speed PI + feed-forward on 2 x VNH5019 (19.6 kHz PWM, 6 V N20s on a regulated 6 V motor rail), slew limit,
 //     250 ms command watchdog (both motors brake if the brain goes quiet)
 //   * L3G4200D gyro Z at 200 Hz -> yaw (bias learned at boot and whenever the wheels are still)
 //   * 8 x VL53L0X time-of-flight in continuous mode, polled without blocking
@@ -28,9 +28,8 @@
 #include "protocol.h"
 
 // ----------------------------------------------------------------- tuning
-// Encoder counts per WHEEL revolution = 7 pulses x 4 edges x gear ratio.
-// v4.5: 12 V N20s. Measure: n20_tester_gui.py test 1 (or turn a wheel 10 times by hand, read "enc" on USB, / 10).
-static const float ENC_CPR_DEFAULT = 613.0f;  // 9 Dec 2026 team calibration; the EEPROM value (test bench) still wins
+// 11 Dec 2026: one output revolution measured 894 counts left and 900 right on the 6 V pair.
+static const float ENC_CPR_DEFAULT = 897.0f;  // The test bench's saved EEPROM value takes precedence.
 float encCpr = ENC_CPR_DEFAULT;               // counts per wheel turn in use (EEPROM addr 2-3, from the test bench)
 static const float WHEEL_D_MM  = 43.0f;
 // The right motor is mounted mirrored, so its encoder turns the other way; isrEncR() reads A/B in swapped
@@ -44,13 +43,12 @@ uint8_t dirBits = DIR_BITS_DEFAULT;
 bool dirFromEeprom = false;
 bool swapLR = false;                         // DIR_SWAP: the "left" driver / encoder plugs are on the right wheel
 float gyroSign = 1.0f;                       // DIR_GYRO: -1 = gyro mounted upside down
-static const int   PWM_MAX = 255;  // v4.5: 12 V N20s on 3S (12.6 V full): full PWM allowed
-// 8 Dec 2026, test bench on the robot (ENC_CPR 613): PWM 60/110/160/210 -> about 210/555/912/1205 mm/s, fit KFF 0.150
-// + offset 27; wheels start at PWM 30 (L) / 44 (R). KP / KI scaled down with KFF (the old 0.60 / 6.0 overshot 58-122 %).
-static const float KFF = 0.15f;    // PWM per (mm/s)   (was 0.33)
+static const int   PWM_MAX = 255;  // Full PWM requires the regulated 6 V motor rail for this pair.
+// 11 Dec 2026, wheels lifted at 897 CPR: fitted slopes were 0.228 left and 0.215 right.
+static const float KFF = 0.22f;    // PWM per (mm/s)
 static const float KP  = 0.35f;    // PWM per (mm/s) error   (was 0.60; 0.27 felt sluggish on the robot)
 static const float KI  = 4.0f;     // PWM per (mm/s * s)     (was 6.0; 2.7 felt sluggish)
-static const int   PWM_MIN = 30;   // running offset (fit 27; was 18)
+static const int   PWM_MIN = 54;   // Bench breakaway PWM was 54 left and 47 right.
 static const int   PWM_SLEW = 30;  // max PWM change per 10 ms
 static const uint16_t VBAT_LOW_MV = 10200;   // 3S: 3.4 V/cell under load
 // 8 Dec 2026: the A0 divider reads high - page 14.5 V while a good meter read 11.4 V on the pack (x 0.786).

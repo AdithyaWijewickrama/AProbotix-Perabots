@@ -28,7 +28,7 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 | Section 3 sensing and placement | Fixed in code. Maze sensing is cleared and failed movement or unresolved board evidence aborts placement. Mocked successful placement and END checks pass. |
 | E3 control loop and watchdog evidence | HTTP servicing during motion runs in its own task with snapshots. RTC diagnostics run at boot before other logs. Physical Wi-Fi timing and the underlying watchdog cause remain to be verified. |
 | E9 host-check stubs | Host check covers web and non-web firmware. The stubs now support the Wi-Fi calls used by the optional home-network configuration. |
-| Bench testing the replacement N20 encoders | [Uno R3 and VNH5019 tester](../firmware/selftest/n20_uno_vnh5019/README.md) compiled and checked offline. Pinout and CPR on the new motors still need bench verification. |
+| Replacement 6 V N20 calibration | Team confirmed 897 CPR. The Mega build with PWM_MIN 54 and KFF 0.22 compiled offline. Test the new speed-control constants under load after flashing. |
 
 ## E1 – hardware steps (brown-outs): find the bad joint, then add a capacitor
 

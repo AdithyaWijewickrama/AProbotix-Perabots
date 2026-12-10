@@ -6,7 +6,8 @@ The build files in this folder come from the local `chatgpt/offline-fixes` branc
 |---|---|---|
 | `guardianbot-esp32s3-web.factory.bin` | ESP32-S3 N16R8 | Autonomous brain with the bench dashboard and live run snapshots |
 | `guardianbot-esp32s3.factory.bin` | ESP32-S3 N16R8 | Autonomous brain with Wi-Fi disabled |
-| `guardianbot-mega-build51.hex` | Arduino Mega 2560 | Body firmware with per-conversion range telemetry |
+| `guardianbot-mega-6v-897cpr.hex` | Arduino Mega 2560 | Body firmware for the regulated 6 V N20 pair, with 897 default CPR, PWM_MIN 54 and KFF 0.22 |
+| `guardianbot-mega-build51.hex` | Arduino Mega 2560 | Earlier body firmware with per-conversion range telemetry |
 | `guardianbot-esp32s3-testbench.factory.bin` | ESP32-S3 N16R8 | Optional diagnostic sketch with the existing bench controls |
 
 The brain can communicate with Mega build 50. Build 51 supplies the measurement freshness checks in full. The copied web source has the AP fallback configuration. An optional `wifi_secrets.h` can be created from the example in the copied brain directory and built locally for home Wi-Fi.
