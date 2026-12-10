@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~14:30) – v4.6x6 full run 8: SECTION 2 PERFECT (team) + Section 3 complete, MISSION COMPLETE at 448.6 s
+- Log `docs/runs/2026-12-10_v46x6_maze_run8.{log,track.csv,map,html}`. S3 started after a BROWN-OUT (E1); one "link lost" at 47.7 s; one "turn slipped" 15 mm.
+- Maze explored in 321 s, ToF-centred steps 3224, no wiggles, no stuck loop. **Tiles: BLUE c2 r3, c4 r1, c7 r4; GREEN c5 r3, c9 r1** -> blue=3 green=2 -> BLUE. No false tiles (good white balance 89/89/101 + v4.6x5/x6). BLUE c8 r2 (team truth) was read as floor - majority unchanged.
+- Section 3: clues -> positions 3/2/5/4, camera board look saw nothing (ToF inspection decided), picked BLUE, winning move 7 (7-5-3), released at (1.10, 2.75), END 448.6 s.
+- Team: the Section 3 walls are not built on the test arena; they want line following after the piece is placed. Passed to the Section 3 session (with this run's data).
+
 ## 10 Dec 2026 (~14:00) – v4.6x5 maze run 7: right tile so far (BLUE c2 r3), then stuck 75 s at c4 r2 in a +1 deg turn loop -> v4.6x6
 - Log `docs/runs/2026-12-10_v46x5_maze_run7.log` (66 lines; stopped by web STOP at 156 s). White balance 89/89/101 (good). S3 started after a BROWN-OUT (E1) again.
 - Up to 80 s: entrance x 0.220, entered c2 r3, **tile BLUE c2 r3** (correct), no false tiles.

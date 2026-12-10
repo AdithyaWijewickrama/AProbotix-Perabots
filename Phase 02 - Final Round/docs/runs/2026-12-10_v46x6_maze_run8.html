@@ -1,0 +1,193 @@
+<!doctype html><meta charset="utf-8"><title>2026-12-10_v46x6_maze_run8</title>
+<body style="font-family:sans-serif;max-width:1000px;margin:20px auto;color:#212529">
+<h2>2026-12-10_v46x6_maze_run8</h2>
+<h3>Section 2 – maze map the robot built</h3>
+<p>Brown = wall, dashed = not sure, white = open. Solid colour = tile it counted; faded "ignored" = tile reading thrown out
+(not a dead end). Orange = robot path (its own position estimate).</p>
+<svg width="850" height="400" viewBox="0 0 850 400" font-family="sans-serif" font-size="11">
+<rect x="20" y="290" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="24" y="302" fill="#868e96">c1 r1</text>
+<line x1="110" y1="290" x2="110" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<line x1="20" y1="290" x2="20" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<rect x="110" y="290" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="114" y="375" fill="#868e96">dead end</text>
+<text x="114" y="302" fill="#868e96">c2 r1</text>
+<line x1="110" y1="290" x2="200" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="110" y1="380" x2="200" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<line x1="110" y1="290" x2="110" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<rect x="200" y="290" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="204" y="302" fill="#868e96">c3 r1</text>
+<line x1="200" y1="380" x2="290" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<rect x="290" y="290" width="90" height="90" fill="#3b5bdb" fill-opacity="1" stroke="#dee2e6"/>
+<text x="335.0" y="339.0" text-anchor="middle" fill="#fff" font-weight="bold">BLUE</text>
+<text x="294" y="375" fill="#868e96">dead end</text>
+<text x="294" y="302" fill="#868e96">c4 r1</text>
+<line x1="290" y1="290" x2="380" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="380" y1="290" x2="380" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<line x1="290" y1="380" x2="380" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<rect x="380" y="290" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="384" y="302" fill="#868e96">c5 r1</text>
+<line x1="380" y1="380" x2="470" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<line x1="380" y1="290" x2="380" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<rect x="470" y="290" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="474" y="302" fill="#868e96">c6 r1</text>
+<line x1="470" y1="290" x2="560" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="470" y1="380" x2="560" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<rect x="560" y="290" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="564" y="302" fill="#868e96">c7 r1</text>
+<line x1="560" y1="380" x2="650" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<rect x="650" y="290" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="654" y="302" fill="#868e96">c8 r1</text>
+<line x1="650" y1="290" x2="740" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="650" y1="380" x2="740" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<rect x="740" y="290" width="90" height="90" fill="#2f9e44" fill-opacity="1" stroke="#dee2e6"/>
+<text x="785.0" y="339.0" text-anchor="middle" fill="#fff" font-weight="bold">GREEN</text>
+<text x="744" y="375" fill="#868e96">dead end</text>
+<text x="744" y="302" fill="#868e96">c9 r1</text>
+<line x1="740" y1="290" x2="830" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="830" y1="290" x2="830" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<line x1="740" y1="380" x2="830" y2="380" stroke="#7a4b18" stroke-width="5"/>
+<rect x="20" y="200" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="24" y="212" fill="#868e96">c1 r2</text>
+<line x1="20" y1="200" x2="20" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<rect x="110" y="200" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="114" y="285" fill="#868e96">dead end</text>
+<text x="114" y="212" fill="#868e96">c2 r2</text>
+<line x1="110" y1="200" x2="200" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<line x1="200" y1="200" x2="200" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="110" y1="290" x2="200" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<rect x="200" y="200" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="204" y="212" fill="#868e96">c3 r2</text>
+<line x1="290" y1="200" x2="290" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="200" y1="200" x2="200" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<rect x="290" y="200" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="294" y="212" fill="#868e96">c4 r2</text>
+<line x1="290" y1="290" x2="380" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="290" y1="200" x2="290" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<rect x="380" y="200" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="384" y="212" fill="#868e96">c5 r2</text>
+<line x1="380" y1="200" x2="470" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="470" y="200" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="474" y="212" fill="#868e96">c6 r2</text>
+<line x1="560" y1="200" x2="560" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="470" y1="290" x2="560" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<rect x="560" y="200" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="564" y="212" fill="#868e96">c7 r2</text>
+<line x1="650" y1="200" x2="650" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="560" y1="200" x2="560" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<rect x="650" y="200" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="654" y="285" fill="#868e96">dead end</text>
+<text x="654" y="212" fill="#868e96">c8 r2</text>
+<line x1="650" y1="200" x2="740" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<line x1="650" y1="290" x2="740" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="650" y1="200" x2="650" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<rect x="740" y="200" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="744" y="212" fill="#868e96">c9 r2</text>
+<line x1="830" y1="200" x2="830" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<line x1="740" y1="290" x2="830" y2="290" stroke="#7a4b18" stroke-width="5"/>
+<rect x="20" y="110" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="24" y="122" fill="#868e96">c1 r3</text>
+<line x1="110" y1="110" x2="110" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<line x1="20" y1="110" x2="20" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="110" y="110" width="90" height="90" fill="#3b5bdb" fill-opacity="1" stroke="#dee2e6"/>
+<text x="155.0" y="159.0" text-anchor="middle" fill="#fff" font-weight="bold">BLUE</text>
+<text x="114" y="195" fill="#868e96">dead end</text>
+<text x="114" y="122" fill="#868e96">c2 r3</text>
+<line x1="200" y1="110" x2="200" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<line x1="110" y1="200" x2="200" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<line x1="110" y1="110" x2="110" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="200" y="110" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="204" y="122" fill="#868e96">c3 r3</text>
+<line x1="200" y1="110" x2="290" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<line x1="200" y1="110" x2="200" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="290" y="110" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="294" y="122" fill="#868e96">c4 r3</text>
+<line x1="380" y1="110" x2="380" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="380" y="110" width="90" height="90" fill="#2f9e44" fill-opacity="1" stroke="#dee2e6"/>
+<text x="425.0" y="159.0" text-anchor="middle" fill="#fff" font-weight="bold">GREEN</text>
+<text x="384" y="195" fill="#868e96">dead end</text>
+<text x="384" y="122" fill="#868e96">c5 r3</text>
+<line x1="380" y1="110" x2="470" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<line x1="380" y1="200" x2="470" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<line x1="380" y1="110" x2="380" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="470" y="110" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="474" y="122" fill="#868e96">c6 r3</text>
+<line x1="560" y1="110" x2="560" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="560" y="110" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="564" y="122" fill="#868e96">c7 r3</text>
+<line x1="560" y1="110" x2="650" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<line x1="560" y1="110" x2="560" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="650" y="110" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="654" y="122" fill="#868e96">c8 r3</text>
+<line x1="650" y1="200" x2="740" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="740" y="110" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="744" y="122" fill="#868e96">c9 r3</text>
+<line x1="740" y1="110" x2="830" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<line x1="830" y1="110" x2="830" y2="200" stroke="#7a4b18" stroke-width="5"/>
+<rect x="20" y="20" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="24" y="32" fill="#868e96">c1 r4</text>
+<line x1="20" y1="20" x2="110" y2="20" stroke="#7a4b18" stroke-width="5"/>
+<line x1="20" y1="20" x2="20" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<rect x="110" y="20" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="114" y="32" fill="#868e96">c2 r4</text>
+<line x1="110" y1="20" x2="200" y2="20" stroke="#7a4b18" stroke-width="5"/>
+<rect x="200" y="20" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="204" y="32" fill="#868e96">c3 r4</text>
+<line x1="200" y1="20" x2="290" y2="20" stroke="#7a4b18" stroke-width="5"/>
+<line x1="200" y1="110" x2="290" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<rect x="290" y="20" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="294" y="32" fill="#868e96">c4 r4</text>
+<line x1="290" y1="20" x2="380" y2="20" stroke="#7a4b18" stroke-width="5"/>
+<rect x="380" y="20" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="384" y="32" fill="#868e96">c5 r4</text>
+<line x1="380" y1="20" x2="470" y2="20" stroke="#7a4b18" stroke-width="5"/>
+<line x1="380" y1="110" x2="470" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<rect x="470" y="20" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="474" y="32" fill="#868e96">c6 r4</text>
+<line x1="470" y1="20" x2="560" y2="20" stroke="#7a4b18" stroke-width="5"/>
+<rect x="560" y="20" width="90" height="90" fill="#3b5bdb" fill-opacity="1" stroke="#dee2e6"/>
+<text x="605.0" y="69.0" text-anchor="middle" fill="#fff" font-weight="bold">BLUE</text>
+<text x="564" y="105" fill="#868e96">dead end</text>
+<text x="564" y="32" fill="#868e96">c7 r4</text>
+<line x1="560" y1="20" x2="650" y2="20" stroke="#7a4b18" stroke-width="5"/>
+<line x1="650" y1="20" x2="650" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<line x1="560" y1="110" x2="650" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<rect x="650" y="20" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="654" y="32" fill="#868e96">c8 r4</text>
+<line x1="650" y1="20" x2="740" y2="20" stroke="#7a4b18" stroke-width="5"/>
+<line x1="650" y1="20" x2="650" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<rect x="740" y="20" width="90" height="90" fill="#f1f3f5" fill-opacity="1" stroke="#dee2e6"/>
+<text x="744" y="105" fill="#868e96">dead end</text>
+<text x="744" y="32" fill="#868e96">c9 r4</text>
+<line x1="740" y1="20" x2="830" y2="20" stroke="#7a4b18" stroke-width="5"/>
+<line x1="830" y1="20" x2="830" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<line x1="740" y1="110" x2="830" y2="110" stroke="#7a4b18" stroke-width="5"/>
+<polyline fill="none" stroke="#e8590c" stroke-width="2" points="66,398 65,331 60,73 61,62 62,57 160,60 159,57 158,157 156,155 157,140 157,61 113,70 63,70 67,240 68,246 158,246 161,247 163,246 61,237 62,244 54,113 58,66 346,110 336,154 241,140 240,135 246,222 250,337 246,340 155,345 152,346 286,338 338,334 339,331 242,334 241,334 236,154 233,150 334,145 339,143 341,249 341,247 428,244 432,307 433,340 629,332 788,327 791,324 684,332 422,342 422,342 417,245 415,241 415,241 416,241 515,235 518,235 512,149 492,150 422,157 422,158 469,153 520,150 513,63 508,64 422,68 426,68 540,65 607,61 612,58 510,64 513,69 522,247 522,249 428,339 430,341 561,336 607,331 599,194 599,154 785,146 781,144 793,248 795,249 692,250 683,251 694,251 767,152 693,162 694,62 694,63"/>
+</svg>
+<p><b>Counted tiles:</b> BLUE c7 r4, BLUE c2 r3, GREEN c5 r3, BLUE c4 r1, GREEN c9 r1
+&nbsp; | &nbsp;tile readings: 5, ignored: 0</p>
+<h3>Section 3 – path and board</h3>
+<div style="display:flex;gap:30px;align-items:flex-start"><svg width="440" height="261" font-family="sans-serif" font-size="11"><rect width="100%" height="100%" fill="#f8f9fa"/>
+<polyline fill="none" stroke="#1971c2" stroke-width="2" points="412,233 412,232 408,192 408,190 405,189 410,80 409,80 410,80 369,84 372,84 375,44 374,44 375,44 372,32 372,28 370,84 370,83 367,81 316,81 315,83 312,111 312,116 295,104 243,104 243,106 239,138 239,141 239,141 239,141 239,141 239,141 216,137 224,134 244,136 249,133 243,108 166,109 95,110 95,109 96,81 91,84 28,85"/>
+<circle cx="412" cy="233" r="5" fill="#2f9e44"/><text x="419" y="233">start S3</text>
+<circle cx="28" cy="85" r="5" fill="#e03131"/><text x="35" y="85">end</text>
+</svg><div><b>Board it saw</b><table style="border-collapse:collapse"><tr><td style="width:40px;height:40px;text-align:center;border:1px solid #888;background:#2f9e44;color:#fff;font-weight:bold">G</td><td style="width:40px;height:40px;text-align:center;border:1px solid #888;background:#fff;color:#fff;font-weight:bold"></td><td style="width:40px;height:40px;text-align:center;border:1px solid #888;background:#2f9e44;color:#fff;font-weight:bold">G</td></tr><tr><td style="width:40px;height:40px;text-align:center;border:1px solid #888;background:#fff;color:#fff;font-weight:bold"></td><td style="width:40px;height:40px;text-align:center;border:1px solid #888;background:#3b5bdb;color:#fff;font-weight:bold">B</td><td style="width:40px;height:40px;text-align:center;border:1px solid #888;background:#3b5bdb;color:#fff;font-weight:bold">B</td></tr><tr><td style="width:40px;height:40px;text-align:center;border:1px solid #888;background:#fff;color:#fff;font-weight:bold"></td><td style="width:40px;height:40px;text-align:center;border:1px solid #888;background:#fff;color:#fff;font-weight:bold"></td><td style="width:40px;height:40px;text-align:center;border:1px solid #888;background:#fff;color:#fff;font-weight:bold"></td></tr></table></div></div>
+<h3>Key lines</h3><pre style="background:#f1f3f5;padding:8px;white-space:pre-wrap">[ 321.4] explored. blue=3 green=2 -&gt; BLUE (ToF-centred steps 3224)
+[ 321.9] [S3] clues: blue tiles=3 green tiles=2 right turns=5 left turns=4 (path 17 cells)
+[ 321.9] [S3] robot plays for the Blue Sentinels (cylinder)
+[ 321.9] [S3] clue 1 -&gt; position 3
+[ 321.9] [S3] clue 2 -&gt; position 2
+[ 321.9] [S3] clue 3 -&gt; position 5
+[ 321.9] [S3] clue 4 -&gt; position 4
+[ 334.0] [S3] line sensors calibrated: white=2440 black=0
+[ 343.8] [S3] camera board look (3 frames, fitted pitch 18.8 deg): nothing
+[ 343.8] [S3] camera board look incomplete -&gt; the ToF inspection decides
+[ 365.0] [S3] picked BLUE piece
+[ 369.4] [S3] winning move: position 7 completes 7-5-3
+[ 418.2] [S3] piece released in position 7 at (1.10, 2.75)
+[ 448.6] [S3] reached the END zone  t=448.6s
+[ 448.6] ==================== MISSION COMPLETE ====================
+[   0.0] S3 start reason: BROWN-OUT: supply dipped (9)
+[   0.0] GuardianBot brain v4.6x6 (stuck guard back for small turns + stuck edge = wall, white balance rejects a dim wh
+[  47.7] link lost - waiting for the Mega
+[  15.2] turn slipped: wheels moved the centre 15 mm (a pivot allows 15) - position put back</pre>
