@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~10:00) – v4.6s2 maze run 1 (start at the maze entrance): drove into the left wall of c2 r1, stopped by STOP
+
+- Log `docs/runs/2026-12-10_v46s2_maze_run1.log` (+ track); maze layout from the team `docs/runs/2026-12-10_maze_layout_team.png`. Robot placed centred in the S1 exit gap (~22 cm from the left wall), ~5 cm past the gap line, facing the maze.
+- "starting at the maze entrance" but **start x = 0.311 m, real ~0.22 m: 9 cm off = 0.101 − 0.006**, i.e. the left ToF saw the arena wall (x 0.006) where whereAmI() assumes the gap/maze left wall (x 0.101) - at that spot there is no wall beside the side ToF.
+- With x 9 cm too big the brain believed it was already at the c1/c2 edge, turned east in row y 1.705 and drove for the next cell: **hit the left wall of c2 r1 (team)**. Front ToF / sonar never went under the 3.6 cm stop -> 10 × "wiggle, no progress for 6 s" (20–80 s) pushing on the wall; at 87 s the pose jumped 0.5 m in y (lost). Team pressed STOP (web STOP).
+- To fix: whereAmI() maze-entrance x must not trust one side ToF (pick the wall that puts the centre inside the gap 0.10–0.34, or use both sides); and why the front stop did not trigger against the wall (angle / ToF min range).
+
 ## 10 Dec 2026 (~09:30) – ground-truth tester GUI for the team (`firmware/tools/truth_gui.py`)
 
 - A window (Python tkinter, nothing to install) with every test of today: moves (±500/1000, spins, 360, squares), battery, ToF/sonar, encoders by hand, gyro drift / hand turn, wheels in the air, and Section 1 run + map check against the seed17 boxes (missing boxes can be skipped). Results go into `docs/ground_truth/results.json`; real values are typed in the table; "Charts" rebuilds and opens the website page. Guide: `docs/GuardianBot_ground_truth_guide.md`.
