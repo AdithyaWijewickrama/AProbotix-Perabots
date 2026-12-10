@@ -13,6 +13,10 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 – Spare Uno N20 tester flashed
+
+- Flashed the bench tester to the spare Arduino Uno R3 on COM9. AVRDUDE verified the flash. A USB serial check confirmed the firmware help, encoder zero and CPR commands, and a locked motor output with the bench wiring disconnected. The hand-turn measurement is pending. The [bench guide](../firmware/selftest/n20_uno_vnh5019/README.md) includes wiring and serial test illustrations.
+
 ## 10 Dec 2026 – Uno N20 bench tester, offline only
 
 - Added a separate Uno R3 build for one Pololu VNH5019 carrier and the Uno driver profile in the shared N20 tester GUI. The [bench wiring and encoder test guide](../firmware/selftest/n20_uno_vnh5019/README.md) covers the USB-only hand-turn test, powered bench wiring and the Uno upload command.

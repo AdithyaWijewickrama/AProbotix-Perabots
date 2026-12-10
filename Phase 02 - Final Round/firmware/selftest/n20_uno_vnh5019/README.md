@@ -15,6 +15,8 @@ Wire with USB and motor power disconnected. Verify the N20 encoder's actual A/B,
 
 Leave the **two motor power leads, VNH5019 and D10 arm jumper disconnected**. Power the Uno from USB.
 
+![Four N20 encoder connections to the Uno R3](../../../docs/images/n20_uno_encoder_wiring.png)
+
 ## Run the encoder test after the Uno is flashed
 
 1. Mark the gearbox **output shaft** or a fitted wheel and mark a fixed reference beside it.
@@ -22,6 +24,10 @@ Leave the **two motor power leads, VNH5019 and D10 arm jumper disconnected**. Po
 3. With the shaft stopped at the reference, send `Z`. Confirm the count and error fields are zero. A telemetry line starts with `T`, followed by time in microseconds, signed count, signed PWM and encoder errors.
 4. Turn the output shaft slowly by hand exactly **10 full revolutions in one direction**, ending at the reference. Stop if the gearbox resists.
 5. Send `N`. The tester reports signed count, errors and **CPR = |count| / 10**. A valid run gives a nonzero count and zero errors. For example, `-6130` counts gives `613.0` CPR. Either sign is valid. Repeat from zero and record both results per motor. If the test gives zero counts or any errors, check the encoder pinout, supply, common ground and both signal wires before repeating.
+
+![How to zero, turn and read the encoder in Serial Monitor](../../../docs/images/n20_uno_encoder_serial_test.png)
+
+The spare Uno appeared on COM9 at its first flash. Check Device Manager if you reconnect to a different port.
 
 For the graphical test, install pyserial and run the GUI from the project root. Close the serial monitor before connecting in the GUI. Select the Uno COM port, **VNH5019 (Uno)** and a unique motor name, then click **Connect**. In **Tests**, start **1 Encoder check (by hand)**. Wait for the prompt, make the 10 turns and click **Done (10 turns made)**. Valid results go to `firmware/selftest/n20_motor_test/results/<motor>.json`.
 
