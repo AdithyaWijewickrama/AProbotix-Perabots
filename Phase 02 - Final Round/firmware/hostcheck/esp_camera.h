@@ -20,4 +20,5 @@ typedef int portMUX_TYPE;
 #define portENTER_CRITICAL(x) (void)(x)
 #define portEXIT_CRITICAL(x) (void)(x)
 inline void vTaskDelay(int) {}
+#define pdPASS 1
 inline int xTaskCreatePinnedToCore(void (*)(void *), const char *, int, void *, int, void *, int) { return 1; }

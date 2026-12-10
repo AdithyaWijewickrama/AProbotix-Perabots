@@ -18,6 +18,17 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 | E9 | Host check failed on Windows (MinGW `strnlen_s` clash); test bench WiFi stub | `check.sh` | Stub redefined a MinGW function | **OPEN again** – MinGW clash fixed, but `check.sh` fails when a local `wifi_secrets.h` exists: the test bench home-Wi-Fi code needs WiFi.mode/begin/status/setHostname/setSleep/disconnect, WIFI_STA, WL_CONNECTED in `hostcheck/Arduino.h` | errors |
 | E10 | After a USB flash the S3 stays silent until RST; Wi-Fi uploads sometimes time out | robot-truth-test, 10 Dec | Not known (USB auto-reset / Wi-Fi with low 5 V, see E1) | **OPEN** – OTA worked twice on 10 Dec at 11.79 V | — |
 
+## ChatGPT offline candidate
+
+| Finding | Status in this copy |
+|---|---|
+| Permanent camera tile decision and missing camera fallback | Fixed in code. Offline tests cover false camera colour, camera-only empty readings, and direct sampling. |
+| Stale range votes and false walls | Fixed in code. Build 51 tags fresh conversions. Run 16 map replay covers rescan planning and reopening with corroborating ranges. Hardware still needs to establish the original false wall source. |
+| Maze failure advancing into the board | Fixed in code. Route failure or unusable maze clues stops the run. Previous saved clues survive. |
+| Section 3 sensing and placement | Fixed in code. Maze sensing is cleared and failed movement or unresolved board evidence aborts placement. Mocked successful placement and END checks pass. |
+| E3 control loop and watchdog evidence | HTTP servicing during motion runs in its own task with snapshots. RTC diagnostics run at boot before other logs. Physical Wi-Fi timing and the underlying watchdog cause remain to be verified. |
+| E9 host-check stubs | Host check covers web and non-web firmware. The stubs now support the Wi-Fi calls used by the optional home-network configuration. |
+
 ## E1 – hardware steps (brown-outs): find the bad joint, then add a capacitor
 
 Robot on the bench, battery charged, motors off, S3 running (Wi-Fi on). Multimeter on DC volts (2 V or 20 V range).

@@ -7,6 +7,7 @@
 // "GuardianBot-brain", password aprobotix26, page http://192.168.4.1
 #pragma once
 #ifdef WEB_DEBUG
+#include <atomic>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoOTA.h>               // v4.6c: firmware upload over Wi-Fi (PlatformIO env esp32s3_brain_web_ota)
@@ -20,7 +21,11 @@ static int wlogHead = 0, wlogCount = 0;
 static uint32_t wlogSeq = 0;
 // v4.6t (team 10 Dec): LIGHT web page during runs - the page and the logger read only new log lines (?since=seq),
 // no sensor rays, no path and no map while a section runs. webPollMaxUs = slowest page request in this run (us).
-static uint32_t webPollMaxUs = 0;
+static std::atomic<uint32_t> webPollMaxUs{0};
+static std::atomic<bool> webServeRun{false}, webRunStop{false};
+static std::atomic<int> webOwner{0};  // 0 free, 1 control task, 2 HTTP task
+static bool webWorkerServing = false;
+static bool webTaskReady = false;
 static char webState[24] = "READY";
 
 // v4.6s (run 6 crash): breadcrumbs that survive a crash / watchdog restart (RTC memory): the last log line and the
@@ -174,7 +179,7 @@ function draw(){
 poll();
 </script></body></html>)HTML";
 
-void webStatus() {
+String webStatusJson(uint32_t since) {
   String s;
   s.reserve(webRunning ? 1500 : 6000);
   char b[640];
@@ -183,7 +188,7 @@ void webStatus() {
            webState, webRunning ? "true" : "false", tSim, px, py, yaw * 57.2958f, tele.gz * 57.2958f, tele.vbat_mv,
            (long)tele.encL, (long)tele.encR, tele.yaw * 57.2958f, ENC_CPR, R_WHEEL, HALF_TRACK,
            WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, teleFresh ? "true" : "false", webLegs, webReplans, webSpins,
-           (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk, (unsigned)wlogSeq, (unsigned)webPollMaxUs);
+           (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk, (unsigned)wlogSeq, (unsigned)webPollMaxUs.load());
   s += b;
   bool firstD = true;
   for (int n = 0; n < N_SENS; n++) { if (n == US_BACK) continue; snprintf(b, sizeof(b), "%s%.0f", firstD ? "" : ",", D[n] * 1000); s += b; firstD = false; }
@@ -205,7 +210,6 @@ void webStatus() {
     s += b; first = false;
   }
   s += "],\"log\":[";
-  uint32_t since = bweb.hasArg("since") ? (uint32_t)bweb.arg("since").toInt() : 0;   // v4.6t: only new lines
   if (since > wlogSeq) since = 0;                // the client saw a log from before a restart: send all
   bool firstL = true;
   for (int i = 0; i < wlogCount; i++) {
@@ -216,17 +220,22 @@ void webStatus() {
     s += "\"";
   }
   s += "]}";
-  bweb.send(200, "application/json", s);
+  return s;
 }
-void webMap() {
+void webStatus() {
+  uint32_t since = bweb.hasArg("since") ? (uint32_t)bweb.arg("since").toInt() : 0;
+  bweb.send(200, "application/json", webStatusJson(since));
+}
+String webMapText() {
   String s;
   s.reserve(NX * NY + 20);
   char b[24];
   snprintf(b, sizeof(b), "%d,%d,", NX, NY);
   s += b;
   for (int k = 0; k < NX * NY; k++) s += (char)('0' + (wallCell[k] ? 1 : occ[k] ? 2 : 0));
-  bweb.send(200, "text/plain", s);
+  return s;
 }
+void webMap() { bweb.send(200, "text/plain", webMapText()); }
 
 // v4.6f: join the home Wi-Fi if wifi_secrets.h (not in git, copy wifi_secrets.example.h) gives HOME_WIFI_SSID /
 // HOME_WIFI_PASS; page at http://guardianbot-brain.local (or the IP in the log). No home Wi-Fi within 10 s ->
@@ -251,6 +260,149 @@ void webLogLastStop() {
   rtcCrumbMagic = 0;
 }
 
+String webMazeJson() {
+  String m; m.reserve(1300); char b[126];
+  snprintf(b, sizeof(b), "{\"cols\":%d,\"rows\":%d,\"cell\":%.3f,\"x0\":%.3f,\"y0\":%.3f,\"endc\":%d,\"endr\":%d,\"cells\":[",
+           COLS, ROWS, CELL, MX0, MY0, END_C, END_R);
+  m += b;
+  for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
+    char e[6];
+    e[0] = seen[c][r] == BLUE ? 'B' : seen[c][r] == GREEN ? 'G' : seen[c][r] == FLOOR ? '.' : '?';
+    for (int h = 0; h < 4; h++) {
+      int state = edge(c, r, h);
+      e[1 + h] = state == WALL ? '#' : state == OPEN ? 'o' : '-';
+    }
+    e[5] = 0;
+    m += (r || c) ? ",\"" : "\""; m += e; m += "\"";
+  }
+  m += "],\"cm\":[";
+  for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
+    snprintf(b, sizeof(b), "%s[%d,%d,%d,%d]", (r || c) ? "," : "", camMean[c][r][0], camMean[c][r][1], camMean[c][r][2], camMean[c][r][3]);
+    m += b;
+  }
+  m += "],\"path\":[";
+  for (int i = 0; i < pathN && i < 40; i++) {
+    snprintf(b, sizeof(b), "%s[%d,%d]", i ? "," : "", pathC[i], pathR[i]); m += b;
+  }
+  m += "]}";
+  return m;
+}
+
+// The control task publishes snapshots while driving. HTTP never owns live
+// motion state and never holds a lock needed by the control loop during I/O.
+struct RunSnapshot {
+  char status[1500], maze[1600];
+  char map[NX * NY + 24];
+  char log[WLOG_N][120];
+  uint32_t seq;
+  int head, count;
+  uint16_t camera[CAM_W * CAM_H];
+  CamGain gain;
+};
+static RunSnapshot *runSnapshots = nullptr;
+static portMUX_TYPE webSnapshotMux = portMUX_INITIALIZER_UNLOCKED;
+static int publishedSnapshot = 0, readingSnapshot = -1;
+
+void publishRunSnapshot() {
+  if (!runSnapshots) return;
+  portENTER_CRITICAL(&webSnapshotMux);
+  int index = 0;
+  while (index == publishedSnapshot || index == readingSnapshot) ++index;
+  portEXIT_CRITICAL(&webSnapshotMux);
+  RunSnapshot &s = runSnapshots[index];
+  snprintf(s.status, sizeof(s.status), "%s", webStatusJson(wlogSeq).c_str());
+  s.seq = wlogSeq; s.head = wlogHead; s.count = wlogCount;
+  memcpy(s.log, wlog, sizeof(wlog));
+  int used = snprintf(s.map, sizeof(s.map), "%d,%d,", NX, NY);
+  for (int k = 0; k < NX * NY; k++) s.map[used + k] = '0' + (wallCell[k] ? 1 : occ[k] ? 2 : 0);
+  s.map[used + NX * NY] = 0;
+  snprintf(s.maze, sizeof(s.maze), "%s", webMazeJson().c_str());
+  memcpy(s.camera, camImg, sizeof(s.camera));
+  s.gain = camGain;
+  portENTER_CRITICAL(&webSnapshotMux);
+  publishedSnapshot = index;
+  portEXIT_CRITICAL(&webSnapshotMux);
+}
+RunSnapshot &takeRunSnapshot() {
+  portENTER_CRITICAL(&webSnapshotMux);
+  readingSnapshot = publishedSnapshot;
+  portEXIT_CRITICAL(&webSnapshotMux);
+  return runSnapshots[readingSnapshot];
+}
+void releaseRunSnapshot() {
+  portENTER_CRITICAL(&webSnapshotMux);
+  readingSnapshot = -1;
+  portEXIT_CRITICAL(&webSnapshotMux);
+}
+void sendRunStatus() {
+  RunSnapshot &s = takeRunSnapshot();
+  uint32_t since = bweb.hasArg("since") ? (uint32_t)bweb.arg("since").toInt() : 0;
+  if (since > s.seq) since = 0;
+  // Keep the response buffer in PSRAM too. A new polling client may request the entire log.
+  static char *status = (char *)heap_caps_malloc(1500 + WLOG_N * 244, MALLOC_CAP_SPIRAM);
+  if (!status || strlen(s.status) < 2) {
+    releaseRunSnapshot();
+    bweb.send(503, "text/plain", "status unavailable");
+    return;
+  }
+  strcpy(status, s.status);
+  char *out = status + strlen(status) - 2;
+  bool first = true;
+  for (int i = 0; i < s.count; ++i) {
+    if (s.seq - s.count + 1 + i <= since) continue;
+    if (!first) *out++ = ',';
+    first = false;
+    *out++ = '"';
+    for (const char *p = s.log[(s.head - s.count + i + WLOG_N) % WLOG_N]; *p; ++p) {
+      if (*p == '"' || *p == '\\') *out++ = '\\';
+      *out++ = *p >= 32 ? *p : ' ';
+    }
+    *out++ = '"';
+  }
+  *out++ = ']';
+  *out++ = '}';
+  releaseRunSnapshot();
+  bweb.send_P(200, "application/json", status, out - status);
+}
+void sendRunMap() {
+  const char *map = takeRunSnapshot().map;
+  bweb.send_P(200, "text/plain", map, strlen(map));
+  releaseRunSnapshot();
+}
+void sendRunMaze() {
+  const char *maze = takeRunSnapshot().maze;
+  bweb.send_P(200, "application/json", maze, strlen(maze));
+  releaseRunSnapshot();
+}
+void requestRunStop() {
+  webRunStop.store(true);
+  bweb.send(200, "text/plain", "stopping");
+}
+void webRoute(const char *uri, void (*idle)(), void (*active)() = nullptr) {
+  bweb.on(uri, [idle, active]() {
+    if (!webWorkerServing) idle();
+    else if (active) active();
+    else bweb.send(409, "text/plain", "available when idle");
+  });
+}
+void webTask(void *) {
+  for (;;) {
+    int free = 0;
+    if (webServeRun.load() && webOwner.compare_exchange_strong(free, 2)) {
+      if (webServeRun.load()) {
+        webWorkerServing = true;
+        uint32_t started = micros();
+        bweb.handleClient();
+        uint32_t elapsed = micros() - started, peak = webPollMaxUs.load();
+        if (elapsed > peak) webPollMaxUs.compare_exchange_strong(peak, elapsed);
+        webWorkerServing = false;
+      }
+      webOwner.store(0);
+    }
+    vTaskDelay(1);
+  }
+}
+
 void webBegin() {
 #ifdef HOME_WIFI_SSID
   WiFi.mode(WIFI_STA);
@@ -273,11 +425,12 @@ void webBegin() {
     WiFi.mode(WIFI_AP);
     WiFi.softAP("GuardianBot-brain", "aprobotix26");
   }
-  bweb.on("/", []() { bweb.send_P(200, "text/html", BRAIN_PAGE); });
+  auto home = []() { bweb.send_P(200, "text/html", BRAIN_PAGE); };
+  webRoute("/", home, home);
   // v4.6x4: camera live view for calibration. /cam = page; /api/cam.bmp = the 48x32 brain picture (white-balanced),
   // ?cls=1 = what classify() makes of each pixel (blue / green / grey = floor / black = junk); /api/tilt?up=<rad above
   // the maze view> moves the tilt servo (only while idle).
-  bweb.on("/cam", []() {
+  webRoute("/cam", []() {
     bweb.send(200, "text/html", F("<!doctype html><meta name=viewport content='width=device-width'><title>cam</title>"
       "<style>canvas,img{width:96vw;max-width:480px;image-rendering:pixelated;border:1px solid #888;display:block;margin:4px 0}"
       "body{font-family:sans-serif}</style><b>Camera 160x120 (live, idle only)</b> <span id=i></span><canvas id=f width=480 height=360></canvas>"
@@ -318,7 +471,7 @@ void webBegin() {
       "c.textContent='camPix '+JSON.stringify(j.camPix)+'   camGain '+j.camGain}catch(e){i.textContent='no picture'}setTimeout(loop,300)}loop();"
       "t.oninput=()=>{tv.textContent=t.value;fetch('/api/tilt?up='+t.value)}</script>"));
   });
-  bweb.on("/api/frame", []() {               // v4.6x4: test bench format: 4-byte w/h header + raw RGB565 (idle only)
+  webRoute("/api/frame", []() {               // v4.6x4: test bench format: 4-byte w/h header + raw RGB565 (idle only)
     if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
     camFullAskMs = millis();
     // in PSRAM: a 38 KB static buffer took the internal RAM Wi-Fi needs (v4.6x4 first upload never came back on Wi-Fi)
@@ -332,7 +485,7 @@ void webBegin() {
     portEXIT_CRITICAL(&camMux);
     bweb.send_P(200, "application/octet-stream", (const char *)out, 4 + w * h * 2);
   });
-  bweb.on("/api/cam.bmp", []() {
+  webRoute("/api/cam.bmp", []() {
     static uint8_t bmp[54 + CAM_W * CAM_H * 3];
     const uint32_t W = CAM_W, H = CAM_H, sz = sizeof(bmp);
     memset(bmp, 0, 54);
@@ -352,7 +505,7 @@ void webBegin() {
     bweb.sendHeader("Cache-Control", "no-store");
     bweb.send_P(200, "image/bmp", (const char *)bmp, sizeof(bmp));
   });
-  bweb.on("/api/camreg", []() {              // v4.6x7: write one OV7670 register (live camera tuning; write-only bus)
+  webRoute("/api/camreg", []() {              // v4.6x7: write one OV7670 register (live camera tuning; write-only bus)
     if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
     sensor_t *sn = esp_camera_sensor_get();
     if (!sn) { bweb.send(500, "text/plain", "no camera"); return; }
@@ -362,21 +515,22 @@ void webBegin() {
     logf_("camera reg 0x%02X = 0x%02X", r, v);
     bweb.send(200, "text/plain", "ok");
   });
-  bweb.on("/api/tilt", []() {
+  webRoute("/api/tilt", []() {
     if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
     tiltSet(bweb.arg("up").toFloat()); bweb.send(200, "text/plain", "ok");
   });
-  bweb.on("/api/s", webStatus);
-  bweb.on("/api/map", webMap);
-  bweb.on("/api/camtxt", []() {               // v4.6x15: the 48 x 32 camera picture as text, for the terminal live view
+  webRoute("/api/s", webStatus, sendRunStatus);
+  webRoute("/api/map", webMap, sendRunMap);
+  auto camText = []() {               // v4.6x15: the 48 x 32 camera picture as text, for the terminal live view
     // one char per pixel: B / G = what classify() makes of it, else a brightness ramp " .:-=+*#%@" (dark -> bright).
     // Static buffer, sent without a String copy (the picture BMPs ran the S3 out of memory during runs).
     static char t[(CAM_W + 1) * CAM_H + 1];
     static const char RAMP[] = " .:-=+*#%@";
+    const RunSnapshot *snap = webWorkerServing ? &takeRunSnapshot() : nullptr;
     int n = 0;
     for (int v = 0; v < CAM_H; v++) {
       for (int u = 0; u < CAM_W; u++) {
-        float r, g, b; camRGB(camImg[v * CAM_W + u], camGain, r, g, b);
+        float r, g, b; camRGB((snap ? snap->camera : camImg)[v * CAM_W + u], snap ? snap->gain : camGain, r, g, b);
         int k = classify(r, g, b);
         float m = fmaxf(r, fmaxf(g, b));
         t[n++] = k == BLUE ? 'B' : k == GREEN ? 'G' : RAMP[constrain((int)(m * 10 / 256), 0, 9)];
@@ -384,47 +538,33 @@ void webBegin() {
       t[n++] = '\n';
     }
     t[n] = 0;
+    if (snap) releaseRunSnapshot();
     bweb.sendHeader("Cache-Control", "no-store");
     bweb.send_P(200, "text/plain", t, n);
-  });
-  bweb.on("/api/camraw", []() {               // v4.6x17: the 48 x 32 brain picture as raw RGB565 (3 KB) for the PC
+  };
+  webRoute("/api/camtxt", camText, camText);
+  auto camRaw = []() {               // v4.6x17: the 48 x 32 brain picture as raw RGB565 (3 KB) for the PC
     // live view (firmware/tools/cam_live.html). Static copy, sent without a String; the gains go in a header.
     static uint16_t t[CAM_W * CAM_H];
-    memcpy(t, camImg, sizeof(t));
-    char gh[40]; snprintf(gh, sizeof(gh), "%.3f,%.3f,%.3f,%d", camGain.r, camGain.g, camGain.b, (int)webRunning);
+    const RunSnapshot *snap = webWorkerServing ? &takeRunSnapshot() : nullptr;
+    memcpy(t, snap ? snap->camera : camImg, sizeof(t));
+    CamGain gain = snap ? snap->gain : camGain;
+    if (snap) releaseRunSnapshot();
+    char gh[40];
+    snprintf(gh, sizeof(gh), "%.3f,%.3f,%.3f,%d", gain.r, gain.g, gain.b, snap != nullptr);
     bweb.sendHeader("Access-Control-Allow-Origin", "*");
     bweb.sendHeader("Access-Control-Expose-Headers", "X-Cam");
     bweb.sendHeader("X-Cam", gh);
     bweb.sendHeader("Cache-Control", "no-store");
     bweb.send_P(200, "application/octet-stream", (const char *)t, sizeof(t));
-  });
-  bweb.on("/api/maze", []() {                 // v4.6x11: live Section 2 maze view (small: ~400 bytes, also during a run)
-    String m; m.reserve(1300); char b[96];
-    snprintf(b, sizeof(b), "{\"cols\":%d,\"rows\":%d,\"cell\":%.3f,\"x0\":%.3f,\"y0\":%.3f,\"endc\":%d,\"endr\":%d,\"cells\":[",
-             COLS, ROWS, CELL, MX0, MY0, END_C, END_R);
-    m += b;
-    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
-      char e[8]; int8_t v = seen[c][r];
-      e[0] = v == BLUE ? 'B' : v == GREEN ? 'G' : v == FLOOR ? '.' : '?';
-      for (int h = 0; h < 4; h++) { int s = edge(c, r, h); e[1 + h] = s == WALL ? '#' : s == OPEN ? 'o' : '-'; }
-      e[5] = 0;
-      m += (r || c) ? ",\"" : "\""; m += e; m += "\"";
-    }
-    m += "],\"cm\":[";                          // v4.6x15: last camera mean colour per cell (r,g,b,px), 0 = not seen
-    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
-      snprintf(b, sizeof(b), "%s[%d,%d,%d,%d]", (r || c) ? "," : "", camMean[c][r][0], camMean[c][r][1], camMean[c][r][2], camMean[c][r][3]);
-      m += b;
-    }
-    m += "],\"path\":[";
-    for (int i = 0; i < pathN && i < 40; i++) { snprintf(b, sizeof(b), "%s[%d,%d]", i ? "," : "", pathC[i], pathR[i]); m += b; }
-    m += "]}";
-    bweb.send(200, "application/json", m);
-  });
-  bweb.on("/api/start", []() {
+  };
+  webRoute("/api/camraw", camRaw, camRaw);
+  webRoute("/api/maze", []() { bweb.send(200, "application/json", webMazeJson()); }, sendRunMaze);
+  webRoute("/api/start", []() {
     if (bweb.hasArg("s1only")) webS1Only = bweb.arg("s1only").toInt() != 0;
     webStartReq = true; bweb.send(200, "text/plain", "ok");
   });
-  bweb.on("/api/col", []() {                  // v4.6x calibration check: floor TCS + camera (lower middle) colour now
+  webRoute("/api/col", []() {                  // v4.6x calibration check: floor TCS + camera (lower middle) colour now
     uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c));
     float r, g, b; tcsRGB(c, whiteF, r, g, b);
     float cr = 0, cg = 0, cb = 0; int cn = 0;
@@ -447,29 +587,29 @@ void webBegin() {
                     GSV[0], GSV[1], GSV[2], GSV[3], GSV[4], GSV[5], GSV[6], GSV[7], GS_WHITE, GS_BLACK, on ? m * 1000 : 0.0f, on, nd); }
     bweb.send(200, "application/json", s);
   });
-  bweb.on("/api/stop", []() {
+  webRoute("/api/stop", []() {
     snprintf(rtcStopWho, sizeof(rtcStopWho), "web STOP from %s (%s) at %.1f s", bweb.client().remoteIP().toString().c_str(),
              bweb.header("User-Agent").substring(0, 48).c_str(), tSim);
     rtcStopMagic = 0x5709AB01;
     logf_("%s", rtcStopWho);
     webStopReq = true; bweb.send(200, "text/plain", "stopping");
-  });
-  bweb.on("/api/turn", []() {                 // v4.6g test turn (only while idle)
+  }, requestRunStop);
+  webRoute("/api/turn", []() {                 // v4.6g test turn (only while idle)
     int d = constrain(bweb.arg("d").toInt(), -180, 180);
     if (!webRunning && d) webTurnReq = d;
     bweb.send(200, "text/plain", webRunning ? "busy" : "ok");
   });
-  bweb.on("/api/drive", []() {                // v4.6s truth test: straight drive, mm (- = back), only while idle
+  webRoute("/api/drive", []() {                // v4.6s truth test: straight drive, mm (- = back), only while idle
     int d = constrain(bweb.arg("mm").toInt(), -2000, 2000);
     if (!webRunning && d) webDriveReq = d;
     bweb.send(200, "text/plain", webRunning ? "busy" : "ok");
   });
-  bweb.on("/api/wheels", []() {               // v4.6s wheel speed test: l, r m/s, ms (WHEELS IN THE AIR)
+  webRoute("/api/wheels", []() {               // v4.6s wheel speed test: l, r m/s, ms (WHEELS IN THE AIR)
     if (!webRunning) { webWheelL = constrain(bweb.arg("l").toFloat(), -0.5f, 0.5f); webWheelR = constrain(bweb.arg("r").toFloat(), -0.5f, 0.5f);
                        webWheelMs = constrain(bweb.arg("ms").toInt(), 200, 10000); }
     bweb.send(200, "text/plain", webRunning ? "busy" : "ok");
   });
-  bweb.on("/api/set", []() {
+  webRoute("/api/set", []() {
     String k = bweb.arg("k");
     if (k == "fresh") {
       teleFresh = bweb.arg("v").toInt() != 0;
@@ -506,7 +646,12 @@ void webBegin() {
   static const char *hdrs[] = {"User-Agent"};
   bweb.collectHeaders(hdrs, 1);
   bweb.begin();
-  webLogLastStop();
+  runSnapshots = (RunSnapshot *)heap_caps_malloc(sizeof(RunSnapshot) * 3, MALLOC_CAP_SPIRAM);
+  if (runSnapshots) {
+    memset(runSnapshots, 0, sizeof(RunSnapshot) * 3);
+    webTaskReady = xTaskCreatePinnedToCore(webTask, "http", 5120, nullptr, 1, nullptr, 0) == pdPASS;
+  }
+  if (!webTaskReady) logf_("HTTP during runs unavailable");
   ArduinoOTA.setHostname("guardianbot-brain");
   ArduinoOTA.setPassword("aprobotix26");
   ArduinoOTA.onStart([]() {                    // brake first: the upload stops the control loop for ~20 s
@@ -527,11 +672,28 @@ void webPoll() {
   rtcCrumbStk = uxTaskGetStackHighWaterMark(NULL);                 // lowest free stack so far (bytes on the ESP32)
   rtcCrumbHeap = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
   rtcCrumbBlk = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
-  uint32_t wt0 = micros();
-  bweb.handleClient();
-  uint32_t wdt = micros() - wt0;
-  if (webRunning && wdt > webPollMaxUs) webPollMaxUs = wdt;
-  if (!webRunning) ArduinoOTA.handle();       // uploads only while the robot is not running a section
+  if (webRunning && webTaskReady) {
+    static uint32_t publishedAt = 0;
+    uint32_t now = millis();
+    if (!webServeRun.load() || now - publishedAt >= 1000) {
+      publishRunSnapshot();
+      publishedAt = now;
+      webServeRun.store(true);
+    }
+  } else {
+    webServeRun.store(false);
+    int free = 0;
+    if (!webRunning && webOwner.compare_exchange_strong(free, 1)) {
+      ArduinoOTA.handle();
+      bweb.handleClient();
+      webOwner.store(0);
+    }
+  }
+  if (webRunStop.exchange(false)) {
+    snprintf(rtcStopWho, sizeof(rtcStopWho), "web STOP during run at %.1f s", tSim);
+    rtcStopMagic = 0x5709AB01;
+    webStopReq = true;
+  }
   if (webStopReq) {
     out.vL = out.vR = 0; out.ctl = 0;
     for (int i = 0; i < 5; i++) { sendCommand(); delay(20); }

@@ -100,6 +100,8 @@ uint32_t usT0 = 0;
 uint16_t tofMm[8] = {1200, 1200, 1200, 1200, 1200, 1200, 1200, 1200};
 bool tofOk[8];
 uint8_t tofIdx = 0;
+uint32_t lastRangeMs[8] = {};
+uint16_t freshRanges = 0;
 
 // line
 uint16_t lineUs[8];
@@ -242,8 +244,10 @@ void tofPoll() {
   if ((tof[i].readReg(0x13) & 0x07) == 0) return;          // RESULT_INTERRUPT_STATUS: nothing new yet
   uint16_t mm = tof[i].readReg16Bit(0x14 + 10);            // RESULT_RANGE_STATUS + 10
   tof[i].writeReg(0x0B, 0x01);                             // SYSTEM_INTERRUPT_CLEAR
-  if (mm >= 8190 || mm > 1200) mm = 1200;                  // out of range
+  if (mm == 0 || mm > 1200) mm = 1200;
   if (mm < 30) mm = 30;
+  lastRangeMs[i] = millis();
+  freshRanges |= (1u << i);
   tofMm[i] = mm;
 }
 
@@ -353,7 +357,12 @@ void sendTelemetry() {
   { int32_t l, r; encLogical(l, r); t.encL = l; t.encR = r; }
   t.yaw = yaw; t.gz = gz;
   for (uint8_t i = 0; i < 2; i++) t.us[i] = usMm[i];
-  for (uint8_t i = 0; i < 8; i++) { t.tof[i] = tofMm[i]; t.line[i] = lineUs[i]; }
+  for (uint8_t i = 0; i < 8; i++) {
+    t.tof[i] = (uint32_t)(t.ms - lastRangeMs[i]) > 120 ? 1200 : tofMm[i];
+    t.line[i] = lineUs[i];
+  }
+  if (cmd.ctl & CTL_RANGE_FRESH) t.us[1] = RANGE_TAG | freshRanges;
+  freshRanges = 0;
   for (uint8_t i = 0; i < 4; i++) t.tcsFloor[i] = tcsFloor[i];
   t.diag[0] = (dirBits & 0x0F) | (swapLR ? DIAG_SWAP : 0) | (gyroSign < 0 ? DIAG_GYROFLIP : 0) | (runawayL ? DIAG_RUNAWAY_L : 0) | (runawayR ? DIAG_RUNAWAY_R : 0) | (rawNow ? DIAG_RAW : 0) |
               (dirFromEeprom ? DIAG_EEPROM : 0) | ((uint16_t)BODY_FW_VERSION << 8);
@@ -540,6 +549,7 @@ void loop() {
   if (nowUs - usT0 >= 40000) {
     if (usDone) { float mm = usWidth / 5.83f; usMm[0] = (uint16_t)(mm > 2500 ? 2500 : mm); usDone = 0; }
     else usMm[0] = 2500;
+    freshRanges |= RANGE_SONAR;
     usT0 = nowUs;
     digitalWrite(PIN_US_F_TRIG, HIGH); delayMicroseconds(10); digitalWrite(PIN_US_F_TRIG, LOW);
   }

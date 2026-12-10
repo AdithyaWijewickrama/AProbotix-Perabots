@@ -35,7 +35,15 @@ using std::min; using std::max;
 #define ISR(v) void v(void)
 inline void noInterrupts() {}
 inline void interrupts() {}
+#ifdef GUARDIAN_OFFLINE_TEST
+extern uint32_t hostMillis;
+int hostSerialAvailable();
+int hostSerialRead();
+size_t hostSerialWrite(const uint8_t *, size_t);
+inline uint32_t millis() { return hostMillis; }
+#else
 inline uint32_t millis() { return 0; }
+#endif
 inline uint32_t micros() { return 0; }
 inline void delay(uint32_t) {}
 inline void delayMicroseconds(uint32_t) {}
@@ -49,11 +57,17 @@ struct Stream {
   void begin(unsigned long) {}
   void begin(unsigned long, int, int, int) {}
   void setRxBufferSize(int) {}
+#ifdef GUARDIAN_OFFLINE_TEST
+  int available() { return hostSerialAvailable(); }
+  int read() { return hostSerialRead(); }
+  size_t write(const uint8_t *b, size_t n) { return hostSerialWrite(b, n); }
+#else
   int available() { return 0; }
-  int availableForWrite() { return 64; }
   int read() { return -1; }
-  size_t write(uint8_t) { return 1; }
   size_t write(const uint8_t *, size_t n) { return n; }
+#endif
+  int availableForWrite() { return 64; }
+  size_t write(uint8_t) { return 1; }
   template <class T> void print(T) {}
   template <class T> void println(T) {}
   template <class T> void print(T, int) {}
@@ -85,6 +99,7 @@ inline void ledcWrite(int, int) {}
 #ifndef __MINGW32__                         // MinGW (Webots g++ on Windows) has its own
 inline size_t strnlen_s(const char *s, size_t n) { return strnlen(s, n); }
 #endif
+inline unsigned uxTaskGetStackHighWaterMark(void *) { return 0; }
 inline bool psramFound() { return true; }
 // ---- v4.1 additions (test bench: String, WiFi, WebServer, ESP)
 #include <string>
@@ -100,6 +115,9 @@ struct String {
   String(long v) : s(std::to_string(v)) {}
   String(unsigned long v) : s(std::to_string(v)) {}
   void reserve(size_t n) { s.reserve(n); }
+  size_t length() const { return s.size(); }
+  void remove(size_t start) { s.erase(start); }
+  String substring(size_t start, size_t end) const { return s.substr(start, end - start); }
   const char *c_str() const { return s.c_str(); }
   long toInt() const { return atol(s.c_str()); }
   float toFloat() const { return (float)atof(s.c_str()); }
@@ -116,7 +134,10 @@ struct String {
 };
 struct IPAddress { String toString() const { return String("192.168.4.1"); } };
 #define WIFI_AP 2
-struct WiFiClass { void mode(int) {} bool softAP(const char *, const char *) { return true; } IPAddress softAPIP() { return {}; }
+#define WIFI_STA 1
+#define WL_CONNECTED 3
+struct WiFiClass { void mode(int) {} void begin(const char *, const char *) {} int status() { return WL_CONNECTED; }
+  void setSleep(bool) {} bool setHostname(const char *) { return true; } void disconnect(bool) {} bool softAP(const char *, const char *) { return true; } IPAddress softAPIP() { return {}; }
   int softAPgetStationNum() { return 0; } IPAddress localIP() { return {}; } int RSSI() { return 0; } };
 extern WiFiClass WiFi;
 struct EspClass { uint32_t getPsramSize() { return 8u << 20; } void restart() {} };
@@ -134,6 +155,7 @@ struct WebServer {
   void collectHeaders(const char **, size_t) {}
   bool hasArg(const char *) { return false; }
   String arg(const char *) { return String(); }
+  void sendHeader(const char *, const char *) {}
   void send(int, const char *, const String &) {}
   void send(int, const char *, const char *) {}
   void send_P(int, const char *, const char *) {}

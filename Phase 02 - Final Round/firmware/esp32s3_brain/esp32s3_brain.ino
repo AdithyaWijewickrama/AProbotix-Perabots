@@ -31,6 +31,7 @@
 #include <string.h>
 #include "protocol.h"
 #include "config.h"
+#include "geometry_types.h"
 #ifndef SIL
 #include "esp_heap_caps.h"
 #include "esp_system.h"   // v4.6f: esp_reset_reason() in the start-up log
@@ -51,7 +52,7 @@ HardwareSerial Link(2);
 void show(const char *l1, const char *l2);
 #ifdef WEB_DEBUG
 // test build only (web_debug.h): Wi-Fi page with the Section 1 map, path, sensors and log
-void webLog(const char *s); void webPoll(); void webSetState(const char *s); void webBegin();
+void webLog(const char *s); void webPoll(); void webSetState(const char *s); void webBegin(); void webLogLastStop();
 bool webRunning = false; uint32_t lastTeleMs = 0;
 int webLegs = 0, webReplans = 0, webSpins = 0;
 volatile bool webStartReq = false, webStopReq = false;
@@ -88,6 +89,25 @@ float px = START_X, py = START_Y, yaw = HP_F, yawOff = HP_F;
 float yawG = 0, lastTeleYaw = 0;               // v4.6r: Mega gyro heading with the per-direction scale (config.h GYRO_K_*)
 float tSim = 0;
 float D[N_SENS];
+bool rangeFresh[N_SENS];
+uint32_t rangeVoteMs[N_SENS];
+void updateRanges(const Telemetry &t) {
+  // Build 51 returns conversion freshness in the unused rear sonar slot on request.
+  const bool tagged = (t.us[1] & RANGE_TAG_MASK) == RANGE_TAG;
+  D[US_FRONT] = t.us[0] / 1000.0f;
+  D[US_BACK] = tagged ? 2.50f : t.us[1] / 1000.0f;
+  for (int n = 0; n < N_SENS; ++n) {
+    if (n >= TOF_FRONT) {
+      const int i = n - TOF_FRONT, mm = t.tof[i];
+      D[n] = mm < 30 || mm >= 1200 ? 1.20f : fmaxf(0.001f, (mm + TOF_OFF_MM[i]) * 0.001f);
+    }
+    // Legacy senders do not distinguish conversions. Rate-limit their votes.
+    if (tagged) rangeFresh[n] = n == US_FRONT ? (t.us[1] & RANGE_SONAR) != 0 :
+                                 (n >= TOF_FRONT && (t.us[1] & (1u << (n - TOF_FRONT))));
+    else rangeFresh[n] = (uint32_t)(t.ms - rangeVoteMs[n]) >= 40;
+    if (rangeFresh[n]) rangeVoteMs[n] = t.ms;
+  }
+}
 float GSV[N_GS];
 Telemetry tele;
 bool haveTele = false;
@@ -271,12 +291,14 @@ void sendCommand() {
 void step() {
   out.vL = (int16_t)lroundf(lastL * 1000.0f);
   out.vR = (int16_t)lroundf(lastR * 1000.0f);
+  out.ctl |= CTL_RANGE_FRESH;
   sendCommand();
   out.ctl = 0;
   if (!readTelemetry(200)) {
     logf_("link lost - waiting for the Mega");
+    out.vL = out.vR = 0;
 #ifdef WEB_DEBUG
-    while (!readTelemetry(1000)) { sendCommand(); webPoll(); }
+    while (!readTelemetry(50)) { sendCommand(); webPoll(); }
 #else
     while (!readTelemetry(1000)) sendCommand();
 #endif
@@ -298,8 +320,7 @@ void step() {
   }
   firstStep = false;
   lastEncL = tele.encL; lastEncR = tele.encR; yaw = y2;
-  for (int i = 0; i < 2; i++) D[US_FRONT + i] = tele.us[i] / 1000.0f;
-  for (int i = 0; i < 8; i++) D[TOF_FRONT + i] = (tele.tof[i] + (tele.tof[i] < 1200 ? TOF_OFF_MM[i] : 0)) / 1000.0f;
+  updateRanges(tele);
   for (int i = 0; i < N_GS; i++) GSV[i] = QTR_TIMEOUT_US - tele.line[i];      // white high, black low
   camPoll();
 #ifdef WEB_DEBUG
@@ -337,7 +358,7 @@ void fullStop() {
 void stopNow(int n = 4) { for (int i = 0; i < n; i++) { setVW(0, 0); step(); } }
 
 extern bool carrying;
-void turnTo(float target, float tol = 0.02f) {
+bool turnTo(float target, float tol = 0.02f) {
   fullStop();
   uint32_t n = 0;
   float wPrev = 0;
@@ -401,6 +422,8 @@ void turnTo(float target, float tol = 0.02f) {
         e0 * 57.2958f, TURN_ACC, TURN_WCAP, teleFresh ? "new" : "OLD", pkRate * 57.2958f, pkPast * 57.2958f,
         wrapA(target - yaw) * 57.2958f, tSim - tStart);
   logf_("  data age max %u ms, skipped %u, peak PWM L %d R %d", pkWait * 20u, sumStale, pkPwmL, pkPwmR);
+  if (n > 600) { logf_("turn timed out"); return false; }
+  return true;
 }
 
 void ray(int n, float &ox, float &oy, float &a) {
@@ -451,12 +474,30 @@ static const int DC[4] = {0, 1, 0, -1}, DR[4] = {1, 0, -1, 0};
 static const float HANG[4] = {HP_F, 0.0f, -HP_F, PI_F};
 enum { UNK = 0, OPEN = 1, WALL = 2 };
 int hz[COLS][ROWS + 1][2], vt[COLS + 1][ROWS][2];
-int votes[COLS][ROWS][3];
+// A distant camera decision remains provisional until a centred floor reading.
+struct TileEvidence {
+  int8_t cameraClass, floorClass;
+  uint8_t cameraStreak, floorStreak;
+  bool floorConfirmed, visit;
+};
+TileEvidence evidence[COLS][ROWS];
+float lastMazeFrame = -100;
+bool cameraExploration = false;
+uint8_t camMean[COLS][ROWS][4];
 int8_t seen[COLS][ROWS];          // -1 = not decided, else FLOOR/BLUE/GREEN
 bool mapDirty = true, exploring = true;
+bool rechecking = false;
+uint8_t checkedWalls[COLS][ROWS];
+bool connectsToExit[COLS][ROWS];
 
 void mazeInit() {
-  memset(hz, 0, sizeof(hz)); memset(vt, 0, sizeof(vt)); memset(votes, 0, sizeof(votes));
+  memset(checkedWalls, 0, sizeof(checkedWalls));
+  rechecking = false;
+  exploring = true;
+  memset(hz, 0, sizeof(hz)); memset(vt, 0, sizeof(vt)); memset(evidence, 0, sizeof(evidence));
+  memset(camMean, 0, sizeof(camMean));
+  lastMazeFrame = -100;
+  cameraExploration = false;
   memset(seen, -1, sizeof(seen));
   for (int c = 0; c < COLS; c++) { hz[c][0][1] = hz[c][ROWS][1] = 999; }
   for (int r = 0; r < ROWS; r++) { vt[0][r][1] = vt[COLS][r][1] = 999; }
@@ -477,10 +518,10 @@ void vote(int *e, bool wall) { int b = st_(e); e[wall ? 1 : 0]++; if (st_(e) != 
 void mazeRay(int n, bool fix) {
   float ox, oy, a; ray(n, ox, oy, a);
   float d = D[n], mx = rngMax(n);
-  bool hit = d < mx;
-  if (SENS[n].sonar && (!hit || !nearCardinal(0.12f))) return;
-  if (!SENS[n].sonar && d <= TOF_MIN) fix = false;
-  float L = hit ? d : mx, ux = cosf(a), uy = sinf(a);
+  if (!rangeFresh[n] || !isfinite(d) || d <= TOF_MIN || d >= mx) return;
+  if (SENS[n].sonar && (!nearCardinal(0.12f) || d > US_MAP_MAX)) return;
+  if (!SENS[n].sonar && d > TOF_MAP_MAX) return;
+  float L = d, ux = cosf(a), uy = sinf(a);
   if (fabsf(ux) > 1e-3f) {
     for (int k = 0; k <= COLS; k++) {
       float t = (MX0 + k * CELL - ox) / ux;
@@ -489,9 +530,10 @@ void mazeRay(int n, bool fix) {
       int r = (int)floorf((yy - MY0) / CELL);
       if (r < 0 || r >= ROWS || fabsf(yy - MY0 - (r + 0.5f) * CELL) > 0.085f) continue;
       if (t < L - 0.02f) vote(vt[k][r], false);
-      else if (hit) {
+      else {
+        bool knownWall = vt[k][r][1] >= 3 && vt[k][r][1] > 2 * vt[k][r][0];
         vote(vt[k][r], true);
-        if (fix && fabsf(uy) < 0.06f) {
+        if (fix && knownWall && fabsf(uy) < 0.06f) {
           float face = MX0 + k * CELL - copysignf(0.006f, ux), err = face - (ox + ux * d);
           if (fabsf(err) < 0.03f) px += 0.25f * err;
         }
@@ -506,9 +548,10 @@ void mazeRay(int n, bool fix) {
       int c = (int)floorf((xx - MX0) / CELL);
       if (c < 0 || c >= COLS || fabsf(xx - MX0 - (c + 0.5f) * CELL) > 0.085f) continue;
       if (t < L - 0.02f) vote(hz[c][k], false);
-      else if (hit) {
+      else {
+        bool knownWall = hz[c][k][1] >= 3 && hz[c][k][1] > 2 * hz[c][k][0];
         vote(hz[c][k], true);
-        if (fix && fabsf(ux) < 0.06f) {
+        if (fix && knownWall && fabsf(ux) < 0.06f) {
           float face = MY0 + k * CELL - copysignf(0.006f, uy), err = face - (oy + uy * d);
           if (fabsf(err) < 0.03f) py += 0.25f * err;
         }
@@ -517,15 +560,34 @@ void mazeRay(int n, bool fix) {
   }
 }
 
-uint8_t camMean[COLS][ROWS][4];   // v4.6x13: last camera cell mean R G B + pixel count (log only)
-void decideColour(int c, int r) {
-  int f = votes[c][r][0], b = votes[c][r][1], g = votes[c][r][2], tot = f + b + g;
-  if (b >= 5 && b > g && b >= 0.25f * tot) seen[c][r] = BLUE;
-  else if (g >= 5 && g > b && g >= 0.25f * tot) seen[c][r] = GREEN;
-  else seen[c][r] = FLOOR;
-  if (seen[c][r] != FLOOR) logf_("tile %s at c%d r%d (votes floor %d blue %d green %d; camera mean %d/%d/%d of %d px)",
-                                 seen[c][r] == BLUE ? "BLUE" : "GREEN", c + 1, r + 1, f, b, g,
-                                 camMean[c][r][0], camMean[c][r][1], camMean[c][r][2], camMean[c][r][3]);
+void recordTile(int c, int r, int colour, bool fromFloor) {
+  TileEvidence &e = evidence[c][r];
+  if (!fromFloor && e.floorConfirmed) return;
+  int8_t &last = fromFloor ? e.floorClass : e.cameraClass;
+  uint8_t &count = fromFloor ? e.floorStreak : e.cameraStreak;
+  if (last != colour || colour == JUNK) count = 0;
+  last = colour;
+  if (colour == JUNK) return;
+  if (count < 255) count++;
+  // A dark or washed-out patch in the distance is insufficient to exclude a tile.
+  if (fromFloor) {
+    if (count < 3) return;
+    e.floorConfirmed = true;
+  } else {
+    if (colour == FLOOR || count < 4 || e.visit) return;
+    if (seen[c][r] >= 0 && seen[c][r] != colour) {
+      e.visit = true;
+      seen[c][r] = -1;
+      mapDirty = true;
+      return;
+    }
+  }
+  if (!fromFloor) e.visit = true;
+  if (seen[c][r] == colour) return;
+  seen[c][r] = colour;
+  mapDirty = true;
+  logf_("tile %s at c%d r%d (%s)", colour == BLUE ? "BLUE" : colour == GREEN ? "GREEN" : "floor",
+        c + 1, r + 1, fromFloor ? "TCS" : "camera");
 }
 
 // pixel -> floor point table (every 2nd pixel), same as the Webots controller
@@ -566,12 +628,11 @@ bool canSee(float cx, float cy, int tc, int tr) {
 }
 
 void look() {
+  if (CAM_TILES && camNew) lastMazeFrame = tSim;
+  cameraExploration = CAM_TILES && tSim - lastMazeFrame < 0.6f;
+  if (fabsf(gyroZ()) > 1.0f || !cameraExploration) camNew = false;
   if (fabsf(gyroZ()) > 1.0f) return;
-  static int hits[COLS][ROWS][3];
-  memset(hits, 0, sizeof(hits));
-  bool any = false;
   float c_ = cosf(yaw), s_ = sinf(yaw);
-  if (camNew && !CAM_TILES) camNew = false;     // v4.6x2: camera tile votes off until the camera is tuned
   if (camNew) {
     camNew = false;
     float camx = px + c_ * CAM_X - s_ * CAM_Y, camy = py + s_ * CAM_X + c_ * CAM_Y;
@@ -599,36 +660,33 @@ void look() {
     for (int c = 0; c < COLS; c++) for (int rr = 0; rr < ROWS; rr++)
       if (sN[c][rr] >= CAM_CELL_MIN_PX) { TR += sR[c][rr] / sN[c][rr]; TG += sG[c][rr] / sN[c][rr]; TB += sB[c][rr] / sN[c][rr]; nc++; }
     float kr = 1, kg = 1, kb = 1;
-    if (!CAM_LOCK && nc >= 3 && TR > 1 && TG > 1 && TB > 1) {   // v4.6x17: off with the locked camera (it would
+#ifdef SIL
+    const bool locked = false;
+#else
+    const bool locked = CAM_LOCK;
+#endif
+    if (!locked && nc >= 3 && TR > 1 && TG > 1 && TB > 1) {   // v4.6x17: off with the locked camera (it would
                                                                 // pull a cell full of green tile towards grey)
       float l = (TR + TG + TB) / 3;
-      kr = constrain(l / TR, 0.7f, 1.4f); kg = constrain(l / TG, 0.7f, 1.4f); kb = constrain(l / TB, 0.7f, 1.4f);
+      kr = clampf(l / TR, 0.7f, 1.4f); kg = clampf(l / TG, 0.7f, 1.4f); kb = clampf(l / TB, 0.7f, 1.4f);
     }
     for (int c = 0; c < COLS; c++) for (int rr = 0; rr < ROWS; rr++) {
       int n = sN[c][rr];
       if (n < CAM_CELL_MIN_PX) continue;                     // too few pixels on this cell: no vote
       float r = fminf(255, kr * sR[c][rr] / n), g = fminf(255, kg * sG[c][rr] / n), b = fminf(255, kb * sB[c][rr] / n);
       camMean[c][rr][0] = (uint8_t)r; camMean[c][rr][1] = (uint8_t)g; camMean[c][rr][2] = (uint8_t)b; camMean[c][rr][3] = (uint8_t)min(n, 255);
-      int k = classify(r, g, b);
-      if (k == JUNK) k = FLOOR;                              // grey / unsure mean = no tile
-      hits[c][rr][k] += 4; any = true;                       // one judgment per cell per frame (3 frames decide a cell)
+      recordTile(c, rr, classify(r, g, b), false);
     }
   }
   if (tele.flags & FLAG_TCS_NEW) {
     int k = floorColour();
-    if (k != JUNK) {
+    {
       float fx = (px + c_ * TCS_FLOOR_X - s_ * TCS_FLOOR_Y - MX0) / CELL, fy = (py + s_ * TCS_FLOOR_X + c_ * TCS_FLOOR_Y - MY0) / CELL;
       int c = (int)floorf(fx), r = (int)floorf(fy);
-      if (inGrid(c, r) && fabsf(fx - c - 0.5f) <= 0.35f && fabsf(fy - r - 0.5f) <= 0.35f) { hits[c][r][k] += 3; any = true; }
+      if (inGrid(c, r) && fabsf(fx - c - 0.5f) <= 0.35f && fabsf(fy - r - 0.5f) <= 0.35f) recordTile(c, r, k, true);
     }
   }
-  if (!any) return;
-  for (int c = 0; c < COLS; c++) for (int r = 0; r < ROWS; r++) {
-    int s = hits[c][r][0] + hits[c][r][1] + hits[c][r][2];
-    if (!s) continue;
-    for (int j = 0; j < 3; j++) votes[c][r][j] += hits[c][r][j];
-    if (seen[c][r] < 0 && votes[c][r][0] + votes[c][r][1] + votes[c][r][2] >= 12) { decideColour(c, r); mapDirty = true; }
-  }
+
 }
 
 bool axisSens(int n) { return n == TOF_FRONT || n == TOF_LF || n == TOF_RF || n == TOF_BACK; }
@@ -640,7 +698,7 @@ void sideAlign() {
   const int pr[2][2] = {{TOF_LF, TOF_LR}, {TOF_RF, TOF_RR}};
   for (int k = 0; k < 2; k++) {
     float df = D[pr[k][0]], dr = D[pr[k][1]];
-    if (df > TOF_MIN && df < 0.20f && dr > TOF_MIN && dr < 0.20f && fabsf(df - dr) < 0.03f) {
+    if ((rangeFresh[pr[k][0]] || rangeFresh[pr[k][1]]) && df > TOF_MIN && df < 0.20f && dr > TOF_MIN && dr < 0.20f && fabsf(df - dr) < 0.03f) {
       float theta = atan2f(dr - df, SIDE_PAIR_DX) * (k == 0 ? 1.0f : -1.0f);
       float kk = roundf(yaw / HP_F);
       float err = wrapA(yaw - kk * HP_F) - theta;
@@ -657,7 +715,9 @@ void mazeSense() {
 #else
   bool fix = nearCardinal(0.05f);
 #endif
-  for (int n = 0; n < N_SENS; n++) mazeRay(n, fix && axisSens(n));
+  if (fabsf(gyroZ()) < 0.35f) {
+    for (int n = 0; n < N_SENS; n++) mazeRay(n, fix && axisSens(n));
+  }
   sideAlign();
   look();
 }
@@ -671,18 +731,19 @@ bool sureWall(int c, int r, int h) { const int *e = edgeRef(c, r, h); return e[1
 int nSureOpen(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += sureOpen(c, r, h); return k; }
 // Tiles are only in dead ends: a tile seen in a cell with 2+ sure openings is the camera spilling a neighbouring
 // tile into it - don't count it twice.
-bool tileCounts(int c, int r) { return (seen[c][r] == BLUE || seen[c][r] == GREEN) && nSureOpen(c, r) <= 1; }
+bool tileCounts(int c, int r) {
+  return evidence[c][r].floorConfirmed && (seen[c][r] == BLUE || seen[c][r] == GREEN) && nSureOpen(c, r) <= 1;
+}
 void tileTotals(int &nb, int &ng) {
   nb = ng = 0;
   for (int c = 0; c < COLS; c++) for (int r = 0; r < ROWS; r++) {
     if (tileCounts(c, r)) { nb += seen[c][r] == BLUE; ng += seen[c][r] == GREEN; }
-    else if (seen[c][r] == BLUE || seen[c][r] == GREEN) logf_("tile at c%d r%d ignored: not a dead end", c + 1, r + 1);
+    else if (seen[c][r] == BLUE || seen[c][r] == GREEN) logf_("tile at c%d r%d ignored: unconfirmed or not a dead end", c + 1, r + 1);
   }
 }
 bool needed(int c, int r) {
-  // v4.6x3: floor-TCS mode visits every undecided cell with < 3 sure openings (run 5 skipped c2 r2 / c2 r3: the map
-  // gave them 2 openings, so they did not count as possible tile boxes). Crossings (3-4 openings) hold no tile box.
-  if (seen[c][r] >= 0 || nSureOpen(c, r) >= (CAM_TILES ? 2 : 3)) return false;
+  // Inspect ambiguous two-opening cells too. A third confirmed opening rules out a dead end.
+  if (evidence[c][r].floorConfirmed || nSureOpen(c, r) >= 3) return false;
   for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
   return false;
 }
@@ -709,6 +770,7 @@ void endBonus() {
   }
   bonusMax = 0;
   for (int c = 0; c < COLS; c++) for (int r = 0; r < ROWS; r++) {
+    connectsToExit[c][r] = dist[c][r] >= 0;
     bonusArr[c][r] = dist[c][r] < 0 ? 0 : dist[c][r];
     bonusMax = fmaxf(bonusMax, bonusArr[c][r]);
   }
@@ -718,6 +780,7 @@ int sid(int c, int r, int h) { return (c * ROWS + r) * 4 + h; }
 bool plan(int c0, int r0, int h0, bool (*goal)(int, int, int), bool allowUnk, bool bonus) {
   static float best[NST]; static int prev[NST]; static bool done[NST];
   for (int i = 0; i < NST; i++) { best[i] = 1e9f; prev[i] = -1; done[i] = false; }
+  if (!inGrid(c0, r0)) { pathN = 0; return false; }
   int s0 = sid(c0, r0, h0);
   best[s0] = 0;
   int pick = -1; float pickSc = 1e9f;
@@ -756,14 +819,32 @@ bool plan(int c0, int r0, int h0, bool (*goal)(int, int, int), bool allowUnk, bo
   return true;
 }
 // stand where the camera looks at an undecided possible dead end 1 or 2 cells ahead
+bool needsView(int c, int r) {
+  return needed(c, r) && !evidence[c][r].visit;
+}
 bool exploreGoal(int c, int r, int h) {
-  if (!CAM_TILES) return needed(c, r);           // v4.6x2: floor TCS only -> stand IN the undecided cell
+  if (!cameraExploration) return needed(c, r);
+  if (evidence[c][r].visit && needed(c, r)) return true;
   int nc = c + DC[h], nr = r + DR[h];
   if (!inGrid(nc, nr) || sureWall(c, r, h)) return false;
-  if (needed(nc, nr)) return true;
+  if (needsView(nc, nr)) return true;
   int fc = nc + DC[h], fr = nr + DR[h];
-  return edge(c, r, h) == OPEN && inGrid(fc, fr) && edge(nc, nr, h) == OPEN && needed(fc, fr);
+  return edge(c, r, h) == OPEN && inGrid(fc, fr) && edge(nc, nr, h) == OPEN && needsView(fc, fr);
 }
+
+// A viewpoint can be occluded or poorly lit. Switch only the affected targets
+// to direct sampling, never synthesize a floor vote on a timeout.
+void requestFloorVisit(int c, int r, int h) {
+  for (int k = 0; k < 2; k++) {
+    if (!inGrid(c, r) || sureWall(c, r, h)) break;
+    bool open = edge(c, r, h) == OPEN;
+    c += DC[h]; r += DR[h];
+    if (!inGrid(c, r)) break;
+    if (needed(c, r)) evidence[c][r].visit = true;
+    if (!open) break;
+  }
+}
+
 bool endGoal(int c, int r, int h) { return c == END_C && r == END_R; }
 
 int tofCentreN = 0;                               // v4.6x: maze leg steps that steered on the side ToF walls (log)
@@ -787,7 +868,45 @@ void showMajority() {
   }
 }
 
+// Approach the reachable side of a disputed boundary, never route through it.
+bool recheckGoal(int c, int r, int h) {
+  int nc = c + DC[h], nr = r + DR[h];
+  return inGrid(nc, nr) && connectsToExit[nc][nr] && !connectsToExit[c][r] &&
+         edge(c, r, h) == WALL && !(checkedWalls[c][r] & (1u << h));
+}
+
+bool confirmOpening(int c, int r, int h, int clear, int blocked) {
+  checkedWalls[c][r] |= 1u << h;
+  if (clear < 3 || blocked || !inGrid(c + DC[h], r + DR[h])) return false;
+  int *e = edgeRef(c, r, h);
+  e[0] = clear;
+  e[1] = 0;
+  exploring = mapDirty = true;
+  return true;
+}
+
+void rescanBoundary(int c, int r, int h) {
+  int clear = 0, blocked = 0;
+  float cx, cy;
+  centre(c, r, cx, cy);
+  float boundary = CELL / 2 + (cx - px) * DC[h] + (cy - py) * DR[h];
+  for (int i = 0; i < 25; i++) {
+    step();
+    if (fabsf(wrapA(yaw - HANG[h])) > 0.08f || fabsf(gyroZ()) > 0.15f) continue;
+    for (int n : {TOF_FRONT, US_FRONT}) {
+      float d = D[n];
+      if (!rangeFresh[n] || d <= 0 || d >= rngMax(n)) continue;
+      float distance = d + SENS[n].x;
+      if (distance <= boundary + 0.035f) blocked++;
+      else if (distance > boundary + 0.08f && d <= TOF_MAP_MAX) clear++;
+    }
+  }
+  bool opened = confirmOpening(c, r, h, clear, blocked);
+  logf_("rescan c%d r%d h%d: clear %d blocked %d -> %s", c+1, r+1, h, clear, blocked, opened ? "open" : "keep wall");
+}
+
 bool nextPlan(int c, int r, int h) {
+  rechecking = false;
   if (exploring) {
     endBonus();
     if (plan(c, r, h, exploreGoal, false, true)) return true;
@@ -798,7 +917,10 @@ bool nextPlan(int c, int r, int h) {
     showMajority();
   }
   if (plan(c, r, h, endGoal, false, false)) return true;
-  return plan(c, r, h, endGoal, true, false);
+  if (plan(c, r, h, endGoal, true, false)) return true;
+  endBonus();
+  rechecking = plan(c, r, h, recheckGoal, false, false);
+  return rechecking;
 }
 int fwdCount() { int k = 0; for (int i = 1; i < pathN; i++) { if (pathH[i] != pathH[i - 1]) break; k++; } return k; }
 
@@ -835,10 +957,12 @@ void mazeSteer(float v, float hd, float lat, bool walls) {
   driveLR(v, clampf(4.0f * wrapA(want - yaw), -1.0f, 1.0f));
 }
 
-void enterMaze() {
+bool enterMaze() {
   senseHook = mazeSense;
-  turnTo(HP_F, 0.008f);
+  if (!turnTo(HP_F, 0.008f)) return false;
+  float deadline = tSim + 12.0f;
   while (true) {
+    if (tSim >= deadline) { fullStop(); return false; }
     step(); mazeSense();
     float rem = 1.455f - py;
     if (rem < 0.004f) break;
@@ -846,15 +970,19 @@ void enterMaze() {
     mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HP_F, px - cx, false);   // heading +y: line to the left when cx < px
   }
   fullStop();
+  return true;
 }
 
-void runMaze() {
+bool runMaze() {
+  const float deadline = tSim + 600.0f;
+  int sc = -1, sr = -1, sh = -1, sn = 0;
   senseHook = mazeSense;
   int h = 0, wait = 0;
   bool running = false;
   float lastMove = tSim, lx = px, ly = py;
   while (true) {
     step(); mazeSense();
+    if (tSim >= deadline) { fullStop(); logf_("maze timeout"); return false; }
     int ax = DC[h], ay = DR[h];
     if (hypotf(px - lx, py - ly) > 0.03f) { lastMove = tSim; lx = px; ly = py; }
     if (running) {
@@ -875,33 +1003,36 @@ void runMaze() {
     } else {
       setVW(0, 0);
       int c, r; cellOf(px, py, c, r);
-      if (!inGrid(c, r)) { c = 0; r = 0; }
-      if (!nextPlan(c, r, h)) { logf_("no path?? stuck at c%d r%d", c + 1, r + 1); return; }
+      if (!inGrid(c, r)) { logf_("pose outside maze"); return false; }
+      if (!nextPlan(c, r, h)) { logf_("no path at c%d r%d", c + 1, r + 1); return false; }
       if (pathN == 1) {
-        if (c == END_C && r == END_R && !exploring) return;
-        wait++;
-        if (!CAM_TILES && inGrid(c, r) && seen[c][r] < 0) {   // v4.6x2: standing in the cell: decide it on the floor TCS votes
-          if (wait > 15 && seen[c][r] < 0) { decideColour(c, r); mapDirty = true; }
-          if (wait > 30 && seen[c][r] < 0) { seen[c][r] = FLOOR; mapDirty = true; }
+        if (rechecking) {
+          rescanBoundary(c, r, h);
+          lastMove = tSim; wait = 0;
           continue;
         }
-        if (wait > 6) {                      // looking at the cells ahead: decide on the votes so far
-          int cc = c, cr = r;
-          for (int k = 0; k < 2; k++) {
-            if (edge(cc, cr, h) != OPEN) break;
-            cc += DC[h]; cr += DR[h];
-            if (inGrid(cc, cr) && seen[cc][cr] < 0) decideColour(cc, cr);
-          }
+        if (c == END_C && r == END_R && !exploring) {
+          float cx, cy;
+          centre(c, r, cx, cy);
+          bool atExit = fabsf(px - cx) <= 0.08f && fabsf(py - cy) <= 0.08f;
+          if (!atExit) logf_("exit cell reached off centre at %.3f %.3f", px, py);
+          return atExit;
         }
-        if (wait > 12) {
-          int cc = c + DC[h], cr = r + DR[h];
-          for (int k = 0; k < 2; k++) { if (inGrid(cc, cr) && seen[cc][cr] < 0) seen[cc][cr] = FLOOR; cc += DC[h]; cr += DR[h]; }
+        wait++;
+        if (needed(c, r) && (!cameraExploration || evidence[c][r].visit)) {
+          if (wait > 75) {
+            logf_("no reliable floor reading at c%d r%d", c + 1, r + 1);
+            return false;
+          }
+        } else if (wait >= 25) {
+          requestFloorVisit(c, r, h);
+          wait = 0;
         }
         continue;
       }
       h = pathH[1];
       float tErr = fabsf(wrapA(HANG[h] - yaw));
-      if (tErr > 0.02f) turnTo(HANG[h], 0.02f);
+      if (tErr > 0.02f && !turnTo(HANG[h], 0.02f)) return false;
       // v4.6x3: a slow turn (4-6 s) is not "no progress" (run 5: 11 false wiggles). v4.6x6: only a real turn
       // (> 17 deg) - run 7 looped 75 s at c4 r2 with +1 deg turns and the stuck guard never fired.
       if (tErr > 0.3f) { lastMove = tSim; lx = px; ly = py; }
@@ -910,7 +1041,6 @@ void runMaze() {
     if (tSim - lastMove > 6.0f) {
       logf_("wiggle, no progress for 6s");
       {                                      // v4.6x6: stuck twice in the same cell + heading -> wall ahead
-        static int sc = -1, sr = -1, sh = -1, sn = 0;
         int cc, cr; cellOf(px, py, cc, cr);
         if (cc == sc && cr == sr && h == sh) sn++; else { sc = cc; sr = cr; sh = h; sn = 1; }
         if (sn >= 2 && inGrid(cc, cr)) {
@@ -918,7 +1048,9 @@ void runMaze() {
           logf_("stuck twice at c%d r%d heading %d: edge marked as wall", cc + 1, cr + 1, h);
         }
       }
-      for (int i = 0; i < 20; i++) { setVW(-0.08f, 0); step(); }
+      for (int i = 0; i < 20 && D[TOF_BACK] > 0.10f && D[TOF_BACK] < rngMax(TOF_BACK); i++) {
+        setVW(-0.08f, 0); step();
+      }
       fullStop();
       lastMove = tSim; running = false;
     }
@@ -1008,6 +1140,7 @@ void s1Sense() {
   bool fix = nearCardinal(0.05f);
 #endif
   for (int n = 0; n < N_SENS; n++) {
+    if (!rangeFresh[n]) continue;
     float d = D[n];
     if (d <= TOF_MIN && !SENS[n].sonar) continue;
     float ox, oy, a; ray(n, ox, oy, a);
@@ -1041,7 +1174,6 @@ void s1Sense() {
 
 // A* -> path cells in apath (start excluded), returns count
 int apath[NX * NY / 4], apathN = 0;
-struct PQ { float f, d; int k; };
 PQ *heap; int heapN = 0;                       // 100 KB (PSRAM)
 void hpush(PQ e) { int i = heapN++; heap[i] = e; while (i && heap[(i - 1) / 2].f > heap[i].f) { PQ t = heap[i]; heap[i] = heap[(i - 1) / 2]; heap[(i - 1) / 2] = t; i = (i - 1) / 2; } }
 PQ hpop() {
@@ -1473,7 +1605,6 @@ int whereAmI() {
 }
 
 // ============================================================ SECTION 3
-struct P2 { float x, y; };
 static const float XT[4] = {0.50f, 0.90f, 1.30f, 1.70f};
 static const float YL[4] = {2.60f, 2.90f, 3.20f, 3.50f};
 static const float ROW_X[3] = {1.50f, 1.10f, 0.70f};
@@ -1482,7 +1613,6 @@ static const int MAGIC[3][3] = {{6, 1, 8}, {7, 5, 3}, {2, 9, 4}};
 P2 POS_CELL[10];
 const P2 EXIT_JUNC = {2.21f, 3.05f}, COLLECT_JUNC = {2.006f, 3.05f}, BOARD_OUT = {0.50f, 3.05f}, END_PT = {0.13f, 3.05f};
 const P2 COLLECT_G = {2.006f, 2.70f}, COLLECT_B = {2.006f, 3.40f};
-struct Seg { P2 a, b; };
 Seg LINES[12]; int nLines = 0;
 float GS_WHITE = 350, GS_BLACK = 0;
 float GS_Y[N_GS];
@@ -1506,15 +1636,16 @@ bool lineReading(float &m, int &nd) {
   if (s < 0.6f) { nd = 0; return false; }
   m = sy / s; return true;
 }
-void calibrateLine() {
+bool calibrateLine() {
   float lo = 1e9, hi = -1e9, t0 = yaw;
   const float tg[3] = {t0 + 0.35f, t0 - 0.35f, t0};
   for (int k = 0; k < 3; k++) {
-    turnTo(wrapA(tg[k]), 0.03f);
+    if (!turnTo(wrapA(tg[k]), 0.03f)) return false;
     for (int i = 0; i < 3; i++) { step(); for (int j = 0; j < N_GS; j++) { lo = fminf(lo, GSV[j]); hi = fmaxf(hi, GSV[j]); } }
   }
   if (hi - lo > 60) { GS_WHITE = hi; GS_BLACK = lo; }
   logf_("[S3] line sensors calibrated: white=%.0f black=%.0f", GS_WHITE, GS_BLACK);
+  return true;
 }
 
 void lineCorrect(const Seg &sg) {
@@ -1569,20 +1700,21 @@ bool carrying = false;
 // Only on while lineFollowS3 is set (Section 3 sets it after the line calibration), so Section 1/2 drive as before.
 bool lineFollowS3 = false;
 uint32_t lfSteps = 0, lfAll = 0;                    // log: steps steered on the tape / all Section 3 drive steps
-void driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool follow = true, float stopTol = 0.004f) {
+bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool follow = true, float stopTol = 0.004f) {
   crossDone = 0;
   float x0 = px, y0 = py, L = hypotf(tx - x0, ty - y0);
-  if (L < 0.003f) return;
+  if (L < stopTol) return true;
   float ux = (tx - x0) / L, uy = (ty - y0) / L;
   int sg = follow ? segOf({x0, y0}, {tx, ty}) : -1;
   float hd = atan2f(uy, ux) + (reverse ? PI_F : 0);
-  if (fabsf(wrapA(hd - yaw)) > 0.06f) turnTo(wrapA(hd), 0.012f);
+  if (fabsf(wrapA(hd - yaw)) > 0.06f && !turnTo(wrapA(hd), 0.012f)) return false;
   float lfI = 0;
+  bool arrived = false;
   for (int n = 0; n < 3000; n++) {
     step();
     if (sg >= 0) { lineCorrect(LINES[sg]); crossingCorrect(ux, uy); }
     float rem = (tx - px) * ux + (ty - py) * uy;
-    if (rem < stopTol) break;
+    if (rem < stopTol) { arrived = true; break; }
     float lat = -(tx - px) * uy + (ty - py) * ux, e = wrapA(hd - yaw);
     float wi = 0;
     if (lineFollowS3 && sg >= 0 && !reverse) {
@@ -1600,6 +1732,8 @@ void driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
     driveLR(reverse ? -v : v, clampf(4.0f * e + 12.0f * lat + wi, -1.5f, 1.5f));
   }
   stopDrive();
+  if (!arrived) logf_("line drive timed out on way to %.2f %.2f", tx, ty);
+  return arrived;
 }
 
 // ---- route graph on the black lines (Dijkstra over node + arrival direction)
@@ -1691,12 +1825,13 @@ bool go(P2 t, float vMax = S3_V) {
     }
     k[n++] = q;
   }
-  for (int i = 1; i < n; i++) driveLine(nodes[k[i]].x, nodes[k[i]].y, vMax);
+  for (int i = 1; i < n; i++)
+    if (!driveLine(nodes[k[i]].x, nodes[k[i]].y, vMax)) return false;
   return true;
 }
 
 // ---- clues
-void mazeClues(int &nb, int &ng, int &R, int &L) {
+bool mazeClues(int &nb, int &ng, int &R, int &L) {
   tileTotals(nb, ng);
   // Dijkstra on (cells, turns) lexicographic, entering cell (0,0) heading +y
   static int bc[NST], bt[NST], bR[NST], bL[NST]; static bool done[NST];
@@ -1724,6 +1859,7 @@ void mazeClues(int &nb, int &ng, int &R, int &L) {
   }
   R = res >= 0 ? bR[res] : 0; L = res >= 0 ? bL[res] : 0;
   logf_("[S3] clues: blue tiles=%d green tiles=%d right turns=%d left turns=%d (path %d cells)", nb, ng, R, L, res >= 0 ? bc[res] : -1);
+  return res >= 0;
 }
 
 int board[10];   // 0 empty, BLUE, GREEN
@@ -1751,33 +1887,33 @@ void liftSet(bool up, float sec = 0.5f) {
   out.servoR = up ? LIFT_UP : LIFT_DOWN;
   waitS(sec);
 }
-void pickPiece(int clan) {
+bool pickPiece(int clan) {
   P2 cp = clan == BLUE ? COLLECT_B : COLLECT_G;
   float sgn = cp.y > COLLECT_JUNC.y ? 1 : -1;
-  go(COLLECT_JUNC);
-  driveLine(cp.x, cp.y - sgn * 0.135f, 0.10f);
-  turnTo(wrapA(atan2f(-sgn, 0)), 0.01f);
+  if (!go(COLLECT_JUNC) || !driveLine(cp.x, cp.y - sgn * 0.135f, 0.10f) ||
+      !turnTo(wrapA(atan2f(-sgn, 0)), 0.01f)) return false;
   liftSet(false, 0.3f);
   gripSet(false);
-  driveLine(cp.x, cp.y - sgn * POCKET_OFF, 0.05f, true, false);
+  if (!driveLine(cp.x, cp.y - sgn * POCKET_OFF, 0.05f, true, false)) return false;
   gripSet(true, 0.6f);
   liftSet(true, 0.6f);                           // carry it 15 mm above the floor
   carrying = true;
   logf_("[S3] picked %s piece", clan == BLUE ? "BLUE" : "GREEN");
-  driveLine(COLLECT_JUNC.x, COLLECT_JUNC.y);
+  return driveLine(COLLECT_JUNC.x, COLLECT_JUNC.y);
 }
-void placePiece(int pos) {
+bool placePiece(int pos) {
+  if (pos < 1 || pos > 9 || board[pos]) return false;
   P2 c = POS_CELL[pos];
   float ax = c.x + 0.20f;
-  go({ax, c.y});
-  turnTo(0.0f, 0.008f);
-  driveLine(c.x + POCKET_OFF, c.y, 0.05f, true, false);
+  if (!go({ax, c.y}) || !turnTo(0.0f, 0.008f) ||
+      !driveLine(c.x + POCKET_OFF, c.y, 0.05f, true, false)) return false;
   liftSet(false, 0.6f);                          // set it down, then let go
   gripSet(false, 0.5f);
   carrying = false;
   logf_("[S3] piece released in position %d at (%.2f, %.2f)", pos, c.x, c.y);
-  driveLine(ax, c.y, 0.08f, false, false);
+  if (!driveLine(ax, c.y, 0.08f, false, false)) return false;
   gripSet(true, 0.4f);
+  return true;
 }
 
 // ---- inspection: drive the two inner long lines, the side ToF pairs find occupied cells
@@ -1785,13 +1921,14 @@ int inspectBoard(int occOut[10]) {
   int hits[10] = {0};
   for (int k = 0; k < 2; k++) {
     float y = k == 0 ? 2.90f : 3.20f;
-    go({1.70f, y}); turnTo(PI_F, 0.01f);
+    if (!go({1.70f, y}) || !turnTo(PI_F, 0.01f)) return -1;
     const float tx = 0.52f;
     Seg sg = {{0.50f, y}, {1.70f, y}};
     int nStep = 0, nNear[4] = {0, 0, 0, 0}; float dMin[4] = {9, 9, 9, 9};   // v4.6x14: run 10 found 0 with pieces there
     for (int n = 0; px > tx + 0.004f && n < 3000; n++) {
       step(); lineCorrect(sg); nStep++;
       for (int s = TOF_LF; s <= TOF_RR; s++) {
+        if (!rangeFresh[s]) continue;
         float d = D[s];
         if (d > TOF_MIN) dMin[s - TOF_LF] = fminf(dMin[s - TOF_LF], d);
         if (d >= 0.20f || d <= TOF_MIN) continue;
@@ -1804,6 +1941,7 @@ int inspectBoard(int occOut[10]) {
       driveLR(fminf(carrying ? CARRY_V : INSPECT_V, sqrtf(2 * 1.2f * (px - tx)) + 0.015f), clampf(4 * e + 12 * lat, -1.5f, 1.5f));
     }
     stopDrive();
+    if (px > tx + 0.004f) return -1;
     logf_("[S3] inspection pass y=%.2f (pose y %.3f): %d steps; side ToF < 20 cm: %d/%d/%d/%d, min %.0f/%.0f/%.0f/%.0f mm (sensors %d..%d)",
           y, py, nStep, nNear[0], nNear[1], nNear[2], nNear[3], dMin[0] * 1000, dMin[1] * 1000, dMin[2] * 1000, dMin[3] * 1000, TOF_LF, TOF_RR);
   }
@@ -1813,25 +1951,6 @@ int inspectBoard(int occOut[10]) {
   logf_("[S3] inspection: %d occupied positions", n);
   return n;
 }
-// v4.5: the front TCS3200 is gone. lookColour() no longer drives up to the piece: it returns 0 ("unknown") and the
-// caller falls back to the colour that the clues still miss (the same rule the simulation uses).
-static const bool HAVE_FRONT_TCS = false;
-int lookColour(int pos) {
-  if (!HAVE_FRONT_TCS) { logf_("[S3] position %d colour unknown (no front colour sensor) - using the clues", pos); return 0; }
-  P2 c = POS_CELL[pos];
-  go({c.x + 0.20f, c.y});
-  turnTo(PI_F, 0.01f);
-  out.out |= OUT_TCS_FRONT;
-  driveLine(c.x + 0.108f, c.y, 0.05f, false, false);
-  int nb = 0, ng = 0;
-  for (int i = 0; i < 15; i++) { step(); int k = frontColour(); nb += k == BLUE; ng += k == GREEN; }
-  out.out &= ~OUT_TCS_FRONT;
-  int col = nb > ng ? BLUE : ng > nb ? GREEN : 0;
-  logf_("[S3] front colour sensor at position %d reads %s (%d/%d)", pos, col == BLUE ? "BLUE" : col == GREEN ? "GREEN" : "?", nb, ng);
-  driveLine(c.x + 0.20f, c.y, 0.06f, true, false);
-  return col;
-}
-
 // ---- Fix 4: camera board look. The tilt servo lifts the camera 14 deg; from the exit junction the 96 x 64 grid
 // shows the whole board. Pitch and heading are fitted to the black grid lines first (servo, floor and odometry are
 // never exact), then every blue / green blob's lowest pixel gives the piece's foot on the floor -> its cell.
@@ -1839,7 +1958,6 @@ static const float PIECE_H = 0.05f, PIECE_R = 0.025f;
 // v4.2: the servo shaft is 26 mm behind and 11 mm above the lens, so the lens moves when the camera tilts
 static const float LOOK_X = TILT_PX + (CAM_X - TILT_PX) * cosf(TILT_LOOK) - (CAM_Z - TILT_PZ) * sinf(TILT_LOOK);
 static const float LOOK_Z = TILT_PZ + (CAM_X - TILT_PX) * sinf(TILT_LOOK) + (CAM_Z - TILT_PZ) * cosf(TILT_LOOK);
-struct CamPose { float x, y, yaw; };
 static bool camHit(float u, float v, float pitch, float zp, const CamPose &P, float &wx, float &wy) {
   float f = (CAM_HI_W / 2.0f) / tanf(CAM_FOV / 2);
   float x = f, y = -(u + 0.5f - CAM_HI_W / 2.0f), z = -(v + 0.5f - CAM_HI_H / 2.0f);
@@ -1935,24 +2053,10 @@ static void boardFrame(CamPose P, float pitch, int votes[10][2], float &pitchFit
     }
 }
 // empty cells in the shadow of a seen piece (same bearing, farther, inside its shadow)
-static int hiddenCells(const int *found, CamPose P, int out_[10]) {
-  float cx0 = P.x + LOOK_X * cosf(P.yaw), cy0 = P.y + LOOK_X * sinf(P.yaw);
-  int n = 0;
-  for (int q = 1; q <= 9; q++) {
-    if (found[q]) continue;
-    float dq = hypotf(POS_CELL[q].x - cx0, POS_CELL[q].y - cy0), aq = atan2f(POS_CELL[q].y - cy0, POS_CELL[q].x - cx0);
-    for (int p = 1; p <= 9; p++) {
-      if (!found[p]) continue;
-      float dp = hypotf(POS_CELL[p].x - cx0, POS_CELL[p].y - cy0), ap = atan2f(POS_CELL[p].y - cy0, POS_CELL[p].x - cx0);
-      if (dp < dq && fabsf(sinf(aq - ap)) * dq < 0.04f && dq - PIECE_R < (dp + PIECE_R) * LOOK_Z / (LOOK_Z - PIECE_H)) { out_[n++] = q; break; }
-    }
-  }
-  return n;
-}
 // fills seen[1..9] with BLUE / GREEN / 0; true only if all 4 pieces (2 + 2) were found
-bool boardLook(int seen[10]) {
+int boardLook(int seen[10]) {
   memset(seen, 0, 10 * sizeof(int));
-  turnTo(PI_F, 0.01f);
+  if (!turnTo(PI_F, 0.01f)) return -1;
   tiltSet(TILT_LOOK);
   camHiReq = true;
   waitS(0.5f);                                   // servo move and settle
@@ -1964,49 +2068,102 @@ bool boardLook(int seen[10]) {
     camHiNew = false;
     for (int j = 0; j < 10 && !camHiNew; j++) { driveLR(0, 0); step(); }
     if (!camHiNew) break;
-    int votes[10][2]; memset(votes, 0, sizeof(votes));
+    int votes[10][2] = {};
     boardFrame(P, CAM_PITCH - TILT_LOOK, votes, pitchFit);
-    for (int q = 1; q <= 9; q++) if (votes[q][0] + votes[q][1] >= 2) tally[q][votes[q][0] >= votes[q][1] ? 0 : 1]++;
+    for (int q = 1; q <= 9; q++) {
+      if (votes[q][0] >= 2 && votes[q][0] > votes[q][1]) tally[q][0]++;
+      if (votes[q][1] >= 2 && votes[q][1] > votes[q][0]) tally[q][1]++;
+    }
     frames++;
   }
   camHiReq = false;
   tiltSet(0);
   int nb = 0, ng = 0;
   for (int q = 1; q <= 9; q++) {
-    if (tally[q][0] + tally[q][1] < 2) continue;
-    seen[q] = tally[q][0] >= tally[q][1] ? BLUE : GREEN;
+    if (tally[q][0] < 2 && tally[q][1] < 2) continue;
+    seen[q] = tally[q][0] >= 2 ? BLUE : GREEN;
     seen[q] == BLUE ? nb++ : ng++;
-  }
-  if ((nb < 2 || ng < 2) && nb <= 2 && ng <= 2 && (nb == 2 || ng == 2)) {   // a hidden piece: one colour missing
-    int hid[10], nh = hiddenCells(seen, P, hid), miss = (2 - nb) + (2 - ng);
-    if (nh == miss) {
-      for (int i = 0; i < nh; i++) seen[hid[i]] = nb < 2 ? BLUE : GREEN;
-      logf_("[S3] camera: %d position(s) hidden behind a piece -> the missing %s", nh, nb < 2 ? "BLUE" : "GREEN");
-      if (nb < 2) nb = 2; else ng = 2;
-    }
   }
   char txt[40]; int k = 0;
   for (int q = 1; q <= 9; q++) if (seen[q]) k += snprintf(txt + k, sizeof(txt) - k, "%d:%c ", q, seen[q] == BLUE ? 'B' : 'G');
   txt[k] = 0;
   logf_("[S3] camera board look (%d frames, fitted pitch %.1f deg): %s", frames, pitchFit * 57.2958f, k ? txt : "nothing");
-  if (nb == 2 && ng == 2) return true;
+  if (nb == 2 && ng == 2) return 1;
   logf_("[S3] camera board look incomplete -> the ToF inspection decides");
-  return false;
+  return 0;
+}
+
+bool usableClues(int nb, int ng, int R, int L) {
+  return nb != ng && nb >= 1 && nb <= 9 && ng >= 1 && ng <= 9 &&
+         R >= 1 && R <= 9 && L >= 1 && L <= 9;
+}
+
+bool completeClues(int nb, int ng, int R, int L) {
+  return usableClues(nb, ng, R, L) && nb != R && nb != L && ng != R && ng != L && R != L;
+}
+
+bool loadClues(int &nb, int &ng, int &R, int &L) {
+  uint8_t saved[4] = {};
+  if (!prefs.begin("gb", true)) return false;
+  if (prefs.getBytes("clues1", saved, sizeof(saved)) == sizeof(saved)) {
+    nb = saved[0]; ng = saved[1]; R = saved[2]; L = saved[3];
+  } else {
+    nb = prefs.getInt("nb", 0); ng = prefs.getInt("ng", 0);
+    R = prefs.getInt("R", 0); L = prefs.getInt("L", 0);
+  }
+  prefs.end();
+  return completeClues(nb, ng, R, L);
+}
+
+bool saveClues(int nb, int ng, int R, int L) {
+  if (!completeClues(nb, ng, R, L) || !prefs.begin("gb", false)) return false;
+  uint8_t saved[] = {(uint8_t)nb, (uint8_t)ng, (uint8_t)R, (uint8_t)L};
+  bool savedAll = prefs.putBytes("clues1", saved, sizeof(saved)) == sizeof(saved);
+  prefs.end();
+  return savedAll;
+}
+
+// With complete ToF occupancy, use camera colours first and fill from clues
+// where they agree with occupancy. A remaining unique colour can be inferred.
+bool resolveBoard(const int camera[10], const int occupied[10], int count) {
+  if (count != 4) return false;
+  int candidate[10] = {}, blue = 0, green = 0, unknown = 0;
+  for (int i = 0; i < count; ++i) {
+    int p = occupied[i];
+    candidate[p] = camera[p] ? camera[p] : board[p];
+    blue += candidate[p] == BLUE;
+    green += candidate[p] == GREEN;
+    unknown += candidate[p] == 0;
+  }
+  if (blue > 2 || green > 2 || (unknown && blue < 2 && green < 2)) return false;
+  for (int i = 0; i < count; ++i) {
+    int p = occupied[i];
+    if (!candidate[p]) candidate[p] = blue == 2 ? GREEN : BLUE;
+  }
+  memcpy(board, candidate, sizeof(candidate));
+  return true;
+}
+
+void stopSection3(const char *reason) {
+  lineFollowS3 = false;
+  stopDrive();
+  logf_("[S3] stopped: %s", reason);
+  show("SECTION 3 STOPPED", reason);
 }
 
 void runPhase3(bool restart) {
+  senseHook = nullptr;
   logf_("========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========");
   int nb, ng, R, L;
   if (restart) {
-    prefs.begin("gb", true);
-    nb = prefs.getInt("nb", 0); ng = prefs.getInt("ng", 0); R = prefs.getInt("R", 0); L = prefs.getInt("L", 0);
-    prefs.end();
+    if (!loadClues(nb, ng, R, L)) return stopSection3("No restart clues");
     logf_("[S3] restart - clues from flash: blue=%d green=%d right=%d left=%d", nb, ng, R, L);
-  } else {
-    mazeClues(nb, ng, R, L);
-    prefs.begin("gb", false);
-    prefs.putInt("nb", nb); prefs.putInt("ng", ng); prefs.putInt("R", R); prefs.putInt("L", L);
-    prefs.end();
+  } else if (!mazeClues(nb, ng, R, L) || !usableClues(nb, ng, R, L)) {
+    return stopSection3("Invalid maze clues");
+  } else if (!completeClues(nb, ng, R, L)) {
+    logf_("[S3] overlapping clues, inspecting board and retaining previous restart clues");
+  } else if (!saveClues(nb, ng, R, L)) {
+    return stopSection3("Clue write failed");
   }
   int clan = nb >= ng ? BLUE : GREEN;
   out.out = (out.out & ~(OUT_LED_BLUE | OUT_LED_GREEN)) | (clan == BLUE ? OUT_LED_BLUE : OUT_LED_GREEN);
@@ -2020,68 +2177,40 @@ void runPhase3(bool restart) {
 
   memset(board, 0, sizeof(board));
   int clueCol[4] = {BLUE, GREEN, BLUE, GREEN}, clueVal[4] = {nb, ng, R, L};
-  int unresolvedB = 0, unresolvedG = 0;
+  bool incomplete = false;
   for (int i = 0; i < 4; i++) {
     int v = clueVal[i];
     if (v >= 1 && v <= 9 && !board[v]) { board[v] = clueCol[i]; logf_("[S3] clue %d -> position %d", i + 1, v); }
-    else { clueCol[i] == BLUE ? unresolvedB++ : unresolvedG++; logf_("[S3] clue %d value %d unusable", i + 1, v); }
+    else { incomplete = true; logf_("[S3] clue %d value %d unusable", i + 1, v); }
   }
 
   out.out &= ~OUT_TCS_FLOOR;
-  turnTo(HP_F, 0.01f);
-  driveLine(EXIT_JUNC.x, 2.44f, 0.20f, false, false);
-  calibrateLine();
+  if (!turnTo(HP_F, 0.01f) || !driveLine(EXIT_JUNC.x, 2.44f, 0.20f, false, false) ||
+      !calibrateLine()) return stopSection3("Board approach failed");
   lineFollowS3 = true; lfSteps = lfAll = 0;      // v4.6x8: steer on the tape from here to the END
-  driveLine(EXIT_JUNC.x, EXIT_JUNC.y);
-  int seenB[10];                                  // v4.6x10: kept - a part look still colours the ToF finds below
-  {
-    if (boardLook(seenB)) {                       // Fix 4: the camera saw all 4 pieces -> no ToF inspection
-      for (int p = 1; p <= 9; p++) if (board[p] && board[p] != seenB[p])
-        logf_("[S3] clue says position %d is %s, the camera sees %s - trusting the camera", p, board[p] == BLUE ? "BLUE" : "GREEN",
-              seenB[p] == BLUE ? "BLUE" : seenB[p] == GREEN ? "GREEN" : "nothing");
-      for (int p = 1; p <= 9; p++) board[p] = seenB[p];
-      unresolvedB = unresolvedG = 0;
+  if (!driveLine(EXIT_JUNC.x, EXIT_JUNC.y)) return stopSection3("Board approach failed");
+  int seenB[10];
+  int lookResult = boardLook(seenB);
+  if (lookResult < 0) return stopSection3("Board turn failed");
+  if (lookResult == 1) {
+    memcpy(board, seenB, sizeof(board));
+  } else {
+    for (int p = 1; p <= 9; ++p)
+      if (seenB[p] && seenB[p] != board[p]) incomplete = true;
+    int lines[3];
+    if (incomplete || !winningCell(clan, lines)) {
+      int occupied[10];
+      int count = inspectBoard(occupied);
+      if (!resolveBoard(seenB, occupied, count)) return stopSection3("Board unresolved");
     }
-  }
-  pickPiece(clan);
-
-  if (unresolvedB + unresolvedG) {
-    int occ_[10], n = inspectBoard(occ_);
-    for (int i = 0; i < n; i++) {
-      int p = occ_[i];
-      if (board[p]) continue;
-      // v4.6x10: the camera saw a colour here (part look) and it is still missing -> use it
-      if (seenB[p] && (seenB[p] == BLUE ? unresolvedB : unresolvedG)) {
-        board[p] = seenB[p];
-        logf_("[S3] position %d: ToF found a piece, the camera saw %s", p, seenB[p] == BLUE ? "BLUE" : "GREEN");
-      }
-      else if (unresolvedB && !unresolvedG) board[p] = BLUE;
-      else if (unresolvedG && !unresolvedB) board[p] = GREEN;
-      else { int c = lookColour(p); board[p] = c ? c : (unresolvedB >= unresolvedG ? BLUE : GREEN); }
-      if (board[p] == BLUE && unresolvedB) unresolvedB--;
-      if (board[p] == GREEN && unresolvedG) unresolvedG--;
-    }
-    if (n) for (int p = 1; p <= 9; p++) {
-      bool seenP = false;
-      for (int i = 0; i < n; i++) seenP |= occ_[i] == p;
-      if (board[p] && !seenP) { logf_("[S3] position %d expected a piece but none was seen", p); board[p] = 0; }
-    }
-  }
-  for (int i = 2; i >= 0; i--) {
-    char row[16]; int k = 0;
-    for (int j = 0; j < 3; j++) { int v = board[MAGIC[i][j]]; row[k++] = v == BLUE ? 'B' : v == GREEN ? 'G' : '.'; row[k++] = ' '; }
-    row[k] = 0; logf_("        %s", row);
   }
   int line[3] = {0, 0, 0};
   int win = winningCell(clan, line);
-  if (!win) {
-    const int pref[9] = {1, 5, 6, 8, 7, 3, 2, 9, 4};
-    for (int i = 0; i < 9; i++) if (!board[pref[i]]) { win = pref[i]; break; }
-    logf_("[S3] no winning move - placing in position %d", win);
-  } else logf_("[S3] winning move: position %d completes %d-%d-%d", win, line[0], line[1], line[2]);
-  placePiece(win);
-  go(BOARD_OUT);
-  driveLine(END_PT.x, END_PT.y);
+  if (!win) return stopSection3("No winning move");
+  logf_("[S3] winning move: position %d completes %d-%d-%d", win, line[0], line[1], line[2]);
+  if (!pickPiece(clan)) return stopSection3("Pickup route failed");
+  if (!placePiece(win)) return stopSection3("Placement failed");
+  if (!go(BOARD_OUT) || !driveLine(END_PT.x, END_PT.y)) return stopSection3("END route failed");
   lineFollowS3 = false;
   logf_("[S3] reached the END zone  t=%.1fs (line following: %lu of %lu drive steps on the tape)", tSim,
         (unsigned long)lfSteps, (unsigned long)lfAll);
@@ -2178,6 +2307,9 @@ void loadCalibration() {
 // ============================================================ main
 void setup() {
   Serial.begin(115200);
+#ifdef WEB_DEBUG
+  webLogLastStop();
+#endif
   Link.setRxBufferSize(1024);
   Link.begin(LINK_BAUD, SERIAL_8N1, LINK_RX_PIN, LINK_TX_PIN);
 #ifdef SIL
@@ -2210,7 +2342,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6x18 (camera tiles on with the locked camera, maze tiles from the floor sensor again, S3 inspection log, camera as text for the terminal, camera pictures off the main page during a run - watchdog, camera: one mean colour per cell, live camera on the main page, camera tiles on, live maze view on the web page, camera tile votes on again, S3 part look colour used before the guess, Section 3 line following, camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot offline candidate 1 (camera assist %d, direct TCS fallback) ready", CAM_TILES);
 }
 
 void loop() {
@@ -2260,7 +2392,7 @@ void loop() {
   if (rise & (KEY_START | KEY_MAZE | KEY_S3)) {
     bool s3 = rise & KEY_S3;
 #ifdef WEB_DEBUG
-    webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs = 0;
+    webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs.store(0);
 #endif
     show(s3 ? "SECTION 3 RESTART" : "GO", "keep still 1.4 s");
     out.out = OUT_TCS_FLOOR; out.ctl = CTL_ZERO_ODOM | CTL_GYRO_CAL;
@@ -2281,7 +2413,7 @@ void loop() {
         char r1[24], r2[24];
         snprintf(r1, sizeof(r1), "S1 DONE %.1f s", tSim);
         snprintf(r2, sizeof(r2), "at %.2f %.2f", px, py);
-        logf_("SECTION 1 finished: %.1f s, %d legs, %d no-path spins, end %.3f %.3f, slowest page request %.1f ms", tSim, webLegs, webSpins, px, py, webPollMaxUs / 1000.0f);
+        logf_("SECTION 1 finished: %.1f s, %d legs, %d no-path spins, end %.3f %.3f, slowest page request %.1f ms", tSim, webLegs, webSpins, px, py, webPollMaxUs.load() / 1000.0f);
         out.out |= OUT_BUZZER | OUT_LED_GREEN; waitS(0.6f); out.out &= ~OUT_BUZZER;
         show(r1, r2); waitS(3.0f); out.out &= ~OUT_LED_GREEN;
         senseHook = nullptr; out.out &= ~OUT_TCS_FLOOR; webRunning = false;
@@ -2301,10 +2433,17 @@ void loop() {
       return;
 #endif
       show("SECTION 2 maze", "");
-      enterMaze();
-      runMaze();
-      logf_("section 2 maze done t=%.1fs", tSim);
-      runPhase3(false);
+      bool reachedExit = enterMaze() && runMaze();
+      senseHook = nullptr;
+      out.out &= ~OUT_TCS_FLOOR;
+      if (reachedExit) {
+        logf_("section 2 maze done t=%.1fs", tSim);
+        runPhase3(false);
+      } else {
+        fullStop();
+        logf_("maze incomplete, saved clues retained");
+        show("MAZE INCOMPLETE", "Check route / tiles");
+      }
     }
     senseHook = nullptr;
     out.out &= ~(OUT_TCS_FLOOR | OUT_TCS_FRONT);

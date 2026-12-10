@@ -13,6 +13,15 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 – ChatGPT firmware candidate, offline only
+
+- Isolated checkout `Final/chatgpt`, branch `chatgpt/offline-fixes`, based on handoff commit `0d84677`.
+- Section 2 floor readings can correct camera readings and confirm all counted tiles. Uncertain or missing camera views trigger a direct visit. No timeout creates a colour reading.
+- Mega build 51 flags fresh range conversions using an optional extension within the existing packet size. The brain ignores out-of-range values when mapping and scans disputed boundaries from the reachable side.
+- Failed maze navigation stops the mission and retains saved clues. Section 3 clears maze sensing and checks board evidence, movement results and arrival before reporting completion.
+- The web build sends run snapshots from a separate HTTP task. The control task handles the stop request. Dashboard tuning, test commands and OTA are available while idle. Startup reads the previous RTC log before producing new messages.
+- Offline regression checks in `offline-tests/` cover sensor evidence, saved maps from runs 11 and 16, clue retention, board decisions, failed motion, snapshot isolation, restart evidence and three mocked Section 3 runs. Build and test logs are in `offline-build/`. USB instructions and binaries are in `offline-release/`.
+
 ## 10 Dec 2026 (~22:00) – ERROR: wheels do not move at all (runs 17-19); run 19 stopped by Claude after 20 s
 - Runs 17 / 18 (camera session) and 19 (`--start --full`, brain v4.6x18 + floor < 60, 1f710cd): the start turn runs 12 s with PWM L -196 R +196 (runs 17/18: +-208), gyro peak 1-8 deg/s, encoders stay at eL -4 eR 0. Run 16's Section 3 turn (PWM 208, 5 deg/s) was the first sign.
 - Link true, battery 11.37 V read by the Mega, so the Mega and its battery sense are alive; BOTH motors get no drive -> a shared cause: VBAT to the two VNH5019 carriers (fuse / switch / plug / VNHP wires), the shared GND, or the carriers themselves. Not a code change (same brain drove fine in run 16's maze).

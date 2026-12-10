@@ -31,6 +31,12 @@
 #define CTL_GYRO_CAL   0x02   // re-measure gyro bias (robot must be still for 1 s)
 #define CTL_RAW_PWM    0x04   // test bench only, held (not an edge): vL / vR are raw PWM -255..255, no speed loop
 #define CTL_SERVO_FULL 0x08   // v4.6f test bench only, held: claw servos may go 0..180 (pins.h limits off while held)
+// Optional build 51 extension, frame size unchanged. A requesting brain gets
+// bits 0..7 (new ToFs) and bit 8 (front sonar) in us[1] instead of no echo.
+#define CTL_RANGE_FRESH 0x10
+#define RANGE_TAG 0xA000u
+#define RANGE_TAG_MASK 0xFE00u
+#define RANGE_SONAR 0x0100u
 #define SERVO_OFF      255    // v4.6f: servoL / servoR = 255 -> no pulses, the servo goes limp (also at Mega start-up)
 
 // v4.6: wheel direction bits (ConfigMsg.dirBits, diag[0] bits 0-3). Set = that sign is flipped.
