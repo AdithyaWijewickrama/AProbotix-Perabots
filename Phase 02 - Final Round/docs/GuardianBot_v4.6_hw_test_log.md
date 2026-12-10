@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 – test bench: live camera tuning on the Camera tab (team request; the brain /cam page lagged)
+
+- `esp32s3_testbench`: new card "Camera tuning (live)": on/off for auto white balance / gain / exposure / UV saturation, sliders saturation (× colour matrix 0x4F–0x54), brightness 0x55, contrast 0x56, manual exposure 0x10 and gain 0x00; "Settings in use" line to copy into the firmware defaults; "Back to firmware defaults" button.
+- A click on the live picture reads a 5×5 patch: RGB, hue, saturation, value (select "sets a lens FOV mark" for the old FOV measurement).
+- New `/api/camreg?r=&v=` writes one OV7670 register (write-only bus, 0x12 reset refused). Settings are lost on restart. Ported from the Section 2 brain /cam page (e000975).
+- Host check passes; page script checked in a browser. Not flashed yet: the test bench needs a USB upload, then re-flash the brain.
 ## 10 Dec 2026 (~14:30) – v4.6x6 full run 8: SECTION 2 PERFECT (team) + Section 3 complete, MISSION COMPLETE at 448.6 s
 - Log `docs/runs/2026-12-10_v46x6_maze_run8.{log,track.csv,map,html}`. S3 started after a BROWN-OUT (E1); one "link lost" at 47.7 s; one "turn slipped" 15 mm.
 - Maze explored in 321 s, ToF-centred steps 3224, no wiggles, no stuck loop. **Tiles: BLUE c2 r3, c4 r1, c7 r4; GREEN c5 r3, c9 r1** -> blue=3 green=2 -> BLUE. No false tiles (good white balance 89/89/101 + v4.6x5/x6). BLUE c8 r2 (team truth) was read as floor - majority unchanged.
