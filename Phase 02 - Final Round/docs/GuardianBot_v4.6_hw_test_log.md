@@ -16,7 +16,8 @@ Every test on the real robot, every error found, and the change that fixed it. N
 ## 10 Dec 2026 (~08:40) – R_WHEEL 0.0215 -> 0.0218 (team OK), brain v4.6s2 uploaded over Wi-Fi
 
 - From the ground-truth drives below (odometry 0.9–2.2 % short, mean 1.3 %): brain `config.h` `R_WHEEL` 0.0218 (non-SIL; SIL keeps 0.0215), test bench `R_WHEEL_MM` 21.8, `hardware/as_built/README.md` updated. ENC_CPR 613, the Mega (WHEEL_D_MM 43, build 50) and the gyro scale unchanged.
-- Brain **v4.6s2** uploaded over Wi-Fi (battery 11.79 V, 41 s): "brain v4.6s2 ... R_WHEEL 21.8 ... ready", Mega link OK, /api/s rw 0.0218. Competition env builds. Check drive still to do.
+- Brain **v4.6s2** uploaded over Wi-Fi (battery 11.79 V, 41 s): "brain v4.6s2 ... R_WHEEL 21.8 ... ready", Mega link OK, /api/s rw 0.0218. Competition env builds.
+- **Check drive +1000 mm with 21.8: odometry 1013.1 mm (L 1017.4 / R 1009.1), tape 1015 mm (team typed "115", taken as 1015), 3.5 mm left: −0.2 %** (was −1.2 to −1.7 % with 21.5).
 
 ## 10 Dec 2026 (~05:45) – ground-truth test drives (brain v4.6s, battery 11.8 V): odometry 1–2 % short, gyro good
 

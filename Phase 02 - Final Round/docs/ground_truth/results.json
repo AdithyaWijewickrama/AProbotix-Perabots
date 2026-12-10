@@ -5687,6 +5687,172 @@
     "fwd": -3.0,
     "left": 25.0
    }
+  },
+  {
+   "group": "drive",
+   "name": "drive 1000 mm",
+   "notes": "check drive with R_WHEEL 0.0218 (v4.6s2) team typed 115, taken as 1015 mm (to confirm); 3.5 mm left",
+   "m": [
+    {
+     "name": "distance (odometry)",
+     "key": "f",
+     "fw": 1013.1,
+     "real": 1015.0,
+     "unit": "mm"
+    },
+    {
+     "name": "distance left wheel",
+     "key": "f",
+     "fw": 1017.4,
+     "real": 1015.0,
+     "unit": "mm"
+    },
+    {
+     "name": "distance right wheel",
+     "key": "f",
+     "fw": 1009.1,
+     "real": 1015.0,
+     "unit": "mm"
+    },
+    {
+     "name": "sideways (+ left)",
+     "key": "s",
+     "fw": 1.1,
+     "real": 3.5,
+     "unit": "mm"
+    },
+    {
+     "name": "heading change (gyro)",
+     "key": "a",
+     "fw": -1.59,
+     "real": null,
+     "unit": "deg"
+    }
+   ],
+   "series": {
+    "cols": [
+     "t",
+     "fwd",
+     "left",
+     "L",
+     "R",
+     "gyro",
+     "enc",
+     "brain"
+    ],
+    "rows": [
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0.57,
+      27.9,
+      0.7,
+      27.5,
+      28.4,
+      1.4,
+      0.4,
+      1.4
+     ],
+     [
+      1.1,
+      117.7,
+      2.6,
+      117.8,
+      117.8,
+      1.1,
+      0.0,
+      1.1
+     ],
+     [
+      1.62,
+      248.2,
+      4.1,
+      250.3,
+      246.2,
+      -0.3,
+      -1.8,
+      -0.3
+     ],
+     [
+      3.16,
+      639.3,
+      2.0,
+      642.4,
+      636.4,
+      -0.7,
+      -2.7,
+      -0.6
+     ],
+     [
+      3.7,
+      775.7,
+      1.5,
+      779.2,
+      772.2,
+      -0.8,
+      -3.1,
+      -0.7
+     ],
+     [
+      4.24,
+      912.2,
+      1.2,
+      915.9,
+      908.5,
+      -0.7,
+      -3.3,
+      -0.6
+     ],
+     [
+      4.8,
+      1013.3,
+      1.1,
+      1017.4,
+      1009.3,
+      -1.8,
+      -3.6,
+      -1.7
+     ],
+     [
+      5.34,
+      1013.1,
+      1.1,
+      1017.4,
+      1009.1,
+      -1.6,
+      -3.7,
+      -1.5
+     ],
+     [
+      5.79,
+      1013.1,
+      1.1,
+      1017.4,
+      1009.1,
+      -1.6,
+      -3.7,
+      -1.5
+     ]
+    ]
+   },
+   "firmware_log": [
+    "[   0.0] GuardianBot brain v4.6s2 (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive) ready - K1 sta",
+    "[ 100.5] test drive +1000 mm: ticks L 4553 R 4516 = 1017.4 / 1009.1 mm, odom 1013.2 mm fwd 1.1 mm side, gyro -1.59 deg"
+   ],
+   "date": "2026-12-10",
+   "id": "2026-12-10 08:41:59 drive 1000 mm",
+   "real_end": {
+    "fwd": 1015.0,
+    "left": 3.5
+   }
   }
  ]
 }
