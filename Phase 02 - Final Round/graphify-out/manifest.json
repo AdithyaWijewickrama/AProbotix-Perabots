@@ -120,15 +120,15 @@
     "semantic_hash": ""
   },
   "firmware/esp32s3_brain/colour.h": {
-    "mtime": 1796835930.0847442,
-    "seen": 1796838429.3926163,
-    "ast_hash": "a245f8bbb60bf05db408029551cc4a93",
+    "mtime": 1796889878.199533,
+    "seen": 1796892067.4602437,
+    "ast_hash": "435692402f38a4fa1a1e21691436430a",
     "semantic_hash": ""
   },
   "firmware/esp32s3_brain/config.h": {
-    "mtime": 1796836297.2624664,
-    "seen": 1796838429.3926187,
-    "ast_hash": "7ce69316c468adbc695957d7fa061dc4",
+    "mtime": 1796889878.199533,
+    "seen": 1796892067.460245,
+    "ast_hash": "3d368de875bae93780041ffe6099e93c",
     "semantic_hash": ""
   },
   "firmware/esp32s3_brain/protocol.h": {
@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "firmware/esp32s3_testbench/colour.h": {
-    "mtime": 1796835930.0907066,
-    "seen": 1796838429.392639,
-    "ast_hash": "a245f8bbb60bf05db408029551cc4a93",
+    "mtime": 1796889878.2005296,
+    "seen": 1796892067.4602578,
+    "ast_hash": "435692402f38a4fa1a1e21691436430a",
     "semantic_hash": ""
   },
   "firmware/esp32s3_testbench/protocol.h": {
@@ -156,15 +156,15 @@
     "semantic_hash": ""
   },
   "firmware/esp32s3_testbench/web_page.h": {
-    "mtime": 1796835930.0922277,
-    "seen": 1796838429.3926423,
-    "ast_hash": "03cdd331f1a9121a8e10d4ab845c8a35",
+    "mtime": 1796889878.203003,
+    "seen": 1796892067.4602602,
+    "ast_hash": "860f8f6ca783c1ec5a1e62abae28c907",
     "semantic_hash": ""
   },
   "firmware/hostcheck/Arduino.h": {
-    "mtime": 1796835930.0922277,
-    "seen": 1796838429.392645,
-    "ast_hash": "6abe124f941f74b79a23358e16c2d825",
+    "mtime": 1796889878.203003,
+    "seen": 1796892067.4602618,
+    "ast_hash": "968aa743485706e32737c8443dde2332",
     "semantic_hash": ""
   },
   "firmware/hostcheck/Preferences.h": {
@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "firmware/sil/main.cpp": {
-    "mtime": 1796837100.9232543,
-    "seen": 1796838429.3927042,
-    "ast_hash": "7839f4288083dcca7ccd008e5850b3cd",
+    "mtime": 1796840434.471407,
+    "seen": 1796892067.4603014,
+    "ast_hash": "ccf8eabb55aa6beddd8ab2e6f9c9c1e1",
     "semantic_hash": ""
   },
   "firmware/tools/make_page_h.py": {
@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "simulation/controllers/mega_sil/mega_sil.py": {
-    "mtime": 1796837113.672657,
-    "seen": 1796838429.392766,
-    "ast_hash": "30b62b68aa216508728eb871d5b1c2a8",
+    "mtime": 1796840434.4724233,
+    "seen": 1796892067.4603713,
+    "ast_hash": "4d5a722418dd4cde60edcea67507dede",
     "semantic_hash": ""
   },
   "simulation/controllers/testbench_sim/testbench_sim.py": {
@@ -1902,9 +1902,9 @@
     "semantic_hash": ""
   },
   "firmware/esp32s3_testbench/web/index.html": {
-    "mtime": 1796835930.0922277,
-    "seen": 1796838429.393043,
-    "ast_hash": "a6a33bb65d60b7dac81677dfd8880547",
+    "mtime": 1796889878.203003,
+    "seen": 1796892067.4606721,
+    "ast_hash": "6445df9adac5edf6c53b6b7cca0241cd",
     "semantic_hash": ""
   },
   "hardware/acrylic_v4.5/3d/README.md": {
@@ -2004,9 +2004,9 @@
     "semantic_hash": ""
   },
   "hardware/final_cut/README.md": {
-    "mtime": 1796835930.2567782,
-    "seen": 1796838429.3930647,
-    "ast_hash": "8a9d49902851595cc80e62d5f8d851d0",
+    "mtime": 1796840655.704836,
+    "seen": 1796892067.4606943,
+    "ast_hash": "f8ae3ee9481ca5f7bbaf02beb35548eb",
     "semantic_hash": ""
   },
   "hardware/final_cut/checks.txt": {
@@ -2016,9 +2016,9 @@
     "semantic_hash": ""
   },
   "hardware/hand drawn acrylic/README.md": {
-    "mtime": 1796835930.3049424,
-    "seen": 1796838429.3930671,
-    "ast_hash": "ff75b53b83463eded7969074ea9eb0e9",
+    "mtime": 1796840655.7138095,
+    "seen": 1796892067.4606977,
+    "ast_hash": "982401e3b1a7b5f9e7a3a332d1e72342",
     "semantic_hash": ""
   },
   "hardware/parts_dimensions.md": {
@@ -2298,9 +2298,9 @@
     "semantic_hash": ""
   },
   "firmware/esp32s3_brain/web_debug.h": {
-    "mtime": 1796835930.0867436,
-    "seen": 1796838429.3926237,
-    "ast_hash": "d9b81fd83518cf5fff61fe69df2ded98",
+    "mtime": 1796891972.1620834,
+    "seen": 1796892067.4602482,
+    "ast_hash": "e87f658bc88e1ebd73265958f72a2905",
     "semantic_hash": ""
   },
   "firmware/hostcheck/ArduinoOTA.h": {
@@ -2334,21 +2334,21 @@
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_hw_test_log.md": {
-    "mtime": 1796838393.1905146,
-    "seen": 1796838429.3930242,
-    "ast_hash": "21f2441428e53568d803a8c75c2a9742",
+    "mtime": 1796892053.7721345,
+    "seen": 1796892067.4606519,
+    "ast_hash": "307e2b6ce9b5ec6678d007d055acb462",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_section1_guide.md": {
-    "mtime": 1796838407.6865015,
-    "seen": 1796838429.3930254,
-    "ast_hash": "b7a9b30c5f7ad2a5a5fb1a7fcb658eb6",
+    "mtime": 1796889878.1751733,
+    "seen": 1796892067.460654,
+    "ast_hash": "432b092ddf525e5419fb2f611c564f18",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_test_guide.md": {
-    "mtime": 1796835929.8223028,
-    "seen": 1796838429.3930268,
-    "ast_hash": "962ae51d2a0aabd49152d4d98a2300b2",
+    "mtime": 1796852133.2676432,
+    "seen": 1796892067.4606552,
+    "ast_hash": "72ca4e3c434350721d4aace8f3233357",
     "semantic_hash": ""
   },
   "docs/GuardianBot_v4.6_testbench_guide.md": {
@@ -4002,15 +4002,201 @@
     "semantic_hash": ""
   },
   "simulation/tools/sil_s1.py": {
-    "mtime": 1796837696.3753905,
-    "seen": 1796838429.3927732,
-    "ast_hash": "6c6ce22d400d1a721a0037e617c9fd2b",
+    "mtime": 1796840454.8716679,
+    "seen": 1796892067.46038,
+    "ast_hash": "b8cc97d7051f4f235667c90c6858153d",
     "semantic_hash": ""
   },
   "simulation/tools/sil_turns.py": {
     "mtime": 1796837088.5890234,
     "seen": 1796838429.392775,
     "ast_hash": "381b31bcb3ffd93b7d099e0101a58f01",
+    "semantic_hash": ""
+  },
+  "docs/ground_truth/results.json": {
+    "mtime": 1796889878.180611,
+    "seen": 1796892067.4602358,
+    "ast_hash": "13de47c68cb2df1858df71a8d89fb026",
+    "semantic_hash": ""
+  },
+  "docs/runs/2026-12-10_v46s2_s1_run8_mapcheck.json": {
+    "mtime": 1796889878.1821277,
+    "seen": 1796892067.4602406,
+    "ast_hash": "038720060c0a6ad314d3ce3243aedfa8",
+    "semantic_hash": ""
+  },
+  "firmware/tools/gyro_cal.py": {
+    "mtime": 1796849907.29899,
+    "seen": 1796892067.4603026,
+    "ast_hash": "ce12c02bfbc02a0fcfb50459e92f7cc8",
+    "semantic_hash": ""
+  },
+  "firmware/tools/run_plot.py": {
+    "mtime": 1796889878.203003,
+    "seen": 1796892067.4603062,
+    "ast_hash": "e0f9dc99608fb96e3d9158ab5f697008",
+    "semantic_hash": ""
+  },
+  "firmware/tools/s1_map_check.py": {
+    "mtime": 1796889878.203003,
+    "seen": 1796892067.4603076,
+    "ast_hash": "9bdb29569dbb2400036699c425342c54",
+    "semantic_hash": ""
+  },
+  "firmware/tools/s1_run_logger.py": {
+    "mtime": 1796889878.203003,
+    "seen": 1796892067.4603093,
+    "ast_hash": "928b410e8a4c47208308e69bed1cbb25",
+    "semantic_hash": ""
+  },
+  "firmware/tools/sensor_cal.py": {
+    "mtime": 1796846252.4367855,
+    "seen": 1796892067.4603102,
+    "ast_hash": "698ddaa054e69ce178d1b6ae39b58f7b",
+    "semantic_hash": ""
+  },
+  "firmware/tools/truth_gui.py": {
+    "mtime": 1796889878.203003,
+    "seen": 1796892067.4603117,
+    "ast_hash": "b2a651f0a865f2c3098b7117af4b1f4a",
+    "semantic_hash": ""
+  },
+  "firmware/tools/truth_test.py": {
+    "mtime": 1796889878.203003,
+    "seen": 1796892067.4603128,
+    "ast_hash": "38fcee9154aaf673653efb4af461eb30",
+    "semantic_hash": ""
+  },
+  "hardware/as_built/make_as_built.py": {
+    "mtime": 1796840655.7041464,
+    "seen": 1796892067.4603379,
+    "ast_hash": "73ca94de47c67e715d3fcba4796787c9",
+    "semantic_hash": ""
+  },
+  "hardware/as_built/render3d.py": {
+    "mtime": 1796840655.704836,
+    "seen": 1796892067.4603395,
+    "ast_hash": "c5d99210981fb277ec9e492687e43785",
+    "semantic_hash": ""
+  },
+  "hardware/final_cut/compare_firmware.py": {
+    "mtime": 1796840655.7114964,
+    "seen": 1796892067.4603631,
+    "ast_hash": "1dbd71fc1bcf81338df51124e6cfc9d9",
+    "semantic_hash": ""
+  },
+  "simulation/tools/sil_map.py": {
+    "mtime": 1796840544.0656686,
+    "seen": 1796892067.460379,
+    "ast_hash": "f013bfe897d722fad28c55faa9a0ce07",
+    "semantic_hash": ""
+  },
+  "docs/GuardianBot_ground_truth_guide.md": {
+    "mtime": 1796889878.1751733,
+    "seen": 1796892067.4606328,
+    "ast_hash": "d6018e14299bad0443c8622ebe31b887",
+    "semantic_hash": ""
+  },
+  "docs/GuardianBot_v4.6_open_errors.md": {
+    "mtime": 1796889878.1751733,
+    "seen": 1796892067.460653,
+    "ast_hash": "005d872921601da1f2a04a3459a51ee2",
+    "semantic_hash": ""
+  },
+  "docs/handoffs/2026-12-10_errors_session_handoff.md": {
+    "mtime": 1796889878.1813424,
+    "seen": 1796892067.4606588,
+    "ast_hash": "d3d6c926ef04201dbeb1f9e2a5082141",
+    "semantic_hash": ""
+  },
+  "docs/handoffs/2026-12-10_section2_start.md": {
+    "mtime": 1796889878.1813424,
+    "seen": 1796892067.46066,
+    "ast_hash": "215e3f2ab1618fe78737b1cea3e55b15",
+    "semantic_hash": ""
+  },
+  "docs/runs/2026-12-10_gyro_cal.txt": {
+    "mtime": 1796850925.6543927,
+    "seen": 1796892067.4606624,
+    "ast_hash": "6998ca93ad458eecea66bca81008ac76",
+    "semantic_hash": ""
+  },
+  "docs/runs/2026-12-10_v46x4b_maze_run6.html": {
+    "mtime": 1796889878.196661,
+    "seen": 1796892067.4606633,
+    "ast_hash": "a267e84195339ad03fb2115611dfe770",
+    "semantic_hash": ""
+  },
+  "docs/runs/2026-12-10_v46x6_maze_run8.html": {
+    "mtime": 1796891972.1528902,
+    "seen": 1796892067.4606647,
+    "ast_hash": "d16e79de36069d370530d0d0ec63c42c",
+    "semantic_hash": ""
+  },
+  "hardware/as_built/README.md": {
+    "mtime": 1796889878.2108724,
+    "seen": 1796892067.4606843,
+    "ast_hash": "14d7c4d90ad0e3fad1367d1d512244e3",
+    "semantic_hash": ""
+  },
+  "hardware/final_cut/chassis_vs_firmware.md": {
+    "mtime": 1796840655.704836,
+    "seen": 1796892067.4606953,
+    "ast_hash": "f9a835fbc79d673b17ea738c8b9665de",
+    "semantic_hash": ""
+  },
+  "hardware/as_built/as_built_dimensions.pdf": {
+    "mtime": 1796840655.698037,
+    "seen": 1796892067.4607306,
+    "ast_hash": "4e1b07a71e6059bd1204c3b087ccf9c6",
+    "semantic_hash": ""
+  },
+  "docs/runs/2026-12-10_maze_layout_team.png": {
+    "mtime": 1796889878.1821277,
+    "seen": 1796892067.4609232,
+    "ast_hash": "7f064e358e763e84b5d24ac88e9c1476",
+    "semantic_hash": ""
+  },
+  "docs/runs/2026-12-10_v46s2_s1_run8_map.svg": {
+    "mtime": 1796889878.1821277,
+    "seen": 1796892067.4609244,
+    "ast_hash": "e48913968229625513be53f67d960adb",
+    "semantic_hash": ""
+  },
+  "docs/sim/seed17_placement.svg": {
+    "mtime": 1796841270.0458963,
+    "seen": 1796892067.4609253,
+    "ast_hash": "1b5fea3ad3a1ec305ae4ebbf3614c2bf",
+    "semantic_hash": ""
+  },
+  "docs/sim/seed17_robot_map.svg": {
+    "mtime": 1796840550.207602,
+    "seen": 1796892067.4609265,
+    "ast_hash": "bfced26f5d0b0d83a02231f7d1c1443a",
+    "semantic_hash": ""
+  },
+  "hardware/as_built/as_built_3d.png": {
+    "mtime": 1796840655.6563673,
+    "seen": 1796892067.4609485,
+    "ast_hash": "3df01222d30898ccf890ef8c129ebdc7",
+    "semantic_hash": ""
+  },
+  "hardware/as_built/as_built_3d_rear.png": {
+    "mtime": 1796840655.6624794,
+    "seen": 1796892067.4609494,
+    "ast_hash": "af57d13af725e2293848011107120269",
+    "semantic_hash": ""
+  },
+  "hardware/as_built/as_built_views.png": {
+    "mtime": 1796840655.7015772,
+    "seen": 1796892067.4609506,
+    "ast_hash": "e20518272184392cb353d1a97a075ebe",
+    "semantic_hash": ""
+  },
+  "hardware/final_cut/chassis_vs_firmware.png": {
+    "mtime": 1796840655.70993,
+    "seen": 1796892067.4609945,
+    "ast_hash": "bd1dc2d2e3634c0f4612a2491bd2b9e8",
     "semantic_hash": ""
   }
 }
