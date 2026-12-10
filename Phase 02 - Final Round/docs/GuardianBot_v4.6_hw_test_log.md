@@ -13,6 +13,23 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~21:30) – camera LOCKED (v4.6x17): auto exposure / gain / white balance off, new hue limits (team + camera session, test bench on the real maze)
+- Test bench Camera tab, robot parked in the maze view, arena light. The team's settings: all auto OFF (AWB, AGC, AEC, auto UV),
+  saturation 1.0, tint 0, brightness 5, contrast 64, exposure 255, gain 101.
+- Measured (/api/grid 48x32, after camGain 1.07/1.05/1.00):
+  - black floor alone: ~26/19/17, value ~10 %, no pixel blue or green (with auto ON before: hue 170, sat 30 % = read as GREEN)
+  - near tiles: blue 59/64/89 hue 230 sat 33 % (pixels 200-285, sat >= 20 %); green 50/149/59 hue 125 sat 66 % (pixels 117-136, sat >= 50 %)
+  - far tiles (~50 cm): blue hue 229 sat 27 % (209-254, sat >= 17 %); green hue 118-124 sat ~60 % (108-166, sat >= 39 %); beige wall 179/148/127 hue 24
+  - The old rule (green 135-185) missed the locked green (125): that is why "green not recognised".
+- Firmware: `cam_ov7670.h` CAM_LOCK 1: camera starts with the auto loops, waits 1.5 s, then writes COM8 0xE0, COM13 0x00,
+  0x55 = 5, 0x56 = 0x40, 0x10 = 255, 0x00 = 101. `colour.h` classify(): max < 40 = FLOOR; BLUE hue 195-290 sat >= 15 %;
+  GREEN hue 95-170 sat >= 25 %. Brain look(): per-frame grey-world off when CAM_LOCK (it pulled a green cell towards grey).
+  Test bench Camera tab defaults / Reset = these locked values.
+- Checked after a reboot with the new test bench (locked at boot): blue tile hue 230 sat 39 % val 40 %, green tile hue 135 sat 61 % val 46 %,
+  floor val 15 % (a bit brighter than the manual test: the white balance settles on the boot scene).
+- Not yet tested: brain v4.6x17 in a maze run, board look (Section 3) with the locked camera. Exposure 255 is the slider max; if the
+  arena light is darker on the day, check the tiles again on the test bench.
+
 ## 10 Dec 2026 (evening) – Section 3 line following CONFIRMED on the tape centre (team)
 - The team confirms that Section 3 now drives on the line centre (v4.6x8 line following, in every build since v4.6x10). Steps steered on the tape: run 9 90 %, run 10 62 % (extra inspection legs), run 11 89 %.
 

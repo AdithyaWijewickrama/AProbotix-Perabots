@@ -599,7 +599,8 @@ void look() {
     for (int c = 0; c < COLS; c++) for (int rr = 0; rr < ROWS; rr++)
       if (sN[c][rr] >= CAM_CELL_MIN_PX) { TR += sR[c][rr] / sN[c][rr]; TG += sG[c][rr] / sN[c][rr]; TB += sB[c][rr] / sN[c][rr]; nc++; }
     float kr = 1, kg = 1, kb = 1;
-    if (nc >= 3 && TR > 1 && TG > 1 && TB > 1) {
+    if (!CAM_LOCK && nc >= 3 && TR > 1 && TG > 1 && TB > 1) {   // v4.6x17: off with the locked camera (it would
+                                                                // pull a cell full of green tile towards grey)
       float l = (TR + TG + TB) / 3;
       kr = constrain(l / TR, 0.7f, 1.4f); kg = constrain(l / TG, 0.7f, 1.4f); kb = constrain(l / TB, 0.7f, 1.4f);
     }

@@ -232,16 +232,16 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
         <span class="swatch" style="background:#555"></span> floor <span class="swatch" style="background:transparent"></span> other</div></div>
     <div class="card"><h3>Camera tuning (live)</h3>
       <p class="note">Changes go straight to the camera and are lost on restart. Find good values, then copy the line below to Claude for the firmware defaults.</p>
-      <div class="row"><label><input type="checkbox" id="cAwb" checked> auto white balance</label>
-        <label><input type="checkbox" id="cAgc" checked> auto gain</label>
-        <label><input type="checkbox" id="cAec" checked> auto exposure</label>
-        <label><input type="checkbox" id="cUva" checked> auto UV saturation</label></div>
+      <div class="row"><label><input type="checkbox" id="cAwb"> auto white balance</label>
+        <label><input type="checkbox" id="cAgc"> auto gain</label>
+        <label><input type="checkbox" id="cAec"> auto exposure</label>
+        <label><input type="checkbox" id="cUva"> auto UV saturation</label></div>
       <div class="row">Saturation × <input type="range" id="cSat" min="0.5" max="1.1" step="0.05" value="1"> (above 1.1 the camera matrix clips and colours go wrong) <b id="cSatV">1.0</b></div>
       <div class="row">Tint (hue shift, °) <input type="range" id="cHue" min="-60" max="60" step="2" value="0"> <b id="cHueV">0</b></div>
-      <div class="row">Brightness <input type="range" id="cBri" min="-100" max="100" step="5" value="0"> <b id="cBriV">0</b></div>
+      <div class="row">Brightness <input type="range" id="cBri" min="-100" max="100" step="5" value="5"> <b id="cBriV">5</b></div>
       <div class="row">Contrast <input type="range" id="cCon" min="16" max="160" step="4" value="64"> <b id="cConV">64</b></div>
-      <div class="row">Exposure (auto exposure off) <input type="range" id="cExp" min="1" max="255" step="1" value="60"> <b id="cExpV">60</b></div>
-      <div class="row">Gain (auto gain off) <input type="range" id="cGai" min="0" max="255" step="1" value="16"> <b id="cGaiV">16</b></div>
+      <div class="row">Exposure (auto exposure off) <input type="range" id="cExp" min="1" max="255" step="1" value="255"> <b id="cExpV">255</b></div>
+      <div class="row">Gain (auto gain off) <input type="range" id="cGai" min="0" max="255" step="1" value="101"> <b id="cGaiV">101</b></div>
       <div class="row"><button class="b" id="cReset" type="button">Back to firmware defaults</button></div>
       <div class="kv">Settings in use: <code id="cSet">firmware defaults</code></div>
       <h3>Colour on the picture</h3>
@@ -597,8 +597,8 @@ function camApply() {
 }
 ["cAwb", "cAgc", "cAec", "cUva", "cSat", "cHue", "cBri", "cCon", "cExp", "cGai"].forEach(id => $("#" + id).onchange = camApply);
 $("#cReset").onclick = () => {
-  ["cAwb", "cAgc", "cAec", "cUva"].forEach(id => $("#" + id).checked = true);
-  $("#cSat").value = 1; $("#cHue").value = 0; $("#cBri").value = 0; $("#cCon").value = 64; camApply();
+  ["cAwb", "cAgc", "cAec", "cUva"].forEach(id => $("#" + id).checked = false);   // v4.6x17: locked camera defaults
+  $("#cSat").value = 1; $("#cHue").value = 0; $("#cBri").value = 5; $("#cCon").value = 64; $("#cExp").value = 255; $("#cGai").value = 101; camApply();
 };
 function pickColour(fx, fy) {
   if (!lastImg) return;

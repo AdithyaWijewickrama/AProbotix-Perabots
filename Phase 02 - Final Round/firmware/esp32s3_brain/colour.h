@@ -17,16 +17,21 @@ inline void tcsRGB(const uint16_t *c, const float *white, float &r, float &g, fl
 // saturation out (green 165 deg / 28 %, maze dark blue 255 deg / 31 %, light blue 196 deg / 41 %; real sheets 70-90 %),
 // and the camera cannot add saturation (its colour matrix clips above x1.1). The old ratio rule (B > 1.5 G + 15) never
 // fired, so the rule is now hue + saturation. Light blue (not a maze colour) and grey / white stay JUNK.
+// v4.6x17 (10 Dec 2026, real maze, camera LOCKED (cam_ov7670.h CAM_LOCK), team's test bench settings), measured:
+//   dark blue tile near 59/64/89 hue 230 sat 33 % (pixels 200-285, sat >= 20 %), far: hue 209-254, sat >= 17 %
+//   green tile near 50/149/59 hue 125 sat 66 % (pixels 108-136, sat >= 35 %, a few edge pixels to 166)
+//   black floor ~26/19/17 (max < 30, value ~10 %), beige wall 179/148/127 hue 24
+// Old rule (green 135-185, blue 215-280) was set with auto exposure on and missed the locked green (125).
 inline int classify(float r, float g, float b) {
   float m = fmaxf(r, fmaxf(g, b)), d = m - fminf(r, fminf(g, b));
-  if (m >= 30 && d >= 0.20f * m) {
+  if (m < 40) return FLOOR;                                      // black floor (locked camera: max ~26)
+  if (d >= 0.15f * m) {
     float h = m == r ? fmodf((g - b) / d + 6.f, 6.f) : m == g ? (b - r) / d + 2.f : (r - g) / d + 4.f;
     h *= 60.f;                                                   // hue 0..360 deg
-    if (h >= 215.f && h <= 280.f) return BLUE;                   // dark blue tile / piece
-    if (h >= 135.f && h <= 185.f && d >= 0.18f * m) return GREEN;
+    if (h >= 195.f && h <= 290.f) return BLUE;                   // dark blue tile / piece
+    if (h >= 95.f && h <= 170.f && d >= 0.25f * m) return GREEN;
     if ((h < 20.f || h > 340.f) && r > 100) return FLOOR;        // red start / end marks: not a tile
   }
-  if (m < 50) return FLOOR;                                      // black floor
   return JUNK;
 }
 
