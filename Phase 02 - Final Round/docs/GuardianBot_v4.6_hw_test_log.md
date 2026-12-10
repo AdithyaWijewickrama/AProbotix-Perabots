@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~18:00) – v4.6x12 camera run 12, watched live: stopped by the team at ~180 s, 21 camera tiles (most false); the black floor is not black to the camera
+- Log `docs/runs/2026-12-10_v46x12_cam_run12.log`. Team screenshots of the live page: the classified picture is full of random green / blue on the black floor + the blue left-edge stripe.
+- Why (numbers from /api/cam.bmp): with auto exposure the black floor comes out at 45-55 % brightness (as bright as the tiles: green 42 %, dark blue 46 %), with a colour cast that changes with the light. Dark pixels are only 6-9 steps of the 5-bit RGB565 channels, so 1-2 steps of noise = 15-30 % "saturation" in a random hue. The tile signal (max - min about 30 of 255) is about the same size as that noise (about 20-25). The hue rule cannot separate them.
+- Floor sensor only (runs 8, 9, 11): 0 false tiles. Camera tile votes: not usable on this camera without locking exposure / white balance and much stricter limits.
+
 ## 10 Dec 2026 (~17:30) – v4.6x11 full run 11 (floor sensor tiles, live maze view): team "the run went well"; MISSION COMPLETE 436.6 s -> v4.6x12 camera run with live camera
 - Log `docs/runs/2026-12-10_v46x11_full_run11.{log,track.csv,map,html}`. Tiles: BLUE c2 r3, c4 r1, c7 r4; GREEN c5 r3, c9 r1 -> 5 of 6 right, 0 false (BLUE c8 r2 missed again). Explored 305 s.
 - Stuck twice at c8 r2 heading west again (268-275 s) -> edge marked wall. The c7 r2 / c8 r2 wall keeps being seen as open: c8 r2 is never entered, which is also why its blue tile is never read.
