@@ -873,12 +873,24 @@ void runMaze() {
         continue;
       }
       h = pathH[1];
-      if (fabsf(wrapA(HANG[h] - yaw)) > 0.02f) turnTo(HANG[h], 0.02f);
-      lastMove = tSim; lx = px; ly = py;     // v4.6x3: a slow turn (4-6 s) is not "no progress" (run 5: 11 false wiggles)
+      float tErr = fabsf(wrapA(HANG[h] - yaw));
+      if (tErr > 0.02f) turnTo(HANG[h], 0.02f);
+      // v4.6x3: a slow turn (4-6 s) is not "no progress" (run 5: 11 false wiggles). v4.6x6: only a real turn
+      // (> 17 deg) - run 7 looped 75 s at c4 r2 with +1 deg turns and the stuck guard never fired.
+      if (tErr > 0.3f) { lastMove = tSim; lx = px; ly = py; }
       running = true;
     }
     if (tSim - lastMove > 6.0f) {
       logf_("wiggle, no progress for 6s");
+      {                                      // v4.6x6: stuck twice in the same cell + heading -> wall ahead
+        static int sc = -1, sr = -1, sh = -1, sn = 0;
+        int cc, cr; cellOf(px, py, cc, cr);
+        if (cc == sc && cr == sr && h == sh) sn++; else { sc = cc; sr = cr; sh = h; sn = 1; }
+        if (sn >= 2 && inGrid(cc, cr)) {
+          int *e = edgeRef(cc, cr, h); e[1] = 2 * e[0] + 4; mapDirty = true; sn = 0;
+          logf_("stuck twice at c%d r%d heading %d: edge marked as wall", cc + 1, cr + 1, h);
+        }
+      }
       for (int i = 0; i < 20; i++) { setVW(-0.08f, 0); step(); }
       fullStop();
       lastMove = tSim; running = false;
@@ -2137,7 +2149,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6x5 (white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6x6 (stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

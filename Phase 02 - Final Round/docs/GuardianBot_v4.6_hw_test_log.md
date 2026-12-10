@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~14:00) – v4.6x5 maze run 7: right tile so far (BLUE c2 r3), then stuck 75 s at c4 r2 in a +1 deg turn loop -> v4.6x6
+- Log `docs/runs/2026-12-10_v46x5_maze_run7.log` (66 lines; stopped by web STOP at 156 s). White balance 89/89/101 (good). S3 started after a BROWN-OUT (E1) again.
+- Up to 80 s: entrance x 0.220, entered c2 r3, **tile BLUE c2 r3** (correct), no false tiles.
+- From ~80 s at c4 r2 (x 1.008, y 1.705, heading west): turn +1 deg, no drive, turn +1 deg ... for 75 s; the robot stood still. My v4.6x3 change reset the stuck timer after EVERY turn, so the 6 s "no progress" guard never fired.
+- **Brain v4.6x6**: the stuck timer is reset only after a real turn (> 0.3 rad); stuck twice in the same cell + heading -> that edge is marked as a wall and the plan changes. Host check passes.
+- Team asked for the status on the OLED: Mega build 50 has the OLED redraw switched off (team, 9 Dec, wobble) -> needs a Mega change, asked the team.
+
 ## 10 Dec 2026 (~13:30) – v4.6x4b maze run 6: maze + Section 3 complete (535 s), but 25 false tile readings (bad white balance) -> v4.6x5 rejects a dim white
 - Log `docs/runs/2026-12-10_v46x4b_maze_run6.log` (+ track, map, **`.html` picture** from the new `firmware/tools/run_plot.py`). S3 started after a BROWN-OUT restart (E1). Battery 11.3 V.
 - Maze explored in 348 s, ToF-centred steps 3433, **no "wiggle"** (v4.6x3 fix works), one "turn slipped" 23 mm. It entered c2 r2 / c2 r3 this time.
