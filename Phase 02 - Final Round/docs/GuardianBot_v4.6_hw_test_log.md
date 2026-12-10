@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (evening) – Section 3: run 10 ToF inspection found 0 pieces with 4 on the board (team) -> inspection log lines
+- Run 10: the team confirms the pieces were on the board, but the camera saw nothing and the ToF inspection counted 0 (run 6, same code, found 4). The passes ran where expected (pose y 2.93 / 3.19), and the side ToFs worked in the maze (1986 ToF-centred steps). The cause can't be found from the log.
+- Change (log only, no behaviour change): after each inspection pass, the log shows the step count, how many side-ToF readings (LF/LR/RF/RR) were under 20 cm, and each sensor's minimum. After both passes it shows the hits for positions 1-9 (3 hits = occupied).
+- Next run with the ToF inspection: read these lines to see whether the ToFs saw the pieces (then the hit-to-cell match is wrong) or not (sensor/height/timing).
+
 ## 10 Dec 2026 (~19:45) – camera run 14 (v4.6x14): no crash in 109 s, but the camera decided NO tiles -> v4.6x15 camera as text in the terminal
 - Log `docs/runs/2026-12-10_v46x14_cam_run14.log` (stopped by the team at 109.8 s). Run 13 before it crashed (panic) 21 s in; a serial monitor on the S3's USB could not catch a crash (the USB port drops on every reset); 4 RST starts were clean.
 - Per-cell mean colours: noise gone, but tile means (mixed with floor at the edges, washed-out OV7670 colour) fall under the 20 % saturation limit -> no tile. The OV7670's tile colour is at the noise level.

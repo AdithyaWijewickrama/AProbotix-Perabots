@@ -1787,11 +1787,14 @@ int inspectBoard(int occOut[10]) {
     go({1.70f, y}); turnTo(PI_F, 0.01f);
     const float tx = 0.52f;
     Seg sg = {{0.50f, y}, {1.70f, y}};
+    int nStep = 0, nNear[4] = {0, 0, 0, 0}; float dMin[4] = {9, 9, 9, 9};   // v4.6x14: run 10 found 0 with pieces there
     for (int n = 0; px > tx + 0.004f && n < 3000; n++) {
-      step(); lineCorrect(sg);
+      step(); lineCorrect(sg); nStep++;
       for (int s = TOF_LF; s <= TOF_RR; s++) {
         float d = D[s];
+        if (d > TOF_MIN) dMin[s - TOF_LF] = fminf(dMin[s - TOF_LF], d);
         if (d >= 0.20f || d <= TOF_MIN) continue;
+        nNear[s - TOF_LF]++;
         float ox, oy, a; ray(s, ox, oy, a);
         float hx = ox + d * cosf(a), hy = oy + d * sinf(a);
         for (int p = 1; p <= 9; p++) if (hypotf(hx - POS_CELL[p].x, hy - POS_CELL[p].y) < 0.06f) hits[p]++;
@@ -1800,7 +1803,10 @@ int inspectBoard(int occOut[10]) {
       driveLR(fminf(carrying ? CARRY_V : INSPECT_V, sqrtf(2 * 1.2f * (px - tx)) + 0.015f), clampf(4 * e + 12 * lat, -1.5f, 1.5f));
     }
     stopDrive();
+    logf_("[S3] inspection pass y=%.2f (pose y %.3f): %d steps; side ToF < 20 cm: %d/%d/%d/%d, min %.0f/%.0f/%.0f/%.0f mm (sensors %d..%d)",
+          y, py, nStep, nNear[0], nNear[1], nNear[2], nNear[3], dMin[0] * 1000, dMin[1] * 1000, dMin[2] * 1000, dMin[3] * 1000, TOF_LF, TOF_RR);
   }
+  logf_("[S3] inspection hits per position 1-9: %d %d %d %d %d %d %d %d %d", hits[1], hits[2], hits[3], hits[4], hits[5], hits[6], hits[7], hits[8], hits[9]);
   int n = 0;
   for (int p = 1; p <= 9; p++) if (hits[p] >= 3) occOut[n++] = p;    // 50 Hz here vs 60 Hz in the simulation
   logf_("[S3] inspection: %d occupied positions", n);
