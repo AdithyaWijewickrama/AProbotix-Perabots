@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~13:30) – v4.6x4b maze run 6: maze + Section 3 complete (535 s), but 25 false tile readings (bad white balance) -> v4.6x5 rejects a dim white
+- Log `docs/runs/2026-12-10_v46x4b_maze_run6.log` (+ track, map, **`.html` picture** from the new `firmware/tools/run_plot.py`). S3 started after a BROWN-OUT restart (E1). Battery 11.3 V.
+- Maze explored in 348 s, ToF-centred steps 3433, **no "wiggle"** (v4.6x3 fix works), one "turn slipped" 23 mm. It entered c2 r2 / c2 r3 this time.
+- **Tiles wrong**: 25 tile readings, 17 thrown out by the dead-end filter, 8 counted (4 blue, 4 green; maze has 3 blue + 2 green). Cause: the floor white balance was the team's 2nd key-4 press, 40/30/31 (good white paper = 85/80/99) - against that dim white the black floor scales up to "bright, not blue" = GREEN or bluish = BLUE. Majority still BLUE (right by luck).
+- Section 3: board seen by ToF inspection (G . B / . B G / . . .), winning move position 6 (6-5-4), piece released, END zone at 535 s, MISSION COMPLETE. Camera board look saw nothing (pitch 9.7 deg).
+- Camera check on the real tiles (/cam, v4.6x4b): the shiny blue tile looks pale grey-green (127/150/132), 0 blue pixels -> team decision: tiles from the floor TCS only (CAM_TILES 0 stays).
+- **Brain v4.6x5**: whiteBalance() refuses a floor white below 60 counts per channel (keeps the old one, logs "REJECTED", OLED + 3 beeps). Host check passes; not uploaded yet.
+
 ## 10 Dec 2026 (~12:45) – line array checked OK; brain v4.6x4: camera page /cam (live 48x32 view + classified view + tilt slider)
 - `/api/col` line check (v4.6x3 on the robot): white = all 8 channels 2364-2480 (no dead channel); centred on the line = channels 4-5 black, offset 0.0 mm; robot 1 cm left = channels 3-4, offset -9.5 mm (right size and sign). So Section 3's off-centre driving is not the sensor: Section 3 drives the map line and only nudges the pose (lineCorrect 25 %) -> proposed: real line following on straight segments (not done yet).
 - **v4.6x4b**: the team found the 48x32 page not good enough -> the test bench's full picture ported (cameraTask grabs the 160x120 frame too while /api/frame was asked in the last 2 s; `/api/frame` = test bench format, idle only; page draws it on a canvas, 300 ms). First upload put the 38 KB frame buffer in internal RAM -> the S3 never came back on Wi-Fi (not even after RST); moved to PSRAM, USB upload, works.

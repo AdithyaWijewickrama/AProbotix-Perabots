@@ -2025,7 +2025,11 @@ void whiteBalance() {
     step();
     if (tele.flags & FLAG_TCS_NEW) { for (int k = 0; k < 3; k++) { f[k] += tele.tcsFloor[k]; } n++; }
   }
-  if (n) for (int k = 0; k < 3; k++) whiteF[k] = fmaxf(1, f[k] / n);
+  // v4.6x5 (maze run 6): a white balance on too dim a surface (40/30/31; good white paper = 85/80/99) made the black
+  // floor look like tiles in 17 cells. Refuse a floor white below 60 counts per channel and keep the old one.
+  if (n && f[0] / n >= 60 && f[1] / n >= 60 && f[2] / n >= 60) { for (int k = 0; k < 3; k++) whiteF[k] = fmaxf(1, f[k] / n); }
+  else { logf_("white balance floor REJECTED (%.0f %.0f %.0f < 60: not white paper?) - kept %.0f %.0f %.0f", n ? f[0] / n : 0, n ? f[1] / n : 0, n ? f[2] / n : 0, whiteF[0], whiteF[1], whiteF[2]);
+         show("CAL: TCS REJECTED", "use white paper"); for (int b = 0; b < 3; b++) { out.out |= OUT_BUZZER; waitS(0.1f); out.out &= ~OUT_BUZZER; waitS(0.1f); } }
   // camera: average the lower middle of the picture (the white paper on the floor in front of the robot)
   float cr = 0, cg = 0, cb = 0; int cn = 0;
   for (int v = CAM_H / 2; v < CAM_H; v++)
@@ -2133,7 +2137,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6x4 (camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6x5 (white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
