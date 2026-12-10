@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~15:30) – v4.6x8 full run 9 (both sections' code, floor TCS tiles): MISSION COMPLETE 481 s; 2 tiles missed; line following 1179 / 1307 steps -> v4.6x10 CAM_TILES 1
+- Log `docs/runs/2026-12-10_v46x8_full_run9.{log,track.csv,map,html}`. One "link lost" at 20.5 s.
+- Maze explored 296 s, ToF-centred steps 2825. Tiles: BLUE c2 r3, c7 r4, c4 r1; GREEN c9 r1. Missed BLUE c8 r2 (also missed in run 8) and GREEN c5 r3 (found in run 8). blue=3 green=1 -> BLUE (correct).
+- After exploring: 2 wiggles at c8 r2 -> "stuck twice ... edge marked as wall" (v4.6x6 guard) and it went on.
+- Section 3: camera board look (pitch 10.3 deg) saw "6:G 7:G" -> incomplete, ToF inspection decided; picked BLUE, winning move 7, released at (1.10, 2.75), END 481 s; line following on the tape for 1179 of 1307 drive steps.
+- Team: the robot still drives into every cell -> v4.6x10 CAM_TILES 1 (camera looks into cells 1-2 away; hue classify). Section 3 session asked to use the camera wherever S3 can.
+
 ## 10 Dec 2026 (~15:00) – brain v4.6x8: Section 3 real line following (not on the robot yet, not tested)
 - Problem (team, runs 5/6/8): Section 3 follows the line but not on its centre. The line array is fine (bench check v4.6x3). Cause: `driveLine()` steered to the MAP line; the line array only nudged the pose (`lineCorrect()` 25 %). A heading error of ~2 deg then leaves ~1 cm off the tape.
 - Change: on a Section 3 map segment, driving forward, with the line seen and no crossing under the array (1–5 dark channels, heading within 20 deg), the cross-track error comes from the tape (`m - LINE_X * sin(e)`). A small integral (gain 15, max 0.3 rad/s) removes the offset. At crossings / no line / reversing / pockets / board approach (follow=false): the map, as before. Ends, crossings and turns still come from the map.
