@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – One-metre startup ramp built offline
+
+- The 1 m test now ramps both wheel-speed targets over 0.5 s after the gyro settles, reaching the normal 200 mm/s target on a full-length run. The bench keeps 897 CPR as its default and reads any saved calibration on boot. Mega KFF and the wheel radius are unchanged.
+- Carried over the running bench’s 6 V test levels (40/65/90/120) and its ±120 raw PWM slider range. The ESP32-S3 firmware compiled offline. An offline check of the drive routine verified startup, scaled steering, approach and stop. Reused the robot’s existing home Wi-Fi configuration through the ignored local header. No network credentials were added to git. No firmware was uploaded.
+
 ## 11 Dec 2026 – Loaded one-metre drive with the new Mega firmware
 
 - Team lined up the robot on a clear floor at the 1 m tape mark. At 897 CPR the bench reported 1001 mm (left 1010 mm, right 992 mm) and −0.2° final heading drift. The largest sampled heading change was 4.1°, compared with 4.6° on the previous run. The team measured 1010 mm forward and 20 mm left of the centreline. The bumper finished 10 mm past the target and the encoder estimate was 9 mm below the measured distance.
