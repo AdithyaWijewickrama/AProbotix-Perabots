@@ -803,7 +803,7 @@ function renderTests(s) {
 // ---------------- gyro tab
 const GH = [];                      // [t ms, rate, yaw since zero, encoder yaw since zero]
 let gz0 = null;                     // {yaw, encL, encR} at "Zero"
-const R_WHEEL_MM = 21.5, HALF_TRACK_MM = 64.5;   // 9 Dec 2026 as built
+const R_WHEEL_MM = 21.8, HALF_TRACK_MM = 64.5;   // 9 Dec 2026 as built; R_WHEEL 21.8 from the 10 Dec ground-truth drives
 function encYawDeg(s) {
   if (!gz0) return 0;
   const mpt = 2 * Math.PI * R_WHEEL_MM / s.cal.cpr;

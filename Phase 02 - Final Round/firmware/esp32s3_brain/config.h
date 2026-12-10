@@ -52,8 +52,13 @@ static const float TILT_PX = 0.038f, TILT_PZ = 0.1721f;     // 9 Dec 2026 as bui
 #endif
 
 // ---------------------------------------------------------------- drive (N20 6 V ~300 rpm on 2S via DRV8833)
-static const float R_WHEEL    = 0.0215f;   // effective rolling radius. 9 Dec 2026: wheels are 44.1 mm (r 22.05) but ENC_CPR 613
-                                           // (hand-counted turns) + 1 m runs reading ~1000 mm give 21.5: keep it (tyre squash)
+#ifdef SIL
+static const float R_WHEEL    = 0.0215f;   // Webots model
+#else
+static const float R_WHEEL    = 0.0218f;   // effective rolling radius. 10 Dec 2026 ground-truth drives (tape): odometry with 21.5 read
+                                           // 0.9-2.2 % short on 5 drives (mean 1.3 %) -> 21.8 (team OK). Wheels 44.1 mm (r 22.05),
+                                           // ENC_CPR 613 confirmed by hand turns; docs/ground_truth/results.json
+#endif
 #ifdef SIL
 static const float HALF_TRACK = 0.062f;    // 124 mm track (v4.6 design, Webots model)
 #else

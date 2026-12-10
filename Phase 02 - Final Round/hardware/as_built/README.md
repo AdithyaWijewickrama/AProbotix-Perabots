@@ -52,7 +52,7 @@ The user measured with y forward and x to the right. The tables here convert to 
 
 | Value | Calculation | Before | In the firmware now |
 |---|---|---|---|
-| Wheel radius | 44.1 / 2 = 22.05 nominal | `R_WHEEL` 21.5 | **21.5 kept.** `ENC_CPR` 613 was counted by hand and the 1 m drive reads about 1000 mm with 21.5, so the tyre rolls at 21.5 (squashed 0.55 mm). |
+| Wheel radius | 44.1 / 2 = 22.05 nominal | `R_WHEEL` 21.8 (10 Dec) | **21.8 since 10 Dec** (ground-truth drives: 21.5 read 0.9–2.2 % short on 5 taped drives, `docs/ground_truth/results.json`). Before: `ENC_CPR` 613 was counted by hand and the 1 m drive reads about 1000 mm with 21.5, so the tyre rolls at 21.5 (squashed 0.55 mm). |
 | Wheel centres | 147 / 2 − 18 / 2 (wheel width 18 assumed) = 64.5 | `HALF_TRACK` 0.062 | **0.0645** (the test bench spin measured 65) |
 | Side ToFs | y = 123.15 / 2 = 61.6; x front +40, back 40 − 78 = −38 | (0.030 / −0.038, ±0.062) | **(0.040 / −0.038, ±0.0616)** |
 | `SIDE_PAIR_DX` | 78 | 0.068 | **0.078**: wall angles were 1.15 × too big |

@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~09:00) – v4.6t carries R_WHEEL 0.0218 (from the truth-test branch, team OK)
+
+- robot-truth-test put brain v4.6s2 (v4.6s + R_WHEEL 0.0218, commit 43cc738) on the robot for its drives; v4.6t is not on the robot now.
+- The R_WHEEL change (brain config.h non-SIL, test bench R_WHEEL_MM 21.8, as_built README) is copied into the v4.6t branch so the next v4.6t upload keeps it. Start-up text: "v4.6t (..., R_WHEEL 21.8)". The ground-truth test drive itself is still only in v4.6s2.
+
 ## 10 Dec 2026 (~07:50) – v4.6t uploaded (Wi-Fi, OK); S1 run 7 stopped at 56 s by the user: page requests still block the loop for up to 2.1 s
 
 - Uploaded esp32s3_brain_web v4.6t over Wi-Fi (esp32s3_brain_web_ota_home, 192.168.1.24): Success, start-up says v4.6t, Mega link OK, 11.79 V.
