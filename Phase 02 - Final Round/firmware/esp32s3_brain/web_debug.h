@@ -250,7 +250,32 @@ void webBegin() {
       "<style>canvas,img{width:96vw;max-width:480px;image-rendering:pixelated;border:1px solid #888;display:block;margin:4px 0}"
       "body{font-family:sans-serif}</style><b>Camera 160x120 (live, idle only)</b> <span id=i></span><canvas id=f width=480 height=360></canvas>"
       "<b>Brain grid 48x32, classified</b> (blue/green = tile, grey = floor, black = junk)<img id=b>"
-      "<div>Tilt above maze view: <input type=range id=t min=0 max=0.5 step=0.02 value=0><b id=tv>0</b> rad</div><pre id=c></pre><script>"
+      "<div>Tilt above maze view: <input type=range id=t min=0 max=0.5 step=0.02 value=0><b id=tv>0</b> rad</div><pre id=c></pre>"
+      "<fieldset><legend>Camera settings (live, lost on restart; tell Claude the best values)</legend>"
+      "<label><input type=checkbox id=awb checked> auto white balance</label> <label><input type=checkbox id=agc checked> auto gain</label> "
+      "<label><input type=checkbox id=aec checked> auto exposure</label><br>"
+      "Saturation x<input type=range id=sat min=0.5 max=3 step=0.1 value=1><b id=satv>1.0</b> &nbsp;"
+      "<label><input type=checkbox id=uva checked> auto UV saturation</label><br>"
+      "Brightness <input type=range id=bri min=-100 max=100 step=5 value=0><b id=briv>0</b> &nbsp;"
+      "Contrast <input type=range id=con min=16 max=160 step=4 value=64><b id=conv>64</b><br>"
+      "Exposure (auto off) <input type=range id=exp min=1 max=255 step=1 value=60><b id=expv>60</b> &nbsp;"
+      "Gain (auto off) <input type=range id=gai min=0 max=255 step=1 value=16><b id=gaiv>16</b>"
+      "<div>Settings now: <code id=cs></code></div></fieldset>"
+      "<p>Click the 160x120 picture: colour of a 5x5 patch there -> <b id=pk>-</b></p><script>"
+      "const M=[0xB3,0xB3,0x00,0x3D,0xA7,0xE4];function W(r,v){return fetch('/api/camreg?r='+r+'&v='+v)}"
+      "function cam(){const S=+sat.value,c8=0xE0|(agc.checked?4:0)|(awb.checked?2:0)|(aec.checked?1:0);"
+      "const m=M.map(x=>Math.min(255,Math.round(x*S)));satv.textContent=S.toFixed(1);briv.textContent=bri.value;conv.textContent=con.value;"
+      "expv.textContent=exp.value;gaiv.textContent=gai.value;const b=+bri.value,bv=b<0?(0x80|-b):b;"
+      "let q=[[0x13,c8],[0x3D,uva.checked?0x40:0x00],[0x55,bv],[0x56,+con.value]];m.forEach((x,i)=>q.push([0x4F+i,x]));"
+      "if(!aec.checked)q.push([0x10,+exp.value]);if(!agc.checked)q.push([0x00,+gai.value]);"
+      "cs.textContent=q.map(([r,v])=>'0x'+r.toString(16)+'=0x'+v.toString(16)).join(' ');"
+      "q.reduce((p,[r,v])=>p.then(()=>W(r,v)),Promise.resolve())}"
+      "[awb,agc,aec,uva].forEach(e=>e.onchange=cam);[sat,bri,con,exp,gai].forEach(e=>e.onchange=cam);"
+      "f.onclick=ev=>{const R=f.getBoundingClientRect(),x=Math.round((ev.clientX-R.left)/R.width*f.width),y=Math.round((ev.clientY-R.top)/R.height*f.height);"
+      "const d=f.getContext('2d').getImageData(Math.max(0,x-7),Math.max(0,y-7),15,15).data;let r=0,g=0,b=0,n=0;"
+      "for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];n++}r/=n;g/=n;b/=n;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),dl=mx-mn;"
+      "let h=0;if(dl){h=mx==r?((g-b)/dl)%6:mx==g?(b-r)/dl+2:(r-g)/dl+4;h=Math.round((h*60+360)%360)}"
+      "pk.textContent='RGB '+[r,g,b].map(Math.round).join('/')+'  hue '+h+'  sat '+(mx?Math.round(dl/mx*100):0)+'%  value '+Math.round(mx/2.55)+'%'};"
       "function rgb(v){return[((v>>11)&31)*255/31,((v>>5)&63)*255/63,(v&31)*255/31]}"
       "async function loop(){try{const r=await fetch('/api/frame');if(r.ok){const d=new DataView(await r.arrayBuffer());"
       "const W=d.getUint16(0,true),H=d.getUint16(2,true);if(W*H>0){const g=f.getContext('2d'),im=g.createImageData(W,H);"
@@ -294,6 +319,16 @@ void webBegin() {
     }
     bweb.sendHeader("Cache-Control", "no-store");
     bweb.send_P(200, "image/bmp", (const char *)bmp, sizeof(bmp));
+  });
+  bweb.on("/api/camreg", []() {              // v4.6x7: write one OV7670 register (live camera tuning; write-only bus)
+    if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
+    sensor_t *sn = esp_camera_sensor_get();
+    if (!sn) { bweb.send(500, "text/plain", "no camera"); return; }
+    int r = strtol(bweb.arg("r").c_str(), nullptr, 0), v = strtol(bweb.arg("v").c_str(), nullptr, 0);
+    if (r < 0 || r > 0xC9 || v < 0 || v > 255 || r == 0x12) { bweb.send(400, "text/plain", "bad"); return; }
+    SCCB_Write(sn->slv_addr, (uint8_t)r, (uint8_t)v);
+    logf_("camera reg 0x%02X = 0x%02X", r, v);
+    bweb.send(200, "text/plain", "ok");
   });
   bweb.on("/api/tilt", []() {
     if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
