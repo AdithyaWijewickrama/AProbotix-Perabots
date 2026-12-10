@@ -23,6 +23,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - Team choice: "Camera tiles on". CAM_TILES 1 + CAM_LOCK 1 (auto exposure / gain / WB off after 1.5 s; bright 5, contrast 0x40, exposure 255, gain 101) + new hue limits (blue 195-290 sat >= 15 %, green 95-170 sat >= 25 %, max < 40 = floor). OTA upload OK, host check OK.
 - Parked check through /api/camtxt after boot: the floor is dark ('.'), a few single 'G' pixels (cell means should remove them). Not yet run. (The version text still says "maze tiles from the floor sensor again" from v4.6x16: wrong, fix at the next upload.)
 
+## 10 Dec 2026 (~22:00) – PC camera live view (brain v4.6x18 + /api/camraw), uploaded by USB (team)
+- Team's request: no picture stream on the robot page; watch what the robot sees on the PC instead.
+- Brain web: `/api/camraw` = the 48x32 brain picture as raw RGB565 (3072 bytes, static buffer, CORS open, gains in header X-Cam).
+  The robot page's camera card is hidden and its BMP refresh is off.
+- PC page: `firmware/tools/cam_live.html` (open the file in Chrome/Brave, robot IP, Start): picture + colour classes with the same
+  rule as colour.h (keep in step), pixel counts, click a pixel for RGB / hue / sat / class. Polls every 700 ms, one request at a time.
+- Wi-Fi OTA failed twice (stopped mid-transfer / no answer); USB upload (COM12, env esp32s3_brain_web) worked. Checked: /api/camraw 200, 3072 bytes.
+
 ## 10 Dec 2026 (~21:30) – camera LOCKED (v4.6x17): auto exposure / gain / white balance off, new hue limits (team + camera session, test bench on the real maze)
 - Test bench Camera tab, robot parked in the maze view, arena light. The team's settings: all auto OFF (AWB, AGC, AEC, auto UV),
   saturation 1.0, tint 0, brightness 5, contrast 64, exposure 255, gain 101.
