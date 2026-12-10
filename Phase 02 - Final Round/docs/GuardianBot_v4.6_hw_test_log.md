@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – ESP ramp flashed and one-metre floor test run
+
+- Wi-Fi upload received no response. Flashed the ramp image to the ESP32-S3 on COM12 and verified all written flash regions using esptool. The Mega was not flashed.
+- The 897 CPR drive trace confirmed the startup targets rising from 32 to 200 mm/s. The bench reported 1000 mm (left 1019 mm, right 981 mm) and −0.3° final heading drift. The largest sampled heading departure was 10.2°, compared with 4.1° before the ramp. Both PWM outputs and wheel speeds reached zero. The team measured the bumper on the 1 m mark and about 20 mm left. The prior run with the same Mega firmware and no ramp measured 1010 mm forward and 20 mm left.
+
 ## 11 Dec 2026 – One-metre startup ramp built offline
 
 - The 1 m test now ramps both wheel-speed targets over 0.5 s after the gyro settles, reaching the normal 200 mm/s target on a full-length run. The bench keeps 897 CPR as its default and reads any saved calibration on boot. Mega KFF and the wheel radius are unchanged.
