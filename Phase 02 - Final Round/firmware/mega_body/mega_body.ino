@@ -274,9 +274,14 @@ void tcsSetFilter(uint8_t ph) {
   digitalWrite(PIN_TCS_S3, S3[ph]);
 }
 
+// Build 50 (9 Dec 2026, team: "for the test no need the OLED screen"): build 47 with the OLED redraw switched off.
+// One redraw is about 55 ms of I2C; it ran every 500 ms (battery line) and stalled the speed loop and the gyro.
+// The OLED shows the start-up result once and then stays as it is. 1 = OLED on again (exactly build 47).
+#define OLED_ON 0
 void oledShow() {
   if (!oledDirty) return;
   oledDirty = false;
+  if (!OLED_ON) return;
   oled.setCursor(0, 0); oled.print(oledText[0]); oled.clearToEOL();
   oled.setCursor(0, 1); oled.print(oledText[1]); oled.clearToEOL();
   oled.setCursor(0, 2); oled.print(F("bat ")); oled.print(vbat / 1000.0f, 2); oled.print(F(" V ")); oled.clearToEOL();
@@ -427,6 +432,11 @@ void setup() {
   for (uint8_t i = 0; i < 8; i++) nt += tofOk[i];
   snprintf(oledText[0], 22, "ToF %u/8 gyro %s", nt, gyroOk ? "ok" : "MISSING");
   snprintf(oledText[1], 22, "waiting for brain...");
+  if (!OLED_ON) {                               // build 50: draw the start-up result once, then the OLED is left alone
+    oled.clear();
+    oled.println(oledText[0]);
+    oled.print(F("OLED off (build ")); oled.print(BODY_FW_VERSION); oled.println(F(")"));
+  }
   oledDirty = true;
   Serial.println(oledText[0]);
   Serial.print(F("wheel direction bits 0x")); Serial.print(dirBits, HEX);

@@ -1,0 +1,13 @@
+[   0.0] calibration: acceleration 0.35 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: power on / RST button (1)
+[   0.0] GuardianBot brain v4.6q (as-built geometry) ready - K1 start, K3 Section 3 restart, K4 white balance
+[  15.5] link lost - waiting for the Mega
+[   0.3] start heading: placed 1.0 deg off straight (from the side ToF pairs)
+[   0.3] turn -1 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end -1.0 deg, 0.02 s
+[   0.3]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   0.4] start walls: right 76 mm, back 64 mm, front 504 mm, left 293 mm (sonar 432) -> x 2.297 y 0.142
+[   0.4] start pose 2.297 0.142
+[   0.4] S1 leg 1: at 2.30 0.14, turn to 135 deg, drive 675 mm (path 112 cells)

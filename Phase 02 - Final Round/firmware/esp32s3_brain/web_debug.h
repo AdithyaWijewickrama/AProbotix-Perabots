@@ -61,6 +61,11 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
   <div class="row">Turn spin-up <input type="range" id="tacc" min="1.0" max="12.0" step="0.5"><b id="taccv">-</b> rad/s&sup2;</div>
   <div class="row">Turn speed <input type="range" id="tw" min="0.50" max="2.50" step="0.05"><b id="twv">-</b> rad/s</div>
   <div class="row"><button id="mdef">Motion defaults</button></div>
+  <div class="row">Test turn on the spot <button class="tt" data-d="-90">-90&deg;</button><button class="tt" data-d="-45">-45&deg;</button>
+   <button class="tt" data-d="45">+45&deg;</button><button class="tt" data-d="90">+90&deg;</button></div>
+  <div class="row"><label><input type="checkbox" id="fresh"> use the newest Mega data (v4.6g turn fix; untick = old way, before/after test only)</label></div>
+  <div class="note">Test turn: robot on the floor, not running a section. One line per turn goes to the Brain log:
+   peak rate, degrees past the target, end error, how old the Mega data got, peak wheel PWM.</div>
   <div class="note">These four are saved on the robot and work at once, even during a run. Wheels slip when it starts:
    lower Acceleration. Slides when it stops: lower Braking. Slips when a turn starts: lower Turn spin-up.
    Overshoots or wobbles at the end of a turn: lower Turn speed.</div>
@@ -81,6 +86,8 @@ const MOT=[["acc",2],["brk",2],["tacc",1],["tw",2]];
 for(const[k,n]of MOT){$("#"+k).oninput=()=>{$("#"+k+"v").textContent=(+$("#"+k).value).toFixed(n)};
  $("#"+k).onchange=()=>api("api/set?k="+k+"&v="+$("#"+k).value);}
 $("#mdef").onclick=()=>api("api/set?k=mdef");
+for(const b of document.querySelectorAll(".tt"))b.onclick=()=>api("api/turn?d="+b.dataset.d);
+$("#fresh").onchange=()=>api("api/set?k=fresh&v="+($("#fresh").checked?1:0));
 document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();api("api/stop")}});
 const kv=r=>r.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join("");
 async function poll(){
@@ -96,6 +103,7 @@ function render(){
  $("#link").textContent=S.link?"Mega link ok":"Mega link LOST";$("#link").className="pill "+(S.link?"ok":"bad");
  $("#bat").textContent="battery "+(S.vbat/1000).toFixed(2)+" V";$("#bat").className="pill "+(S.vbat>10200?"ok":"bad");
  for(const[k,n]of MOT)if(document.activeElement!==$("#"+k)&&S[k]!==undefined){$("#"+k).value=S[k];$("#"+k+"v").textContent=S[k].toFixed(n)}
+ if(S.fresh!==undefined)$("#fresh").checked=S.fresh;
  if(document.activeElement!==$("#vmax")){$("#vmax").value=S.vmax;$("#vmaxv").textContent=S.vmax.toFixed(2)}
  $("#run").innerHTML=kv([["pose",`x ${(S.x*100).toFixed(1)} cm, y ${(S.y*100).toFixed(1)} cm, heading ${S.h.toFixed(1)}°`],
   ["legs / replans / no-path spins",`${S.legs} / ${S.replans} / ${S.spins}`],["path left",`${S.path.length} points`],["time",S.t.toFixed(1)+" s"]]);
@@ -124,11 +132,12 @@ poll();
 void webStatus() {
   String s;
   s.reserve(6000);
-  char b[400];
+  char b[640];
   snprintf(b, sizeof(b), "{\"state\":\"%s\",\"running\":%s,\"t\":%.2f,\"x\":%.4f,\"y\":%.4f,\"h\":%.2f,\"gz\":%.2f,\"vbat\":%u,"
-           "\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"d\":[",
+           "\"eL\":%ld,\"eR\":%ld,\"gr\":%.2f,\"cpr\":%.1f,\"rw\":%.4f,\"ht\":%.4f,\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"d\":[",
            webState, webRunning ? "true" : "false", tSim, px, py, yaw * 57.2958f, tele.gz * 57.2958f, tele.vbat_mv,
-           WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, webLegs, webReplans, webSpins);
+           (long)tele.encL, (long)tele.encR, tele.yaw * 57.2958f, ENC_CPR, R_WHEEL, HALF_TRACK,
+           WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, teleFresh ? "true" : "false", webLegs, webReplans, webSpins);
   s += b;
   bool firstD = true;
   for (int n = 0; n < N_SENS; n++) { if (n == US_BACK) continue; snprintf(b, sizeof(b), "%s%.0f", firstD ? "" : ",", D[n] * 1000); s += b; firstD = false; }
@@ -221,8 +230,36 @@ void webBegin() {
     logf_("%s", rtcStopWho);
     webStopReq = true; bweb.send(200, "text/plain", "stopping");
   });
+  bweb.on("/api/turn", []() {                 // v4.6g test turn (only while idle)
+    int d = constrain(bweb.arg("d").toInt(), -180, 180);
+    if (!webRunning && d) webTurnReq = d;
+    bweb.send(200, "text/plain", webRunning ? "busy" : "ok");
+  });
+  bweb.on("/api/drive", []() {                // v4.6s truth test: straight drive, mm (- = back), only while idle
+    int d = constrain(bweb.arg("mm").toInt(), -2000, 2000);
+    if (!webRunning && d) webDriveReq = d;
+    bweb.send(200, "text/plain", webRunning ? "busy" : "ok");
+  });
+  bweb.on("/api/wheels", []() {               // v4.6s wheel speed test: l, r m/s, ms (WHEELS IN THE AIR)
+    if (!webRunning) { webWheelL = constrain(bweb.arg("l").toFloat(), -0.5f, 0.5f); webWheelR = constrain(bweb.arg("r").toFloat(), -0.5f, 0.5f);
+                       webWheelMs = constrain(bweb.arg("ms").toInt(), 200, 10000); }
+    bweb.send(200, "text/plain", webRunning ? "busy" : "ok");
+  });
   bweb.on("/api/set", []() {
     String k = bweb.arg("k");
+    if (k == "fresh") {
+      teleFresh = bweb.arg("v").toInt() != 0;
+      logf_("telemetry: %s", teleFresh ? "newest packet (v4.6g fix)" : "OLD way, one packet per step (before/after test only)");
+    }
+    if (k == "tofadd") {                      // v4.6k: add a correction (mm) to ToF offset i and save it ("tofo")
+      int i = bweb.arg("i").toInt();
+      if (i >= 0 && i < 8) {
+        TOF_OFF_MM[i] = (int16_t)constrain(TOF_OFF_MM[i] + bweb.arg("v").toInt(), -150, 150);
+        prefs.begin("gb", false); prefs.putBytes("tofo", TOF_OFF_MM, sizeof(TOF_OFF_MM)); prefs.end();
+        logf_("ToF offsets saved: %d %d %d %d %d %d %d %d mm", TOF_OFF_MM[0], TOF_OFF_MM[1], TOF_OFF_MM[2], TOF_OFF_MM[3],
+              TOF_OFF_MM[4], TOF_OFF_MM[5], TOF_OFF_MM[6], TOF_OFF_MM[7]);
+      }
+    }
     if (k == "vmax") V_MAX = constrain(bweb.arg("v").toFloat(), 0.10f, 0.45f);
     float v = bweb.arg("v").toFloat();
     bool mot = true;

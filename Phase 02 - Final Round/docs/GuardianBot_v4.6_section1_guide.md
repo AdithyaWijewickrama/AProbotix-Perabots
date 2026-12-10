@@ -65,6 +65,21 @@ How Section 1 works on the brain, how to run and watch it from the web page, and
 
 **9 Dec 2026:** with 5.0 / 1.6 the first 45° turn overshot by about 52°, and lowering only the turn speed to 1.0 did not stop it (the wheels kicked to about 250°/s). The kick comes from the Mega's wheel speed loop, not these sliders. The robot is left at turn spin-up **1.5** and turn speed **0.6** until that is fixed. Details in the test log.
 
+**v4.6g (9 Dec 2026, brain only): turns used old Mega data.** The Mega sends its data every 20 ms, and the brain took one message per step. Every slow step (web page request, log, planning) left messages waiting, so the brain steered on yaw up to ~0.24 s old for the rest of the run. The brain now always uses the newest message. To find out if this fixes the overshoot, turn it off and on with the web page switch and compare.
+
+**Tested 9 Dec (late night), 11.79 V:** 25 turns, old way and new way. Every turn stopped within 3.1° of the target (peak rate up to 142°/s at 5.0 / 1.6). The 9 Dec overshoot did not come back in either mode. Leg 1 held 135–140°. The robot stays at 1.5 / 0.6. Repeat 5.0 / 1.6 with a low battery (~10.8 V) before raising them. Numbers in the test log.
+
+### Test turns (web page, v4.6g)
+- **Test turn on the spot:** −90° / −45° / +45° / +90° buttons in the Run card. They work only while no section is running. Put the robot on the floor first: in the air the gyro sees no turn and it spins until the 12 s safety stop (press STOP).
+- **Turn report:** after every turn (test turns and Section 1 turns) the log shows one line:
+  `turn +90 deg [1.5/0.60 new]: peak 45 deg/s, past 0.8 deg, end +0.3 deg, 2.10 s`
+  `  data age max 0 ms, skipped 3, peak PWM L -80 R 85`
+  (two lines from the build after 9 Dec late night; the first robot build printed one long line, cut off in the web log)
+  - *past target*: how far it went beyond the target (the overshoot). *end*: error when it stopped.
+  - *data age max*: how old the Mega data got (only grows in the old way). *skipped*: old messages thrown away (new way).
+  - *peak PWM*: the biggest wheel PWM. Far above ~45 on a slow spin means the Mega's wheel loop kicked (wheel stuck, then KI builds up).
+- **Switch "use the newest Mega data":** ticked = the fix (default at every boot). Unticked = the old way, for before/after tests only. Not saved.
+
 - **When they apply:** at once, even during a run.
 - **Saved as:** S3 prefs `acc`, `brk`, `tacc`, `tw`.
 - **Reset:** **Motion defaults** puts them back.
@@ -112,6 +127,7 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
      2. turn 90° to look around;
      3. if it keeps failing, forget sensed obstacles within 35 cm, then 80 cm, then all of them.
    - **3 legs with < 1 cm movement:** back up about 8 cm.
+   - **Stuck check while driving (v4.6i–o):** every 5 cm of wheel travel (10 cm for ranges over 60 cm), the front ToF (or the back ToF) must have changed by the distance driven. v4.6o: one window keeps one sensor. After a STUCK, v4.6o fits the walls, marks the spot ahead as a blocker that "forget" keeps, and backs off 6 cm. v4.6q: a front reading over 40 cm needs a second opinion. If the back ToF grew with the wheels, the robot is moving and it is not a STUCK (log: "not stuck"). With no back reading it needs two windows. v4.6p: the 80 cm / whole-map "no way out" forget also clears the blocker marks.
 7. **Finish:** within 10 cm of the far wall and 3 cm of x = 22 cm. Log: `SECTION 1 finished: time, legs, no-path spins, end x y`.
 
 **Position:**
@@ -126,13 +142,40 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 |---|---|---|
 | `start walls:` distances far from 50–60 mm (right, back) | a side or back ToF offset is wrong | test bench → Calibrate → ToF offsets |
 | `start pose` far from 2.32 0.13 | placed off the mark, or ToF wrong | place it exactly; check the line above |
-| many `no path … turning 90 deg` at one place | the map has no gap ≥ about 17 cm there | map screenshot: false orange = sensor noise; real boxes = the gap is too narrow |
+| many `no path … turning 90 deg` at one place | the map has no gap ≥ about 19 cm there (v4.6h: 85 mm body; the squeeze fallback tries down to about 17.6 cm) | map screenshot: false orange = sensor noise; real boxes = the gap is too narrow |
 | robot drives into a box | that box was never seen (orange missing) | check that sensor on the Sensors tab with the box at 20 cm |
 | wheels slip | acceleration or braking too high | lower the slider (see Motion settings) |
-| turns overshoot or wobble | turn speed too high | lower Turn speed |
+| turns overshoot or wobble | turn speed too high, or the old-data bug (v4.6g fix) | check the `turn …` report line; lower Turn speed |
+| `S1: STUCK at …` (v4.6i) | the wheels turned but the front range did not change: pushing a box or slipping | normal recovery (position put back, back off, replan); many of them at one place = a box the sensors miss |
+| `S1: STUCK refit: walls fit … better` (v4.6o) | after a STUCK the walls fitted another pose clearly better (3+ matches): the position is moved there and the box map cleared | fine once; if it happens often, check for false STUCK lines (v4.6o is tested in simulation only) |
+| `turn slipped: …` (v4.6j) | during a turn the wheels said the centre moved more than a pivot allows: one wheel slipped (pinned against a box) | position put back to the turn start; many of them = the robot rubs boxes while turning |
+| `S1 exit check: ToF do NOT fit the walls …` (v4.6i) | the robot thought it was at the gap but the walls say otherwise: it was lost | it moves its position to the best wall fit and keeps going; check for slipping / stuck spots before that. v4.6o: it moves only for 3+ matches and more than 12 cm, and never when the robot is already inside the gap passage |
 | `link lost - waiting for the Mega` | Mega reset or cable | check the Mega power and the Serial2 link |
+
+## Simulation of Section 1 with the real brain (SIL, 9 Dec 2026)
+
+The brain code runs on the PC and drives the Webots robot; `mega_sil` plays the Mega. Nothing is flashed.
+
+1. Build (Git Bash, Windows or Linux): `sh firmware/sil/build_sil.sh`. On Windows it uses Webots' MinGW g++ (`C:\Program Files\Webots`).
+   - For the real robot's motion: `SIL_OUT=brain_sil_robot sh firmware/sil/build_sil.sh -DSIL_ROBOT`.
+2. Run: `python simulation/tools/sil_s1.py normal mid mid_tight`.
+   - Each run is about 1 min, headless. It prints time, legs, no-path spins, STUCK and exit-check counts, and the brain's end pose against the true (Webots) end pose.
+   - Options:
+     - `--asbuilt`: the team's measured robot, 85 mm body;
+     - `--robot`: real motion settings;
+     - `--brain <exe>`: another brain build;
+     - `--suffix _x`: name the run.
+   - Layouts are listed in the script. The `low_*` layouts are artificial blockers for testing the checks, not part of the arena.
+   - `seed17`: 17 boxes of 10 cm in a seeded spread (no team layout recorded): >= 30 cm apart, START area and exit approach clear.
+3. Map check: `python simulation/tools/sil_map.py <tag> <layout>` compares the brain's map with the true boxes (found / missed, how far the blocked cells sit from the box outline, ghost cells) and writes `sil_runs/<tag>_map.svg`.
+4. Look at a run: `python simulation/tools/sil_drift.py <tag>` lists where the error grew, with the log lines. The logs and pose traces are in `simulation/controllers/mega_sil/sil_runs/`.
+
+Results and what they showed: test log, 9 Dec 2026 (night) – SIMULATION.
 
 **Results so far:** see the test log.
 - 8 Dec, 21:48: Section 1 finished in 83.6 s and 101.4 s.
 - 9 Dec (free floor, no arena): first leg drives straight and stops as planned; turns on the spot overshoot (see Motion settings).
-- Open: spins near the exit; the turn kick.
+- 9 Dec (late night): turns within 3.1° of the target at 1.5 / 0.6 and 5.0 / 1.6 (battery 11.79 V).
+- 9 Dec (late night), v4.6g, 1.5 / 0.6: Section 1 in **89.1 s**, 22 legs, 0 no-path spins; all 21 turns within 2.7° of the target.
+- 9 Dec (late night), v4.6h (85 mm body clearance), Mega build 50: Section 1 in **100.0 s**, 23 legs, 1 no-path spin; went round the box it had hit.
+- Open: the turn kick at low battery.

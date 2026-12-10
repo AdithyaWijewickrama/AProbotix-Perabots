@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GuardianBot ground truth - PeraBots 2026 AProbotix</title>
+<style>
+:root { color-scheme: light;
+  --s0: #f4f3f0; --s1: #fcfcfb; --border: #dcdad4; --t1: #0b0b0b; --t2: #52514e; --t3: #77756f; --grid: #e7e5df;
+  --a: #2a78d6; --b: #e07b1a; --c: #2e9d57; --bad: #c43c3b; --mid: #b8860b; --good: #008300; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark;
+  --s0: #121211; --s1: #1a1a19; --border: #33322f; --t1: #f0efec; --t2: #c3c2b7; --t3: #9a998f; --grid: #2a2a28;
+  --a: #3987e5; --b: #f0913a; --c: #3fb76a; --bad: #e66767; --mid: #e0b340; --good: #0ca30c; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--s0); color: var(--t1); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 30px 0 10px; }
+a { color: var(--a); } .sub, .note { color: var(--t2); } .note { font-size: 13px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 14px; }
+.card { background: var(--s1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.card h3 { font-size: 14.5px; margin: 0 0 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 4px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+th:nth-child(-n+4), td:nth-child(-n+4) { text-align: left; } td.n { white-space: normal; color: var(--t3); text-align: left; font-size: 12px; }
+th { color: var(--t2); font-weight: 600; position: sticky; top: 0; background: var(--s1); }
+.tw { max-height: 520px; overflow: auto; } .bad { color: var(--bad); font-weight: 600; } .mid { color: var(--mid); } .good { color: var(--good); }
+select { font: inherit; } svg { width: 100%; height: auto; display: block; } svg text { fill: var(--t2); font-size: 12px; }
+.leg span { display: inline-block; margin-right: 14px; font-size: 13px; } .leg i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
+</style>
+</head>
+<body><main>
+<h1>Ground truth - firmware vs the real robot</h1>
+<p class="sub">Each test compares what GuardianBot's firmware reports with what the team measured with tape, a marked line or a
+multimeter. Only real measurements are shown; a dash means not measured yet. Data: <code>Phase 02 - Final Round/docs/ground_truth/results.json</code>.
+Built __BUILT__. <a href="index.html">&larr; all versions</a></p>
+<div id="summary" class="note"></div>
+
+<h2>Results</h2>
+<div class="card"><div class="row">Show <select id="grp"></select></div>
+ <div class="tw"><table id="tab"></table></div>
+ <p class="note">% error = (firmware &minus; real) / |real|. Green under 2 %, amber 2&ndash;5 %, red over 5 %. Where the real value is 0 only the difference is given.</p></div>
+
+<h2>Charts</h2>
+<div class="grid">
+ <div class="card"><h3>Firmware vs real, per measurement</h3><div id="bars"></div>
+  <div class="leg"><span><i style="background:var(--a)"></i>firmware</span><span><i style="background:var(--c)"></i>real</span></div>
+  <p class="note">Each pair is drawn to its own scale; the label under it is the % error. Moves, encoders, gyro and battery (the range sweeps are in the next chart).</p></div>
+ <div class="card"><h3>ToF / sonar reading vs real distance</h3><select id="tofs"></select><div id="tof"></div>
+  <p class="note">Dashed line = a perfect sensor (reading = distance). Distances are from the sensor's face.</p></div>
+ <div class="card"><h3>Test drives: odometry path vs real end point</h3><select id="mv"></select><div id="path"></div>
+  <div class="leg"><span><i style="background:var(--a)"></i>odometry path</span><span><i style="background:var(--bad)"></i>&times; real end point (tape)</span></div>
+  <p class="note">Top view. Start at 0, start heading pointing up; + sideways = to the robot's left.</p></div>
+ <div class="card"><h3>Wheel speed during the move (mm/s)</h3><div id="wheel"></div>
+  <div class="leg"><span><i style="background:var(--a)"></i>left</span><span><i style="background:var(--b)"></i>right</span></div></div>
+ <div class="card"><h3>Heading during the move (deg from its start)</h3><div id="head"></div>
+  <div class="leg"><span><i style="background:var(--a)"></i>Mega gyro</span><span><i style="background:var(--b)"></i>from the encoders ((R &minus; L) / track)</span><span><i style="background:var(--c)"></i>brain heading</span></div></div>
+ <div class="card"><h3>Battery: robot reading vs multimeter (V)</h3><div id="bat"></div>
+  <div class="leg"><span><i style="background:var(--a)"></i>robot</span><span><i style="background:var(--c)"></i>multimeter</span></div></div>
+</div>
+<script>
+"use strict";
+const D = __DATA__, T = D.tests, $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+const f1 = v => v == null ? "-" : (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(Math.abs(v) >= 10 ? 1 : 2));
+const pct = m => m.real == null || !m.real ? null : 100 * (m.fw - m.real) / Math.abs(m.real);
+const cls = p => p == null ? "" : Math.abs(p) > 5 ? "bad" : Math.abs(p) > 2 ? "mid" : "good";
+const GN = {tof: "ToF / sonar range", drive: "test drives", turn: "spins", enc: "encoders", motor: "wheel speed", gyro: "gyro", battery: "battery", colour: "colour / line"};
+// ---- table
+const groups = [...new Set(T.map(t => t.group))];
+$("#grp").innerHTML = `<option value="">all (${T.length} tests)</option>` + groups.map(g => `<option value="${g}">${GN[g] || g}</option>`).join("");
+function table() {
+  const g = $("#grp").value; let h = "<tr><th>date</th><th>test</th><th>measurement</th><th>unit</th><th>firmware</th><th>real</th><th>diff</th><th>% error</th><th>notes</th></tr>";
+  for (const t of T) { if (g && t.group != g) continue;
+    t.m.forEach((m, i) => { const p = pct(m), d = m.real == null ? null : m.fw - m.real;
+      h += `<tr><td>${i ? "" : t.date}</td><td>${i ? "" : esc(t.name)}</td><td>${esc(m.name)}</td><td>${m.unit || ""}</td><td>${f1(m.fw)}${m.sd ? " &plusmn;" + f1(m.sd) : ""}</td>
+       <td>${f1(m.real)}</td><td>${f1(d)}</td><td class="${cls(p)}">${p == null ? "" : p.toFixed(1)}</td><td class="n">${i ? "" : esc(t.notes || "")}</td></tr>`; }); }
+  $("#tab").innerHTML = h; }
+$("#grp").onchange = table; table();
+$("#summary").textContent = `${T.length} tests, ${T.reduce((a, t) => a + t.m.filter(m => m.real != null).length, 0)} measurements with a real value.`;
+// ---- tiny SVG chart helper
+function chart(el, W, H, x0, x1, y0, y1, xl, yl, eq) {
+  if (x1 - x0 < 1e-9) x1 = x0 + 1; if (y1 - y0 < 1e-9) y1 = y0 + 1;
+  const L = 52, B = 32, R = 12, Tp = 12;
+  if (eq) { const sx = (W - L - R) / (x1 - x0), sy = (H - B - Tp) / (y1 - y0), s = Math.min(sx, sy);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hw = (W - L - R) / s / 2, hh = (H - B - Tp) / s / 2; x0 = cx - hw; x1 = cx + hw; y0 = cy - hh; y1 = cy + hh; }
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => H - B - (y - y0) / (y1 - y0) * (H - B - Tp);
+  let s = "";
+  const tk = (a, b) => { const st = Math.pow(10, Math.floor(Math.log10((b - a) / 5))), m = [1, 2, 5, 10].find(k => (b - a) / (st * k) <= 6) * st; const o = []; for (let v = Math.ceil(a / m) * m; v <= b + 1e-9; v += m) o.push(+v.toPrecision(6)); return o; };
+  for (const v of tk(x0, x1)) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${Tp}" y2="${H - B}" stroke="var(--grid)"/><text x="${X(v)}" y="${H - B + 15}" text-anchor="middle">${v}</text>`;
+  for (const v of tk(y0, y1)) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  s += `<text x="${W - R}" y="${H - 3}" text-anchor="end">${xl}</text><text x="${L + 4}" y="${Tp + 12}">${yl}</text>`;
+  const c = {X, Y, s, W, H,
+    line(p, col, dash) { if (p.length) this.s += `<polyline fill="none" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="6 4"' : ""} points="${p.map(q => X(q[0]).toFixed(1) + "," + Y(q[1]).toFixed(1)).join(" ")}"/>`; },
+    dot(x, y, col, r) { this.s += `<circle cx="${X(x)}" cy="${Y(y)}" r="${r || 3.5}" fill="${col}"/>`; },
+    cross(x, y, col) { const a = X(x), b = Y(y); this.s += `<path d="M${a - 7} ${b - 7}L${a + 7} ${b + 7}M${a + 7} ${b - 7}L${a - 7} ${b + 7}" stroke="${col}" stroke-width="3"/>`; },
+    done() { el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${this.s}</svg>`; } };
+  return c; }
+const rng = a => a.length ? [Math.min(...a), Math.max(...a)] : [0, 1];
+const empty = (el, msg) => el.innerHTML = `<p class="note">${msg}</p>`;
+// ---- bars
+(function () {
+  const P = []; T.forEach(t => { if (t.group == "tof") return; t.m.forEach(m => { if (m.real != null && m.real !== 0) P.push([t.name + ": " + m.name, m.fw, m.real]); }); });
+  const L = P.slice(-16), W = 760, H = 300, el = $("#bars"); if (!L.length) return empty(el, "No measurements with a real value yet.");
+  const w = (W - 20) / L.length, h0 = H - 110; let s = "";
+  L.forEach((p, k) => { const m = Math.max(Math.abs(p[1]), Math.abs(p[2])) || 1, x = 10 + k * w;
+    [[p[1], "var(--a)"], [p[2], "var(--c)"]].forEach(([v, c], j) => { const hh = Math.abs(v) / m * (h0 - 20);
+      s += `<rect x="${x + 3 + j * (w / 2 - 2)}" y="${h0 - hh}" width="${Math.max(w / 2 - 5, 2)}" height="${hh}" fill="${c}"><title>${esc(p[0])}: ${f1(v)}</title></rect>`; });
+    const e = 100 * (p[1] - p[2]) / Math.abs(p[2]);
+    s += `<text x="${x + w / 2}" y="${h0 + 14}" text-anchor="middle" class="${cls(e)}">${e.toFixed(1)}%</text>
+     <text transform="translate(${x + w / 2 - 3},${h0 + 22}) rotate(55)" style="font-size:10.5px">${esc(p[0].slice(0, 30))}</text>`; });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`; })();
+// ---- ToF
+const SENS = [...new Set(T.filter(t => t.group == "tof").flatMap(t => t.m.map(m => m.name)))];
+const SC = ["#2a78d6", "#e07b1a", "#2e9d57", "#c43c3b", "#8e44ad", "#16a2b8", "#b8860b", "#e84393", "#777"];
+$("#tofs").innerHTML = `<option value="">all sensors</option>` + SENS.map(s => `<option>${esc(s)}</option>`).join("");
+function tof() { const el = $("#tof"), only = $("#tofs").value, P = [];
+  T.forEach(t => { if (t.group == "tof") t.m.forEach(m => { if (m.real != null && m.fw < 2400) P.push([m.name, m.real, m.fw]); }); });
+  if (!P.length) return empty(el, "No range tests yet.");
+  const mx = Math.max(...P.map(p => Math.max(p[1], p[2]))) * 1.05, c = chart(el, 760, 420, 0, mx, 0, mx, "real mm", "reading mm");
+  c.line([[0, 0], [mx, mx]], "var(--t3)", 1);
+  SENS.forEach((s, i) => { if (only && s != only) return; const q = P.filter(p => p[0] == s).sort((a, b) => a[1] - b[1]);
+    c.line(q.map(p => [p[1], p[2]]), SC[i % 9]); q.forEach(p => c.dot(p[1], p[2], SC[i % 9], 3));
+    c.s += `<text x="${70 + (i % 5) * 130}" y="${30 + Math.floor(i / 5) * 16}" style="fill:${SC[i % 9]}">${esc(s)}</text>`; });
+  c.done(); }
+$("#tofs").onchange = tof; tof();
+// ---- moves (tests with a time series)
+const MV = T.filter(t => t.group != "invalid" && t.series && t.series.rows && t.series.rows.length);
+$("#mv").innerHTML = MV.length ? MV.map((t, i) => `<option value="${i}">${t.date} ${esc(t.name)}</option>`).reverse().join("") : "<option>no recorded moves yet</option>";
+function move() { const t = MV[+$("#mv").value];
+  if (!t) { ["#path", "#wheel", "#head"].forEach(s => empty($(s), "No recorded moves yet.")); return; }
+  const C = t.series.cols, R = t.series.rows, ix = n => C.indexOf(n), col = n => R.map(r => r[ix(n)]);
+  const tt = col("t"), fw = col("fwd"), lf = col("left");
+  { const xs = lf.map(v => -v).concat([0]), ys = fw.concat([0]); const re = t.real_end;
+    if (re && re.fwd != null) { xs.push(-(re.left || 0)); ys.push(re.fwd); }
+    const [a, b] = rng(xs), [c0, d] = rng(ys), pad = Math.max(b - a, d - c0, 100) * .1;
+    const c = chart($("#path"), 760, 420, a - pad, b + pad, c0 - pad, d + pad, "right of start (mm)", "along the start heading (mm)", true);
+    c.line([[0, 0]].concat(R.map((r, i) => [-lf[i], fw[i]])), "var(--a)"); c.dot(0, 0, "var(--t1)", 4);
+    if (re && re.fwd != null) c.cross(-(re.left || 0), re.fwd, "var(--bad)"); c.done(); }
+  { const L = col("L"), Rr = col("R"), v = [];
+    for (let i = 1; i < R.length; i++) { const dt = tt[i] - tt[i - 1] || .2; v.push([tt[i], (L[i] - L[i - 1]) / dt, (Rr[i] - Rr[i - 1]) / dt]); }
+    const [a, b] = rng(v.flatMap(q => [q[1], q[2]]).concat([0])), c = chart($("#wheel"), 760, 280, 0, tt[tt.length - 1], a, b, "s", "mm/s");
+    c.line(v.map(q => [q[0], q[1]]), "var(--a)"); c.line(v.map(q => [q[0], q[2]]), "var(--b)"); c.done(); }
+  { const g = col("gyro"), e = col("enc"), h = col("brain"), [a, b] = rng(g.concat(e, h, [0])), c = chart($("#head"), 760, 280, 0, tt[tt.length - 1], a, b, "s", "deg");
+    c.line(R.map((r, i) => [tt[i], g[i]]), "var(--a)"); c.line(R.map((r, i) => [tt[i], e[i]]), "var(--b)"); c.line(R.map((r, i) => [tt[i], h[i]]), "var(--c)", 1); c.done(); } }
+$("#mv").onchange = move; move();
+// ---- battery
+(function () { const B = T.filter(t => t.group == "battery" && t.m[0].real != null), el = $("#bat");
+  if (!B.length) return empty(el, "No battery checks yet.");
+  const ys = B.flatMap(t => [t.m[0].fw, t.m[0].real]), [a, b] = rng(ys), c = chart(el, 760, 280, 0, B.length + 1, a - .1, b + .1, "check #", "V");
+  c.line(B.map((t, i) => [i + 1, t.m[0].fw]), "var(--a)"); c.line(B.map((t, i) => [i + 1, t.m[0].real]), "var(--c)");
+  B.forEach((t, i) => { c.dot(i + 1, t.m[0].fw, "var(--a)"); c.dot(i + 1, t.m[0].real, "var(--c)"); }); c.done(); })();
+</script>
+</main></body></html>

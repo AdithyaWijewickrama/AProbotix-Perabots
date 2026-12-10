@@ -5,11 +5,636 @@ Every test on the real robot, every error found, and the change that fixed it. N
 **Rule (team, 8 Dec 2026):** every firmware change and every error found gets a line here, the related guide is updated, and both go into git in the same commit. The simulation logs work the same way (`docs/sample_*_log.txt`).
 
 **Robot state now:**
-- Mega `mega_body` v4.6 **build 47** on the robot and in git (9 Dec: builds 48/49 reverted, team's choice). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
+- Mega `mega_body` v4.6 **build 50** on the robot (= build 47 with the OLED redraw off, 9 Dec late night; builds 48/49 were reverted earlier, team's choice). Direction bits **0x2F**: all four motor/encoder signs flipped, gyro flipped, L/R not swapped.
 - **ENC_CPR 613** (9 Dec: confirmed by a ~1000 mm 1 m run; 681.1 was tried and rolled back), saved in the Mega EEPROM and in the S3 prefs `cpr`.
 - KFF 0.15, KP 0.35, KI 4.0, PWM_MIN 30. VBAT_CAL 0.786.
 - Claw: grip 0–50° (only 0–30° while the lift is below 11°), lift 0–34°. Tilt 60–115°, 79 = level, maze view 108. Test bench v4.6f can switch them off (limp) or allow 0–180° for a test (needs mega_body build 47).
-- S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition.
+- S3: `esp32s3_brain_web` (brain + web page + Wi-Fi upload) for testing; `esp32s3_brain` for competition. **v4.6g** (newest Mega data + turn report + web test turns) on the robot since 9 Dec late night; turn spin-up 1.5, turn speed 0.60, acceleration 0.35.
+
+---
+
+## 10 Dec 2026 (~09:30) – ground-truth tester GUI for the team (`firmware/tools/truth_gui.py`)
+
+- A window (Python tkinter, nothing to install) with every test of today: moves (±500/1000, spins, 360, squares), battery, ToF/sonar, encoders by hand, gyro drift / hand turn, wheels in the air, and Section 1 run + map check against the seed17 boxes (missing boxes can be skipped). Results go into `docs/ground_truth/results.json`; real values are typed in the table; "Charts" rebuilds and opens the website page. Guide: `docs/GuardianBot_ground_truth_guide.md`.
+- `s1_map_check.py --skip 10` for boxes not placed. The box-touch finding of run 8 was handed to the errors session.
+
+## 10 Dec 2026 (~09:00) – v4.6s2 Section 1 run 8 (17 boxes, seed17): DONE in 136.8 s, map on the real boxes (median 0–1.7 cm)
+
+- Log `docs/runs/2026-12-10_v46s2_s1_run8.log` (+ track, map, `_final.map`), picture `docs/runs/2026-12-10_v46s2_s1_run8_map.svg`, check `..._mapcheck.json` with the new `firmware/tools/s1_map_check.py` (robot map vs `docs/sim/seed17_placement.svg`).
+- Start heading −1.8 deg (side ToF), start walls -> pose 2.299 0.153. 49 legs, 0 no-path spins, 2 "stuck 3 legs" (64.9 / 71.9 s at 0.88 0.80), exit check "ToF fit the walls here" -> **section 1 done t=136.8 s at 0.211 1.162** (in the exit gap). No brown-out (battery 11.8 V).
+- **Map vs real boxes: 16 of 17 mapped, median 0–1.7 cm from the true outline** (box 14 not passed; box 10 one cell). The pose stayed right all run (runs 4–7 drifted 10–15 cm).
+- **Real end (team):** x 22.0–22.2 cm, y 116–117 cm, heading about +45 deg; firmware 21.1 / 116.2 cm, last leg to +45 deg. **End error about 1 cm.** Box 10 was NOT placed this run (so 16 boxes, all mapped except 14; the 1 cell at box 10 is a ghost). **The robot touched boxes 8 and 1** although both were mapped on their true places: the planned clearance is too small for the real body (check the A* inflation / robot radius against the as-built 147 mm width and the claw corners).
+- Where the touches came from (legs from the log vs the real boxes): **box 8 – legs 43–45 (111–115 s) put the robot centre at (0.33–0.35, 0.65–0.73), only ~25 mm from box 8's left edge** (body reach 85 mm, R_HARD 96 mm), squeezing through the 12 cm gap between boxes 4 and 8 northwards. **Box 1 – legs 11–12 (45–50 s) passed 61–66 mm from it.** Both are inside R_BODY, so the planner either had these box faces not yet on the map when it planned the leg, or allowed the step (A* escape zone / short legs). To check in the planner; the map itself was right.
+- 301 ghost cells (> 4 cm from a box): mostly arcs / tails beside real boxes (ring round box 8, column between boxes 7 and 9, smears at 3, 4, 12, 13) = ToF hits drawn on the 25 deg cone centre line when the box is at the cone edge. The 2 stuck-legs were next to the 7–9 column. Not a pose error; it narrows gaps.
+
+## 10 Dec 2026 (~08:50) – check drive with R_WHEEL 0.0218: odometry now −0.2 % (was −1.2…−1.7 %)
+
+- Drive +1000 mm on v4.6s2: odometry 1013.1 mm (L 1017.4 / R 1009.1), gyro −1.6 deg; **tape 1015 mm**, end angle about −1 deg, **35 mm left** of the line. Distance error −0.2 % (L +0.2, R −0.6 %): the R_WHEEL fix works.
+- The 35 mm left offset with the end angle and the gyro both slightly right means the robot pointed ~2 deg left early in the drive (start alignment or a jerk at the start that the odometry did not see). Earlier 1 m drives: 15 mm and "slightly left". Not a calibration value; watch it in the Section 1 runs.
+- Ground-truth tests done; the robot is free for the other sessions.
+
+## 10 Dec 2026 (~08:40) – R_WHEEL 0.0215 -> 0.0218 (team OK), brain v4.6s2 uploaded over Wi-Fi
+
+- From the ground-truth drives below (odometry 0.9–2.2 % short, mean 1.3 %): brain `config.h` `R_WHEEL` 0.0218 (non-SIL; SIL keeps 0.0215), test bench `R_WHEEL_MM` 21.8, `hardware/as_built/README.md` updated. ENC_CPR 613, the Mega (WHEEL_D_MM 43, build 50) and the gyro scale unchanged.
+- Brain **v4.6s2** uploaded over Wi-Fi (battery 11.79 V, 41 s): "brain v4.6s2 ... R_WHEEL 21.8 ... ready", Mega link OK, /api/s rw 0.0218. Competition env builds.
+- **Check drive +1000 mm with 21.8: odometry 1013.1 mm (L 1017.4 / R 1009.1), tape 1015 mm (team typed "115", taken as 1015), 3.5 mm left: −0.2 %** (was −1.2 to −1.7 % with 21.5).
+
+## 10 Dec 2026 (~05:45) – ground-truth test drives (brain v4.6s, battery 11.8 V): odometry 1–2 % short, gyro good
+
+Tool `firmware/tools/truth_test.py`, data `docs/ground_truth/results.json` (website page ground_truth.html). Tape / angle by the team. Drives are odometry-only (no line or wall fixes).
+
+| Move | Firmware | Real | Error |
+|---|---|---|---|
+| Drive +500 | odometry 510.4 mm (L 512.4 / R 508.6), gyro −0.1 deg | 515 mm, straight | −0.9 % (L −0.5, R −1.2) |
+| Drive +1000 | 1013.1 mm (L 1018.3 / R 1008.0), gyro −1.4 deg | 1025 mm, slightly LEFT | −1.2 % (L −0.7, R −1.7) |
+| Drive +1000 (repeat) | 1011.1 mm (L 1014.4 / R 1007.8), gyro −0.3 deg | 1029 ±3 mm, 15 mm off the line, angle ~0 | −1.7 % |
+| Drive −500 | −511.6 mm (L = R), gyro −0.1 deg | −523 mm, 5 mm left, angle ~0 | −2.2 % |
+| Spin +90 | brain 90.2 / raw gyro 89.0 / encoders 88.0 | ~90 | brain +0.3 %, encoders −2.2 % |
+| Spin −90 | −90.6 / −90.5 / −89.0 | −90 | brain −0.7 % |
+| Spin +180 | 179.7 / 177.2 / 175.2 | 179 | brain +0.4 %, raw −1.0 %, encoders −2.1 % |
+| Spin 360 (4 × +90) | raw 355.6 (× 1.0141 = 360.6), encoders 350.6 | 362 | scaled −0.4 %, raw −1.8 %, encoders −3.2 % |
+| Square 0.5 m, left turns | end 3.8 mm fwd, 16.1 mm left, turn raw 353.0 (scaled 358.0) | 3 mm back, 25 mm left, 3–5 deg clockwise (~356) | ~11 mm and ~2 deg after 2 m |
+
+What it points to:
+- **Distance: the robot travels 1–2 % further than the odometry says** (mean of the 5 valid drives −1.3 %; backwards −2.2 %). The encoder turn angles are low by the same amount (2–3 %), so it is the wheel size, not the track. **Proposal (NOT applied, needs the team's OK): brain `R_WHEEL` 0.0215 -> 0.0218 m** (+1.3 %, config.h non-SIL + test bench R_WHEEL_MM), ENC_CPR 613 and the Mega (WHEEL_D_MM 43) unchanged.
+- **Gyro: the per-direction scale of v4.6r is right** (brain heading within 0.3–0.7 % at ±90 / 180 / 360; the raw gyro is 1–1.8 % low anticlockwise). No change.
+- **Left vs right:** on straight drives the right encoder reads 0.6–1.0 % less than the left (0 % backwards). The gyro keeps it straight, so it only costs a little distance. HALF_TRACK not changed (the heading comes from the gyro).
+- **Stopping:** drives overrun the target by 10–13 mm by odometry (25–29 mm real on 1 m); turns end within ±1 deg (one +90 in the 360 took 12 s: held for a moment).
+- **Invalid runs (kept, marked):** the first +500 (S3 brown-out), one +500 (USB cable snagged), one +1000 (started while the robot was being carried back).
+
+## 10 Dec 2026 (~05:00) – Wi-Fi uploads failed because the battery was LOW; at 11.8 V the Wi-Fi upload works
+
+- Team: the earlier Wi-Fi (espota) upload failures and the S3 dropping off Wi-Fi were caused by the **low battery** (it read ~11.0 V). After charging (robot reads 11.79 V) the Wi-Fi upload of brain v4.6s worked first time and the S3 was back on the page 35 s later; it then stayed up 60 s with no restart and drove 500 mm without a brown-out. Fits the 0.4 V drop found between the 5 V buck and the S3: with a lower battery the margin was gone. **Rule: charge before uploading over Wi-Fi or testing.**
+- Brain v4.6t (errors session) was on the robot; replaced by v4.6s for the ground-truth drives (team's choice, no merge).
+
+## 10 Dec 2026 (~04:30) – CAUSE of the S3 brown-outs: 0.4 V lost between the 5 V buck and the S3 (idle)
+
+- The S3 browned out again **with the motors off** (start reason BROWN-OUT right after the USB was unplugged). Measured by the team, robot idle: **LM2596 output 5.0 V, S3 5 V pin 4.6 V**. 0.4 V at ~0.1–0.15 A = roughly 3 ohm in the path (buck -> deck -> Mega 5V1 R7C23 -> S3PWR R5C43 -> PWR cable -> S3; GND back via S3PWR.2 R5C44). Wi-Fi transmit peaks (0.4–0.5 A) then drop it by >1 V: brown-out. Also explains the earlier "S3 restarted" runs.
+- Fix proposed (not done yet): find the bad hop (volts across each joint, idle; a good one < 0.05 V); a short soldered 5 V + GND pair from the buck to the S3 carrier; 470–1000 uF across 5 V / GND at the S3.
+- Drive +500 mm repeat (test 71) **invalid**: the USB cable snagged and held the right side (left 743 / right 397 mm, gyro +52 deg).
+- After a USB flash the S3 stays silent until RST is pressed (esptool's RTS reset does not start it); Wi-Fi uploads (espota) keep timing out.
+
+## 10 Dec 2026 (~04:00) – ground-truth tests, part A + first drive: S3 BROWN-OUT during a 500 mm drive
+
+Data: `docs/ground_truth/results.json` (website page ground_truth.html). Tool: `firmware/tools/truth_test.py`.
+
+| Test | Firmware | Real (team) | Difference |
+|---|---|---|---|
+| Battery, S3 on USB (not the run setup) | 11.38 V | 11.1 V | +0.28 V (+2.5 %) |
+| Battery, run setup (USB out) | 11.01 V | 11.1 V | −0.09 V (−0.8 %); VBAT_CAL 0.786 kept (exact would be 0.792) |
+| Encoders, 5 hand turns forward | L 3078, R 3075 ticks = 615.6 / 615.0 per turn | 613 (ENC_CPR) | +0.4 %, within the hand-marking error: **ENC_CPR 613 confirmed** |
+| Wheels in the air 0.1 / 0.2 / 0.3 m/s (2 runs) | L = R within 0.3 % every run | – | speed itself not valid: the v4.6s wheel test counted 20 ms per brain step, and web polling makes steps longer (fixed to real time, not uploaded yet) |
+| Gyro still 60 s on the floor | −0.18 deg/min | 0 | as on 10 Dec (0.25 deg/min) |
+| Drive +500 mm | encoders L 551, R 541 mm | 550 mm, straight, angle 0 | L +0.2 %, R −1.6 % |
+
+- **The S3 browned out in the 500 mm drive** ("S3 start reason: BROWN-OUT: supply dipped"): the brain restarted mid-drive, the Mega lost the link and eased to a stop at 550 mm instead of 500. Odometry and gyro of that drive were lost. The S3 runs from an LM2596 5 V buck (both bucks on the robot are LM2596). The 10 Dec run 6 also ended in an S3 restart (panic). Check: the 5 V at the S3 under motor start (scope / min-hold meter), a large capacitor (470–1000 uF) at the S3 5 V input, and the ground path from the battery to the S3.
+- Right encoder 1.6 % short of the left on the same straight 550 mm: one wheel or tyre slightly smaller, or slip. The brain takes its heading from the gyro, so this mostly affects distance (−0.8 % on the average).
+
+## 10 Dec 2026 (~03:30) – brain v4.6s: ground-truth test tools (web build only); results go on the team website
+
+- `esp32s3_brain_web` (WEB_DEBUG only, not in the competition build): `/api/drive?mm=N` = straight drive on odometry only (no line / wall fixes), one log line with ticks per wheel, odometry forward / sideways and the Mega gyro change; `/api/wheels?l=&r=&ms=` = wheel speed test (WHEELS IN THE AIR), log line with the measured speed of each wheel. `/api/s` now also gives encoder ticks (eL, eR), the raw Mega gyro angle (gr), ENC_CPR, R_WHEEL, HALF_TRACK. Calibration unchanged.
+- `firmware/tools/truth_test.py`: runs one move or check at a time over Wi-Fi and prints the firmware's numbers; the measured values go into `docs/ground_truth/results.json`.
+- Website: new page `ground_truth.html` (versions/build_site.py, linked from the main page): results table (firmware, real, difference, % error), firmware-vs-real bars, ToF reading vs real distance, test-drive path vs real end point, wheel speed and heading over a move, battery. Seeded with the 10 Dec sensor calibration (ToF / sonar sweep, gyro). Goes live when merged to main.
+- Upload: Wi-Fi upload timed out again (espota invitation, PC on the home Wi-Fi); uploaded over USB (COM12). The S3 stayed silent after the USB flash until the RST button was pressed. After the restart: "brain v4.6s ... ready", but **"link lost – waiting for the Mega"** (battery 0 V) – check the Mega's power.
+
+## 10 Dec 2026 (~03:15) – ToF offsets made the code default; results sheet filled
+
+- The robot's ToF offsets (−5 −32 −10 −10 −38 −19 −10 −63 mm, order F FL FR LF LR RF RR B, incl. today's RF −6) were only in the S3 flash ("tofo"). Now they are the default in `esp32s3_brain/config.h` `TOF_OFF_MM` (not in SIL builds) and in the test bench `cal.tofo`, so a new or erased S3 starts calibrated. The flash value still wins when present, so the robot needs no re-upload.
+- Results sheet in `GuardianBot_v4.6_test_guide.md` filled from the 10 Dec calibration: 3.2 ToF, 3.3 gyro, 3.5 sonar, 4 gyro scale and drift, 7 ToF offsets.
+- Host check (brain) and SIL build compile.
+
+## 10 Dec 2026 (~03:00) – v4.6r Section 1 run 6 (17 boxes): reached the exit gap at 250 s, exit check moved it 12 cm back, then the S3 CRASHED (panic) at ~277 s
+
+- Full log: `docs/runs/2026-12-10_v46r_s1_run6_full.log` (+ track, last map). The brown-out start reason at the top is from swapping USB for the PWR lead before the run.
+- **Start heading measured 1.7 deg and used** (was "7.5 deg, too much to trust" before the right-front offset fix). Right pair at START 71 / 71 mm.
+- 0–60 s: 15 legs from START to (1.09, 0.74), clean turns (end within ±0.6 deg).
+- 64–105 s: at (0.81, 0.74) legs 16–21 turned to −131…−141 deg and the turns took 8–16 s for small angles: the robot was held (against box 9 / box 7 corner?).
+- 113–160 s: no-path spins around (0.57–0.64, 0.62–0.83), between boxes 7 and 8. 164 s "stuck 3 legs". 188 s **STUCK** (front ToF 482 mm) and a **STUCK refit** (5 matches vs 1) moved the pose to (0.399, 1.021) and cleared the box map.
+- 238–249 s: legs 54–57 to (0.17–0.22, 1.07–1.125), into the exit gap (x 0.101–0.339). **250.7 s exit check: "ToF do NOT fit the walls at 0.221 1.125 (1 match) – lost; best fit 0.181 1.005 (3 m…)" – it moved the pose 12 cm south.** The last saved map shows the gap walls drawn ~10 cm too far south (ghost cells at y ~1.1, x 0.3–0.4), and boxes 7 and 8 in their right places. So the robot was most likely really in the gap, and **the exit-check move was wrong** (as in the SIL runs near the gap). After it: no-path spins, forgets up to the whole map, then leg 59.
+- **~277 s: S3 restarted, `S3 start reason: CRASH (panic) (4)`.** Not seen before. It came right after "forgetting obstacles within 900 cm" and the start of leg 59 at (0.27, 0.98). The STOP from the PC came after the restart. Cause not known yet.
+
+## 10 Dec 2026 (~02:30) – sensor calibration: ToF / sonar ranges, gyro scale; brain v4.6r (not on the robot yet)
+
+Measured on the robot over Wi-Fi: `firmware/tools/sensor_cal.py` (20 readings per step) and `gyro_cal.py`. Data: `docs/runs/2026-12-10_sensor_cal.csv`, `docs/runs/2026-12-10_gyro_cal.txt`. Distances are from each sensor's face. Targets: front on a 10 cm white card box and on a 50×40×20 cm styrofoam box ("big"); sides, back and diagonals on the big box or a wall. Readings include the offsets already saved on the robot (before this session: -5 -32 -10 -10 -38 -13 -10 -63 mm, order F FL FR LF LR RF RR B).
+
+| Sensor | 3 cm | 5 | 10 | 20 | 40 | 60 | 80 | 100 | 120 cm |
+|---|---|---|---|---|---|---|---|---|---|
+| ToF front (10 cm box) | 38 | 50 | 103 | 206 | 412 | 584 | 754 ±11 | 917 ±69, drop-outs | none |
+| ToF front (big box) | | | | | | 624 | 824 | 1017 | none |
+| Sonar front | 16 | 41 | 88 | 191 | 394 | 571 | 772 | 897 / 567* | 567* |
+| ToF left-front | 30 | 46 | 104 | 203 | 412 | 611 | 805 | 991 | 1186 (limit) |
+| ToF left-rear | 32 | 49 | 106 | 205 | 406 | 584 | 735 | 899 | 1046 |
+| ToF right-front | 40 | 53 | 107 | 210 | 415 | 608 | 791 | 962 | 1142 |
+| ToF right-rear | 31 | 49 | 102 | 205 | 410 | 601 | 782 | 963 | 1147 |
+| ToF back | 39 | 55 | 105 | 212 | 420 | 621 | 817 | 1009 | none |
+| ToF front-left diag | 22 | 39 | 92 | 200 | 398 | 608 | | 989 | |
+| ToF front-right diag | 25 | 39 | 95 | 201 | 407 | 606 | | 984 | |
+
+(* the sonar saw another object ~57 cm away in its wide beam, not the box.) Left-side readings at 7 cm: LF 70 / LR 71; right side: RF 76 / RR 69.
+
+**Limits found:**
+- **ToF minimum:** everything nearer than ~3.5 cm reads ~30 mm (the diagonals ~22–25 mm). Reliable from ~4.5 cm.
+- **ToF maximum:** ±2 cm out to ~1.0 m on a large target. Nothing past ~1.15 m. The front ToF on a 10 cm box is good only to ~0.6 m (±11 mm at 80 cm, drop-outs at 1 m). **The left-rear reads short from 60 cm on (−16 / −65 / −101 / −154 mm): check that it is not tilted down.**
+- **Sonar:** reliable 5–80 cm. It reads 1 cm short up to 40 cm and ~3 cm short at 60–80 cm. Under 5 cm it is not trustworthy. Past ~80 cm it reports the nearest thing anywhere in its wide beam.
+- **Right side pair:** the right-front reads 5–7 mm more than the right-rear at 5–40 cm. At START (~7 cm from the right wall), this made a straight robot look **~5–7 deg crooked**: the "side ToF say 7.5 deg off – too much to trust" of runs 1, 3, 4. **Fixed on the robot: right-front offset −6 mm (saved, now -19).** Left pair within 1–2 mm.
+- **Gyro (L3G4200D, ±500 deg/s set on the Mega):** still 30 s: 0.1 deg (0.25 deg/min), noise 0.17 deg/s. Hand-turned 360s: anticlockwise 355.2 and 354.8 deg (1.4 % low), clockwise 359.6 deg. Top rate not measured (hand turns reached 67 deg/s; robot turns use ~35–80).
+
+**Brain v4.6r (commit below, not uploaded):** the per-direction gyro scale (anticlockwise × 1.0141, clockwise × 1.0011) is applied to the Mega heading. Far ToF readings (stuck check, exit wall fit) are trusted up to 1.00 m instead of 1.15 m (`TOF_FAR_MAX`). The start-up text says v4.6r. SIL builds keep scale 1.0. Host check and SIL build compile. **Uploaded over USB (COM12) at ~02:45 after the Wi-Fi upload failed again. The robot says "brain v4.6r ... ready", Mega link OK, 11.36 V.**
+
+## 10 Dec 2026 (~01:25) – v4.6q Section 1 run 5 (17 boxes): pose good until ~80 s, then a far back-ToF STUCK; phantom obstacles closed the exit lane; stopped at 174 s
+
+- Recorded by Claude with `firmware/tools/s1_run_logger.py`: `docs/runs/2026-12-10_v46q_s1_run5_full.log`, map `..._run5_final.map` (just before the stop). Robot placed straight (team). Start heading measured 1.0 deg off and used. Plug firm: no restart this time. Stopped from the PC at 174 s (team asked).
+- 0–80 s: 15 legs from START to (0.9, 0.8). The map matches the placed boxes: boxes 2, 3, 9, 10, 12, 13, 15 within 0–7 mm (median), so the **pose was good**. The v4.6q "not stuck" check fired correctly 3 times (front ToF 451 / 458 / 584 mm, back ToF moved 43–53 mm).
+- 77.6 s: "motion saved: acceleration 0.20" – the acceleration slider on the page was changed during the run.
+- 80.2 s: **STUCK by the back ToF at 585 mm** (wheels 55 mm), pose put back. This far reading is the same kind as the false STUCKs, but v4.6q only asks the back ToF for a second opinion, and here the window sensor *was* the back ToF.
+- After that: boxes 7 and 8 were mapped ~12–15 cm **west** of their real places (pose now off). **Phantom obstacle cells appeared in the empty exit lane** (x 0.13–0.31, y 0.69–1.07, where no box is). 240 ghost cells in all. From 128 s: no-path spins and forgets around (0.48–0.56, 0.62–0.74), which never cleared the way to the gap.
+- Note: every route to the gap in this layout passes a ~20 cm gap (box 7–box 8, box 7–box 6). That is only ~3 cm wider than the robot, tight with the 25 deg ToF cones.
+
+## 10 Dec 2026 (~01:20) – v4.6q Section 1 run 4 (17 boxes): S3 BROWN-OUT restart at ~102 s; the false-STUCK fix worked; pose still off near box 7
+
+- Full log kept: `docs/runs/2026-12-10_v46q_s1_run4.log` (read from `/api/s` every 4 s).
+- **The S3 restarted at ~102 s, just after a 178 deg turn: `S3 start reason: BROWN-OUT: supply dipped (9)`.** Battery 11.27 V afterwards. Run 1's restart (WATCHDOG) also came in a turn. Most likely the S3's 5 V supply dips when the motors pull hard (turn starts). Check the PWR lead/connector (it was just re-plugged after USB), and the buck output during a turn; add a 470 uF cap at the S3 5 V pin. The map was lost with the restart.
+- **v4.6q check worked:** at 4.6 s and 4.8 s, "front ToF stayed at 464 / 487 mm but the back ToF moved 42 / 57 mm with the wheels - not stuck". The old code would have called 2 false STUCKs. One STUCK at 13.1 s (back ToF at 487 mm, 60 mm of wheel travel).
+- **Pose still drifted:** leg 11 (48.7 s) drove west along y 0.87 from x 0.91 to 0.61, through where box 7 really is (0.658–0.758, 0.841–0.941), without stopping. So the real robot was ~10 cm away from its believed pose by then (probably further south). After that it did 6 no-path spins and forgets (up to the whole map) around (0.6–0.7, 0.78–0.88), i.e. against box 7 on its map. Turn at 53.9 s overshot 10.7 deg with 145 skipped telemetry frames. The start heading was 7.5 deg off and not trusted ("assuming straight"). A 7.5 deg heading error gives ~10 cm sideways over 80 cm, so it is the first suspect.
+
+## 10 Dec 2026 (00:30) – brain v4.6q: far-range STUCK needs the back ToF to agree (not on the robot yet)
+
+- Change (stuck check): when the front ToF reading is over 40 cm, a "stayed the same" window is checked against the back ToF. If the back ToF grew by at least 60 % of the wheel travel, the robot is moving: no STUCK, no pose put-back (log "front ToF stayed at … but the back ToF moved … - not stuck"). With no usable back reading, a far STUCK needs 2 windows (10 cm) instead of 1.
+- Why: run 3 had STUCKs with the front ToF at 555 and 618 mm, and its map drifted ~15 cm.
+- **Not proven to be the whole cause:** the 268.6 s STUCK may have been real. With the ~15 cm drift, the robot really was next to box 9 then. The drift may have started earlier. The log before 264 s was not kept.
+- Checks: SIL brain (sim + robot motion) and host check compile. No Webots run (team rule: ask first). Start-up text says v4.6q.
+- **Uploaded 10 Dec ~01:10 over USB.** The home Wi-Fi upload failed twice (authentication timed out after ~70 s on a weak link). The first USB tries failed because the S3 changed COM port (COM11 -> COM12 in upload mode after BOOT + RST); the upload to COM12 worked and was verified, then RST to start. Start-up log: "brain v4.6q (as-built geometry) ready", Mega link OK, battery 11.56 V. Section 1 not run yet.
+
+## 10 Dec 2026 (00:20) – v4.6p Section 1 runs 2–3 (17-box layout): pose ~15 cm off, robot hit box 9, many no-path spins
+
+- Run 2 (started by the team after run 1's watchdog restart; the PC read `/api/s` every 2 s): no restart in 178 s. So the polling is probably not the cause of run 1's watchdog. 24 legs, 13 no-path spins by 178 s around x 0.75–1.2, y 0.45–0.92. STUCK at 154.5 s.
+- Run 3 (started from the PC, no polling): at 354 s, 54 legs, 25 no-path spins, 12 forgets. STUCKs at 268.6 s (front ToF "stayed" at 555 mm) and 293.2 s (618 mm), each putting the pose back 3–4 cm. **The robot hit box 9** (real 0.886 0.578) while it believed it was at (0.94–1.00, 0.41–0.48).
+- Map read from the robot (`/api/map`) against the placed boxes: boxes 11 and 16 (seen early) sit on their true places, but the later boxes are mapped ~15 cm east of where they are (box 9 drawn at ~1.03–1.11, 0.57–0.65). There is also a 70 cm diagonal line of hits from (0.51, 0.71) to (0.85, 0.09), where there is no box. So the believed pose drifted ~15 cm during the run. The STUCK "put back" (the robot was really moving, but the ToF cone stayed on the same far object at 55–62 cm) is the main suspect. No grey blocker cells were left at 354 s (the v4.6p 80 cm forget cleared them).
+
+## 10 Dec 2026 (00:10) – v4.6p Section 1 run 1 (17-box layout `docs/sim/seed17_placement.svg`): S3 restarted by a WATCHDOG in the first turn
+
+- Started from the PC (`/api/start?s1only=1`). The PC read `/api/s` every 2 s during the run.
+- Start: "side ToF say 7.8 deg off - too much to trust, assuming straight". Start walls right 70, back 54, front 515, left 302 mm (sonar 434) -> pose 2.302 0.132. Leg 1: turn to 135 deg, drive 290 mm (path 113 cells).
+- About 1–3 s into the run, during the leg 1 turn, the S3 restarted: **`S3 start reason: WATCHDOG (5)`** (5 = interrupt watchdog). The robot stopped facing about 137 deg; the run log before the restart is lost.
+- Not explained yet. v4.6o ran for 155 s without a restart. The v4.6p code changes (no-way-out forget, geometry numbers, start-up text) are not in this path. The only new thing in this run was the PC polling `/api/s` every 2 s.
+- Battery 11.3 V after the restart, Mega link OK.
+
+## 10 Dec 2026 (00:00) – brain v4.6p + as-built geometry UPLOADED to the robot (not run yet)
+
+- The team asked for it. Merged `origin/fw/as-built-geometry` (the user's measured dimensions) into v4.6p (commit 828cca8). Host check: brain + mega_body compile, shared headers identical. The test bench host check fails only in the hostcheck WiFi stub (`setSleep` / `disconnect` missing); this was already the case before. SIL brain builds. No Webots run.
+- Upload: `esp32s3_brain_web_ota_home` over the home Wi-Fi (192.168.1.24), 2.5 min, Success.
+- After boot, the web page (`/api/s`) shows: "GuardianBot brain v4.6p (as-built geometry) ready", S3 start reason software / upload, **Mega link OK**, battery 11.6 V, ENC_CPR 613, acc 0.35 / brk 0.90 / tacc 1.5 / tw 0.60 (kept), start pose 2.315 0.125. Mega not touched (build 50, calibration unchanged).
+- **Section 1 not run yet.**
+
+## 9 Dec 2026 (midnight) – brain v4.6p: "forget obstacles" can clear the STUCK blocker marks + SIMULATION map check (17 boxes)
+
+**Robot run with v4.6o (team's web log, 59–155 s):** the robot stayed boxed in at x ~2.0, y 0.38–1.02. About 14 "no path – turning 90 deg" spins in 100 s; "no way out – forgetting obstacles within 80 cm" did not help. Turns ended within ±1 deg, so the pose was fine. Cause: v4.6o's grey blocker marks (left after a STUCK) were never cleared, not even by the 80 cm forget.
+
+**Fix v4.6p (brain only, NOT on the robot yet):** the 80 cm (and whole-map) "no way out" forget also clears the blocker marks in that radius. Normal planning still keeps them.
+
+**SIMULATION checks (Webots SIL, as-built robot):**
+
+| Run | Time | End: believed vs true | Notes |
+|---|---|---|---|
+| normal (43 rulebook boxes), sim motion | 34.5 s | 15 mm | 0 no-path, 0 STUCK |
+| mid (south route closed), sim motion | 36.7 s | 7 mm | 0 no-path, 0 STUCK |
+| low_exit (artificial 25 mm strip, not in the arena) | 43.8 s | **277 mm** | with the as-built body the stuck check did not fire; exit check moved twice and finished. **Still open.** |
+| seed17 (17 boxes, seeded spread), real motion (acc 0.35, tacc 1.5, tw 0.6) | 65.6 s | 1 mm | 21 legs, 0 no-path, 0 STUCK |
+
+**Map check, seed17 run** (`simulation/tools/sil_map.py`, picture `docs/sim/seed17_robot_map.svg`): arena 2.44 × 1.22 m, 12 mm walls, exit gap x 0.101–0.339. **14 of 17 boxes found.** The blocked cells sit on the true outline: median error 0–8 mm, max 9–29 mm. **0 ghost cells.** The 3 missed boxes (0.179 0.496 / 0.285 0.203 / 2.058 1.058) were 53–71 cm from the robot's path, beyond the 45 cm map range. The brain only maps what it passes, so this is not an error.
+
+## 9 Dec 2026 (night) – SIMULATION: Section 1 position loss in Webots with the real brain (v4.6o, brain only, not on the robot)
+
+**The runs below are SIMULATION** (Webots R2025a on the team PC, software-in-the-loop: the real `esp32s3_brain` code compiled for the PC drives the Webots robot, `mega_sil` plays the Mega).
+
+**Uploaded to the robot (team's request, 9 Dec 23:25):** `esp32s3_brain_web` v4.6o over the home Wi-Fi (`esp32s3_brain_web_ota_home`, upload port 192.168.1.24, 3.5 min, Success). The robot answers on the web page afterwards. **Not run on the robot yet.** The next run will be filmed.
+
+**Set-up (new):**
+- `firmware/sil/build_sil.sh` now builds `brain_sil.exe` on Windows with Webots' own MinGW g++ (no extra install). `mega_sil.py` runs on Windows, logs the brain's pose against the true Webots pose every step, and stops after Section 1.
+- `simulation/tools/sil_s1.py <layouts>` makes a copy of `perabots_arena.wbt` (the original is not changed), runs Webots headless and prints one line per run. About 1 min per run.
+- `--asbuilt` = the robot as the team measured it (origin/fw/as-built-geometry): sensor positions and heights, 129 mm track, **85 mm body radius**. `--robot` = the real robot's motion (acceleration 0.35, spin-up 1.5, turn 0.6 rad/s, the real turn controller).
+- Fixed on the way: the SIL Mega used ENC_CPR 2800 (old motors), the brain 613. The SIL build had been broken since v4.6f (esp_reset_reason).
+
+**Layouts:**
+- `normal` = rulebook boxes.
+- `mid` = south route closed, so the robot goes through the middle like the real runs (legs at (0.78, 0.82), (0.55, 0.75)).
+- `mid_tight` = the middle boxes 3–4 cm closer.
+- `low_exit` / `low_exit_left` = an **artificial** 25 mm strip at y 0.95 (full gap width / left half), lower than every ToF beam. **It is not in the arena or the rulebook.** It stands for "something the ToFs cannot see stops the robot while the wheels slip" (box corner missed by the beam, chassis or claw catching). It tests whether the stuck and exit checks notice.
+
+**Results (end pose: brain vs true, metres):**
+
+| Brain | Robot model | Layout | Runs | Time s | End error | What happened |
+|---|---|---|---|---|---|---|
+| v4.6n | design | normal / mid / mid_tight | 6 | 31–42 | 0–3 mm | all fine, 0 no-path spins |
+| v4.6n | design | low_exit | 2 | 37, 40 | **267 mm** | robot stuck at y 0.866, brain "done" at 1.13. Exit check found the real spot twice (4 matches), then "failed 3 times – finishing anyway". STUCK never fired |
+| v4.6n | design | low_exit_left | 2 | 61, 74 | 1, 62 mm | got past on the right |
+| v4.6n | as built | normal / mid / mid_tight | 6 | 29–46 | 4–8 mm, **one 110 mm** | the 110 mm one: the exit check moved a correct pose 8 cm sideways on a 3-match fit |
+| v4.6o | as built | normal / mid / mid_tight | 9 | 34–41 | 3–19 mm | all fine |
+| v4.6o | as built | low_exit_left | 3 | 51–78 | 6–45 mm | STUCK fired; ended in the gap |
+| v4.6o | as built | low_exit (full width) | 2 | 40 | 279 mm | no way past at all; still ends wrong after 3 exit checks |
+| v4.6o | as built, real motion | normal / mid / mid_tight | 6 | 57–98 | 1–11 mm (one 178 mm before the last fix) | the 178 mm: robot really in the gap passage, exit check moved it 18 cm back; fixed (below) |
+| v4.6o | as built, real motion | low_exit | 2 | 108, 206 | 62, 63 mm | STUCK fired, crossed the strip at an angle, ended in the gap |
+
+**What we learned:**
+- **With rulebook boxes only, the wheel/gyro position never drifted more than about 2 cm** in about 40 runs (design and as-built robot, both brains, both motion settings), and the heading stayed within 1°. The only bad ends with rulebook boxes came from the exit check moving a correct pose (110 mm and 178 mm), and both are fixed in v4.6o. The position only drifts when something stops the robot while the wheels turn, which these sim runs do not do on their own.
+- The Webots body was only **75 mm** radius (the base plate is its only collision shape), while the real robot and the planner use 85 mm. So the model always had 1 cm more room than the real robot. `--asbuilt` uses 85 mm.
+- **Why the checks missed a stopped robot (v4.6n):**
+  1. **Stuck check:** when the robot rocks against something, the front ToF suddenly gets a reading. The 10 cm window then switched from the back ToF to the front ToF and counted that as "moving". It never fired, while the wheels slipped 25 cm.
+  2. **After a STUCK:** the position is put back to the start of the window, which was already 14 cm too far. The marks in front of the robot were wiped by the next "forget obstacles", so it drove into the same spot again.
+  3. **Exit check:** it found the true pose (4–5 matches), but after 3 tries it finished anyway. Near the gap it also moved correct poses: 8 cm sideways on a 3-match fit, and 18 cm back for a robot already inside the gap passage (the search cannot place it past the gap mouth).
+- A first try that needed half the wheel travel on the ToF gave a **false STUCK** from the 3 % ToF noise at 55 cm. It was dropped; the old margins (1.5 cm near, 4 cm far) stay.
+
+**Change (brain v4.6o, Section 1 only, tested in SIL only):**
+- Stuck check: each window keeps the sensor it started with (`s1RangeOf`).
+- After a STUCK:
+  - fit the walls standing still and move there if clearly better (3+ matches, more than 6 cm away);
+  - mark the cells ahead as a **blocker that "forget obstacles" keeps**;
+  - back off 6 cm by distance, not by steps.
+- Exit check:
+  - moves the pose only for 3+ matches and a jump over 12 cm (the real losses were 20–35 cm);
+  - inside the gap passage (y > 1.24) with no impossible reading, it accepts;
+  - the log line now shows the match count at the believed pose.
+- SIL-only additions (no effect on robot builds): Section 1 log lines in SIL (`S1_LOG`), `-DSIL_ROBOT` (real-robot motion in SIL), pose frames to `mega_sil`.
+- Checked:
+  - the host compile check passes (normal and PRACTICE_S1);
+  - PlatformIO builds `esp32s3_brain` and `esp32s3_brain_web` (compile only, not uploaded).
+
+**Open / for the team:**
+- **Before uploading v4.6o:** it was only tested in simulation. On the robot, check the first runs for false `S1: STUCK` lines, and for `STUCK refit` lines that move the pose.
+- **What really stops the robot in the middle** is still not known. The sim shows it must be something that holds the robot while the wheels turn. If a video shows it, we can put that exact case into the sim.
+- The Webots ToFs are single rays. The real VL53L0X sees a 25° cone, so box corners and the floor can give short readings that the sim never shows.
+- The SIL turn controller (Webots profile) is only used without `--robot`.
+
+## 9 Dec 2026 (night, 2) – more user dimensions: front / back ToF, colour sensor, line array, weight
+
+### Geometry update 2 (brain + test bench)
+- **Given by the user:**
+  - front ToF 72 ahead, on the centre line;
+  - back ToF 22 behind the rear long edge (x −50) of the mid deck's rectangular cut-out → x −72;
+  - colour sensor 26 ahead and 19 to the right (both "+" in the user's frame: y forward, x right);
+  - line array 67 ahead, centred;
+  - robot weight 917 g.
+- **Changed (`config.h`, real robot only):**
+  - `tof_front` 0.072, `tof_back` −0.072;
+  - `TCS_FLOOR` (0.026, −0.019). The earlier (0.019, 0.026) had the axes swapped; the TCS pin slots in the cut are at y −22.
+  - `LINE_X` 0.067 (SIL keeps 0.045).
+- **Also updated:** test bench radar front/back ToF; `hardware/as_built` (model, views, calculations, README).
+- **Still assumed:** tilt axis x 38, wheel width 18, left back ToF −38.
+
+## 9 Dec 2026 (night) – robot dimensions given by the user: firmware geometry updated (brain + test bench)
+
+### The real robot's geometry is now the user-measured "as built" geometry
+- **Given by the user (team):**
+  - ToF heights: back 88, front 42.55, the other six 30.1;
+  - sonar: one HC-SR04, front only, board bottom 62.7;
+  - tilt axis to the camera surface: 31.9 at every servo angle;
+  - colour sensor at x 19, y 26;
+  - line array centred;
+  - plus the first set: wheels Ø 44.1 / 147 over the edges, side ToFs (40, 78 apart, 123.15 across), diagonals 98 apart, decks 77.5 / 128.7, tilt axis 43.4 above the top deck, camera 83 from the left tangent.
+- **Changed (`config.h`, real robot only; SIL / Webots keeps the v4.6 design under `#ifdef SIL`):**
+  - `SENS[]`:
+    - sonar 0.069 (`us_back` marked not fitted);
+    - ToF front 0.074, back −0.074;
+    - diagonals (0.0547, ±0.049);
+    - sides (0.040 / −0.038, ±0.0616).
+  - `SIDE_PAIR_DX` 0.078 (wall angles were 1.15 × too big).
+  - `HALF_TRACK` 0.0645.
+  - `TILT_PX` 0.038, `TILT_PZ` 0.1721.
+  - `CAM_X` 0.0660, `CAM_Z` 0.1568, new `CAM_Y` −0.008 (used in the floor map and the board look).
+  - `TCS_FLOOR` (0.019, 0.026).
+  - `R_WHEEL` stays 0.0215: the effective radius from the 1 m runs.
+- **Test bench:** `HALF_TRACK` 0.0645 (sketch and page) and the radar sensor positions. `web_page.h` regenerated.
+- **Docs:** `hardware/as_built/` (3-D model, views, calculations) now carries the user's numbers and is marked as the robot's official dimensions. HANDOFF and CLAUDE.md point to it.
+- **Assumed (not measured):**
+  - front / back ToF x (from the cut);
+  - tilt axis x 38;
+  - wheel width 18;
+  - left back ToF −38 (40 vs 78);
+  - colour sensor y on the left;
+  - line array x 45.
+- **To do on the robot:**
+  - upload `esp32s3_brain_web` and the test bench;
+  - check the start pose (`start walls:` log line) and the wall-angle fix with the robot placed 5° crooked;
+  - check that a 90° test turn still ends within 3°.
+
+## 9 Dec 2026 (night) – robot measured by the team: as-built model for checking
+
+### As-built dimensions and 3-D model (no firmware change yet)
+- **Measured (team):**
+  - wheel Ø 44.1, wheel outer edges 147;
+  - side ToFs: front pair at x +40, left pair 78 apart, left to right 123.15;
+  - front 45° ToFs 98 apart;
+  - deck top surfaces: mid 77.5, top 128.7 above the floor;
+  - one HC-SR04 (front only) hanging in the mid-deck slot, bottom 57 above the floor;
+  - tilt axis 43.4 above the top deck, 31.9 from the camera surface;
+  - camera chip 83 from the left tangent.
+- **Made:** `hardware/as_built/`: 3-D views, top and side views, and the calculation page (`as_built_dimensions.pdf`), for the team to check.
+- **Worked out:**
+  - `HALF_TRACK` 64.5 (was 62);
+  - `SIDE_PAIR_DX` 78 (was 68: wall angles were 1.15 × too big);
+  - side ToFs (40 / −38, ±61.6);
+  - diagonals (54.7, ±49);
+  - sonar face (68.9, z 67);
+  - tilt axis z 172.1;
+  - camera (65.9, −8, 156.6) in the maze view.
+  - `R_WHEEL` stays 21.5 (the effective rolling radius from the 1 m runs; nominal 22.05).
+- **Open:**
+  - front and back ToF positions (the back ToF may sit at about 101 mm, above a 100 mm box);
+  - "left back 40" vs "78 apart";
+  - tilt axis x;
+  - the camera angle reference;
+  - wheel width;
+  - the TCS / QTR positions.
+
+  `config.h` and the test bench change after the team checks the model.
+
+## 9 Dec 2026 (evening) – the robot is the team's "Latest Cut 2", not the v4.6 design: firmware geometry checked
+
+### Firmware geometry vs the chassis as cut (no code change yet)
+- **Seen (team):** the robot is cut from the team's hand drawing, now saved as `hardware/hand drawn acrylic/Latest Cut 2 (as cut).dxf`.
+  - It is `Latest Cut final.dxf` with a new **mid deck**: a back ToF stand at x −70, the front cut flat at x 70.7, and the 43.5 × 8.5 slot centred at x 56.1.
+  - The `hardware/final_cut` sheet (with our sonar hanger slots) was **not** cut.
+  - The firmware's geometry came from the generated v4.6 design, which was never cut either.
+- **Checked:** `hardware/final_cut/compare_firmware.py` measures the cut decks against `config.h`. The table and picture are in `hardware/final_cut/chassis_vs_firmware.md`.
+- **Same:** deck size (Ø 150), motor bracket pitch, rear pocket (`POCKET_OFF` within 1.3 mm), `R_BODY` 85 (already measured).
+- **Different:**
+  - **Front ToF:** at x 74, not 68, and 4 mm to one side.
+  - **Back ToF:** on the mid deck at x −74, not −66, and 4 mm to one side.
+  - **Front diagonals:** about 5 mm further out (r 73, not 68).
+  - **Side pairs:** 65.5 mm apart, not 68 (`SIDE_PAIR_DX`).
+  - **Wheels:** the notches put the wheel centres at about ±64.7 mm, not ±62 (`HALF_TRACK`). The test bench spin-360 measured 65 on 8 Dec.
+  - **No sonar hanger slots:** sonar positions unknown.
+  - **No camera mast foot:** the team's own camera plate and servo holder are used, so `CAM_X` / `TILT_PX` / heights are unconfirmed.
+  - **No TCS3200 / QTR cut-outs** at the firmware positions.
+- **Waiting for the team:**
+  - where the sonars are;
+  - which slot each ToF board sits over (or each chip's x, y);
+  - the camera lens and tilt axis position and height;
+  - the deck heights;
+  - the TCS and QTR positions;
+  - the wheel centre distance.
+
+  Then `config.h` (`SENS[]`, `SIDE_PAIR_DX`, `HALF_TRACK`, `CAM_*`, `TILT_*`, `TCS_FLOOR_*`, `LINE_X`) and the test bench `HALF_TRACK` get updated in one commit.
+
+## 9 Dec 2026 (late night) – turn overshoot: the brain used old Mega data (v4.6g, brain only)
+
+### v4.6n on the robot – a slow, messy run (stopped by hand at 243 s)
+- **Run (v4.6n, USB):** 36 legs, several no-path spins. Stopped by hand at 243 s near (0.31–0.33, 0.96–0.99) in a no-path loop.
+- **Events:**
+  - 149.6 s: "stuck 3 legs" at (0.552, 0.752). The left-front ToF read 23 mm (a box against the left front corner).
+  - The back-off then went about 23 cm instead of the planned 8 cm (front ToF +22 cm, back ToF −25 cm, so the move was real). The loop counts steps, and the steps run long when the brain falls behind.
+  - 170.3 s: STUCK at a believed (0.058, 1.125). That is inside the wall clearance, so the pose was already wrong there.
+  - 189.6 s: the exit check said lost and moved the pose to (0.278, 0.988) with only 2 matches, then more no-path spins.
+- **Replay:** in the middle of the arena only 1–2 ToF see a wall, so the best wall fit jumps between about +0.2 and −0.3 m. Mid-run wall fixes cannot be trusted there; only near walls is the fit clear.
+- **Open:**
+  - What the robot keeps touching in the middle: boxes that are lower than the ToF beams, or box corners that the 25° beams miss?
+  - The back-off should go by distance, not by step count.
+  - With only 1–2 walls in range, the position has no check in the middle of the arena.
+
+### v4.6n – fastest Section 1 yet (83.9 s), still 21 cm short; exit check now always searches for a better wall fit
+- **The arena and the robot are not the cause** (team): nothing touches along the path, the wheels are fine, and the box near the gap is at (196, 76) cm, away from the path.
+- **Start heading ruled out:** with the robot squared on START by a set square, the right pair reads RF 64.2 / RR 58.5 mm. That 5.7 mm difference is a pair bias (= "4.8° off"), so ignoring the "5–6° off" readings was right.
+- **Gyro ruled out:** 4 × +90° then 4 × −90° by the web test turns. The right pair (real) moved +2.1° then back to +0.8°; the gyro said +0.5° then +1.4°. That is 2° or less per 360°.
+- **Run (v4.6m), sensors recorded 4×/s with the pose:**
+  - Finished in **83.9 s, 16 legs, 0 no-path spins**, one "turn slipped" reset.
+  - The brain's end was (0.235, 1.129). **Team: really (218, 92) cm = (0.26, 0.92), 21 cm short in y.**
+- **Replay** of the recorded ToF against the walls (scratch script):
+  - The pose fitted until 42 s (legs 1–8, within 6 cm).
+  - By 57 s (leg 11 at (0.77, 0.82), heading 180°) the readings put y 20–40 cm lower: FR read 785 mm where the wall should be about 500.
+  - The error came in during legs 8–10 between close boxes (front ToF 75 mm, side 38 mm). The wheel distance matched the front ToF, so the robot was not stuck. The exact cause is still open.
+  - At the end, the believed pose matched 2 readings, while (0.23, 0.91–0.95) matched 4–5. The exit check passed at once on its 2 matches.
+- **Change (brain v4.6n):** the exit check always searches ±40 cm. It moves if a pose with no impossible readings has at least 2 more matches and is more than 6 cm away.
+  - On this run's recorded data it moves to (0.23, 0.91–0.97); the team measured (0.26, 0.92).
+  - In the model with the robot really at the gap (headings 45–135°) it finishes normally.
+
+### v4.6m – v4.6l run: no gap loop, but 23 cm short in y again; stuck check for far ranges
+- **Run (v4.6l, USB upload 6 s):**
+  - Start walls trusted: right 54, back 41 mm → (2.318, 0.113).
+  - Finished in 130.6 s, 25 legs, 2 no-path spins, no STUCK calls. Exit check passed with 2 matches, 0.05 m off.
+  - The brain's end was (0.207, 1.147). **Team: really at (223, 92) cm = arena (0.21, 0.92), so y is 23 cm short and x is right.**
+  - This is the third run in a row with the y error on the last drive north at x ≈ 0.2 (0.86, 0.79, 0.92).
+- **Cause:**
+  - Leg 22 drove "370 mm" north from (0.22, 0.80); the robot really got to about y 0.92.
+  - The stuck check had nothing to use: the front ToF looked through the gap, and the back ToF saw the start wall about 80 cm away (v4.6k limited the check to < 60 cm).
+  - The exit check cannot tell y at that x either: the front looks through the gap, and a short back reading looks like a box.
+  - **To find (team):** what stops the robot there, about 10 cm before the gap mouth at x ≈ 0.2 (a floor seam, the exit tape, something low the ToFs miss, or wheels slipping)?
+- **Change (brain v4.6m):** the stuck check uses far ToF readings (60–115 cm, front, else back) again, but over 10 cm of wheel travel with a 4 cm margin; far-ToF noise is about ±2 cm. Near readings keep 5 cm / 1.5 cm.
+- **Run (v4.6m, USB):**
+  - Finished in 189.7 s, 35 legs, 12 no-path spins, end (0.222, 1.129) after a weak exit check (1 match). The team has not measured the real end yet.
+  - Leg 22 drove "293 mm" north from (0.24, 0.84) to (0.17, 1.14). The exit check said lost (0.07 m off) and **put it at (0.183, 0.921), almost exactly the team's measured stop in the last run (0.21, 0.92)**.
+  - The next try got STUCK at about (0.17, 1.10): front ToF stayed at 337 mm. Then about 70 s of no-path spins around (0.3–0.5, 0.95–1.06) before the weak finish.
+  - **In four runs the robot never got past about y 0.92–1.0 at x 0.15–0.25**, 20–30 cm before the gap mouth, while no ToF sees anything there. Something physical and low is blocking it (floor seam, tape, the foot of a box, or the claw / chassis catching). The team is checking.
+
+### v4.6l – Section 1 with the calibrated ToFs; wall hits closed the exit gap on the map
+- **Run 1 (v4.6k, offsets applied):**
+  - Start walls agreed with the mark: right 58, back 53 mm → (2.314, 0.125). The "disagree" line is gone.
+  - Finished in 117.7 s, 19 legs, 2 no-path spins, end (0.220, 1.150). The real end was not measured.
+  - One STUCK at (0.83, 0.75): back ToF 386 mm.
+  - One exit-check move: 1 match at (0.21, 1.15), moved to (0.09, 1.05) with 5 matches, then drove back to the gap; the second check passed with 2 matches.
+- **Run 2 (v4.6k):**
+  - Reached the gap mouth (0.20, 1.14) at 109 s. The exit check moved it to (0.24, 1.10) (0.15 m of impossible readings at the old pose).
+  - Then 20+ "no path" turns between (0.25–0.49, 0.95–1.10), even after forgetting the whole map. Stopped by hand at about 175 s.
+- **Cause (the map at the stop):**
+  - The sensed obstacle cells lined the left wall (x 2–4 cm, y 0.92–1.20) and lay across the gap mouth (y 1.18–1.20, x 4–20 cm). Those were wall hits 1.5–4 cm inside the walls: beam width plus 1–2 cm of pose error. Only hits within 1.2 cm of a wall face were ignored.
+  - With the 85 mm body the gap leaves about 4.6 cm of room for the centre, so these cells closed it. They came back on every turn after "forget".
+- **Change (brain v4.6l):** hits within 4.5 cm of a wall face count as the wall, not a box. A real box that close to a wall leaves no way past anyway, and its far face is still mapped.
+- **Uploads:** USB from now on (OTA was too slow / broke off).
+
+### v4.6k – v4.6j run stuck in a no-path loop; ToF calibration (offsets up to 63 mm)
+- **Run (v4.6j, build 50):** 20 legs to (0.50, 0.70) in 100 s, then 20 "no path → turn 90°" cycles at about (0.33–0.42, 0.83–0.90). It forgot the whole map 8 times and still found no path. Stopped by hand at 204 s.
+  - **Two false STUCK calls:**
+    - at 4.7 s: front ToF at 904 mm;
+    - at 42.8 s: front ToF at 724 mm.
+  - Far ToF readings jump a few cm from one reading to the next, which looked like "not moving". Each false call put the position back about 5 cm and marked fake boxes.
+- **ToF calibration (team, 9 Dec):** flat wall at a ruler distance; the readings below are the mean of 10 via the web page, with the old stored offsets included.
+
+  | Sensor | Real | Read | Correction |
+  |---|---|---|---|
+  | front | 150 | 155 | −5 |
+  | front-left (45°) | 238 / 164 (wall in front / at the left) | 270 / 196 | −32 |
+  | front-right (45°) | 238 / 164 | 242 / 178 | −10 (−4 / −14) |
+  | left-front | 100 | 110 | −10 |
+  | left-rear | 100 | 138 | −38 |
+  | right-front | 100 | 113 | −13 |
+  | right-rear | 100 | 110 | −10 |
+  | back | 100 | 163 | −63 |
+
+  - The sonar read 143 at 150.
+  - The back (+63) and left-rear (+38) errors explain the "start walls disagree with the START mark" line at every start (back read 122 for about 53).
+  - Long readings also break the wall fixes and the exit check (a reading longer than the wall = "impossible").
+- **Change (brain v4.6k):**
+  - The web command `/api/set?k=tofadd&i=<0-7>&v=<mm>` adds a correction to the stored offset and saves it ("tofo").
+  - The stuck check uses only ToF readings under 60 cm (front, else back); the sonar is no longer used for it.
+  - After the whole map is forgotten, the robot plans at once instead of turning first: the turn re-sensed the same cells.
+- **Applied:** the corrections were saved on the robot by the web command. The old stored offsets were all 0, so the saved offsets are now −5 −32 −10 −10 −38 −13 −10 −63 mm (front, FL, FR, LF, LR, RF, RR, back). Check: the back ToF reads 99 mm at 100 (was 163).
+- **Uploads (Wi-Fi vs USB):**
+  - OTA over the home Wi-Fi: about 15 min for 1.3 MB, or it broke off with `WinError 10053` (2 of 4 tries).
+  - USB: written in 6 s.
+  - Ping from the PC: the router answers in 3 ms, the robot in 88 ms on average (up to 324 ms). The robot's own Wi-Fi link is the weak part. espota waits for an answer for each 1.4 KB piece, so a slow link means a slow upload.
+  - To try: robot next to the router with the S3 antenna clear, or the robot's own network (GuardianBot-brain) with a laptop that does not need internet.
+
+### v4.6j – v4.6i on the robot: lost again (28 cm in y); stuck check made shorter, turn-slip and exit-check fixes
+- **Upload:** v4.6i went over Wi-Fi (OTA, home Wi-Fi 192.168.1.24) in about 15 min, with the warning `Unexpected response from device: '864'` at 100 %. The brain restarted with "software / upload (3)" and the link was OK.
+- **Run (v4.6i, build 50):** Section 1 in 125.3 s, 20 legs, 3 no-path spins (at about 0.55/0.52/0.48, 0.81–0.84).
+  - The brain's end position was (0.198, 1.145) and the exit check passed weakly (1 match, 0.05 m off).
+  - **Team: really at (224, 86) cm from the right wall = arena (0.20, 0.86): y 28.5 cm short, x right.**
+  - Five turns took 8–15 s (normal 2–4 s): −47° at 15.5 s, +45° at 25.5 s, −51° at 55.2 s (ended 4° off), −46° at 104.9 s, −2° at 124.1 s.
+- **Cause (from the pose trace):**
+  - The 14.7 s "turn −2°" was the robot hunting ±2° at (0.233, 1.025) with no position drift.
+  - The error came from the last two short legs. Legs 19 (67 mm) and 20 (105 mm) took the brain from y 0.90 to 1.145 while the robot hardly moved, so it was stuck.
+  - The v4.6i stuck check missed it, for two reasons:
+    - it needs 2 windows of 6 cm (12 cm) inside one leg;
+    - the front ToF looked through the exit gap and saw nothing.
+  - The exit check could not see it either. At x 0.20 facing north the front ToF looks through the gap, the left ToF matches at both y, and the short back ToF (0.79 vs 1.08 m) looks like a box. With only walls, y there is ambiguous.
+- **Change (brain v4.6j):**
+  - **Stuck check:**
+    - one 5 cm window with a ToF is enough; the sonar still needs 2;
+    - if the front ToF sees nothing, the back ToF is used: it must read longer as the robot drives forward.
+  - **Turn slip:** a turn on the spot cannot move the centre more than a pivot round one wheel (62 mm × angle + 1 cm). More than that = the wheels slipped, and the position is put back to where the turn started. Log: `turn slipped: …`.
+  - **Exit check:** a pass needs at least 2 wall matches. On a weak fit the robot moves only if a pose with no impossible readings and 2 or more extra matches is found; otherwise it accepts.
+- **Not yet tested on the robot.** Open: the 8–15 s turns (pinned against boxes or hunting at the 2° tolerance) need the team to watch where they happen.
+
+### v4.6i – the robot got lost by ~35 cm and said "Section 1 done" in the wrong place
+- **Seen (team):** at the end of the 100.0 s run the robot really stood at about x 0.30, y 0.79 m (team: "214, 79" from the right wall). The web page (and the brain) had it at (0.224, 1.135), in the exit gap, ready for Section 2.
+- **Cause:**
+  - After the no-path spin at (0.40, 0.83) the wheels reported about 45 cm of legs (19–23) while the robot moved only about 10 cm. It was stuck or slipping; the turns there show peak PWM 92–104.
+  - The position comes from the wheel encoders, and the wall corrections only fix errors under 3 cm. The box map is drawn from the same wrong position.
+- **Change (brain):**
+  - **Stuck check while driving.** Every 6 cm the wheels report, the front ToF range (or the sonar, for things over 1 m) must have shrunk; it shrinks by exactly the distance driven along the beam. Two windows in a row with less than 1.5 cm = **STUCK**. Then the robot:
+    - stops and puts the position back to where it stopped moving;
+    - marks the cells ahead and at the front corners as blocked;
+    - backs off about 6 cm and plans again.
+    - Log: `S1: STUCK at … wheels turned … mm but the front … stayed at … mm`.
+  - **Exit check before "Section 1 done".** The robot stands still for 6 steps and compares the averaged ToF readings with the arena walls at its believed position. A reading *longer* than the wall distance is impossible, while a box only makes it shorter.
+    - More than 8 cm of impossible readings = lost. It then searches ±40 cm in 2 cm steps for the pose that fits the walls best, moves there, forgets the sensed boxes (they were drawn from the wrong pose) and carries on.
+    - After 3 failed checks it finishes anyway. The practice build (no real walls) skips the check.
+    - Log: `S1 exit check: …`.
+  - **Model check** (Python, scratch only), this run's case: real (0.30, 0.79), believed (0.224, 1.135), headings 45 / 90 / 135°. It was detected as lost every time, and the best fit was within 2 cm of the real spot. At the real gap mouth it passes.
+- **Not yet tested on the robot.**
+
+### v4.6h – planner clearance for the real 85 mm body; Section 1 in 100.0 s
+- **Why:** the team measured the robot's widest point at **85 mm** from the centre. The planner assumed 75 mm, so the left-front corner caught a box corner (see below).
+- **Change (brain):** `R_BODY` 0.085.
+  - `R_HARD` 0.086 → **0.096**, `R_INF` 0.096 → **0.106**, `R_SOFT` 0.14 → **0.15**.
+  - Squeeze fallback 0.078 → `R_BODY` + 3 mm = **0.088**.
+  - That keeps the same 11 mm grid margin over the body as before. The narrowest planned gap grows from about 17 cm to about 19 cm; the squeeze fallback still tries down to about 17.6 cm.
+- Also in this upload: the turn report in two log lines.
+- **Upload:** USB (COM12, BOOT + RESET by hand). The Wi-Fi upload stalled at 24 % again.
+- **Section 1** (Mega build 50, 11.79 V, 1.5 / 0.6, acceleration 0.35, boxes as in the earlier run): `SECTION 1 finished: 100.0 s, 23 legs, 1 no-path spins, end 0.224 1.135`.
+  - It went round the box it hit before on the upper side: legs 2–8 via (2.07, 0.38), (1.93, 0.70), (1.74, 0.76).
+  - One no-path spin at (0.40, 0.83).
+- **Turns (23, two-line report):**
+  - Past the target 0.0–5.4°. The 5.4° and 4.9° turns took 6.4 / 4.9 s; most turns 0–2.6°. End errors ±0.9°.
+  - Peak 30–70°/s (asked max 34°/s).
+  - **Data age max 0 ms; skipped 0–49 old packets per turn.** So in Section 1 the brain does fall behind, and v4.6g throws that old data away. The idle test turns never showed it.
+  - **Peak PWM 78–104 at spin start** on the wheel going forward (a slow spin needs about 35–45). That is the Mega KI building up while the wheel is stuck.
+- **Open:** the team's observation of this run (any contact?).
+
+### Mega build 50 = build 47 with the OLED switched off (team's choice)
+- **Why:** team: "for the test no need the OLED screen". On build 47 one OLED redraw is about 55 ms of I2C, every 500 ms (battery line) and on every brain text. It stalls the speed loop and the 200 Hz gyro (see the speed-step entry below).
+- **Change:**
+  - `mega_body.ino`: `#define OLED_ON 0`. After start-up the OLED shows the ToF / gyro line and "OLED off (build 50)" once, then is never redrawn.
+  - `pins.h`: `BODY_FW_VERSION` 50, copied to `mega_selftest`.
+  - Everything else is build 47 (speed loop, KFF 0.15 / KP 0.35 / KI 4.0 / PWM_MIN 30, ENC_CPR 613, claw clamps). `OLED_ON 1` gives back exactly build 47.
+- **Uploaded** by USB (COM6), avrdude verified 26154 bytes.
+  - Mega start-up: `ToF 8/8 gyro ok`, dir 0x2F.
+  - Brain link OK after the battery was switched on (11.79 V).
+- **Test turns with build 50** (brain v4.6g, fix on):
+
+  | Setup | Turns | Peak rate | Past the target | End error | Time |
+  |---|---|---|---|---|---|
+  | 1.5 / 0.6 | 2 × +90, 2 × −90 | 53–61°/s | 0.0–3.4° | ±0.5° | 3.6–5.1 s |
+  | 5.0 / 1.6 | 2 × +90, 2 × −90 | 112–140°/s | 0.0–1.5° | ±0.5° | 2.4–2.5 s |
+
+  Same as build 47. Robot left at 1.5 / 0.6.
+- **Section 1 start with build 50** (1.5 / 0.6, on START, stopped by the PC at the start of leg 3):
+  - Leg 1 (135°) drove 0.43 m to (1.95, 0.44), heading 136–140°, the same as build 47.
+  - Then the robot stopped short of the box it hit in the earlier run and went around it on the upper side: leg 2 turned to 90° (−47°, 0.0° past the target) and drove 71 mm.
+  - Turns: +45° 0.0° past, −47° 0.0° past.
+- **Odd:** the battery on the web page read exactly 11790 mV in every reading this session (Mega serial on USB only: 2328). Check against a meter.
+
+### Section 1 run: collision and early finish (team's observations)
+- **Collision**, team: at about x 69 cm, y 44 cm from the right wall.
+  - The pose trace has it on leg 2: the robot crawled about 0.24 m in 10 s (2.11, 0.29) → (1.82, 0.47), and its heading swung from 135° to 160°. So its left-front corner pushed along a box corner.
+  - The box is on the robot's map at x 1.59–1.75, y 0.31–0.49. The leg passed its corner with the centre about 11 cm away.
+  - The planner assumes a 75 mm round body (`R_HARD` 0.086, `R_INF` 0.096).
+  - **Open:** measure the robot's widest point from the centre. Then raise the clearance and/or stop and replan when the robot pushes without moving.
+- **Finished before the gap**, team: the robot said "reached the exit" a little before the real gap.
+  - `s1Done()` is true when the centre is 10 cm before the exit line (y > 1.12) and within 3 cm of x 0.22. In a full run the maze code drives on from there. With "stop after Section 1" the robot stops there.
+  - End pose by the encoders: (0.221, 1.157).
+  - **Open:** a test-build-only drive of the last 15 cm through the gap.
+
+
+### Section 1 on the arena with v4.6g: 89.1 s, 22 legs, 0 no-path spins
+- **Setup:** Mega build 47, 11.79 V, `esp32s3_brain_web` v4.6g (fix on), cruise 0.30, acceleration 0.35, braking 0.90, turns 1.5 / 0.60. Started from the PC over Wi-Fi, "stop after Section 1".
+- **Result:** `SECTION 1 finished: 89.1 s, 22 legs, 0 no-path spins, end 0.221 1.157` (the exit gap is x 0.10–0.34 at y 1.22).
+- **Turns (21, from the turn report):**
+  - 33–95°: past the target **0.0–2.7°** (median about 0.5°), end errors −0.8 to +1.8°.
+  - Peak 42–73°/s (asked max 34°/s), 1.7–5.2 s each.
+  - No overshoot like 9 Dec.
+- Start pose: the start walls disagreed with the mark by more than 6 cm, so the mark was used; the side ToF said 6.5° off. "link lost - waiting for the Mega" again at the start.
+- For comparison: 8 Dec runs 83.6 s and 101.4 s (12 spins); 9 Dec run 2: 22 legs in 112 s, then "no path" spins.
+- Not checked: whether the robot really left through the exit gap (the team watched it).
+
+### Robot test: before / after (Mega build 47, battery 11.79 V, arena floor, acceleration 0.35)
+- **Upload:** `esp32s3_brain_web` v4.6g by USB (COM12). The S3 needed BOOT + RESET by hand. Two Wi-Fi uploads to the test bench (192.168.1.24) broke off at 14–27 %, and one to the brain crawled to 31 % and was stopped. The home Wi-Fi link to the robot is weak (ping 50–140 ms).
+- **Test turns** (web page buttons, driven from the PC over Wi-Fi):
+
+  | Setup | Turns | Peak rate | Past the target | End error | Time |
+  |---|---|---|---|---|---|
+  | Old way, 1.5 / 0.6 | +90, −90 | 60, 91°/s (asked max 34) | 0.0, 1.7° | +0.5, −0.5° | 4.0, 6.5 s |
+  | Old way, 5.0 / 1.6 | 3 × +90, 3 × −90 | 95–136°/s (asked max 92) | 0.0–2.2° | ±0.5° | 2.0–3.7 s |
+  | Old way, 5.0 / 1.6, web page load from the PC | −90, +90, −90 | 95–135°/s | 0.0–0.4° | ±0.4° | 2.5–2.8 s |
+  | New way (fix), 5.0 / 1.6 | 2 × +90, 2 × −90 | 116–142°/s | 0.0–1.2° | ±0.5° | 2.2–2.8 s |
+  | New way (fix), 1.5 / 0.6 | 2 × +90, 2 × −90 | 49–68°/s | 0.0–3.1° | ±0.5° | 3.5–4.7 s |
+
+- **Section 1 start, leg 1 turn (+45°):**
+
+  | Setup | Peak rate | Past the target | End error |
+  |---|---|---|---|
+  | Old way, 5.0 / 1.6 (robot about 25° off the mark) | 105°/s | 0.2° | −0.2° |
+  | Fix, 1.5 / 0.6, on the START mark | 57°/s | 1.9° | −0.5° |
+
+  The second turn (+39°, fix) went 2.1° past the target.
+- **Straight leg, fix on, 1.5 / 0.6:**
+  - Leg 1 drove from (2.30, 0.13) to (1.80, 0.58): 0.68 m by the encoders (672 mm planned), heading 135–140° (target 135°).
+  - Leg 2 drove 0.21 m at about 180°. STOP was pressed at the start of leg 3.
+  - The real distance was not measured.
+- **Result:**
+  - The **9 Dec overshoot (24–52°) did not come back**, in either mode. Every turn stopped within 3.1° of the target, so the fix shows no measurable difference today.
+  - The idle and leg-1 tests probably did not make the brain slow enough to fall behind. The data-age part of the report was cut off by the web log (110 characters per line), so that is not confirmed.
+  - **The start kick is real:** the peak rate is 1.2–2.7× the asked rate, highest at 0.6 rad/s. The brain catches it in time.
+  - **What differed on 9 Dec:** battery about 10.8 V (now 11.79 V), acceleration 0.60 (now 0.35), a different floor. A lower battery makes the wheels stick longer, so the Mega KI builds up more (see the model above).
+- **Kept:** the v4.6g brain (newest data; it is how the test bench already reads the link). Robot left at 1.5 / 0.6. The fix switch is on at every boot.
+- **Changed after the test, not yet on the robot:** the turn report is split into two log lines (`turn … past … end …` and `  data age max … peak PWM …`) so it fits the web log.
+- "link lost - waiting for the Mega" again at each Section 1 start (3 times).
+- **Open:**
+  - Repeat the 5.0 / 1.6 turns with the battery near 10.8 V. If the overshoot comes back, look at Mega KI anti-windup (needs the team's OK, build 47 is frozen).
+  - Measure leg 1 with a tape.
+
+### Found in the code: turns steered on Mega data up to ~0.24 s old
+- **How it worked:** the Mega sends telemetry every 20 ms whatever the brain does. The brain's `readTelemetry()` took the **first** waiting message, one per 20 ms step.
+- **What went wrong:** every slow step (web page request every 0.25 s, map every 0.7 s, logs, planning) left messages waiting in the 1024-byte buffer (82 bytes each, up to ~12 = ~240 ms). The backlog never cleared, so `yaw` and the gyro rate stayed late for the rest of the run.
+- **Why the test bench was fine:** its `linkPoll()` reads every waiting message, i.e. always the newest. That is why the test bench Turn 90 ends within 0.2°, while brain turns wobbled (8 Dec) and overshot (9 Dec).
+- **Second part, Mega (not changed):** on a slow spin the wheel targets are only 37–99 mm/s. A wheel that sticks lets the KI term build up (it can add up to 160 PWM, i clamp ±40). When the wheel breaks free it runs 2–4× too fast. That would explain peaks of 180–250°/s when the brain asked for at most 57–92°/s. The team asked to keep build 47 and its values, so this is only measured for now (the turn report shows peak PWM).
+- **Model, not a measurement** (Python, scratch only: brain turn loop + Mega PI + a wheel that needs 45 or 100 PWM to break free):
+  - Old data (240 ms): 3–13° past the target, and the turn never settles before the 12 s safety stop (hunting).
+  - Newest data: 0° past, ends within 0.5°, 1.6–3.3 s.
+  - The start kick stays (up to ~175°/s with 100 PWM breakaway), but with fresh data the brain catches it before the target.
+  - Letting `turnTo` slow down faster than it speeds up made no difference in the model, so it was left out.
+
+### Change v4.6g (brain only; Mega build 47 and all calibration values unchanged)
+- `readTelemetry()` reads every waiting message and keeps the newest. `tSim` counts the skipped ones as time.
+- **Turn report:** one log line after every `turnTo` (test turns and Section 1): peak rate, degrees past the target, end error, time, max data age, messages skipped, peak wheel PWM L / R.
+- **Web page (test builds only):** Test turn buttons −90 / −45 / +45 / +90, and the switch "use the newest Mega data" (on at every boot; off = the old way, for before/after tests).
+- **Compile check:** `firmware/hostcheck/check.sh` had been failing since v4.6f (no `esp_system.h` stub, missing WiFi `localIP` / `RSSI` stubs). The stubs were added; it passes now.
+- Built: `esp32s3_brain_web` and `esp32s3_brain` OK. Tested on the robot: see above.
+- **Test plan:**
+  1. Upload by USB.
+  2. Wheels in the air: +45 once, check the wheels spin opposite ways, then STOP.
+  3. Floor, switch off (old way): +90 ×3 and −90 ×3 at 1.5 / 0.6, then at 5.0 / 1.6.
+  4. The same with the switch on.
+  5. A straight leg (Section 1 start), to check it is still as good.
 
 ---
 

@@ -6,7 +6,7 @@ It replaces the v4.5 test guide for v4.6. What changed since v4.5:
 - **Link shifter:** a BC547 common-base transistor (Q1), not a 2N7000.
 - **Floor TCS3200:** OE is tied to GND, and there is no LED pin (D43 is not wired; its LEDs are always on).
 - **Camera:** mounted upright (`CAM_VFLIP 0`, `CAM_HMIRROR 0`).
-- **Claw limits (9 Dec, measured by the team):** GRIP 0–50 (0 = closed, bigger = more open) but **only 0–30 while the lift is below 11**; LIFT 0–34 (0 = down, bigger = up). **The Mega (build 47, team's choice 9 Dec) does NOT enforce these:** it still clamps to the older 0–55 / 0–40. The brain (GRIP_OPEN 30, LIFT_UP 20) and the test bench (sliders 0–50 / 0–34, grip ≤ 30 while lift < 11) stay inside them; never ask for more by hand. The Mega clamps every command to its limits, and drives both servos with Timer5 hardware PWM (no jitter). The positions used are saved on the test bench Calibrate tab.
+- **Claw limits (9 Dec, measured by the team):** GRIP 0–50 (0 = closed, bigger = more open) but **only 0–30 while the lift is below 11**; LIFT 0–34 (0 = down, bigger = up). **The Mega (build 47, team's choice 9 Dec; build 50 = 47 with the OLED off) does NOT enforce these:** it still clamps to the older 0–55 / 0–40. The brain (GRIP_OPEN 30, LIFT_UP 20) and the test bench (sliders 0–50 / 0–34, grip ≤ 30 while lift < 11) stay inside them; never ask for more by hand. The Mega clamps every command to its limits, and drives both servos with Timer5 hardware PWM (no jitter). The positions used are saved on the test bench Calibrate tab.
 - **Test bench guide:** `docs/GuardianBot_v4.6_testbench_guide.md` (every tab, the Gyro tab, claw servo checks).
 - **Camera tilt limit (9 Dec, measured):** 60–115° (60 = up stop, **79 = level**, 115 = down stop). Maze view = 28.6° down = **108** (`TILT_DEG_MAZE`; was 90 = only 11° down). Check the camera sits on its maze mark at 108. The brain, the test bench and the self-test all stay inside it.
 - **Wheel directions (8 Dec):** the motor and encoder signs are no longer fixed in the code. The test bench's **Tests → Wheel directions** check measures them and saves them in the Mega's EEPROM. Until then `mega_body` uses `DIR_BITS_DEFAULT 0x0F` in `pins.h` (all four flipped, because the robot drove backwards with the old signs). The Mega also stops a wheel that is driven hard but turns the wrong way (run-away guard).
@@ -164,7 +164,7 @@ Keys in the monitor:
 
 ## 7. The whole robot, on the test bench page
 
-1. Mega: upload **`mega_body`** by USB. The page shows "mega_body build 47". Build 46 works too, but then the claw can't do full range or OFF.
+1. Mega: upload **`mega_body`** by USB. The page shows "mega_body build 50" (build 47 with the OLED redraw off; the OLED shows its start-up line and then stays still). Build 47 is the same with the OLED on. Build 46 works too, but then the claw can't do full range or OFF.
 2. S3: upload **`esp32s3_testbench`**. Over Wi-Fi use `esp32s3_testbench_ota_home` (robot on the home Wi-Fi) or `esp32s3_testbench_ota` (PC on GuardianBot-test). The OTA name is `guardianbot-brain`, the same as the brain web build and the fun sketch.
 3. **Home Wi-Fi** (v4.6f, needs `esp32s3_brain/wifi_secrets.h`): the robot joins it and shows its address on the OLED. Open that address. If the home network isn't found in 10 s, join Wi-Fi **GuardianBot-test** (password `aprobotix26`) and open **http://192.168.4.1**.
 
@@ -223,10 +223,10 @@ Everything is saved in the S3's flash, and the brain loads it.
 | 1 Cold checks (no shorts, GNDs joined) | | |
 | 2 VBAT / 5.00 V / 5.50 V / 3V3 / GPIO41 idle | | … / … / … / … / … V |
 | 3.1 I2C (0x29, 0x69, 0x3C) | | |
-| 3.2 ToF × 8 (front, FL, FR, LF, LR, RF, RR, back) | | 100 mm …, 300 mm … |
-| 3.3 Gyro quick check | | 90° reads … |
+| 3.2 ToF × 8 (front, FL, FR, LF, LR, RF, RR, back) | PASS (10 Dec) | 100 mm: 103, 92, 95, 104, 106, 107 (before RF −6), 102, 105; 400 mm: 412, 398, 407, 412, 406, 415, 410, 420. Min ~35 mm (nearer reads ~30), max ~1.0 m on a wall (front on a 10 cm box ~0.6 m); LR reads short past 60 cm (tilted?) |
+| 3.3 Gyro quick check | PASS (10 Dec) | hand 360°: anticlockwise 355.2 / 354.8°, clockwise 359.6° |
 | 3.4 OLED | | |
-| 3.5 Sonar front | | 200 mm reads … |
+| 3.5 Sonar front | PASS (10 Dec) | 200 mm reads 191; 50–400 mm about 1 cm short, 600–800 mm about 3 cm short; not reliable under 5 cm or past ~80 cm |
 | 3.6 QTR-8RC | | white …, black … µs |
 | 3.7 TCS3200 floor | | white R G B C … |
 | 3.8 Encoders L / R | | counts / 10 turns … / … |
@@ -234,10 +234,10 @@ Everything is saved in the S3's flash, and the brain loads it.
 | 3.10 GRIP 0–35 / LIFT 0–20 | | |
 | 3.11 Keypad, 3.12 LEDs + buzzer | | |
 | 3.13 Battery A0 vs meter | | … V / … V |
-| 4 Gyro: self-test, bias, noise, scale, 90°, drift | | GYRO_SCALE …, drift … °/min |
+| 4 Gyro: self-test, bias, noise, scale, 90°, drift | scale + drift measured (10 Dec) | still 30 s: 0.25 °/min, noise 0.17 °/s; scale anticlockwise ×1.0141, clockwise ×1.0011 (brain GYRO_K_CCW / GYRO_K_CW, v4.6r) |
 | 5 N20 tester: ENC_CPR / PWM_MIN / KFF | | … / … / … |
 | 6 S1–S5 (board, camera, tilt, loopback, link) | | msg/s …, bad …, lost … |
-| 7 Test bench + calibration | | ENC_CPR …, spin …°, ToF offsets … |
+| 7 Test bench + calibration | ToF offsets (10 Dec) | ENC_CPR 613 (9 Dec); ToF offsets −5 −32 −10 −10 −38 −19 −10 −63 mm (F FL FR LF LR RF RR B; RF −6 added 10 Dec, now the code default) |
 | 8 Brain dry run | | |
 
 ## When something fails

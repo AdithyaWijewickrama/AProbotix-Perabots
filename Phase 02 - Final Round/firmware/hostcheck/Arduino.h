@@ -115,7 +115,7 @@ struct String {
 struct IPAddress { String toString() const { return String("192.168.4.1"); } };
 #define WIFI_AP 2
 struct WiFiClass { void mode(int) {} bool softAP(const char *, const char *) { return true; } IPAddress softAPIP() { return {}; }
-  int softAPgetStationNum() { return 0; } };
+  int softAPgetStationNum() { return 0; } IPAddress localIP() { return {}; } int RSSI() { return 0; } };
 extern WiFiClass WiFi;
 struct EspClass { uint32_t getPsramSize() { return 8u << 20; } void restart() {} };
 extern EspClass ESP;
@@ -126,6 +126,10 @@ struct WebServer {
   template <class F> void on(const char *, F) {}
   void begin() {}
   void handleClient() {}
+  struct Client { IPAddress remoteIP() { return {}; } };
+  Client client() { return {}; }
+  String header(const char *) { return String(); }
+  void collectHeaders(const char **, size_t) {}
   bool hasArg(const char *) { return false; }
   String arg(const char *) { return String(); }
   void send(int, const char *, const String &) {}
