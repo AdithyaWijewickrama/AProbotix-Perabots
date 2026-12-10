@@ -15,7 +15,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 11 Dec 2026 – Loaded one-metre drive with the new Mega firmware
 
-- Team lined up the robot on a clear floor at the 1 m tape mark. At 897 CPR the bench reported 1001 mm (left 1010 mm, right 992 mm) and −0.2° final heading drift. The largest sampled heading change was 4.1°, compared with 4.6° on the previous run. Physical tape and lateral offsets are pending measurement by the team.
+- Team lined up the robot on a clear floor at the 1 m tape mark. At 897 CPR the bench reported 1001 mm (left 1010 mm, right 992 mm) and −0.2° final heading drift. The largest sampled heading change was 4.1°, compared with 4.6° on the previous run. The team measured 1010 mm forward and 20 mm left of the centreline. The bumper finished 10 mm past the target and the encoder estimate was 9 mm below the measured distance.
 - Both motor outputs and wheel speeds were verified at zero after the run. No firmware was uploaded and no calibration values were changed.
 
 ## 11 Dec 2026 – 6 V Mega calibration flashed and speed step tested
