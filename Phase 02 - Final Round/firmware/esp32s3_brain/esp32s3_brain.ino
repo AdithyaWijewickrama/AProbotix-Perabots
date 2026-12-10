@@ -727,6 +727,13 @@ bool nextPlan(int c, int r, int h) {
 }
 int fwdCount() { int k = 0; for (int i = 1; i < pathN; i++) { if (pathH[i] != pathH[i - 1]) break; k++; } return k; }
 
+// v4.6s4 (10 Dec 2026): maze legs used setVW(v, 0) - no heading hold, no centring - so an offset left by a turn
+// (maze run 2: 4 cm east of the c6 centre after a turn) stayed and the robot hit the side wall. Same steering as
+// driveLine(): heading error + cross-track error to the cell-centre line (lat > 0 = line to the left).
+void mazeSteer(float v, float hd, float lat) {
+  driveLR(v, clampf(4.0f * wrapA(hd - yaw) + 12.0f * lat, -1.5f, 1.5f));
+}
+
 void enterMaze() {
   senseHook = mazeSense;
   turnTo(HP_F, 0.008f);
@@ -734,7 +741,8 @@ void enterMaze() {
     step(); mazeSense();
     float rem = 1.455f - py;
     if (rem < 0.004f) break;
-    setVW(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), 0);
+    float cx, cy; centre(0, 0, cx, cy);
+    mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HP_F, px - cx);   // heading +y: line to the left when cx < px
   }
   fullStop();
 }
@@ -761,7 +769,7 @@ void runMaze() {
       int k = ok ? fwdCount() : 0;
       float tx, ty; centre(dc + ax * k, dr + ay * k, tx, ty);
       float rem = (tx - px) * ax + (ty - py) * ay;
-      if (rem > 0.004f) setVW(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), 0);
+      if (rem > 0.004f) mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HANG[h], -(tx - px) * ay + (ty - py) * ax);
       if (rem <= 0.004f || D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) { fullStop(); running = false; wait = 0; }
     } else {
       setVW(0, 0);
@@ -2034,7 +2042,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6s3 (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, maze-entrance x) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6s4 (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, maze-entrance x, maze centring) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

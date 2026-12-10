@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~10:20) – v4.6s3 maze run 2: start right (x 0.214), then hit the RIGHT wall of c6 r3 -> brain v4.6s4 maze centring
+
+- Log `docs/runs/2026-12-10_v46s3_maze_run2.log` (+ track). Start "maze entrance x: left ToF 0.051 -> 0.214 (gap wall) or 0.119 (arena wall): using 0.214" - the v4.6s3 fix works.
+- Explored up the left side to row 4 and east to c6; 4 × "wiggle, no progress" (46, 90, 111, 128 s). Team: **hit the right wall of c6 r3**; team pressed STOP at ~140 s.
+- Track: after the east leg + turn south (95–101 s) the pose was x 1.508 = **3.8 cm east of the c6 centre (1.470)**; the south leg kept that offset (body half-width ~74 mm -> ~1 cm from the wall, plus any heading drift) and touched the right wall.
+- Cause: runMaze() / enterMaze() drove every leg with setVW(v, 0): **no heading hold and no centring** (Webots robot drives straight, the real one does not). **Fixed in brain v4.6s4**: mazeSteer() = driveLR(v, 4·heading error + 12·cross-track error to the cell-centre line), the same gains as driveLine() in Section 1.
+
 ## 10 Dec 2026 (~10:00) – v4.6s2 maze run 1 (start at the maze entrance): drove into the left wall of c2 r1, stopped by STOP
 
 - Log `docs/runs/2026-12-10_v46s2_maze_run1.log` (+ track); maze layout from the team `docs/runs/2026-12-10_maze_layout_team.png`. Robot placed centred in the S1 exit gap (~22 cm from the left wall), ~5 cm past the gap line, facing the maze.
