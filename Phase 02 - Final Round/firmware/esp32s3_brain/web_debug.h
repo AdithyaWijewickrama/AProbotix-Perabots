@@ -242,6 +242,44 @@ void webBegin() {
     WiFi.softAP("GuardianBot-brain", "aprobotix26");
   }
   bweb.on("/", []() { bweb.send_P(200, "text/html", BRAIN_PAGE); });
+  // v4.6x4: camera live view for calibration. /cam = page; /api/cam.bmp = the 48x32 brain picture (white-balanced),
+  // ?cls=1 = what classify() makes of each pixel (blue / green / grey = floor / black = junk); /api/tilt?up=<rad above
+  // the maze view> moves the tilt servo (only while idle).
+  bweb.on("/cam", []() {
+    bweb.send(200, "text/html", F("<!doctype html><meta name=viewport content='width=device-width'><title>cam</title>"
+      "<style>img{width:96vw;max-width:480px;image-rendering:pixelated;border:1px solid #888;display:block;margin:4px 0}"
+      "body{font-family:sans-serif}</style><b>Camera (brain view, 48x32)</b><img id=a><b>Classified</b> "
+      "(blue/green = tile, grey = floor, black = junk)<img id=b><div>Tilt above maze view: <input type=range id=t min=0 "
+      "max=0.6 step=0.02 value=0><b id=tv>0</b> rad</div><pre id=c></pre><script>"
+      "let n=0;function f(){n++;a.src='/api/cam.bmp?'+n;b.src='/api/cam.bmp?cls=1&'+n;"
+      "fetch('/api/col').then(r=>r.json()).then(j=>{c.textContent='camPix '+JSON.stringify(j.camPix)+'\ncamGain '+j.camGain})"
+      ".catch(()=>{})}setInterval(f,600);f();"
+      "t.oninput=()=>{tv.textContent=t.value;fetch('/api/tilt?up='+t.value)}</script>"));
+  });
+  bweb.on("/api/cam.bmp", []() {
+    static uint8_t bmp[54 + CAM_W * CAM_H * 3];
+    const uint32_t W = CAM_W, H = CAM_H, sz = sizeof(bmp);
+    memset(bmp, 0, 54);
+    bmp[0] = 'B'; bmp[1] = 'M'; memcpy(bmp + 2, &sz, 4); bmp[10] = 54; bmp[14] = 40;
+    memcpy(bmp + 18, &W, 4); memcpy(bmp + 22, &H, 4); bmp[26] = 1; bmp[28] = 24;
+    bool cls = bweb.arg("cls") == "1";
+    for (int v = 0; v < CAM_H; v++) for (int u = 0; u < CAM_W; u++) {
+      float r, g, b; camRGB(camImg[v * CAM_W + u], camGain, r, g, b);
+      if (cls) {
+        int k = classify(r, g, b);
+        if (k == BLUE) { r = 0; g = 0; b = 255; } else if (k == GREEN) { r = 0; g = 200; b = 0; }
+        else if (k == FLOOR) { r = g = b = 128; } else { r = g = b = 0; }
+      }
+      uint8_t *q = bmp + 54 + ((CAM_H - 1 - v) * CAM_W + u) * 3;   // BMP rows bottom-up, BGR
+      q[0] = (uint8_t)constrain(b, 0, 255); q[1] = (uint8_t)constrain(g, 0, 255); q[2] = (uint8_t)constrain(r, 0, 255);
+    }
+    bweb.sendHeader("Cache-Control", "no-store");
+    bweb.send_P(200, "image/bmp", (const char *)bmp, sizeof(bmp));
+  });
+  bweb.on("/api/tilt", []() {
+    if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
+    tiltSet(bweb.arg("up").toFloat()); bweb.send(200, "text/plain", "ok");
+  });
   bweb.on("/api/s", webStatus);
   bweb.on("/api/map", webMap);
   bweb.on("/api/start", []() {

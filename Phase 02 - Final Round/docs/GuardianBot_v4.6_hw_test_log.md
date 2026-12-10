@@ -13,6 +13,10 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~12:45) – line array checked OK; brain v4.6x4: camera page /cam (live 48x32 view + classified view + tilt slider)
+- `/api/col` line check (v4.6x3 on the robot): white = all 8 channels 2364-2480 (no dead channel); centred on the line = channels 4-5 black, offset 0.0 mm; robot 1 cm left = channels 3-4, offset -9.5 mm (right size and sign). So Section 3's off-centre driving is not the sensor: Section 3 drives the map line and only nudges the pose (lineCorrect 25 %) -> proposed: real line following on straight segments (not done yet).
+- **v4.6x4** (web build only): `http://192.168.1.24/cam` - live brain camera picture (~1.6 fps), the same picture as classify() sees it (blue / green / grey floor / black junk), camPix counts, and a tilt slider (rad above the maze view, idle only). Uploaded over Wi-Fi at 11.5 V.
+
 ## 10 Dec 2026 (~12:20) – v4.6x2 maze run 5: NO wall hits (team: "very good improvement", only light touches); 4 of 5 tiles; c2 r2 / c2 r3 never visited -> v4.6x3
 - Log `docs/runs/2026-12-10_v46x2_maze_run5.log` (+ track, map). Battery 11.6 V, cruise 0.25. Maze explored in 244 s: **tile BLUE c4 r1, BLUE c7 r4, GREEN c5 r3, GREEN c9 r1** (floor TCS only) -> "explored. blue=2 green=2"; ToF-centred steps 2435. Then went on into Section 3 (435 s in all). One "turn slipped" 64 mm at 296 s (Section 3).
 - Team: no wall hits, small touches. Robot passed c2 r2 and c2 r3 without checking them (the third blue tile is missing).
