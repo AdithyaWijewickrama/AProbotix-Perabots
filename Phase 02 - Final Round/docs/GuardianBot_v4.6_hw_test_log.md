@@ -13,6 +13,9 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (evening) – Section 3 line following CONFIRMED on the tape centre (team)
+- The team confirms that Section 3 now drives on the line centre (v4.6x8 line following, in every build since v4.6x10). Steps steered on the tape: run 9 90 %, run 10 62 % (extra inspection legs), run 11 89 %.
+
 ## 10 Dec 2026 (evening) – Section 3: run 10 ToF inspection found 0 pieces with 4 on the board (team) -> inspection log lines
 - Run 10: the team confirms the pieces were on the board, but the camera saw nothing and the ToF inspection counted 0 (run 6, same code, found 4). The passes ran where expected (pose y 2.93 / 3.19), and the side ToFs worked in the maze (1986 ToF-centred steps). The cause can't be found from the log.
 - Change (log only, no behaviour change): after each inspection pass, the log shows the step count, how many side-ToF readings (LF/LR/RF/RR) were under 20 cm, and each sensor's minimum. After both passes it shows the hits for positions 1-9 (3 hits = occupied).
