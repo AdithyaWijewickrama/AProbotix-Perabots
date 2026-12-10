@@ -730,8 +730,11 @@ int fwdCount() { int k = 0; for (int i = 1; i < pathN; i++) { if (pathH[i] != pa
 // v4.6s4 (10 Dec 2026): maze legs used setVW(v, 0) - no heading hold, no centring - so an offset left by a turn
 // (maze run 2: 4 cm east of the c6 centre after a turn) stayed and the robot hit the side wall. Same steering as
 // driveLine(): heading error + cross-track error to the cell-centre line (lat > 0 = line to the left).
+// v4.6s5: maze run 3 swung ~35 deg off the leg (pose jumps from wall fixes -> big cross-track error x 12) and hit
+// the c4 r3 wall. Now the centring only bends the wanted heading, at most 12 deg, and the heading is held to that.
 void mazeSteer(float v, float hd, float lat) {
-  driveLR(v, clampf(4.0f * wrapA(hd - yaw) + 12.0f * lat, -1.5f, 1.5f));
+  float want = hd + clampf(3.0f * lat, -0.21f, 0.21f);
+  driveLR(v, clampf(4.0f * wrapA(want - yaw), -1.0f, 1.0f));
 }
 
 void enterMaze() {
@@ -2042,7 +2045,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6s4 (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, maze-entrance x, maze centring) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6s5 (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

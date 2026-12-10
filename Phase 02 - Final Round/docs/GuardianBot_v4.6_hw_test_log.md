@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~10:35) – v4.6s4 maze run 3: hit the LEFT wall of c4 r3 -> v4.6s5 caps the centring at 12 deg
+
+- Log `docs/runs/2026-12-10_v46s4_maze_run3.log` (+ track). Start x 0.215 (right). Up column 1 to row 4, east to c4, south; 2 × "wiggle, no progress" (38, 57 s; was 4 in run 2). Team: **hit the left wall of c4 r3**, STOP at ~95 s.
+- Track 78.8–81 s: after the turn to west (-180) the robot drove at heading -146, ~35 deg off the leg, then two fast correction turns (+56 / -41 deg at 142–159 deg/s). The v4.6s4 centring (12 × cross-track, up to 1.5 rad/s) swings the robot hard when the pose jumps (wall fixes / sideAlign) - not proven which jump from the 6 s track.
+- **Brain v4.6s5**: mazeSteer() only bends the wanted heading by 3 × cross-track, **at most 12 deg**, and holds it with 4 × heading error (max 1 rad/s).
+
 ## 10 Dec 2026 (~10:20) – v4.6s3 maze run 2: start right (x 0.214), then hit the RIGHT wall of c6 r3 -> brain v4.6s4 maze centring
 
 - Log `docs/runs/2026-12-10_v46s3_maze_run2.log` (+ track). Start "maze entrance x: left ToF 0.051 -> 0.214 (gap wall) or 0.119 (arena wall): using 0.214" - the v4.6s3 fix works.
