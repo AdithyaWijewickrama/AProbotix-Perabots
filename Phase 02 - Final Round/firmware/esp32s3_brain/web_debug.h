@@ -252,7 +252,7 @@ void webBegin() {
       "(blue/green = tile, grey = floor, black = junk)<img id=b><div>Tilt above maze view: <input type=range id=t min=0 "
       "max=0.6 step=0.02 value=0><b id=tv>0</b> rad</div><pre id=c></pre><script>"
       "let n=0;function f(){n++;a.src='/api/cam.bmp?'+n;b.src='/api/cam.bmp?cls=1&'+n;"
-      "fetch('/api/col').then(r=>r.json()).then(j=>{c.textContent='camPix '+JSON.stringify(j.camPix)+'\ncamGain '+j.camGain})"
+      "fetch('/api/col').then(r=>r.json()).then(j=>{c.textContent='camPix '+JSON.stringify(j.camPix)+'   camGain '+j.camGain})"
       ".catch(()=>{})}setInterval(f,600);f();"
       "t.oninput=()=>{tv.textContent=t.value;fetch('/api/tilt?up='+t.value)}</script>"));
   });
