@@ -10,6 +10,8 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoOTA.h>               // v4.6c: firmware upload over Wi-Fi (PlatformIO env esp32s3_brain_web_ota)
+extern float GS_WHITE, GS_BLACK;             // v4.6x3: defined later in the sketch (line sensor readout in /api/col)
+bool lineReading(float &m, int &nd);
 
 static WebServer bweb(80);
 static const int WLOG_N = 60;
@@ -258,11 +260,15 @@ void webBegin() {
     for (int i = 0; i < CAM_W * CAM_H; i++) { float pr, pg, pb; camRGB(camImg[i], camGain, pr, pg, pb); int k = classify(pr, pg, pb); pc[k < 0 ? 3 : k]++; }
     const char *nm[] = {"floor", "BLUE", "GREEN"};
     int kt = classifyTcs(r, g, b), kc = classify(cr, cg, cb);
-    char s[440];
+    char s[700];
     snprintf(s, sizeof(s), "{\"tcsRaw\":[%u,%u,%u,%u],\"tcsRGB\":[%.0f,%.0f,%.0f],\"tcs\":\"%s\",\"white\":[%.0f,%.0f,%.0f],"
              "\"camRGB\":[%.0f,%.0f,%.0f],\"cam\":\"%s\",\"camGain\":[%.2f,%.2f,%.2f],\"camPix\":{\"floor\":%d,\"blue\":%d,\"green\":%d,\"junk\":%d}}",
              c[0], c[1], c[2], c[3], r, g, b, kt < 0 ? "junk" : nm[kt], whiteF[0], whiteF[1], whiteF[2],
              cr, cg, cb, kc < 0 ? "junk" : nm[kc], camGain.r, camGain.g, camGain.b, pc[0], pc[1], pc[2], pc[3]);
+    { int n = strlen(s) - 1;                  // v4.6x3: line sensors (white high, black low) + offset m (+ = left, mm)
+      float m = 0; int nd = 0; bool on = lineReading(m, nd);
+      n += snprintf(s + n, sizeof(s) - n, ",\"line\":[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f],\"lineW\":%.0f,\"lineB\":%.0f,\"lineMmm\":%.1f,\"lineOn\":%d,\"lineN\":%d}",
+                    GSV[0], GSV[1], GSV[2], GSV[3], GSV[4], GSV[5], GSV[6], GSV[7], GS_WHITE, GS_BLACK, on ? m * 1000 : 0.0f, on, nd); }
     bweb.send(200, "application/json", s);
   });
   bweb.on("/api/stop", []() {
