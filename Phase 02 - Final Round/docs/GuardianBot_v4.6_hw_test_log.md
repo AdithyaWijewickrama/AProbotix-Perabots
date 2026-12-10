@@ -16,6 +16,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 ## 10 Dec 2026 (~22:00) – ERROR: wheels do not move at all (runs 17-19); run 19 stopped by Claude after 20 s
 - Runs 17 / 18 (camera session) and 19 (`--start --full`, brain v4.6x18 + floor < 60, 1f710cd): the start turn runs 12 s with PWM L -196 R +196 (runs 17/18: +-208), gyro peak 1-8 deg/s, encoders stay at eL -4 eR 0. Run 16's Section 3 turn (PWM 208, 5 deg/s) was the first sign.
 - Link true, battery 11.37 V read by the Mega, so the Mega and its battery sense are alive; BOTH motors get no drive -> a shared cause: VBAT to the two VNH5019 carriers (fuse / switch / plug / VNHP wires), the shared GND, or the carriers themselves. Not a code change (same brain drove fine in run 16's maze).
+- CAUSE (team, tested): the motors are fried after the wall hit before run 17 (see the ~23:00 entry). After the test bench upload the S3 also kept resetting (USB port gone): check the power side when the new motors go in. No runs until then; after the swap re-check wheel directions and ENC_CPR.
 - Next: wheels in the air, check VIN on both VNH5019s with a multimeter while /api/wheels drives them; re-seat the battery plug and the motor power wires.
 
 ## 10 Dec 2026 (~21:15) – camera run 16 (v4.6x18, locked camera, CAM_TILES 1): 0 tiles, maze cut off at c6, watchdog restart in Section 3
