@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~15:00) – brain v4.6x8: Section 3 real line following (not on the robot yet, not tested)
+- Problem (team, runs 5/6/8): Section 3 follows the line but not on its centre. The line array is fine (bench check v4.6x3). Cause: `driveLine()` steered to the MAP line; the line array only nudged the pose (`lineCorrect()` 25 %). A heading error of ~2 deg then leaves ~1 cm off the tape.
+- Change: on a Section 3 map segment, driving forward, with the line seen and no crossing under the array (1–5 dark channels, heading within 20 deg), the cross-track error comes from the tape (`m - LINE_X * sin(e)`). A small integral (gain 15, max 0.3 rad/s) removes the offset. At crossings / no line / reversing / pockets / board approach (follow=false): the map, as before. Ends, crossings and turns still come from the map.
+- Only on while `lineFollowS3` is set: after the Section 3 line calibration until the END. Section 1/2 and the web truth-test drive are unchanged. The ToF board inspection still steers on the map (it was not changed).
+- Log: the END line now says "line following: N of M drive steps on the tape".
+- Walls (team question): Section 3 does not need its walls. There are no wall pose fixes in Section 3, and the ToF board inspection only counts hits within 20 cm of the robot AND 6 cm of a board position. Adding them does no harm.
+- Host check OK. Built on v4.6x7 (Section 2 branch e000975 + run 8 log).
+
 ## 10 Dec 2026 (~14:30) – v4.6x6 full run 8: SECTION 2 PERFECT (team) + Section 3 complete, MISSION COMPLETE at 448.6 s
 - Log `docs/runs/2026-12-10_v46x6_maze_run8.{log,track.csv,map,html}`. S3 started after a BROWN-OUT (E1); one "link lost" at 47.7 s; one "turn slipped" 15 mm.
 - Maze explored in 321 s, ToF-centred steps 3224, no wiggles, no stuck loop. **Tiles: BLUE c2 r3, c4 r1, c7 r4; GREEN c5 r3, c9 r1** -> blue=3 green=2 -> BLUE. No false tiles (good white balance 89/89/101 + v4.6x5/x6). BLUE c8 r2 (team truth) was read as floor - majority unchanged.

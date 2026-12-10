@@ -1534,6 +1534,14 @@ void stopDrive() { while (fabsf(lastL) > 0.002f || fabsf(lastR) > 0.002f) { driv
 // Fix 4: Section 3 speeds (were 0.12 .. 0.20 m/s and stopped at every crossing)
 static const float S3_V = 0.25f, S3_ACC = 1.2f, CARRY_V = 0.16f, CARRY_ACC = 0.6f, INSPECT_V = 0.20f;
 bool carrying = false;
+// v4.6x8 (10 Dec 2026): real line following in Section 3. The robot drove the MAP line and the line array only nudged
+// the pose (lineCorrect 25 %), so it ran off the tape centre (team, runs 5/6/8). Now, on a map segment going forward
+// with the line seen and no crossing under the array (1..5 dark channels), the cross-track error comes from the tape:
+// lat = m - LINE_X * sin(e) (array 67 mm ahead of the axle). A small integral removes the offset a gyro heading error
+// leaves with the 4*e term (2 deg -> ~1 cm). No line / crossing / reversing / follow=false: the map, as before.
+// Only on while lineFollowS3 is set (Section 3 sets it after the line calibration), so Section 1/2 drive as before.
+bool lineFollowS3 = false;
+uint32_t lfSteps = 0, lfAll = 0;                    // log: steps steered on the tape / all Section 3 drive steps
 void driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool follow = true, float stopTol = 0.004f) {
   crossDone = 0;
   float x0 = px, y0 = py, L = hypotf(tx - x0, ty - y0);
@@ -1542,15 +1550,27 @@ void driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
   int sg = follow ? segOf({x0, y0}, {tx, ty}) : -1;
   float hd = atan2f(uy, ux) + (reverse ? PI_F : 0);
   if (fabsf(wrapA(hd - yaw)) > 0.06f) turnTo(wrapA(hd), 0.012f);
+  float lfI = 0;
   for (int n = 0; n < 3000; n++) {
     step();
     if (sg >= 0) { lineCorrect(LINES[sg]); crossingCorrect(ux, uy); }
     float rem = (tx - px) * ux + (ty - py) * uy;
     if (rem < stopTol) break;
     float lat = -(tx - px) * uy + (ty - py) * ux, e = wrapA(hd - yaw);
+    float wi = 0;
+    if (lineFollowS3 && sg >= 0 && !reverse) {
+      lfAll++;
+      float m; int nd;
+      if (fabsf(e) < 0.35f && lineReading(m, nd) && nd >= 1 && nd <= N_GS - 3) {
+        lat = m - LINE_X * sinf(e);
+        lfI = clampf(lfI + lat * STEP_S, -0.02f, 0.02f);
+        wi = 15.0f * lfI;
+        lfSteps++;
+      }
+    }
     float acc = carrying ? CARRY_ACC : S3_ACC;       // Fix 4: gentle starts (no wheel spin), gentler with a piece
     float v = fminf(fminf(carrying ? CARRY_V : vMax, sqrtf(2 * acc * rem) + 0.015f), fabsf(lastL + lastR) * 0.5f + acc * STEP_S + 0.01f);
-    driveLR(reverse ? -v : v, clampf(4.0f * e + 12.0f * lat, -1.5f, 1.5f));
+    driveLR(reverse ? -v : v, clampf(4.0f * e + 12.0f * lat + wi, -1.5f, 1.5f));
   }
   stopDrive();
 }
@@ -1978,6 +1998,7 @@ void runPhase3(bool restart) {
   turnTo(HP_F, 0.01f);
   driveLine(EXIT_JUNC.x, 2.44f, 0.20f, false, false);
   calibrateLine();
+  lineFollowS3 = true; lfSteps = lfAll = 0;      // v4.6x8: steer on the tape from here to the END
   driveLine(EXIT_JUNC.x, EXIT_JUNC.y);
   {
     int seenB[10];
@@ -2023,7 +2044,9 @@ void runPhase3(bool restart) {
   placePiece(win);
   go(BOARD_OUT);
   driveLine(END_PT.x, END_PT.y);
-  logf_("[S3] reached the END zone  t=%.1fs", tSim);
+  lineFollowS3 = false;
+  logf_("[S3] reached the END zone  t=%.1fs (line following: %lu of %lu drive steps on the tape)", tSim,
+        (unsigned long)lfSteps, (unsigned long)lfAll);
   { char l2[24]; snprintf(l2, sizeof(l2), "END  t=%.1f s", tSim); show("MISSION COMPLETE", l2); }
   logf_("==================== MISSION COMPLETE ====================");
   out.out |= OUT_BUZZER; waitS(0.5f); out.out &= ~OUT_BUZZER;
@@ -2149,7 +2172,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6x7 (camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6x8 (Section 3 line following, camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
