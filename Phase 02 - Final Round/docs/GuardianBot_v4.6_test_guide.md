@@ -252,6 +252,14 @@ Everything is saved in the S3's flash, and the brain loads it.
   - INA / INB / PWM leads in the wrong order (pin 1 = INA);
   - VDD / GND of that carrier not on the bus;
   - EN/DIAG pulled low (leave them unconnected).
+- **Motor doesn't turn but CS reads amps (e.g. 6 A at PWM 110):** OUTA and OUTB shorted together (solder bridge or
+  touching motor leads) or a stalled motor. Stop at once. Battery off, motor unplugged, measure OUTA–OUTB:
+  it must NOT be ~0 Ω (11 Dec: a short here on the left VNH5019 was the fault). Then check the driver in this order:
+  1. Ω, power off: VIN–GND, OUTA–GND, OUTB–GND, OUTA–OUTB – none near 0 Ω.
+  2. Battery on: VIN = battery, VDD = 5 V, EN/DIAG ≈ 5 V (low = latched fault; battery off 10 s).
+  3. Tests → Motors, one wheel, PWM 80, Hold to run: INA ≈ 5 V, INB ≈ 0 V, PWM ≈ 1.5 V (DC meter).
+  4. Same: OUTA–OUTB ≈ PWM/255 × VBAT (≈ 3.7 V). 0 V with good inputs = dead driver.
+  5. Swap the two carriers: the fault follows the board = driver; stays = wiring.
 - **A wheel stops by itself while driving, or a test says "run-away guard tripped":** the direction bits are wrong for that wheel (the motor and its encoder disagree). Run **Tests → Wheel directions** again.
 - **The Mega resets when a motor or servo starts:** a missing GND lead, or a servo on +5V instead of +5V5.
 - **Servo buzzes at an end:** the horn is one spline off. Move it, don't change the limits.

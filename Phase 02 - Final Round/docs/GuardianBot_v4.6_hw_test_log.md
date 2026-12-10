@@ -13,6 +13,20 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 (~00:00) – left motor did not turn: OUTA–OUTB short on the left VNH5019, FIXED (team)
+- Test bench v4.6 at 192.168.1.24 (PC on 192.168.1.21), wheels in the air.
+- Robot check: 1 FAIL, 2 WARN. Link 50 fps 0 bad, Mega firmware reported **mega_body v5.0**, battery 11.79 V, gyro noise 0.00 °/s,
+  sonar 294 mm, encoders still 0/0, motor current at rest 0/0 mA, keypad OK, camera 13 fps ID 0x76.
+  WARN 8 × ToF (F 366, FL 512, FR 135, LF 335, LR 301, RF 94, RR 104, back 690 mm; readings jump, RF 105 vs 94).
+  WARN line array all 2500 µs and FAIL floor TCS (R 3 G 3 B 4 C 10 = dark): robot was lifted / not on white; re-check on the floor.
+  Direction bits read **0xF** from EEPROM (this log's state says 0x2F): check which is right before the next drive run.
+- Speed step 250 mm/s: neither wheel reached 225 mm/s. Find PWM_MIN: left at PWM 110 = 0 mm/s, **CS 6107 mA**, left encoder stuck;
+  right encoder showed -53060 counts with 0 mm/s; ended "a wheel did not turn up to PWM 160". STOP pressed, KFF not run.
+- Team: right side works, left motor works on its own, the left driver did not. Measured (Ω, as reported, in the guide's
+  check order VIN–GND / OUTA–GND / OUTB–GND): 350 / 3600 / 3500, and **OUTA–OUTB shorted**. The team cleared the short: fixed.
+- Guide: v4.6 test guide "When something fails" now has the VNH5019 driver check (motor not turning but CS reads amps).
+- Not yet re-tested after the fix: speed step, PWM_MIN, KFF, the right encoder count jump.
+
 ## 10 Dec 2026 (~21:15) – camera run 16 (v4.6x18, locked camera, CAM_TILES 1): 0 tiles, maze cut off at c6, watchdog restart in Section 3
 - Log `docs/runs/2026-12-10_v46x18_cam_run16.*`. 159 s exploring c1-c6 only; the map closed every c6/c7 edge, so "no path?? stuck at c6 r4" -> Section 2 ended at 160 s with blue=0 green=0 (no tile at all, the floor TCS gave none either) -> all Section 3 clues unusable.
 - Camera means per cell (last screen): hues all over, saturation 0-27 %, one cell 40 % (c4 r1 = a real blue tile, but under 12 votes?). The locked camera made the floor dark but the cell means still do not separate the tiles.
