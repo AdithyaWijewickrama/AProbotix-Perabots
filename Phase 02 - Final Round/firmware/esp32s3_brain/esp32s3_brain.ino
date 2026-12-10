@@ -2029,7 +2029,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6s (as-built geometry, sensor cal 10 Dec, truth-test drive) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6s2 (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
