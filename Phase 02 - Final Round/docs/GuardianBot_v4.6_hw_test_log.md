@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Bidirectional taped one-metre comparison at 897 CPR
+
+- Same forward-ramp firmware, regulated 6 V rail and both chassis marks aligned. The first three A→B runs all stopped on the 1 m mark. The team measured 5 mm left, 20 mm left, then reported the third run exactly on the mark and centred.
+- The onboard recorder saved 800 frames per run in `offline-build/drive1m-bidirectional-2026-12-11-033206/`. The B→A passes are pending a physical reset and alignment. No firmware was uploaded.
+
 ## 11 Dec 2026 – Onboard trace of the forward-ramp test
 
 - At 897 CPR the bench reported 1001 mm (left 1004 mm, right 998 mm) and +0.3° final heading. The team measured the stop at 1 m and about 30 mm left, up from 15 mm left on the previous run.
