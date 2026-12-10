@@ -13,6 +13,9 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~11:00) – cruise speed V_MAX 0.30 -> 0.25 m/s (team: a bit slower)
+- Set live on the robot (v4.6s5, /api/set vmax; lost on restart, not saved in prefs) and as the code default in `esp32s3_brain/config.h` (web/competition build) for v4.6w. Turn speed / acc unchanged.
+
 ## 10 Dec 2026 (~10:50) – TRUTH-TEST SESSION END: state handed to the new Section 2 session
 
 - **Robot runs brain v4.6s5** (web build `esp32s3_brain_web_ota_home`, 192.168.1.24) = v4.6s + R_WHEEL 21.8 + /api/drive,/api/wheels + maze-entrance x fix + maze centring (12 deg cap). Mega build 50 (unchanged).

@@ -68,7 +68,7 @@ static float ENC_CPR          = 613.0f;    // ticks per wheel revolution (must m
 #ifdef PRACTICE_S1
 static float V_MAX            = 0.20f;     // practice build: slower cruising for the first runs
 #else
-static float V_MAX            = 0.30f;     // m/s cruising (web test build: the speed slider changes it)
+static float V_MAX            = 0.25f;     // m/s cruising (web test build: the speed slider changes it). 10 Dec: 0.30 -> 0.25 (team: a bit slower for the maze)
 #endif
 #if defined(SIL) && !defined(SIL_ROBOT)   // SIL_ROBOT: SIL build with the real robot's motion (sil_s1.py --robot)
 static float ACC              = 1.6f;      // m/s^2 used for the stopping profile
