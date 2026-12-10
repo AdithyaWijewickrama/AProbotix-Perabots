@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Onboard trace of the forward-ramp test
+
+- At 897 CPR the bench reported 1001 mm (left 1004 mm, right 998 mm) and +0.3° final heading. The team measured the stop at 1 m and about 30 mm left, up from 15 mm left on the previous run.
+- Saved 900 onboard frames. The capture has 26 samples in the first 500 ms with a maximum startup gap of 21 ms. The gyro registered 1.10° at 400 ms, 1.35° maximum within the first second and 1.41° maximum across the run. Both motors stopped. No calibration was changed and no firmware was uploaded.
+
 ## 11 Dec 2026 – Forward-only ramp flashed and tested on the floor
 
 - Flashed the forward-only ramp to the ESP32-S3 on COM12 and verified the written regions. The Mega was not flashed. The test bench read 897 CPR after startup.
