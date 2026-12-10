@@ -23,6 +23,15 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - Team choice: "Camera tiles on". CAM_TILES 1 + CAM_LOCK 1 (auto exposure / gain / WB off after 1.5 s; bright 5, contrast 0x40, exposure 255, gain 101) + new hue limits (blue 195-290 sat >= 15 %, green 95-170 sat >= 25 %, max < 40 = floor). OTA upload OK, host check OK.
 - Parked check through /api/camtxt after boot: the floor is dark ('.'), a few single 'G' pixels (cell means should remove them). Not yet run. (The version text still says "maze tiles from the floor sensor again" from v4.6x16: wrong, fix at the next upload.)
 
+## 10 Dec 2026 (~23:00) – MOTORS FRIED (team): runs 17/18 could not start
+- Team report: the robot hit a wall in the last run that drove (before run 17) and the motors were fried; they do not work now.
+  The team tested the motors after run 18: not working.
+- That explains runs 17 and 18: the start +180 turn ran 12 s with PWM +-208 and the gyro saw ~0-1 deg/s (no turn). Not a firmware
+  fault: the brain on the robot then was Section 2's v4.6x18 code + colour.h floor < 60 only (motion code unchanged).
+- Run 18 log (partial): `docs/runs/2026-12-10_v46x18b_cam_run18`. Stopped with /api/stop.
+- Brain re-uploaded by USB (COM12, env esp32s3_brain_web, same code). Robot needs new motors before any more runs; after the swap
+  re-check wheel directions / ENC_CPR (test bench Tests tab) before driving.
+
 ## 10 Dec 2026 (~22:30) – camera run 17 (v4.6x18 + camraw): stopped at 62 s (team power-cycled); floor limit raised to 60
 - Log `docs/runs/2026-12-10_v46x18_cam_run17.log` (17 lines). Started with s1_run_logger --start --full --live.
 - The +180 turn at the start took 12 s with PWM +-208 but gyro peak 1 deg/s: the robot did not turn ("link lost - waiting for
