@@ -2,9 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GuardianBot Field Kit</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+<title>GuardianBot Field Kit</title>
+<link rel="stylesheet" href="./style.css">
+<script>if (location.protocol === "file:") document.documentElement.classList.add("direct-file");</script>
+<script defer src="./app.js"></script>
 </head>
 <body>
+<section class="local-launch card" aria-labelledby="launch-heading">
+  <div class="eyebrow">GUARDIANBOT FIELD KIT</div>
+  <h1 id="launch-heading">Open the local dashboard</h1>
+  <p>Double-click <strong>Start-FieldKit.cmd</strong> in this folder and leave its window running. If it’s already running, open the dashboard below.</p>
+  <a class="launch-link" href="http://127.0.0.1:8765/">Open Field Kit</a>
+</section>
 <aside class="rail">
   <a class="brand" href="/"><span class="mark" aria-hidden="true">G</span><span>GuardianBot<small>FIELD KIT</small></span></a>
   <nav aria-label="Workspace">

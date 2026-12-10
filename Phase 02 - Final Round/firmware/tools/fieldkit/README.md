@@ -2,6 +2,7 @@
 
 Open **Start-FieldKit.cmd** on the venue laptop. The local dashboard is
 [127.0.0.1:8765](http://127.0.0.1:8765/). Python serves it from this checkout.
+If you opened `index.html` directly, the launch screen links to the running dashboard.
 Practice controls use the ESP test bench over its local network or access point.
 USB programming and Webots need no Wi-Fi or internet connection.
 
