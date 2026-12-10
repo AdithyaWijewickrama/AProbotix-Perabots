@@ -63,6 +63,11 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
   <div class="note">Grey = arena walls (from the rulebook), orange = obstacles the robot has sensed, blue = its planned path,
    thin lines = the 8 ToF + sonar beams now (red end = a hit), green = exit gap. If orange appears where there is nothing,
    that sensor gives false readings; if a box never turns orange, its sensor does not see it (black boxes reflect little IR).</div></div>
+ <div class="card" style="grid-column:1/-1"><h3>Section 2 maze (live, like the simulation)</h3>
+  <canvas id="maze" width="1220" height="560"></canvas>
+  <div class="note">Live during the run (1 update a second). Thick black = wall the robot is sure of, thin grey = open,
+   dotted = not known yet. Cell fill = tile it decided (blue / green / light = floor, white = not decided). Orange = its planned route,
+   blue circle = the robot. Red square = END.</div></div>
  <div class="card"><h3>Run</h3>
   <div class="row"><button class="pri" id="go">Start Section 1</button></div>
   <div class="row"><label><input type="checkbox" id="s1only" checked> stop after Section 1</label></div>
@@ -88,7 +93,7 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 </div>
 <script>
 "use strict";
-const $=s=>document.querySelector(s);let S=null,map=null,lastMap=0,seq=0,LOG=[],wasRun=false;
+const $=s=>document.querySelector(s);let MZ=null,S=null,map=null,lastMap=0,seq=0,LOG=[],wasRun=false;
 const api=u=>fetch(u,{cache:"no-store"});
 $("#go").onclick=()=>api("api/start?s1only="+($("#s1only").checked?1:0));
 $("#stop").onclick=()=>api("api/stop");
@@ -107,6 +112,7 @@ async function poll(){
   if(S.seq<seq)LOG=[];LOG=LOG.concat(S.log).slice(-300);seq=S.seq;
   if(wasRun&&!S.running)lastMap=0;wasRun=S.running;
   if(!S.running&&Date.now()-lastMap>2500){lastMap=Date.now();const t=await (await api("api/map")).text();map=t;}
+  try{MZ=await (await api("api/maze")).json()}catch(e){}
   render();
  }catch(e){$("#st").textContent="NO CONNECTION";$("#st").className="pill bad"}
  setTimeout(poll,S&&S.running?1000:250);
@@ -123,7 +129,28 @@ function render(){
  const N=["sonar front","ToF front","ToF front-left","ToF front-right","ToF left-front","ToF left-rear","ToF right-front","ToF right-rear","ToF back"];
  $("#sens").innerHTML=kv(N.map((n,i)=>[n,S.d[i]>=2400?"-":Math.round(S.d[i])]).concat([["yaw rate",S.gz.toFixed(1)+" °/s"]]));
  $("#log").textContent=LOG.join("\n");$("#log").scrollTop=1e9;
- draw();
+ draw();drawMaze();
+}
+function drawMaze(){
+ if(!MZ)return;const c=$("#maze"),g=c.getContext("2d"),W=c.width,H=c.height,CL=MZ.cell,K=Math.min((W-40)/(MZ.cols*CL),(H-40)/(MZ.rows*CL));
+ const X=x=>20+(x-MZ.x0)*K,Y=y=>H-20-(y-MZ.y0)*K,cs=CL*K;
+ g.fillStyle="#fafafa";g.fillRect(0,0,W,H);
+ for(let r=0;r<MZ.rows;r++)for(let cc=0;cc<MZ.cols;cc++){const e=MZ.cells[r*MZ.cols+cc],v=e[0];
+  g.fillStyle=v==="B"?"#2449d8":v==="G"?"#1a9a4a":v==="."?"#e6e2d6":"#ffffff";
+  const x=X(MZ.x0+cc*CL),y=Y(MZ.y0+(r+1)*CL);g.fillRect(x+2,y+2,cs-4,cs-4);
+  g.fillStyle="#999";g.font="13px system-ui";g.fillText("c"+(cc+1)+" r"+(r+1),x+6,y+16);
+  if(cc===MZ.endc&&r===MZ.endr){g.strokeStyle="#d33";g.lineWidth=3;g.strokeRect(x+8,y+8,cs-16,cs-16)}
+  // edges N E S W
+  const P=[[x,y,x+cs,y],[x+cs,y,x+cs,y+cs],[x,y+cs,x+cs,y+cs],[x,y,x,y+cs]];
+  for(let k=0;k<4;k++){const s=e[1+k],[a,b,cx,d]=P[k];g.beginPath();g.moveTo(a,b);g.lineTo(cx,d);
+   if(s==="#"){g.setLineDash([]);g.strokeStyle="#111";g.lineWidth=6}else if(s==="o"){g.setLineDash([]);g.strokeStyle="#ccc";g.lineWidth=1}
+   else{g.setLineDash([4,6]);g.strokeStyle="#bbb";g.lineWidth=1}g.stroke()}
+  g.setLineDash([])}
+ if(MZ.path.length){g.strokeStyle="#f08a24";g.lineWidth=4;g.beginPath();g.moveTo(X(S.x),Y(S.y));
+  for(const[cc,r]of MZ.path)g.lineTo(X(MZ.x0+(cc+.5)*CL),Y(MZ.y0+(r+.5)*CL));g.stroke()}
+ if(S){const a=S.h*Math.PI/180;g.fillStyle="rgba(42,120,214,.35)";g.strokeStyle="#123";g.lineWidth=2;
+  g.beginPath();g.arc(X(S.x),Y(S.y),0.075*K,0,7);g.fill();g.stroke();
+  g.beginPath();g.moveTo(X(S.x),Y(S.y));g.lineTo(X(S.x+.1*Math.cos(a)),Y(S.y+.1*Math.sin(a)));g.stroke()}
 }
 function draw(){
  const c=$("#map"),g=c.getContext("2d"),W=c.width,H=c.height,K=W/2.44,Y=y=>H-y*K,X=x=>x*K;
@@ -336,6 +363,23 @@ void webBegin() {
   });
   bweb.on("/api/s", webStatus);
   bweb.on("/api/map", webMap);
+  bweb.on("/api/maze", []() {                 // v4.6x11: live Section 2 maze view (small: ~400 bytes, also during a run)
+    String m; m.reserve(700); char b[96];
+    snprintf(b, sizeof(b), "{\"cols\":%d,\"rows\":%d,\"cell\":%.3f,\"x0\":%.3f,\"y0\":%.3f,\"endc\":%d,\"endr\":%d,\"cells\":[",
+             COLS, ROWS, CELL, MX0, MY0, END_C, END_R);
+    m += b;
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
+      char e[8]; int8_t v = seen[c][r];
+      e[0] = v == BLUE ? 'B' : v == GREEN ? 'G' : v == FLOOR ? '.' : '?';
+      for (int h = 0; h < 4; h++) { int s = edge(c, r, h); e[1 + h] = s == WALL ? '#' : s == OPEN ? 'o' : '-'; }
+      e[5] = 0;
+      m += (r || c) ? ",\"" : "\""; m += e; m += "\"";
+    }
+    m += "],\"path\":[";
+    for (int i = 0; i < pathN && i < 40; i++) { snprintf(b, sizeof(b), "%s[%d,%d]", i ? "," : "", pathC[i], pathR[i]); m += b; }
+    m += "]}";
+    bweb.send(200, "application/json", m);
+  });
   bweb.on("/api/start", []() {
     if (bweb.hasArg("s1only")) webS1Only = bweb.arg("s1only").toInt() != 0;
     webStartReq = true; bweb.send(200, "text/plain", "ok");

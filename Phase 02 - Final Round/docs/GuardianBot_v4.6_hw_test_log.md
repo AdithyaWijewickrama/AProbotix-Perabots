@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~17:00) – brain v4.6x11: live Section 2 maze view on the web page; CAM_TILES 0 again
+- Team asked to watch the maze run live, like the simulation. New card "Section 2 maze (live)" on http://192.168.1.24: walls (sure / open / unknown), decided tiles, planned route, robot pose; /api/maze (~400 bytes, polled once a second, also during a run).
+- CAM_TILES back to 0 (floor sensor tiles only): run 10's camera votes were 2 right, 14 false (picture docs/runs/2026-12-10_tiles_floor_vs_camera.html).
+- Uploaded over Wi-Fi, page checked in a browser. Not run yet.
+
 ## 10 Dec 2026 (~16:30) – v4.6x10 full run 10 (camera tile votes ON): MISSION COMPLETE 421 s but the camera made 11+ false tiles; maze answer right only by luck
 - Log `docs/runs/2026-12-10_v46x10_full_run10.{log,track.csv,map,html}`. One "link lost" at 285.8 s.
 - Maze explored in 219.5 s (faster: the camera looks ahead; ToF-centred steps 1986). The camera decided 16 cells: BLUE c1 r1, c2 r2, c3 r2, c4 r1, c5 r1, c5 r4, c6 r2, c7 r1, c7 r4; GREEN c1 r2, c1 r3, c2 r1, c3 r4, c4 r2, c4 r3, c9 r2. 11 were dropped as "not a dead end".
