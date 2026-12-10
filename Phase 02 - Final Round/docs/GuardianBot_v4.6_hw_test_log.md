@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~19:00) – v4.6x13 run 13 never started: S3 watchdog restarts every 50-130 s while the web page was open -> v4.6x14 + terminal live view
+- v4.6x13 uploaded by USB (OTA had failed). "start: ok" but the robot did not move: S3 start reason WATCHDOG, again and again (uptime 50-130 s); lowest free heap fell 18 KB -> 6.4 KB each time. Open web pages polled the 48 x 32 camera pictures (/api/cam.bmp x2 each second) + status + maze.
+- Team: "do a terminal version without the web live, it is slow". v4.6x14: the main page shows the camera pictures only while idle and a box is ticked. `s1_run_logger.py --live`: live text maze (walls, tiles, robot ^ > v <, route *, END) + the newest log lines in the terminal every 2 s, from /api/maze (~400 bytes).
+- Uploaded over Wi-Fi; no restart in the first 77 s with no page open.
+
 ## 10 Dec 2026 (~18:30) – brain v4.6x13: camera maze votes from one MEAN colour per cell (+ grey-world per frame), not per pixel
 - Team: do the maze with the camera. Run 12 showed per-pixel votes = random blue / green on the black floor (dark-pixel noise + colour cast).
 - Now: every pixel on a cell's middle (inside 0.36 cell) is added up; one judgment per cell per frame from the MEAN colour (4 votes; 3 agreeing frames decide). Grey-world per frame (with >= 3 cells in view, gains 0.7-1.4) removes the floor's colour cast. Left 2 picture columns (purple stripe) skipped. A cell needs >= 6 pixels (CAM_CELL_MIN_PX). Grey / unsure mean = floor vote. Tile log lines now show the votes and the camera mean colour.
