@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – 6 V Mega calibration flashed and speed step tested
+
+- Flashed the verified 6 V Mega image to COM6 and AVRDUDE verified all 26,344 bytes. The bench reported 897 CPR after power-on. The ESP32-S3 was not flashed.
+- With both wheels lifted and the regulated 6 V rail, the 250 mm/s step passed the bench criteria. Both wheels reached 90% in 112 ms. Peak speeds were 351 mm/s left and 372 mm/s right (40.4% and 48.8% overshoot). The final half-second averaged 253.36 and 250.36 mm/s and ranged 224–280 and 242–256 mm/s, respectively.
+- After the stop command, both PWM outputs and measured speeds were zero. The chart had 111 samples. Loaded speed-control behaviour remains to be measured.
+
 ## 11 Dec 2026 – Mega build with 6 V motor calibration prepared offline
 
 - Set the Mega's default CPR to 897, PWM_MIN to 54 and KFF to 0.22. A valid EEPROM calibration still takes precedence over the CPR default. The motor PWM range assumes the regulated 6 V motor rail.
