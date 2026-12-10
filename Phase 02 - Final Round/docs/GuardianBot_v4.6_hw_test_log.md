@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~16:30) – v4.6x10 full run 10 (camera tile votes ON): MISSION COMPLETE 421 s but the camera made 11+ false tiles; maze answer right only by luck
+- Log `docs/runs/2026-12-10_v46x10_full_run10.{log,track.csv,map,html}`. One "link lost" at 285.8 s.
+- Maze explored in 219.5 s (faster: the camera looks ahead; ToF-centred steps 1986). The camera decided 16 cells: BLUE c1 r1, c2 r2, c3 r2, c4 r1, c5 r1, c5 r4, c6 r2, c7 r1, c7 r4; GREEN c1 r2, c1 r3, c2 r1, c3 r4, c4 r2, c4 r3, c9 r2. 11 were dropped as "not a dead end".
+  Counted: BLUE c1 r1 (false), c2 r2 (false), c4 r1, c7 r4; GREEN c2 r1 (false) -> blue=4 green=1 -> BLUE. Team truth: BLUE c2 r3, c4 r1, c7 r4, c8 r2; GREEN c5 r3, c9 r1 -> only 2 of 6 right, 4 missed, 3 false.
+  c7 r2 / c8 r2 now has the wall on both sides.
+- So the hue rule that was right on the test bench sheets is NOT right in the maze: most likely the black maze floor / shadows / walls at a distance pass as blue (hue 215-280) or green with >= 20 % saturation. Needs camera pictures from inside the maze before the camera votes again.
+- Section 3: clue 4 "value 4 unusable" (from the wrong green count); camera board look saw nothing; ToF inspection 0 occupied; picked BLUE, winning move 6 (6-5-4), released at (1.50, 2.75); END 421 s; line following 1365 of 2195 steps on the tape (62 %, run 9: 90 %).
+
 ## 10 Dec 2026 (~15:30) – v4.6x8 full run 9 (both sections' code, floor TCS tiles): MISSION COMPLETE 481 s; 2 tiles missed; line following 1179 / 1307 steps -> v4.6x10 CAM_TILES 1
 - Log `docs/runs/2026-12-10_v46x8_full_run9.{log,track.csv,map,html}`. One "link lost" at 20.5 s.
 - **Team: "this run went perfectly"** (watched at the arena). v4.6x10 (CAM_TILES 1 + Section 3 part-look colours, merge 6c30446) uploaded over Wi-Fi after it: READY, link up, 11.26 V.
