@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Forward-only ramp flashed and tested on the floor
+
+- Flashed the forward-only ramp to the ESP32-S3 on COM12 and verified the written regions. The Mega was not flashed. The test bench read 897 CPR after startup.
+- The drive completed at 1000 mm by the encoders (left 1010 mm, right 990 mm), with −0.3° final heading. The team measured the stop at the 1 m mark and 15 mm left, versus about 20 mm left with either earlier launch. Peak heading deviation in the captured samples was 1.2°, versus 4.1° without a ramp and 10.2° with the original ramp. A telemetry gap crossed the end of startup, so the true peak was not established. The completed result was recovered from the bench after an HTTP timeout. Both wheel speeds and motor outputs were zero.
+
 ## 11 Dec 2026 – Forward-only startup ramp built offline
 
 - The 1 m test applies the 0.5 s ramp to forward speed and then adds the full gyro correction. The correction is capped at the current forward target so both wheel targets stay at or above zero. The 4 mm/s per degree gain, 897 CPR, KFF 0.22 and wheel radius are unchanged.
