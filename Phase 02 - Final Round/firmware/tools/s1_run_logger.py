@@ -25,11 +25,12 @@ def main():
     a.add_argument('--ip', default='192.168.1.24')
     a.add_argument('--out', default='s1_run')
     a.add_argument('--start', action='store_true')
+    a.add_argument('--full', action='store_true', help='with --start: do not stop after Section 1, go on into the maze')
     a.add_argument('--tmax', type=float, default=600)
     o = a.parse_args()
     base = 'http://%s' % o.ip
     if o.start:
-        print('start:', get(base + '/api/start?s1only=1', 10))
+        print('start:', get(base + '/api/start?s1only=%d' % (0 if o.full else 1), 10))
     lines, track, last_t, last_map, t0, seen_run, seq = [], [], -1, 0, time.time(), False, 0
     end = 'time limit'
     while time.time() - t0 < o.tmax:
