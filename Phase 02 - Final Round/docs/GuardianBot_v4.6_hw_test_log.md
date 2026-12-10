@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~19:45) – camera run 14 (v4.6x14): no crash in 109 s, but the camera decided NO tiles -> v4.6x15 camera as text in the terminal
+- Log `docs/runs/2026-12-10_v46x14_cam_run14.log` (stopped by the team at 109.8 s). Run 13 before it crashed (panic) 21 s in; a serial monitor on the S3's USB could not catch a crash (the USB port drops on every reset); 4 RST starts were clean.
+- Per-cell mean colours: noise gone, but tile means (mixed with floor at the edges, washed-out OV7670 colour) fall under the 20 % saturation limit -> no tile. The OV7670's tile colour is at the noise level.
+- v4.6x15: /api/camtxt = the 48 x 32 camera picture as text (B / G classified, else brightness ramp; static buffer, no String); /api/maze adds the camera mean per cell. `s1_run_logger.py --live --cam` shows the picture + per-cell hue / saturation in the terminal every 2 s.
+
 ## 10 Dec 2026 (~19:00) – v4.6x13 run 13 never started: S3 watchdog restarts every 50-130 s while the web page was open -> v4.6x14 + terminal live view
 - v4.6x13 uploaded by USB (OTA had failed). "start: ok" but the robot did not move: S3 start reason WATCHDOG, again and again (uptime 50-130 s); lowest free heap fell 18 KB -> 6.4 KB each time. Open web pages polled the 48 x 32 camera pictures (/api/cam.bmp x2 each second) + status + maze.
 - Team: "do a terminal version without the web live, it is slow". v4.6x14: the main page shows the camera pictures only while idle and a box is ticked. `s1_run_logger.py --live`: live text maze (walls, tiles, robot ^ > v <, route *, END) + the newest log lines in the terminal every 2 s, from /api/maze (~400 bytes).

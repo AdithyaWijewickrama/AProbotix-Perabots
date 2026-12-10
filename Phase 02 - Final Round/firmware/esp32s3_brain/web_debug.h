@@ -368,8 +368,27 @@ void webBegin() {
   });
   bweb.on("/api/s", webStatus);
   bweb.on("/api/map", webMap);
+  bweb.on("/api/camtxt", []() {               // v4.6x15: the 48 x 32 camera picture as text, for the terminal live view
+    // one char per pixel: B / G = what classify() makes of it, else a brightness ramp " .:-=+*#%@" (dark -> bright).
+    // Static buffer, sent without a String copy (the picture BMPs ran the S3 out of memory during runs).
+    static char t[(CAM_W + 1) * CAM_H + 1];
+    static const char RAMP[] = " .:-=+*#%@";
+    int n = 0;
+    for (int v = 0; v < CAM_H; v++) {
+      for (int u = 0; u < CAM_W; u++) {
+        float r, g, b; camRGB(camImg[v * CAM_W + u], camGain, r, g, b);
+        int k = classify(r, g, b);
+        float m = fmaxf(r, fmaxf(g, b));
+        t[n++] = k == BLUE ? 'B' : k == GREEN ? 'G' : RAMP[constrain((int)(m * 10 / 256), 0, 9)];
+      }
+      t[n++] = '\n';
+    }
+    t[n] = 0;
+    bweb.sendHeader("Cache-Control", "no-store");
+    bweb.send_P(200, "text/plain", t, n);
+  });
   bweb.on("/api/maze", []() {                 // v4.6x11: live Section 2 maze view (small: ~400 bytes, also during a run)
-    String m; m.reserve(700); char b[96];
+    String m; m.reserve(1300); char b[96];
     snprintf(b, sizeof(b), "{\"cols\":%d,\"rows\":%d,\"cell\":%.3f,\"x0\":%.3f,\"y0\":%.3f,\"endc\":%d,\"endr\":%d,\"cells\":[",
              COLS, ROWS, CELL, MX0, MY0, END_C, END_R);
     m += b;
@@ -379,6 +398,11 @@ void webBegin() {
       for (int h = 0; h < 4; h++) { int s = edge(c, r, h); e[1 + h] = s == WALL ? '#' : s == OPEN ? 'o' : '-'; }
       e[5] = 0;
       m += (r || c) ? ",\"" : "\""; m += e; m += "\"";
+    }
+    m += "],\"cm\":[";                          // v4.6x15: last camera mean colour per cell (r,g,b,px), 0 = not seen
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
+      snprintf(b, sizeof(b), "%s[%d,%d,%d,%d]", (r || c) ? "," : "", camMean[c][r][0], camMean[c][r][1], camMean[c][r][2], camMean[c][r][3]);
+      m += b;
     }
     m += "],\"path\":[";
     for (int i = 0; i < pathN && i < 40; i++) { snprintf(b, sizeof(b), "%s[%d,%d]", i ? "," : "", pathC[i], pathR[i]); m += b; }

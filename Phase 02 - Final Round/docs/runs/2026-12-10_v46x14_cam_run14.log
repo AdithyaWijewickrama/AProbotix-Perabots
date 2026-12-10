@@ -1,0 +1,54 @@
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: power on / RST button (1)
+[   0.0] GuardianBot brain v4.6x14 (camera pictures off the main page during a run - watchdog, camera: one mean colour 
+[  51.9] link lost - waiting for the Mega
+[   0.3] start heading: no wall beside the robot - assuming it is straight
+[   0.3] turn +0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +0.0 deg, 0.02 s
+[   0.3]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   0.4] maze entrance x: left ToF 0.061 -> 0.224 (gap wall) or 0.129 (arena wall): using 0.224
+[   6.4] turn +180 deg [1.5/0.60 new]: peak 60 deg/s, past 0.0 deg, end +0.4 deg, 5.98 s
+[   6.4]   data age max 0 ms, skipped 0, peak PWM L -80 R 74
+[   6.4] starting at the maze entrance y~1.275
+[  13.9] turn -180 deg [1.5/0.60 new]: peak 56 deg/s, past 2.5 deg, end -0.3 deg, 7.44 s
+[  13.9]   data age max 0 ms, skipped 0, peak PWM L 72 R 56
+[  16.3] turn slipped: wheels moved the centre 20 mm (a pivot allows 11) - position put back
+[  16.3] turn -1 deg [1.5/0.60 new]: peak 13 deg/s, past 0.0 deg, end -0.2 deg, 0.78 s
+[  16.3]   data age max 0 ms, skipped 0, peak PWM L 56 R -52
+[  23.6] turn -86 deg [1.5/0.60 new]: peak 51 deg/s, past 1.0 deg, end +1.1 deg, 3.32 s
+[  23.6]   data age max 0 ms, skipped 0, peak PWM L 60 R -52
+[  28.9] turn -90 deg [1.5/0.60 new]: peak 56 deg/s, past 0.4 deg, end +0.5 deg, 3.46 s
+[  28.9]   data age max 0 ms, skipped 0, peak PWM L 62 R -58
+[  32.9] turn -88 deg [1.5/0.60 new]: peak 65 deg/s, past 0.0 deg, end -1.0 deg, 3.28 s
+[  32.9]   data age max 0 ms, skipped 0, peak PWM L 64 R -56
+[  38.3] turn +92 deg [1.5/0.60 new]: peak 52 deg/s, past 0.5 deg, end -0.6 deg, 3.54 s
+[  38.3]   data age max 0 ms, skipped 0, peak PWM L -58 R 56
+[  44.3] turn +92 deg [1.5/0.60 new]: peak 60 deg/s, past 0.0 deg, end +1.1 deg, 3.30 s
+[  44.3]   data age max 0 ms, skipped 0, peak PWM L -56 R 52
+[  48.3] turn +91 deg [1.5/0.60 new]: peak 52 deg/s, past 1.7 deg, end -0.9 deg, 3.90 s
+[  48.3]   data age max 0 ms, skipped 0, peak PWM L -60 R 58
+[  54.2] turn -86 deg [1.5/0.60 new]: peak 58 deg/s, past 0.0 deg, end -0.6 deg, 3.02 s
+[  54.2]   data age max 0 ms, skipped 0, peak PWM L 66 R -60
+[  60.6] turn -84 deg [1.5/0.60 new]: peak 55 deg/s, past 0.7 deg, end +0.8 deg, 3.66 s
+[  60.6]   data age max 0 ms, skipped 0, peak PWM L 78 R -90
+[  64.8] turn +91 deg [1.5/0.60 new]: peak 62 deg/s, past 0.0 deg, end +0.9 deg, 3.30 s
+[  64.8]   data age max 0 ms, skipped 0, peak PWM L -66 R 60
+[  71.3] turn -87 deg [1.5/0.60 new]: peak 54 deg/s, past 2.3 deg, end -0.8 deg, 4.34 s
+[  71.3]   data age max 0 ms, skipped 0, peak PWM L 64 R 56
+[  75.5] turn -44 deg [1.5/0.60 new]: peak 66 deg/s, past 1.0 deg, end +1.0 deg, 2.12 s
+[  75.5]   data age max 0 ms, skipped 0, peak PWM L 78 R -54
+[  79.3] turn +64 deg [1.5/0.60 new]: peak 141 deg/s, past 0.7 deg, end -0.8 deg, 2.64 s
+[  79.3]   data age max 0 ms, skipped 0, peak PWM L -158 R 168
+[  85.4] wiggle, no progress for 6s
+[  91.7] turn +179 deg [1.5/0.60 new]: peak 62 deg/s, past 0.2 deg, end -0.3 deg, 5.82 s
+[  91.7]   data age max 0 ms, skipped 0, peak PWM L -62 R 64
+[  96.7] turn +99 deg [1.5/0.60 new]: peak 135 deg/s, past 1.1 deg, end -1.1 deg, 3.76 s
+[  96.7]   data age max 0 ms, skipped 0, peak PWM L -72 R 194
+[ 102.1] turn -74 deg [1.5/0.60 new]: peak 158 deg/s, past 0.0 deg, end -0.8 deg, 2.86 s
+[ 102.1]   data age max 0 ms, skipped 0, peak PWM L 178 R -158
+[ 105.5] turn -91 deg [1.5/0.60 new]: peak 65 deg/s, past 0.1 deg, end +0.1 deg, 3.36 s
+[ 105.5]   data age max 0 ms, skipped 0, peak PWM L 80 R -68
+[   0.0] last restart: web STOP from 192.168.1.21 (curl/8.23.0) at 109.8 s
+[   0.0] S3 start reason: software / upload (3)

@@ -60,6 +60,25 @@ def maze_text(m, d):
     return chr(10).join(out)
 
 
+def cam_cells_text(m):
+    """Per cell: the camera's last mean colour as hue/saturation (what decides blue / green), '-' = not seen."""
+    import colorsys
+    C, R = m['cols'], m['rows']
+    out = ['camera mean per cell: hue deg / saturation %  (blue tile ~215-280, green ~135-185, need sat >= 20)']
+    for r in range(R - 1, -1, -1):
+        row = 'r%d ' % (r + 1)
+        for c in range(C):
+            cm = m.get('cm', [])
+            v = cm[r * C + c] if len(cm) > r * C + c else [0, 0, 0, 0]
+            if not v[3]:
+                row += '    -    '
+                continue
+            h, sa, va = colorsys.rgb_to_hsv(v[0] / 255.0, v[1] / 255.0, v[2] / 255.0)
+            row += ' %3d/%2d%% ' % (h * 360, sa * 100)
+        out.append(row)
+    return chr(10).join(out)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('--ip', default='192.168.1.24')
@@ -68,6 +87,8 @@ def main():
     a.add_argument('--full', action='store_true', help='with --start: do not stop after Section 1, go on into the maze')
     a.add_argument('--tmax', type=float, default=600)
     a.add_argument('--live', action='store_true', help='live maze map + log in the terminal every 2 s')
+    a.add_argument('--cam', action='store_true', help='with --live: also the 48 x 32 camera picture as text '
+                   '(B / G = classified tile pixel, else brightness " .:-=+*#%%@") and the per-cell camera colours')
     o = a.parse_args()
     base = 'http://%s' % o.ip
     if o.start:
@@ -106,6 +127,13 @@ def main():
                         'link ok' if d.get('link') else 'LINK LOST'))
                     if mz:
                         print(maze_text(mz, d))
+                    if o.cam:
+                        ct = get(base + '/api/camtxt', 4)
+                        if ct:
+                            print('camera (B / G = tile colour, " .:-=+*#%@" = dark -> bright):')
+                            print(chr(10).join('|' + ln + '|' for ln in ct.rstrip().split(chr(10))))
+                        if mz:
+                            print(cam_cells_text(mz))
                     print('B/G = tile, . = floor, # = wall, robot = ^ > v <, * = route, E = END')
                     print(chr(10).join(lines[-12:]))
                 if d['running'] and time.time() - last_map > 15:
