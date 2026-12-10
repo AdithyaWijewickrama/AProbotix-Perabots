@@ -13,6 +13,16 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~21:15) – camera run 16 (v4.6x18, locked camera, CAM_TILES 1): 0 tiles, maze cut off at c6, watchdog restart in Section 3
+- Log `docs/runs/2026-12-10_v46x18_cam_run16.*`. 159 s exploring c1-c6 only; the map closed every c6/c7 edge, so "no path?? stuck at c6 r4" -> Section 2 ended at 160 s with blue=0 green=0 (no tile at all, the floor TCS gave none either) -> all Section 3 clues unusable.
+- Camera means per cell (last screen): hues all over, saturation 0-27 %, one cell 40 % (c4 r1 = a real blue tile, but under 12 votes?). The locked camera made the floor dark but the cell means still do not separate the tiles.
+- Section 3: a +20 deg turn timed out at 12 s with PWM 208 (5 deg/s, stuck), then WATCHDOG restart at ~265 s (heap 13 KB, largest block 7.7 KB).
+- Open: why the c6/c7 edges were all closed (no wall there in the maze) and why even the floor sensor decided no tile. Robot handed to the camera session for its /api/camraw upload.
+
+## 10 Dec 2026 (~21:00) – v4.6x18 uploaded: camera tiles ON again with the camera session's locked camera (v4.6x17, f30362a)
+- Team choice: "Camera tiles on". CAM_TILES 1 + CAM_LOCK 1 (auto exposure / gain / WB off after 1.5 s; bright 5, contrast 0x40, exposure 255, gain 101) + new hue limits (blue 195-290 sat >= 15 %, green 95-170 sat >= 25 %, max < 40 = floor). OTA upload OK, host check OK.
+- Parked check through /api/camtxt after boot: the floor is dark ('.'), a few single 'G' pixels (cell means should remove them). Not yet run. (The version text still says "maze tiles from the floor sensor again" from v4.6x16: wrong, fix at the next upload.)
+
 ## 10 Dec 2026 (~21:30) – camera LOCKED (v4.6x17): auto exposure / gain / white balance off, new hue limits (team + camera session, test bench on the real maze)
 - Test bench Camera tab, robot parked in the maze view, arena light. The team's settings: all auto OFF (AWB, AGC, AEC, auto UV),
   saturation 1.0, tint 0, brightness 5, contrast 64, exposure 255, gain 101.
