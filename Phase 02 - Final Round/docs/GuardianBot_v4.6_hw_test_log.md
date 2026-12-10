@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – 90° turn check passes at 897 CPR
+
+- Team confirmed a clear floor and a regulated 6 V motor supply. Ran the test bench’s 90° left turn and return with Mega build 51 and 897 CPR. Outbound gyro 89.641°, encoder 88.963° (ratio 0.9924). Return heading relative to start: gyro −0.439°, encoder −0.401°. Previous test at 613 CPR read 89.9° by gyro and 129.2° by encoder.
+- Captured 183 samples and confirmed both motor outputs stopped at PWM 0. No firmware was uploaded.
+
 ## 11 Dec 2026 – New 6 V N20 pair calibrated to 897 CPR
 
 - Team zeroed the encoders and turned each wheel forward one full revolution by hand. Live counts were 894 left and 900 right. Saved their average of 897 in the test bench with Mega build 51 connected. The bench readback showed 897 CPR and both PWM outputs at 0. No firmware was uploaded.
