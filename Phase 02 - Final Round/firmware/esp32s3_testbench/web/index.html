@@ -230,6 +230,23 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
     <div class="card"><h3>What the brain sees: 48 × 32 grid and colour classes</h3><canvas id="grid" width="480" height="320"></canvas>
       <div class="row"><span class="swatch" style="background:#1d4ed8"></span> blue tile <span class="swatch" style="background:#16a34a"></span> green tile
         <span class="swatch" style="background:#555"></span> floor <span class="swatch" style="background:transparent"></span> other</div></div>
+    <div class="card"><h3>Camera tuning (live)</h3>
+      <p class="note">Changes go straight to the camera and are lost on restart. Find good values, then copy the line below to Claude for the firmware defaults.</p>
+      <div class="row"><label><input type="checkbox" id="cAwb"> auto white balance</label>
+        <label><input type="checkbox" id="cAgc"> auto gain</label>
+        <label><input type="checkbox" id="cAec"> auto exposure</label>
+        <label><input type="checkbox" id="cUva"> auto UV saturation</label></div>
+      <div class="row">Saturation × <input type="range" id="cSat" min="0.5" max="1.1" step="0.05" value="1"> (above 1.1 the camera matrix clips and colours go wrong) <b id="cSatV">1.0</b></div>
+      <div class="row">Tint (hue shift, °) <input type="range" id="cHue" min="-60" max="60" step="2" value="0"> <b id="cHueV">0</b></div>
+      <div class="row">Brightness <input type="range" id="cBri" min="-100" max="100" step="5" value="5"> <b id="cBriV">5</b></div>
+      <div class="row">Contrast <input type="range" id="cCon" min="16" max="160" step="4" value="64"> <b id="cConV">64</b></div>
+      <div class="row">Exposure (auto exposure off) <input type="range" id="cExp" min="1" max="255" step="1" value="255"> <b id="cExpV">255</b></div>
+      <div class="row">Gain (auto gain off) <input type="range" id="cGai" min="0" max="255" step="1" value="101"> <b id="cGaiV">101</b></div>
+      <div class="row"><button class="b" id="cReset" type="button">Back to firmware defaults</button></div>
+      <div class="kv">Settings in use: <code id="cSet">firmware defaults</code></div>
+      <h3>Colour on the picture</h3>
+      <div class="row">A click on the live picture: <select id="clickMode"><option value="col">reads the colour</option><option value="fov">sets a lens FOV mark</option></select></div>
+      <div class="msg" id="pick">Click the live picture to read the colour of a small patch.</div></div>
     <div class="card"><h3>White balance</h3>
       <p class="note">Put white paper on the floor in front of the robot (and under it for the floor colour sensor), then press.
         The same gains are used by the brain firmware.</p>
@@ -512,12 +529,12 @@ async function camLoop() {
   setTimeout(camLoop, tab === "camera" ? 150 : 500);
 }
 function rgb565(v) { return [((v >> 11) & 31) * 255 / 31, ((v >> 5) & 63) * 255 / 63, (v & 31) * 255 / 31]; }
-let FW = 160, FH = 120;
+let FW = 160, FH = 120, lastImg = null;
 function drawFrame(dv) {
   FW = dv.getUint16(0, true); FH = dv.getUint16(2, true);
   const c = $("#frame"), g = c.getContext("2d"), img = g.createImageData(FW, FH);
   for (let i = 0; i < FW * FH; i++) { const [r, gg, b] = rgb565(dv.getUint16(4 + 2 * i, true)); img.data.set([r, gg, b, 255], i * 4); }
-  const t = document.createElement("canvas"); t.width = FW; t.height = FH; t.getContext("2d").putImageData(img, 0, 0);
+  lastImg = img; const t = document.createElement("canvas"); t.width = FW; t.height = FH; t.getContext("2d").putImageData(img, 0, 0);
   g.imageSmoothingEnabled = false; g.drawImage(t, 0, 0, c.width, c.height);
   g.fillStyle = "#ff3"; fov.forEach(([x, y]) => { g.beginPath(); g.arc(x * c.width, y * c.height, 5, 0, 7); g.fill(); });
   $("#frameinfo").textContent = `${FW} × ${FH} RGB565` + (S ? `, camera ID 0x${(S.cam.pid || 0).toString(16)}` : "");
@@ -536,6 +553,7 @@ function drawGrid(gd) {
 }
 $("#frame").onclick = e => {
   const r = e.target.getBoundingClientRect();
+  if ($("#clickMode").value === "col") { pickColour((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); return; }
   fov.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]);
   if (fov.length > 2) fov = fov.slice(-1);
   if (fov.length === 1) { $("#fovmsg").textContent = "Now click the second mark."; $("#fovsave").disabled = true; }
@@ -550,6 +568,48 @@ $("#frame").onclick = e => {
 let fovVal = 0;
 $("#fovsave").onclick = async () => { await api(`api/set?key=lens&val=${fovVal.toFixed(4)}`); $("#fovmsg").textContent += " Saved."; };
 $("#wb").onclick = () => api("api/routine?name=wb");
+// ---------------- camera tuning: writes OV7670 registers live (api/camreg; never 0x12 = reset)
+const CM = [0xB3, 0xB3, 0x00, 0x3D, 0xA7, 0xE4];   // colour matrix defaults (cam_ov7670.h), magnitudes
+const CMS = [1, -1, -1, -1, -1, 1];                // their signs (MTXS 0x58 = 0x9E: MTX2..5 negative)
+// Saturation scales the matrix; tint rotates its two rows (U, V) by the hue angle. Signs go to 0x58 bits 0-5.
+function camMatrix(S, deg) {
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), m = CM.map((x, i) => x * CMS[i] * S), out = [];
+  for (let k = 0; k < 3; k++) { out[k] = m[k] * c - m[k + 3] * s; out[k + 3] = m[k] * s + m[k + 3] * c; }
+  let sg = 0x80; out.forEach((v, i) => { if (v < 0) sg |= 1 << i; });
+  return { mag: out.map(v => Math.min(255, Math.round(Math.abs(v)))), sg };
+}
+function camRegs() {
+  const S = +$("#cSat").value, b = +$("#cBri").value;
+  const c8 = 0xE0 | ($("#cAgc").checked ? 4 : 0) | ($("#cAwb").checked ? 2 : 0) | ($("#cAec").checked ? 1 : 0);
+  const q = [[0x13, c8], [0x3D, $("#cUva").checked ? 0x40 : 0x00], [0x55, b < 0 ? (0x80 | -b) : b], [0x56, +$("#cCon").value]];
+  const M = camMatrix(S, +$("#cHue").value);
+  M.mag.forEach((x, i) => q.push([0x4F + i, x])); q.push([0x58, M.sg]);
+  if (!$("#cAec").checked) q.push([0x10, +$("#cExp").value]);
+  if (!$("#cAgc").checked) q.push([0x00, +$("#cGai").value]);
+  return q;
+}
+let camBusy = Promise.resolve();
+function camApply() {
+  ["Sat", "Hue", "Bri", "Con", "Exp", "Gai"].forEach(k => $("#c" + k + "V").textContent = k === "Sat" ? (+$("#cSat").value).toFixed(1) : $("#c" + k).value);
+  const q = camRegs();
+  $("#cSet").textContent = q.map(([r, v]) => "0x" + r.toString(16).padStart(2, "0") + "=0x" + v.toString(16).padStart(2, "0")).join(" ");
+  camBusy = camBusy.then(() => q.reduce((p, [r, v]) => p.then(() => api(`api/camreg?r=${r}&v=${v}`)), Promise.resolve())).catch(() => {});
+}
+["cAwb", "cAgc", "cAec", "cUva", "cSat", "cHue", "cBri", "cCon", "cExp", "cGai"].forEach(id => $("#" + id).onchange = camApply);
+$("#cReset").onclick = () => {
+  ["cAwb", "cAgc", "cAec", "cUva"].forEach(id => $("#" + id).checked = false);   // v4.6x17: locked camera defaults
+  $("#cSat").value = 1; $("#cHue").value = 0; $("#cBri").value = 5; $("#cCon").value = 64; $("#cExp").value = 255; $("#cGai").value = 101; camApply();
+};
+function pickColour(fx, fy) {
+  if (!lastImg) return;
+  const x0 = Math.round(fx * FW), y0 = Math.round(fy * FH); let r = 0, g = 0, b = 0, n = 0;
+  for (let y = Math.max(0, y0 - 2); y <= Math.min(FH - 1, y0 + 2); y++)
+    for (let x = Math.max(0, x0 - 2); x <= Math.min(FW - 1, x0 + 2); x++) { const i = (y * FW + x) * 4; r += lastImg.data[i]; g += lastImg.data[i + 1]; b += lastImg.data[i + 2]; n++; }
+  r /= n; g /= n; b /= n;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = Math.round((h * 60 + 360) % 360); }
+  $("#pick").textContent = `x ${x0}, y ${y0} (5×5 patch): RGB ${Math.round(r)} / ${Math.round(g)} / ${Math.round(b)} · hue ${h}° · saturation ${mx ? Math.round(d / mx * 100) : 0} % · value ${Math.round(mx / 2.55)} %`;
+}
 
 // ---------------- calibrate
 document.querySelectorAll("[data-run]").forEach(b => b.onclick = () => api("api/routine?name=" + b.dataset.run));

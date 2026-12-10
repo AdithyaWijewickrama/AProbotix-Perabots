@@ -1,0 +1,66 @@
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] before the restart: lowest free stack 12228 B, heap 10236 B (largest block 9204 B); last log: [   0.0] camera 
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: BROWN-OUT: supply dipped (9)
+[   0.0] GuardianBot brain v4.6x5 (white balance rejects a dim white, camera page /cam, line sensors in /api/col, no fa
+[  11.0] link lost - waiting for the Mega
+[   0.3] start heading: no wall beside the robot - assuming it is straight
+[   0.3] turn -0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end -0.0 deg, 0.02 s
+[   0.3]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   0.4] maze entrance x: left ToF 0.057 -> 0.220 (gap wall) or 0.125 (arena wall): using 0.220
+[   6.7] turn +180 deg [1.5/0.60 new]: peak 56 deg/s, past 2.2 deg, end -0.1 deg, 6.34 s
+[   6.7]   data age max 0 ms, skipped 0, peak PWM L -56 R 52
+[   6.8] starting at the maze entrance y~1.275
+[  13.2] turn +180 deg [1.5/0.60 new]: peak 64 deg/s, past 1.8 deg, end -0.6 deg, 6.40 s
+[  13.2]   data age max 0 ms, skipped 0, peak PWM L -74 R 54
+[  15.6] turn -3 deg [1.5/0.60 new]: peak 22 deg/s, past 0.0 deg, end -0.2 deg, 0.74 s
+[  15.6]   data age max 0 ms, skipped 0, peak PWM L 48 R -50
+[  20.9] turn -88 deg [1.5/0.60 new]: peak 56 deg/s, past 0.7 deg, end +0.7 deg, 3.34 s
+[  20.9]   data age max 0 ms, skipped 0, peak PWM L 58 R -48
+[  34.7] turn +180 deg [1.5/0.60 new]: peak 56 deg/s, past 3.3 deg, end +3.3 deg, 12.04 s
+[  34.7]   data age max 0 ms, skipped 0, peak PWM L -62 R 60
+[  41.4] turn -97 deg [1.5/0.60 new]: peak 61 deg/s, past 3.7 deg, end -0.8 deg, 4.74 s
+[  41.4]   data age max 0 ms, skipped 0, peak PWM L 64 R 54
+[  47.3] turn -86 deg [1.5/0.60 new]: peak 52 deg/s, past 0.0 deg, end -0.5 deg, 3.20 s
+[  47.3]   data age max 0 ms, skipped 0, peak PWM L 60 R -60
+[  52.6] turn -90 deg [1.5/0.60 new]: peak 53 deg/s, past 0.7 deg, end +0.8 deg, 3.50 s
+[  52.6]   data age max 0 ms, skipped 0, peak PWM L 60 R -52
+[  54.0] tile BLUE at c2 r3
+[  60.5] turn +180 deg [1.5/0.60 new]: peak 55 deg/s, past 0.1 deg, end -0.3 deg, 5.92 s
+[  60.5]   data age max 0 ms, skipped 0, peak PWM L -72 R 64
+[  65.7] turn -91 deg [1.5/0.60 new]: peak 52 deg/s, past 0.0 deg, end +0.0 deg, 3.38 s
+[  65.7]   data age max 0 ms, skipped 0, peak PWM L 60 R -58
+[  71.7] turn -84 deg [1.5/0.60 new]: peak 59 deg/s, past 0.2 deg, end +0.3 deg, 3.16 s
+[  71.7]   data age max 0 ms, skipped 0, peak PWM L 72 R -60
+[  78.0] turn -92 deg [1.5/0.60 new]: peak 60 deg/s, past 0.0 deg, end -0.7 deg, 3.30 s
+[  78.0]   data age max 0 ms, skipped 0, peak PWM L 74 R -58
+[  79.5] turn +1 deg [1.5/0.60 new]: peak 8 deg/s, past 0.0 deg, end +1.1 deg, 0.32 s
+[  79.5]   data age max 0 ms, skipped 0, peak PWM L -40 R 42
+[ 105.9] turn +1 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +1.1 deg, 0.02 s
+[ 105.9]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[ 106.2] turn +1 deg [1.5/0.60 new]: peak 1 deg/s, past 0.0 deg, end +1.1 deg, 0.16 s
+[ 106.2]   data age max 0 ms, skipped 0, peak PWM L -30 R 38
+[ 108.5] turn +1 deg [1.5/0.60 new]: peak 1 deg/s, past 0.0 deg, end +1.1 deg, 0.10 s
+[ 108.5]   data age max 0 ms, skipped 0, peak PWM L -30 R 32
+[ 110.3] turn +1 deg [1.5/0.60 new]: peak 2 deg/s, past 0.0 deg, end +1.1 deg, 0.24 s
+[ 110.3]   data age max 0 ms, skipped 0, peak PWM L -38 R 44
+[ 111.0] turn +1 deg [1.5/0.60 new]: peak 11 deg/s, past 0.0 deg, end +1.1 deg, 0.36 s
+[ 111.0]   data age max 0 ms, skipped 0, peak PWM L -42 R 50
+[ 112.3] turn +1 deg [1.5/0.60 new]: peak 7 deg/s, past 0.0 deg, end +0.9 deg, 0.54 s
+[ 112.3]   data age max 0 ms, skipped 0, peak PWM L -58 R 60
+[ 113.0] turn +1 deg [1.5/0.60 new]: peak 11 deg/s, past 0.0 deg, end +0.9 deg, 0.22 s
+[ 113.0]   data age max 0 ms, skipped 0, peak PWM L -40 R 42
+[ 130.5] turn +1 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +1.1 deg, 0.08 s
+[ 130.5]   data age max 0 ms, skipped 0, peak PWM L -30 R 30
+[ 130.7] turn +1 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +1.1 deg, 0.02 s
+[ 130.7]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[ 130.8] turn +1 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +1.1 deg, 0.02 s
+[ 130.8]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[ 151.6] turn +1 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +1.1 deg, 0.02 s
+[ 151.6]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[ 151.9] turn +1 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +1.1 deg, 0.10 s
+[ 151.9]   data age max 0 ms, skipped 0, peak PWM L -32 R 32
+[   0.0] last restart: web STOP from 192.168.1.21 (curl/8.23.0) at 156.0 s
+[   0.0] before the restart: lowest free stack 12068 B, heap 11404 B (largest block 9716 B); last log: [   0.0] last re

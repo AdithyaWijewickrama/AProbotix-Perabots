@@ -1,0 +1,17 @@
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] before the restart: lowest free stack 12324 B, heap 6520 B (largest block 7668 B); last log: [   0.0] camera P
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: CRASH (panic) (4)
+[   0.0] GuardianBot brain v4.6x14 (camera pictures off the main page during a run - watchdog, camera: one mean colour 
+[  82.8] link lost - waiting for the Mega
+[   0.3] start heading: no wall beside the robot - assuming it is straight
+[   0.3] turn -0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end -0.0 deg, 0.02 s
+[   0.3]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   0.4] maze entrance x: left ToF 0.047 -> 0.210 (gap wall) or 0.115 (arena wall): using 0.210
+[   6.1] turn +180 deg [1.5/0.60 new]: peak 58 deg/s, past 0.0 deg, end +0.4 deg, 5.70 s
+[   6.1]   data age max 0 ms, skipped 0, peak PWM L -60 R 60
+[   6.2] starting at the maze entrance y~1.275
+[  10.7] tile BLUE at c1 r1 (votes floor 4 blue 8 green 0; camera mean 41/39/51 of 20 px)
+[   0.0] before the restart: lowest free stack 12208 B, heap 8684 B (largest block 8692 B); last log: [   0.0] camera P

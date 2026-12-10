@@ -10,16 +10,26 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoOTA.h>               // v4.6c: firmware upload over Wi-Fi (PlatformIO env esp32s3_brain_web_ota)
+extern float GS_WHITE, GS_BLACK;             // v4.6x3: defined later in the sketch (line sensor readout in /api/col)
+bool lineReading(float &m, int &nd);
 
 static WebServer bweb(80);
 static const int WLOG_N = 60;
 static char wlog[WLOG_N][120];
 static int wlogHead = 0, wlogCount = 0;
 static uint32_t wlogSeq = 0;
+// v4.6t (team 10 Dec): LIGHT web page during runs - the page and the logger read only new log lines (?since=seq),
+// no sensor rays, no path and no map while a section runs. webPollMaxUs = slowest page request in this run (us).
+static uint32_t webPollMaxUs = 0;
 static char webState[24] = "READY";
 
+// v4.6s (run 6 crash): breadcrumbs that survive a crash / watchdog restart (RTC memory): the last log line and the
+// lowest free loop-task stack and internal heap seen. Printed after start-up when the S3 did not start normally.
+RTC_NOINIT_ATTR static uint32_t rtcCrumbMagic, rtcCrumbStk, rtcCrumbHeap, rtcCrumbBlk;
+RTC_NOINIT_ATTR static char rtcCrumbLog[120];
 void webLog(const char *s) {
   snprintf(wlog[wlogHead], sizeof(wlog[0]), "[%6.1f] %s", tSim, s);
+  memcpy(rtcCrumbLog, wlog[wlogHead], sizeof(rtcCrumbLog)); rtcCrumbMagic = 0xC0DE4601;
   wlogHead = (wlogHead + 1) % WLOG_N;
   if (wlogCount < WLOG_N) wlogCount++;
   wlogSeq++;
@@ -49,9 +59,19 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 <div class="grid">
  <div class="card" style="grid-column:1/-1"><h3>Section 1 map (top view, START bottom-right, exit top-left)</h3>
   <canvas id="map" width="1220" height="680"></canvas>
+  <div class="note">LIGHT mode (v4.6t): while a section runs the map, beams and path are not sent (they would slow the 20 ms control loop); the map updates when the run ends.</div>
   <div class="note">Grey = arena walls (from the rulebook), orange = obstacles the robot has sensed, blue = its planned path,
    thin lines = the 8 ToF + sonar beams now (red end = a hit), green = exit gap. If orange appears where there is nothing,
    that sensor gives false readings; if a box never turns orange, its sensor does not see it (black boxes reflect little IR).</div></div>
+ <div class="card" style="grid-column:1/-1"><h3>Section 2 maze (live, like the simulation)</h3>
+  <canvas id="maze" width="1220" height="560"></canvas>
+  <div class="note">Live during the run (1 update a second). Thick black = wall the robot is sure of, thin grey = open,
+   dotted = not known yet. Cell fill = tile it decided (blue / green / light = floor, white = not decided). Orange = its planned route,
+   blue circle = the robot. Red square = END.</div></div>
+ <div class="card" style="grid-column:1/-1;display:none"><h3>Camera (what the brain uses, 48 x 32)</h3><label><input type="checkbox" id="camon"> show (idle only: during a run the pictures ran the S3 out of memory)</label>
+  <div class="row"><img id="camr" style="width:47%;image-rendering:pixelated;border-radius:6px"><img id="camc" style="width:47%;image-rendering:pixelated;border-radius:6px"></div>
+  <div class="note">Left: the camera picture after white balance. Right: what the colour rule makes of each pixel
+   (blue / green = tile, grey = floor, black = unsure). Every 2 s while the robot is idle and the box is ticked.</div></div>
  <div class="card"><h3>Run</h3>
   <div class="row"><button class="pri" id="go">Start Section 1</button></div>
   <div class="row"><label><input type="checkbox" id="s1only" checked> stop after Section 1</label></div>
@@ -77,7 +97,7 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 </div>
 <script>
 "use strict";
-const $=s=>document.querySelector(s);let S=null,map=null,lastMap=0;
+const $=s=>document.querySelector(s);let lastCam=0,MZ=null,S=null,map=null,lastMap=0,seq=0,LOG=[],wasRun=false;
 const api=u=>fetch(u,{cache:"no-store"});
 $("#go").onclick=()=>api("api/start?s1only="+($("#s1only").checked?1:0));
 $("#stop").onclick=()=>api("api/stop");
@@ -92,11 +112,15 @@ document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();
 const kv=r=>r.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join("");
 async function poll(){
  try{
-  S=await (await api("api/s")).json();
-  if(Date.now()-lastMap>(S.running?700:2500)){lastMap=Date.now();const t=await (await api("api/map")).text();map=t;}
+  S=await (await api("api/s?since="+seq)).json();
+  if(S.seq<seq)LOG=[];LOG=LOG.concat(S.log).slice(-300);seq=S.seq;
+  if(wasRun&&!S.running)lastMap=0;wasRun=S.running;
+  if(!S.running&&Date.now()-lastMap>2500){lastMap=Date.now();const t=await (await api("api/map")).text();map=t;}
+  try{MZ=await (await api("api/maze")).json()}catch(e){}
+  if(false&&$("#camon").checked&&Date.now()-lastCam>2000){lastCam=Date.now();const q="&t="+Date.now();$("#camr").src="api/cam.bmp?cls=0"+q;$("#camc").src="api/cam.bmp?cls=1"+q;}
   render();
  }catch(e){$("#st").textContent="NO CONNECTION";$("#st").className="pill bad"}
- setTimeout(poll,250);
+ setTimeout(poll,S&&S.running?1000:250);
 }
 function render(){
  $("#st").textContent=S.state+(S.running?" "+S.t.toFixed(1)+" s":"");$("#st").className="pill "+(S.running?"ok":"");
@@ -106,11 +130,32 @@ function render(){
  if(S.fresh!==undefined)$("#fresh").checked=S.fresh;
  if(document.activeElement!==$("#vmax")){$("#vmax").value=S.vmax;$("#vmaxv").textContent=S.vmax.toFixed(2)}
  $("#run").innerHTML=kv([["pose",`x ${(S.x*100).toFixed(1)} cm, y ${(S.y*100).toFixed(1)} cm, heading ${S.h.toFixed(1)}°`],
-  ["legs / replans / no-path spins",`${S.legs} / ${S.replans} / ${S.spins}`],["path left",`${S.path.length} points`],["time",S.t.toFixed(1)+" s"]]);
+  ["legs / replans / no-path spins",`${S.legs} / ${S.replans} / ${S.spins}`],["path left",`${S.path.length} points`],["time",S.t.toFixed(1)+" s"],["slowest page request (run)",(S.wmax/1000).toFixed(1)+" ms"]]);
  const N=["sonar front","ToF front","ToF front-left","ToF front-right","ToF left-front","ToF left-rear","ToF right-front","ToF right-rear","ToF back"];
  $("#sens").innerHTML=kv(N.map((n,i)=>[n,S.d[i]>=2400?"-":Math.round(S.d[i])]).concat([["yaw rate",S.gz.toFixed(1)+" °/s"]]));
- $("#log").textContent=S.log.join("\n");$("#log").scrollTop=1e9;
- draw();
+ $("#log").textContent=LOG.join("\n");$("#log").scrollTop=1e9;
+ draw();drawMaze();
+}
+function drawMaze(){
+ if(!MZ)return;const c=$("#maze"),g=c.getContext("2d"),W=c.width,H=c.height,CL=MZ.cell,K=Math.min((W-40)/(MZ.cols*CL),(H-40)/(MZ.rows*CL));
+ const X=x=>20+(x-MZ.x0)*K,Y=y=>H-20-(y-MZ.y0)*K,cs=CL*K;
+ g.fillStyle="#fafafa";g.fillRect(0,0,W,H);
+ for(let r=0;r<MZ.rows;r++)for(let cc=0;cc<MZ.cols;cc++){const e=MZ.cells[r*MZ.cols+cc],v=e[0];
+  g.fillStyle=v==="B"?"#2449d8":v==="G"?"#1a9a4a":v==="."?"#e6e2d6":"#ffffff";
+  const x=X(MZ.x0+cc*CL),y=Y(MZ.y0+(r+1)*CL);g.fillRect(x+2,y+2,cs-4,cs-4);
+  g.fillStyle="#999";g.font="13px system-ui";g.fillText("c"+(cc+1)+" r"+(r+1),x+6,y+16);
+  if(cc===MZ.endc&&r===MZ.endr){g.strokeStyle="#d33";g.lineWidth=3;g.strokeRect(x+8,y+8,cs-16,cs-16)}
+  // edges N E S W
+  const P=[[x,y,x+cs,y],[x+cs,y,x+cs,y+cs],[x,y+cs,x+cs,y+cs],[x,y,x,y+cs]];
+  for(let k=0;k<4;k++){const s=e[1+k],[a,b,cx,d]=P[k];g.beginPath();g.moveTo(a,b);g.lineTo(cx,d);
+   if(s==="#"){g.setLineDash([]);g.strokeStyle="#111";g.lineWidth=6}else if(s==="o"){g.setLineDash([]);g.strokeStyle="#ccc";g.lineWidth=1}
+   else{g.setLineDash([4,6]);g.strokeStyle="#bbb";g.lineWidth=1}g.stroke()}
+  g.setLineDash([])}
+ if(MZ.path.length){g.strokeStyle="#f08a24";g.lineWidth=4;g.beginPath();g.moveTo(X(S.x),Y(S.y));
+  for(const[cc,r]of MZ.path)g.lineTo(X(MZ.x0+(cc+.5)*CL),Y(MZ.y0+(r+.5)*CL));g.stroke()}
+ if(S){const a=S.h*Math.PI/180;g.fillStyle="rgba(42,120,214,.35)";g.strokeStyle="#123";g.lineWidth=2;
+  g.beginPath();g.arc(X(S.x),Y(S.y),0.075*K,0,7);g.fill();g.stroke();
+  g.beginPath();g.moveTo(X(S.x),Y(S.y));g.lineTo(X(S.x+.1*Math.cos(a)),Y(S.y+.1*Math.sin(a)));g.stroke()}
 }
 function draw(){
  const c=$("#map"),g=c.getContext("2d"),W=c.width,H=c.height,K=W/2.44,Y=y=>H-y*K,X=x=>x*K;
@@ -131,20 +176,21 @@ poll();
 
 void webStatus() {
   String s;
-  s.reserve(6000);
+  s.reserve(webRunning ? 1500 : 6000);
   char b[640];
   snprintf(b, sizeof(b), "{\"state\":\"%s\",\"running\":%s,\"t\":%.2f,\"x\":%.4f,\"y\":%.4f,\"h\":%.2f,\"gz\":%.2f,\"vbat\":%u,"
-           "\"eL\":%ld,\"eR\":%ld,\"gr\":%.2f,\"cpr\":%.1f,\"rw\":%.4f,\"ht\":%.4f,\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"d\":[",
+           "\"eL\":%ld,\"eR\":%ld,\"gr\":%.2f,\"cpr\":%.1f,\"rw\":%.4f,\"ht\":%.4f,\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"stk\":%u,\"heap\":%u,\"blk\":%u,\"seq\":%u,\"wmax\":%u,\"d\":[",
            webState, webRunning ? "true" : "false", tSim, px, py, yaw * 57.2958f, tele.gz * 57.2958f, tele.vbat_mv,
            (long)tele.encL, (long)tele.encR, tele.yaw * 57.2958f, ENC_CPR, R_WHEEL, HALF_TRACK,
-           WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, teleFresh ? "true" : "false", webLegs, webReplans, webSpins);
+           WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, teleFresh ? "true" : "false", webLegs, webReplans, webSpins,
+           (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk, (unsigned)wlogSeq, (unsigned)webPollMaxUs);
   s += b;
   bool firstD = true;
   for (int n = 0; n < N_SENS; n++) { if (n == US_BACK) continue; snprintf(b, sizeof(b), "%s%.0f", firstD ? "" : ",", D[n] * 1000); s += b; firstD = false; }
   s += "],\"rays\":[";
   bool first = true;
   for (int n = 0; n < N_SENS; n++) {
-    if (n == US_BACK) continue;
+    if (n == US_BACK || webRunning) continue;            // v4.6t: no rays during a run
     float ox, oy, a; ray(n, ox, oy, a);
     float d = fminf(D[n], SENS[n].sonar ? 1.0f : 1.2f);
     bool hit = D[n] < rngMax(n);
@@ -154,14 +200,18 @@ void webStatus() {
   s += "],\"path\":[";
   int step = apathN > 60 ? apathN / 60 + 1 : 1;
   first = true;
-  if (webRunning) for (int k = 0; k < apathN; k += step) {
+  if (!webRunning) for (int k = 0; k < apathN; k += step) {   // v4.6t: path only when idle (the last plan)
     snprintf(b, sizeof(b), "%s[%.3f,%.3f]", first ? "" : ",", cellX(apath[k]), cellY(apath[k]));
     s += b; first = false;
   }
   s += "],\"log\":[";
+  uint32_t since = bweb.hasArg("since") ? (uint32_t)bweb.arg("since").toInt() : 0;   // v4.6t: only new lines
+  if (since > wlogSeq) since = 0;                // the client saw a log from before a restart: send all
+  bool firstL = true;
   for (int i = 0; i < wlogCount; i++) {
+    if (wlogSeq - wlogCount + 1 + i <= since) continue;
     const char *l = wlog[(wlogHead - wlogCount + i + WLOG_N) % WLOG_N];
-    s += i ? ",\"" : "\"";
+    s += firstL ? "\"" : ",\""; firstL = false;
     for (const char *p = l; *p; p++) { if (*p == '"' || *p == '\\') s += '\\'; s += (*p >= 32 ? *p : ' '); }
     s += "\"";
   }
@@ -192,6 +242,13 @@ RTC_NOINIT_ATTR static char rtcStopWho[96];
 void webLogLastStop() {
   if (rtcStopMagic == 0x5709AB01) { rtcStopWho[sizeof(rtcStopWho) - 1] = 0; logf_("last restart: %s", rtcStopWho); }
   rtcStopMagic = 0;
+  esp_reset_reason_t r = esp_reset_reason();
+  if (rtcCrumbMagic == 0xC0DE4601 && r != ESP_RST_POWERON && r != ESP_RST_SW) {
+    char last[120]; memcpy(last, rtcCrumbLog, sizeof(last)); last[sizeof(last) - 1] = 0;
+    logf_("before the restart: lowest free stack %u B, heap %u B (largest block %u B); last log: %s",
+          (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk, last);
+  }
+  rtcCrumbMagic = 0;
 }
 
 void webBegin() {
@@ -217,11 +274,178 @@ void webBegin() {
     WiFi.softAP("GuardianBot-brain", "aprobotix26");
   }
   bweb.on("/", []() { bweb.send_P(200, "text/html", BRAIN_PAGE); });
+  // v4.6x4: camera live view for calibration. /cam = page; /api/cam.bmp = the 48x32 brain picture (white-balanced),
+  // ?cls=1 = what classify() makes of each pixel (blue / green / grey = floor / black = junk); /api/tilt?up=<rad above
+  // the maze view> moves the tilt servo (only while idle).
+  bweb.on("/cam", []() {
+    bweb.send(200, "text/html", F("<!doctype html><meta name=viewport content='width=device-width'><title>cam</title>"
+      "<style>canvas,img{width:96vw;max-width:480px;image-rendering:pixelated;border:1px solid #888;display:block;margin:4px 0}"
+      "body{font-family:sans-serif}</style><b>Camera 160x120 (live, idle only)</b> <span id=i></span><canvas id=f width=480 height=360></canvas>"
+      "<b>Brain grid 48x32, classified</b> (blue/green = tile, grey = floor, black = junk)<img id=b>"
+      "<div>Tilt above maze view: <input type=range id=t min=0 max=0.5 step=0.02 value=0><b id=tv>0</b> rad</div><pre id=c></pre>"
+      "<fieldset><legend>Camera settings (live, lost on restart; tell Claude the best values)</legend>"
+      "<label><input type=checkbox id=awb checked> auto white balance</label> <label><input type=checkbox id=agc checked> auto gain</label> "
+      "<label><input type=checkbox id=aec checked> auto exposure</label><br>"
+      "Saturation x<input type=range id=sat min=0.5 max=3 step=0.1 value=1><b id=satv>1.0</b> &nbsp;"
+      "<label><input type=checkbox id=uva checked> auto UV saturation</label><br>"
+      "Brightness <input type=range id=bri min=-100 max=100 step=5 value=0><b id=briv>0</b> &nbsp;"
+      "Contrast <input type=range id=con min=16 max=160 step=4 value=64><b id=conv>64</b><br>"
+      "Exposure (auto off) <input type=range id=exp min=1 max=255 step=1 value=60><b id=expv>60</b> &nbsp;"
+      "Gain (auto off) <input type=range id=gai min=0 max=255 step=1 value=16><b id=gaiv>16</b>"
+      "<div>Settings now: <code id=cs></code></div></fieldset>"
+      "<p>Click the 160x120 picture: colour of a 5x5 patch there -> <b id=pk>-</b></p><script>"
+      "const M=[0xB3,0xB3,0x00,0x3D,0xA7,0xE4];function W(r,v){return fetch('/api/camreg?r='+r+'&v='+v)}"
+      "function cam(){const S=+sat.value,c8=0xE0|(agc.checked?4:0)|(awb.checked?2:0)|(aec.checked?1:0);"
+      "const m=M.map(x=>Math.min(255,Math.round(x*S)));satv.textContent=S.toFixed(1);briv.textContent=bri.value;conv.textContent=con.value;"
+      "expv.textContent=exp.value;gaiv.textContent=gai.value;const b=+bri.value,bv=b<0?(0x80|-b):b;"
+      "let q=[[0x13,c8],[0x3D,uva.checked?0x40:0x00],[0x55,bv],[0x56,+con.value]];m.forEach((x,i)=>q.push([0x4F+i,x]));"
+      "if(!aec.checked)q.push([0x10,+exp.value]);if(!agc.checked)q.push([0x00,+gai.value]);"
+      "cs.textContent=q.map(([r,v])=>'0x'+r.toString(16)+'=0x'+v.toString(16)).join(' ');"
+      "q.reduce((p,[r,v])=>p.then(()=>W(r,v)),Promise.resolve())}"
+      "[awb,agc,aec,uva].forEach(e=>e.onchange=cam);[sat,bri,con,exp,gai].forEach(e=>e.onchange=cam);"
+      "f.onclick=ev=>{const R=f.getBoundingClientRect(),x=Math.round((ev.clientX-R.left)/R.width*f.width),y=Math.round((ev.clientY-R.top)/R.height*f.height);"
+      "const d=f.getContext('2d').getImageData(Math.max(0,x-7),Math.max(0,y-7),15,15).data;let r=0,g=0,b=0,n=0;"
+      "for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];n++}r/=n;g/=n;b/=n;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),dl=mx-mn;"
+      "let h=0;if(dl){h=mx==r?((g-b)/dl)%6:mx==g?(b-r)/dl+2:(r-g)/dl+4;h=Math.round((h*60+360)%360)}"
+      "pk.textContent='RGB '+[r,g,b].map(Math.round).join('/')+'  hue '+h+'  sat '+(mx?Math.round(dl/mx*100):0)+'%  value '+Math.round(mx/2.55)+'%'};"
+      "function rgb(v){return[((v>>11)&31)*255/31,((v>>5)&63)*255/63,(v&31)*255/31]}"
+      "async function loop(){try{const r=await fetch('/api/frame');if(r.ok){const d=new DataView(await r.arrayBuffer());"
+      "const W=d.getUint16(0,true),H=d.getUint16(2,true);if(W*H>0){const g=f.getContext('2d'),im=g.createImageData(W,H);"
+      "for(let k=0;k<W*H;k++){const[x,y,z]=rgb(d.getUint16(4+2*k,true));im.data.set([x,y,z,255],k*4)}"
+      "const t2=document.createElement('canvas');t2.width=W;t2.height=H;t2.getContext('2d').putImageData(im,0,0);"
+      "g.imageSmoothingEnabled=false;g.drawImage(t2,0,0,f.width,f.height);i.textContent=W+'x'+H}}else i.textContent='(robot running)';"
+      "b.src='/api/cam.bmp?cls=1&'+Date.now();const j=await (await fetch('/api/col')).json();"
+      "c.textContent='camPix '+JSON.stringify(j.camPix)+'   camGain '+j.camGain}catch(e){i.textContent='no picture'}setTimeout(loop,300)}loop();"
+      "t.oninput=()=>{tv.textContent=t.value;fetch('/api/tilt?up='+t.value)}</script>"));
+  });
+  bweb.on("/api/frame", []() {               // v4.6x4: test bench format: 4-byte w/h header + raw RGB565 (idle only)
+    if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
+    camFullAskMs = millis();
+    // in PSRAM: a 38 KB static buffer took the internal RAM Wi-Fi needs (v4.6x4 first upload never came back on Wi-Fi)
+    static uint8_t *out = (uint8_t *)heap_caps_malloc(4 + 160 * 120 * 2, MALLOC_CAP_SPIRAM);
+    if (!out) { bweb.send(500, "text/plain", "no psram"); return; }
+    int w, h;
+    portENTER_CRITICAL(&camMux);
+    w = camFW; h = camFH;
+    out[0] = w & 0xFF; out[1] = w >> 8; out[2] = h & 0xFF; out[3] = h >> 8;
+    if (camFullBuf && w * h > 0) memcpy(out + 4, camFullBuf, w * h * 2);
+    portEXIT_CRITICAL(&camMux);
+    bweb.send_P(200, "application/octet-stream", (const char *)out, 4 + w * h * 2);
+  });
+  bweb.on("/api/cam.bmp", []() {
+    static uint8_t bmp[54 + CAM_W * CAM_H * 3];
+    const uint32_t W = CAM_W, H = CAM_H, sz = sizeof(bmp);
+    memset(bmp, 0, 54);
+    bmp[0] = 'B'; bmp[1] = 'M'; memcpy(bmp + 2, &sz, 4); bmp[10] = 54; bmp[14] = 40;
+    memcpy(bmp + 18, &W, 4); memcpy(bmp + 22, &H, 4); bmp[26] = 1; bmp[28] = 24;
+    bool cls = bweb.arg("cls") == "1";
+    for (int v = 0; v < CAM_H; v++) for (int u = 0; u < CAM_W; u++) {
+      float r, g, b; camRGB(camImg[v * CAM_W + u], camGain, r, g, b);
+      if (cls) {
+        int k = classify(r, g, b);
+        if (k == BLUE) { r = 0; g = 0; b = 255; } else if (k == GREEN) { r = 0; g = 200; b = 0; }
+        else if (k == FLOOR) { r = g = b = 128; } else { r = g = b = 0; }
+      }
+      uint8_t *q = bmp + 54 + ((CAM_H - 1 - v) * CAM_W + u) * 3;   // BMP rows bottom-up, BGR
+      q[0] = (uint8_t)constrain(b, 0, 255); q[1] = (uint8_t)constrain(g, 0, 255); q[2] = (uint8_t)constrain(r, 0, 255);
+    }
+    bweb.sendHeader("Cache-Control", "no-store");
+    bweb.send_P(200, "image/bmp", (const char *)bmp, sizeof(bmp));
+  });
+  bweb.on("/api/camreg", []() {              // v4.6x7: write one OV7670 register (live camera tuning; write-only bus)
+    if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
+    sensor_t *sn = esp_camera_sensor_get();
+    if (!sn) { bweb.send(500, "text/plain", "no camera"); return; }
+    int r = strtol(bweb.arg("r").c_str(), nullptr, 0), v = strtol(bweb.arg("v").c_str(), nullptr, 0);
+    if (r < 0 || r > 0xC9 || v < 0 || v > 255 || r == 0x12) { bweb.send(400, "text/plain", "bad"); return; }
+    SCCB_Write(sn->slv_addr, (uint8_t)r, (uint8_t)v);
+    logf_("camera reg 0x%02X = 0x%02X", r, v);
+    bweb.send(200, "text/plain", "ok");
+  });
+  bweb.on("/api/tilt", []() {
+    if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
+    tiltSet(bweb.arg("up").toFloat()); bweb.send(200, "text/plain", "ok");
+  });
   bweb.on("/api/s", webStatus);
   bweb.on("/api/map", webMap);
+  bweb.on("/api/camtxt", []() {               // v4.6x15: the 48 x 32 camera picture as text, for the terminal live view
+    // one char per pixel: B / G = what classify() makes of it, else a brightness ramp " .:-=+*#%@" (dark -> bright).
+    // Static buffer, sent without a String copy (the picture BMPs ran the S3 out of memory during runs).
+    static char t[(CAM_W + 1) * CAM_H + 1];
+    static const char RAMP[] = " .:-=+*#%@";
+    int n = 0;
+    for (int v = 0; v < CAM_H; v++) {
+      for (int u = 0; u < CAM_W; u++) {
+        float r, g, b; camRGB(camImg[v * CAM_W + u], camGain, r, g, b);
+        int k = classify(r, g, b);
+        float m = fmaxf(r, fmaxf(g, b));
+        t[n++] = k == BLUE ? 'B' : k == GREEN ? 'G' : RAMP[constrain((int)(m * 10 / 256), 0, 9)];
+      }
+      t[n++] = '\n';
+    }
+    t[n] = 0;
+    bweb.sendHeader("Cache-Control", "no-store");
+    bweb.send_P(200, "text/plain", t, n);
+  });
+  bweb.on("/api/camraw", []() {               // v4.6x17: the 48 x 32 brain picture as raw RGB565 (3 KB) for the PC
+    // live view (firmware/tools/cam_live.html). Static copy, sent without a String; the gains go in a header.
+    static uint16_t t[CAM_W * CAM_H];
+    memcpy(t, camImg, sizeof(t));
+    char gh[40]; snprintf(gh, sizeof(gh), "%.3f,%.3f,%.3f,%d", camGain.r, camGain.g, camGain.b, (int)webRunning);
+    bweb.sendHeader("Access-Control-Allow-Origin", "*");
+    bweb.sendHeader("Access-Control-Expose-Headers", "X-Cam");
+    bweb.sendHeader("X-Cam", gh);
+    bweb.sendHeader("Cache-Control", "no-store");
+    bweb.send_P(200, "application/octet-stream", (const char *)t, sizeof(t));
+  });
+  bweb.on("/api/maze", []() {                 // v4.6x11: live Section 2 maze view (small: ~400 bytes, also during a run)
+    String m; m.reserve(1300); char b[96];
+    snprintf(b, sizeof(b), "{\"cols\":%d,\"rows\":%d,\"cell\":%.3f,\"x0\":%.3f,\"y0\":%.3f,\"endc\":%d,\"endr\":%d,\"cells\":[",
+             COLS, ROWS, CELL, MX0, MY0, END_C, END_R);
+    m += b;
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
+      char e[8]; int8_t v = seen[c][r];
+      e[0] = v == BLUE ? 'B' : v == GREEN ? 'G' : v == FLOOR ? '.' : '?';
+      for (int h = 0; h < 4; h++) { int s = edge(c, r, h); e[1 + h] = s == WALL ? '#' : s == OPEN ? 'o' : '-'; }
+      e[5] = 0;
+      m += (r || c) ? ",\"" : "\""; m += e; m += "\"";
+    }
+    m += "],\"cm\":[";                          // v4.6x15: last camera mean colour per cell (r,g,b,px), 0 = not seen
+    for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
+      snprintf(b, sizeof(b), "%s[%d,%d,%d,%d]", (r || c) ? "," : "", camMean[c][r][0], camMean[c][r][1], camMean[c][r][2], camMean[c][r][3]);
+      m += b;
+    }
+    m += "],\"path\":[";
+    for (int i = 0; i < pathN && i < 40; i++) { snprintf(b, sizeof(b), "%s[%d,%d]", i ? "," : "", pathC[i], pathR[i]); m += b; }
+    m += "]}";
+    bweb.send(200, "application/json", m);
+  });
   bweb.on("/api/start", []() {
     if (bweb.hasArg("s1only")) webS1Only = bweb.arg("s1only").toInt() != 0;
     webStartReq = true; bweb.send(200, "text/plain", "ok");
+  });
+  bweb.on("/api/col", []() {                  // v4.6x calibration check: floor TCS + camera (lower middle) colour now
+    uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c));
+    float r, g, b; tcsRGB(c, whiteF, r, g, b);
+    float cr = 0, cg = 0, cb = 0; int cn = 0;
+    for (int v = CAM_H / 2; v < CAM_H; v++) for (int u = CAM_W / 4; u < 3 * CAM_W / 4; u++) {
+      float pr, pg, pb; camRGB(camImg[v * CAM_W + u], camGain, pr, pg, pb); cr += pr; cg += pg; cb += pb; cn++;
+    }
+    if (cn) { cr /= cn; cg /= cn; cb /= cn; }
+    int pc[4] = {0, 0, 0, 0};                 // whole picture: pixels per class (floor, blue, green, junk)
+    for (int i = 0; i < CAM_W * CAM_H; i++) { float pr, pg, pb; camRGB(camImg[i], camGain, pr, pg, pb); int k = classify(pr, pg, pb); pc[k < 0 ? 3 : k]++; }
+    const char *nm[] = {"floor", "BLUE", "GREEN"};
+    int kt = classifyTcs(r, g, b), kc = classify(cr, cg, cb);
+    char s[700];
+    snprintf(s, sizeof(s), "{\"tcsRaw\":[%u,%u,%u,%u],\"tcsRGB\":[%.0f,%.0f,%.0f],\"tcs\":\"%s\",\"white\":[%.0f,%.0f,%.0f],"
+             "\"camRGB\":[%.0f,%.0f,%.0f],\"cam\":\"%s\",\"camGain\":[%.2f,%.2f,%.2f],\"camPix\":{\"floor\":%d,\"blue\":%d,\"green\":%d,\"junk\":%d}}",
+             c[0], c[1], c[2], c[3], r, g, b, kt < 0 ? "junk" : nm[kt], whiteF[0], whiteF[1], whiteF[2],
+             cr, cg, cb, kc < 0 ? "junk" : nm[kc], camGain.r, camGain.g, camGain.b, pc[0], pc[1], pc[2], pc[3]);
+    { int n = strlen(s) - 1;                  // v4.6x3: line sensors (white high, black low) + offset m (+ = left, mm)
+      float m = 0; int nd = 0; bool on = lineReading(m, nd);
+      n += snprintf(s + n, sizeof(s) - n, ",\"line\":[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f],\"lineW\":%.0f,\"lineB\":%.0f,\"lineMmm\":%.1f,\"lineOn\":%d,\"lineN\":%d}",
+                    GSV[0], GSV[1], GSV[2], GSV[3], GSV[4], GSV[5], GSV[6], GSV[7], GS_WHITE, GS_BLACK, on ? m * 1000 : 0.0f, on, nd); }
+    bweb.send(200, "application/json", s);
   });
   bweb.on("/api/stop", []() {
     snprintf(rtcStopWho, sizeof(rtcStopWho), "web STOP from %s (%s) at %.1f s", bweb.client().remoteIP().toString().c_str(),
@@ -300,7 +524,13 @@ void webBegin() {
 
 // called every 20 ms control step and in the idle loop
 void webPoll() {
+  rtcCrumbStk = uxTaskGetStackHighWaterMark(NULL);                 // lowest free stack so far (bytes on the ESP32)
+  rtcCrumbHeap = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+  rtcCrumbBlk = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  uint32_t wt0 = micros();
   bweb.handleClient();
+  uint32_t wdt = micros() - wt0;
+  if (webRunning && wdt > webPollMaxUs) webPollMaxUs = wdt;
   if (!webRunning) ArduinoOTA.handle();       // uploads only while the robot is not running a section
   if (webStopReq) {
     out.vL = out.vR = 0; out.ctl = 0;

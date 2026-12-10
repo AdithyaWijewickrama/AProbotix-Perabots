@@ -1,0 +1,158 @@
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: software / upload (3)
+[   0.0] GuardianBot brain v4.6x12 (live camera on the main page, camera tiles on, live maze view on the web page, came
+[  70.5] link lost - waiting for the Mega
+[   0.3] start heading: no wall beside the robot - assuming it is straight
+[   0.3] turn +0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +0.0 deg, 0.02 s
+[   0.3]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   0.4] maze entrance x: left ToF 0.049 -> 0.212 (gap wall) or 0.117 (arena wall): using 0.212
+[   6.4] turn -180 deg [1.5/0.60 new]: peak 62 deg/s, past 0.0 deg, end +0.1 deg, 6.04 s
+[   6.4]   data age max 0 ms, skipped 0, peak PWM L 72 R -60
+[   6.5] starting at the maze entrance y~1.275
+[  11.0] tile GREEN at c1 r2
+[  11.3] tile GREEN at c1 r1
+[  11.3] tile GREEN at c1 r3
+[  18.5] turn -180 deg [1.5/0.60 new]: peak 61 deg/s, past 5.3 deg, end -3.2 deg, 12.04 s
+[  18.5]   data age max 0 ms, skipped 0, peak PWM L 76 R 68
+[  25.2] turn +3 deg [1.5/0.60 new]: peak 30 deg/s, past 2.8 deg, end -1.0 deg, 2.90 s
+[  25.2]   data age max 0 ms, skipped 0, peak PWM L -60 R 58
+[  27.0] tile BLUE at c2 r2
+[  29.4] turn -91 deg [1.5/0.60 new]: peak 49 deg/s, past 1.4 deg, end +1.0 deg, 4.16 s
+[  29.4]   data age max 0 ms, skipped 0, peak PWM L 58 R -56
+[  33.2] tile BLUE at c2 r3
+[  37.4] turn +89 deg [1.5/0.60 new]: peak 57 deg/s, past 3.5 deg, end +0.9 deg, 6.10 s
+[  37.4]   data age max 0 ms, skipped 0, peak PWM L -62 R 62
+[  41.1] turn -1 deg [1.5/0.60 new]: peak 10 deg/s, past 0.0 deg, end -0.6 deg, 0.42 s
+[  41.1]   data age max 0 ms, skipped 0, peak PWM L 46 R -46
+[  44.1] wiggle, no progress for 6s
+[  44.8] turn +1 deg [1.5/0.60 new]: peak 5 deg/s, past 0.0 deg, end +1.0 deg, 0.20 s
+[  44.8]   data age max 0 ms, skipped 0, peak PWM L -38 R 36
+[  45.5] turn +1 deg [1.5/0.60 new]: peak 17 deg/s, past 0.0 deg, end -0.0 deg, 0.44 s
+[  45.5]   data age max 0 ms, skipped 0, peak PWM L -46 R 46
+[  50.6] wiggle, no progress for 6s
+[  50.6] stuck twice at c2 r2 heading 0: edge marked as wall
+[  54.5] turn +91 deg [1.5/0.60 new]: peak 65 deg/s, past 0.6 deg, end -0.7 deg, 3.36 s
+[  54.5]   data age max 0 ms, skipped 0, peak PWM L -66 R 56
+[  61.0] turn -92 deg [1.5/0.60 new]: peak 61 deg/s, past 4.7 deg, end -0.8 deg, 4.68 s
+[  61.0]   data age max 0 ms, skipped 0, peak PWM L 68 R -62
+[  66.3] tile GREEN at c4 r4
+[  67.0] turn -85 deg [1.5/0.60 new]: peak 55 deg/s, past 0.2 deg, end +0.2 deg, 3.18 s
+[  67.0]   data age max 0 ms, skipped 0, peak PWM L 70 R -58
+[  70.5] tile BLUE at c5 r4
+[  72.9] tile GREEN at c4 r2
+[  73.9] tile BLUE at c3 r2
+[  82.9] turn -85 deg [1.5/0.60 new]: peak 56 deg/s, past 2.5 deg, end +2.0 deg, 12.04 s
+[  82.9]   data age max 0 ms, skipped 0, peak PWM L 72 R 78
+[  88.5] turn -90 deg [1.5/0.60 new]: peak 61 deg/s, past 0.9 deg, end +0.9 deg, 3.28 s
+[  88.5]   data age max 0 ms, skipped 0, peak PWM L 76 R -58
+[  93.0] tile BLUE at c3 r1
+[  94.0] turn +94 deg [1.5/0.60 new]: peak 55 deg/s, past 0.9 deg, end -0.9 deg, 3.44 s
+[  94.0]   data age max 0 ms, skipped 0, peak PWM L -60 R 70
+[  99.2] tile BLUE at c4 r1
+[ 101.6] turn +92 deg [1.5/0.60 new]: peak 48 deg/s, past 2.2 deg, end +0.5 deg, 4.26 s
+[ 101.6]   data age max 0 ms, skipped 0, peak PWM L -56 R 54
+[ 106.0] tile BLUE at c2 r1
+[ 107.5] turn -179 deg [1.5/0.60 new]: peak 60 deg/s, past 0.0 deg, end -0.9 deg, 5.90 s
+[ 107.5]   data age max 0 ms, skipped 0, peak PWM L 72 R -58
+[ 111.1] turn -90 deg [1.5/0.60 new]: peak 53 deg/s, past 0.0 deg, end -0.7 deg, 3.26 s
+[ 111.1]   data age max 0 ms, skipped 0, peak PWM L 70 R -56
+[ 117.7] turn -86 deg [1.5/0.60 new]: peak 56 deg/s, past 0.0 deg, end +0.2 deg, 3.18 s
+[ 117.7]   data age max 0 ms, skipped 0, peak PWM L 80 R -60
+[ 119.6] tile BLUE at c7 r4
+[ 120.4] turn +3 deg [1.5/0.60 new]: peak 19 deg/s, past 0.0 deg, end +0.1 deg, 0.44 s
+[ 120.4]   data age max 0 ms, skipped 0, peak PWM L -40 R 42
+[ 126.2] tile GREEN at c5 r1
+[ 127.8] turn -90 deg [1.5/0.60 new]: peak 56 deg/s, past 0.8 deg, end +0.8 deg, 3.48 s
+[ 127.8]   data age max 0 ms, skipped 0, peak PWM L 70 R -54
+[ 132.0] tile BLUE at c5 r2
+[ 132.4] tile BLUE at c6 r2
+[ 133.3] turn +96 deg [1.5/0.60 new]: peak 52 deg/s, past 0.0 deg, end +0.8 deg, 3.38 s
+[ 133.3]   data age max 0 ms, skipped 0, peak PWM L -62 R 60
+[ 143.6] turn -92 deg [1.5/0.60 new]: peak 57 deg/s, past 2.4 deg, end +0.9 deg, 8.42 s
+[ 143.6]   data age max 0 ms, skipped 0, peak PWM L 66 R 70
+[ 147.9] tile BLUE at c7 r1
+[ 149.0] turn +92 deg [1.5/0.60 new]: peak 54 deg/s, past 0.7 deg, end -0.7 deg, 3.50 s
+[ 149.0]   data age max 0 ms, skipped 0, peak PWM L -64 R 58
+[ 154.4] tile GREEN at c7 r3
+[ 155.7] turn +91 deg [1.5/0.60 new]: peak 64 deg/s, past 0.3 deg, end -0.4 deg, 3.44 s
+[ 155.7]   data age max 0 ms, skipped 0, peak PWM L -66 R 56
+[ 158.3] tile BLUE at c8 r3
+[ 158.8] tile GREEN at c8 r4
+[ 161.0] turn -86 deg [1.5/0.60 new]: peak 57 deg/s, past 0.0 deg, end -0.2 deg, 3.30 s
+[ 161.0]   data age max 0 ms, skipped 0, peak PWM L 64 R -54
+[ 165.5] turn +91 deg [1.5/0.60 new]: peak 54 deg/s, past 1.0 deg, end -1.0 deg, 3.78 s
+[ 165.5]   data age max 0 ms, skipped 0, peak PWM L -66 R 54
+[ 170.7] turn -88 deg [1.5/0.60 new]: peak 55 deg/s, past 0.0 deg, end -0.1 deg, 3.26 s
+[ 170.7]   data age max 0 ms, skipped 0, peak PWM L 76 R -62
+[ 175.8] tile GREEN at c9 r2
+[ 179.2] turn -85 deg [1.5/0.60 new]: peak 63 deg/s, past 5.0 deg, end -1.0 deg, 5.04 s
+[ 179.2]   data age max 0 ms, skipped 0, peak PWM L 66 R 68
+[ 184.8] turn -88 deg [1.5/0.60 new]: peak 55 deg/s, past 0.0 deg, end -1.0 deg, 3.48 s
+[ 184.8]   data age max 0 ms, skipped 0, peak PWM L 68 R -54
+[ 184.8] tile at c1 r2 ignored: not a dead end
+[ 184.8] tile at c1 r3 ignored: not a dead end
+[ 184.8] tile at c3 r1 ignored: not a dead end
+[ 184.8] tile at c3 r2 ignored: not a dead end
+[ 184.8] tile at c4 r2 ignored: not a dead end
+[ 184.8] tile at c4 r4 ignored: not a dead end
+[ 184.8] tile at c5 r1 ignored: not a dead end
+[ 184.8] tile at c5 r2 ignored: not a dead end
+[ 184.8] tile at c5 r4 ignored: not a dead end
+[ 184.8] tile at c6 r2 ignored: not a dead end
+[ 184.8] tile at c7 r1 ignored: not a dead end
+[ 184.8] tile at c7 r3 ignored: not a dead end
+[ 184.8] tile at c8 r3 ignored: not a dead end
+[ 184.8] tile at c8 r4 ignored: not a dead end
+[ 184.8] tile at c9 r2 ignored: not a dead end
+[ 184.8] explored. blue=5 green=1 -> BLUE (ToF-centred steps 1277)
+[ 184.8] r4 .#oo# .#ooo .#o#o G#ooo B#o#o ?#ooo B###o G#oo# .###o 
+[ 184.8] r3 Go#o# Bo### .#oo# .o#oo .#o## .o#oo G#oo# Boo#o .##oo 
+[ 184.8] r2 Gooo# B###o Bo#o# Goo## B#ooo Bo##o .o#o# .#o## Go##o 
+[ 184.8] r1 Go### B#o## Boo#o B###o Goo## .#o#o Boo#o .#o#o .###o 
+[ 189.4] turn -92 deg [1.5/0.60 new]: peak 53 deg/s, past 1.5 deg, end +1.1 deg, 4.08 s
+[ 189.4]   data age max 0 ms, skipped 0, peak PWM L 62 R -54
+[ 194.8] turn +84 deg [1.5/0.60 new]: peak 48 deg/s, past 0.0 deg, end +0.8 deg, 3.34 s
+[ 194.8]   data age max 0 ms, skipped 0, peak PWM L -60 R 80
+[ 201.8] turn -87 deg [1.5/0.60 new]: peak 53 deg/s, past 1.9 deg, end +1.0 deg, 4.78 s
+[ 201.8]   data age max 0 ms, skipped 0, peak PWM L 66 R 68
+[ 207.2] turn -86 deg [1.5/0.60 new]: peak 57 deg/s, past 0.9 deg, end +0.9 deg, 3.38 s
+[ 207.2]   data age max 0 ms, skipped 0, peak PWM L 70 R -60
+[ 209.3] section 2 maze done t=209.3s
+[ 209.3] ========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========
+[ 209.3] tile at c1 r2 ignored: not a dead end
+[ 209.3] tile at c1 r3 ignored: not a dead end
+[ 209.3] tile at c3 r1 ignored: not a dead end
+[ 209.3] tile at c3 r2 ignored: not a dead end
+[ 209.3] tile at c4 r2 ignored: not a dead end
+[ 209.3] tile at c4 r4 ignored: not a dead end
+[ 209.3] tile at c5 r1 ignored: not a dead end
+[ 209.3] tile at c5 r2 ignored: not a dead end
+[ 209.3] tile at c5 r4 ignored: not a dead end
+[ 209.3] tile at c6 r2 ignored: not a dead end
+[ 209.3] tile at c7 r1 ignored: not a dead end
+[ 209.3] tile at c7 r3 ignored: not a dead end
+[ 209.3] tile at c8 r3 ignored: not a dead end
+[ 209.3] tile at c8 r4 ignored: not a dead end
+[ 209.3] tile at c9 r2 ignored: not a dead end
+[ 209.3] [S3] clues: blue tiles=5 green tiles=1 right turns=5 left turns=4 (path 17 cells)
+[ 209.3] [S3] robot plays for the Blue Sentinels (cylinder)
+[ 209.3] [S3] clue 1 -> position 5
+[ 209.3] [S3] clue 2 -> position 1
+[ 209.3] [S3] clue 3 value 5 unusable
+[ 209.3] [S3] clue 4 -> position 4
+[ 212.6] turn +92 deg [1.5/0.60 new]: peak 49 deg/s, past 0.0 deg, end -0.1 deg, 3.28 s
+[ 212.6]   data age max 0 ms, skipped 0, peak PWM L -76 R 60
+[ 224.7] turn +5 deg [1.5/0.60 new]: peak 48 deg/s, past 4.2 deg, end -4.1 deg, 12.04 s
+[ 224.7]   data age max 0 ms, skipped 0, peak PWM L -62 R 68
+[ 228.7] turn +20 deg [1.5/0.60 new]: peak 53 deg/s, past 2.7 deg, end -1.6 deg, 2.22 s
+[ 228.7]   data age max 0 ms, skipped 0, peak PWM L -70 R 60
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] last restart: web STOP from 192.168.1.21 (curl/8.23.0) at 0.7 s
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: software / upload (3)
+[   0.0] GuardianBot brain v4.6x12 (live camera on the main page, camera tiles on, live maze view on the web page, came

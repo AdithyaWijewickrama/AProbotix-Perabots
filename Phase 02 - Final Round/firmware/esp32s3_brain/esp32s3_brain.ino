@@ -34,6 +34,13 @@
 #ifndef SIL
 #include "esp_heap_caps.h"
 #include "esp_system.h"   // v4.6f: esp_reset_reason() in the start-up log
+// v4.6s (robot 10 Dec, run 6): the S3 restarted with "CRASH (panic)" in Section 1. Everything runs on the Arduino
+// loop task (8 KB stack by default), and the web page handlers run deep inside it (runS1 -> step -> webPoll ->
+// WebServer -> lwIP). A stack overflow is the likeliest panic: give it 16 KB. The web build records the lowest
+// free stack / heap and prints them after a crash (web_debug.h).
+#ifdef SET_LOOP_TASK_STACK_SIZE
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+#endif
 #endif
 #include "cam_ov7670.h"
 
@@ -132,9 +139,21 @@ static volatile bool camGridNew = false;
 static uint16_t *camHiGrid = nullptr;          // PSRAM
 static volatile bool camHiGridNew = false;
 static portMUX_TYPE camMux = portMUX_INITIALIZER_UNLOCKED;
+#ifdef WEB_DEBUG
+// v4.6x4: full 160 x 120 picture for the /cam page (ported from the test bench), only while the page asks (not in runs)
+uint16_t *camFullBuf = nullptr; int camFW = 0, camFH = 0; volatile uint32_t camFullAskMs = 0;
+#endif
 void cameraTask(void *) {
   static uint16_t grid[CAM_W * CAM_H];
+  uint16_t *fo = nullptr; int fw = 0, fh = 0;
+#ifdef WEB_DEBUG
+  static uint16_t *full = (uint16_t *)heap_caps_malloc(160 * 120 * 2, MALLOC_CAP_SPIRAM);
+  if (!camFullBuf) camFullBuf = (uint16_t *)heap_caps_malloc(160 * 120 * 2, MALLOC_CAP_SPIRAM);
+#endif
   for (;;) {
+#ifdef WEB_DEBUG
+    fo = (full && millis() - camFullAskMs < 2000) ? full : nullptr;
+#endif
     if (camHiReq && camHiGrid) {                 // board look: one 96 x 64 grid per frame while requested
       static uint16_t hi[CAM_HI_W * CAM_HI_H];
       if (!camGrab(hi, CAM_HI_W, CAM_HI_H, CAM_FOV, LENS_HFOV)) { vTaskDelay(5); continue; }
@@ -144,10 +163,13 @@ void cameraTask(void *) {
       portEXIT_CRITICAL(&camMux);
       continue;
     }
-    if (!camGrab(grid, CAM_W, CAM_H, CAM_FOV, LENS_HFOV)) { vTaskDelay(5); continue; }
+    if (!camGrab(grid, CAM_W, CAM_H, CAM_FOV, LENS_HFOV, fo, &fw, &fh)) { vTaskDelay(5); continue; }
     portENTER_CRITICAL(&camMux);
     memcpy(camGrid, grid, sizeof(grid));
     camGridNew = true;
+#ifdef WEB_DEBUG
+    if (fo && camFullBuf && fw * fh <= 160 * 120) { memcpy(camFullBuf, fo, fw * fh * 2); camFW = fw; camFH = fh; }
+#endif
     portEXIT_CRITICAL(&camMux);
   }
 }
@@ -412,7 +434,16 @@ void waitS(float sec) { for (int i = 0; i < (int)(sec / STEP_S); i++) { driveLR(
 
 // ============================================================ colour
 #include "colour.h"   // FLOOR / BLUE / GREEN / JUNK, tcsRGB(), classify(): shared with the test bench
-int floorColour() { uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c)); float r, g, b; tcsRGB(c, whiteF, r, g, b); return classifyTcs(r, g, b); }
+// v4.6x2 (10 Dec 2026, real maze): the shiny green tiles often read grey to the covered TCS (42/48/41, 123/120/100), the
+// black floor reads ~15-20 and blue stays clearly blue. In the maze (the only user of floorColour) anything bright that is
+// not blue and not white is the green tile.
+int floorColour() {
+  uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c)); float r, g, b; tcsRGB(c, whiteF, r, g, b);
+  int k = classifyTcs(r, g, b);
+  float m = fmaxf(r, fmaxf(g, b));
+  if (k == JUNK && m < 230 && b < 1.2f * fmaxf(r, g)) k = GREEN;
+  return k;
+}
 int frontColour() { return JUNK; }   // v4.5: no front TCS3200 (telemetry slot is now diag[])
 
 // ============================================================ SECTION 2: maze model
@@ -486,12 +517,15 @@ void mazeRay(int n, bool fix) {
   }
 }
 
+uint8_t camMean[COLS][ROWS][4];   // v4.6x13: last camera cell mean R G B + pixel count (log only)
 void decideColour(int c, int r) {
   int f = votes[c][r][0], b = votes[c][r][1], g = votes[c][r][2], tot = f + b + g;
   if (b >= 5 && b > g && b >= 0.25f * tot) seen[c][r] = BLUE;
   else if (g >= 5 && g > b && g >= 0.25f * tot) seen[c][r] = GREEN;
   else seen[c][r] = FLOOR;
-  if (seen[c][r] != FLOOR) logf_("tile %s at c%d r%d", seen[c][r] == BLUE ? "BLUE" : "GREEN", c + 1, r + 1);
+  if (seen[c][r] != FLOOR) logf_("tile %s at c%d r%d (votes floor %d blue %d green %d; camera mean %d/%d/%d of %d px)",
+                                 seen[c][r] == BLUE ? "BLUE" : "GREEN", c + 1, r + 1, f, b, g,
+                                 camMean[c][r][0], camMean[c][r][1], camMean[c][r][2], camMean[c][r][3]);
 }
 
 // pixel -> floor point table (every 2nd pixel), same as the Webots controller
@@ -537,22 +571,47 @@ void look() {
   memset(hits, 0, sizeof(hits));
   bool any = false;
   float c_ = cosf(yaw), s_ = sinf(yaw);
+  if (camNew && !CAM_TILES) camNew = false;     // v4.6x2: camera tile votes off until the camera is tuned
   if (camNew) {
     camNew = false;
     float camx = px + c_ * CAM_X - s_ * CAM_Y, camy = py + s_ * CAM_X + c_ * CAM_Y;
     int8_t ok[COLS][ROWS]; memset(ok, -1, sizeof(ok));
+    // v4.6x13 (run 12: per-pixel votes = random blue / green on the black floor): add up every pixel of a cell's
+    // middle, then judge the MEAN colour once per frame. Pixel noise (random hue in the dark) averages to grey;
+    // a real tile keeps its colour. The 2 left-edge columns (purple stripe) are skipped.
+    static float sR[COLS][ROWS], sG[COLS][ROWS], sB[COLS][ROWS]; static int sN[COLS][ROWS];
+    memset(sR, 0, sizeof(sR)); memset(sG, 0, sizeof(sG)); memset(sB, 0, sizeof(sB)); memset(sN, 0, sizeof(sN));
     for (int i = 0; i < nPix; i++) {
-      uint16_t v = camImg[pixIdx[i]];
-      float r, g, b;
-      camRGB(v, camGain, r, g, b);
-      int k = classify(r, g, b);
-      if (k == JUNK) continue;
+      if (pixIdx[i] % CAM_W < 2) continue;
       float wx = px + c_ * pixGx[i] - s_ * pixGy[i], wy = py + s_ * pixGx[i] + c_ * pixGy[i];
       float fx = (wx - MX0) / CELL, fy = (wy - MY0) / CELL;
       int c = (int)floorf(fx), rr = (int)floorf(fy);
       if (!inGrid(c, rr) || fabsf(fx - c - 0.5f) > 0.36f || fabsf(fy - rr - 0.5f) > 0.36f) continue;
       if (ok[c][rr] < 0) ok[c][rr] = canSee(camx, camy, c, rr);
-      if (ok[c][rr]) { hits[c][rr][k]++; any = true; }
+      if (!ok[c][rr]) continue;
+      float r, g, b;
+      camRGB(camImg[pixIdx[i]], camGain, r, g, b);
+      sR[c][rr] += r; sG[c][rr] += g; sB[c][rr] += b; sN[c][rr]++;
+    }
+    // Grey-world per frame: the black floor has a colour cast that changes with the light (run 12: the whole floor
+    // looked green). With 3 or more cells in view, most of what is seen is floor: scale R G B so their mean is grey.
+    float TR = 0, TG = 0, TB = 0; int nc = 0;
+    for (int c = 0; c < COLS; c++) for (int rr = 0; rr < ROWS; rr++)
+      if (sN[c][rr] >= CAM_CELL_MIN_PX) { TR += sR[c][rr] / sN[c][rr]; TG += sG[c][rr] / sN[c][rr]; TB += sB[c][rr] / sN[c][rr]; nc++; }
+    float kr = 1, kg = 1, kb = 1;
+    if (!CAM_LOCK && nc >= 3 && TR > 1 && TG > 1 && TB > 1) {   // v4.6x17: off with the locked camera (it would
+                                                                // pull a cell full of green tile towards grey)
+      float l = (TR + TG + TB) / 3;
+      kr = constrain(l / TR, 0.7f, 1.4f); kg = constrain(l / TG, 0.7f, 1.4f); kb = constrain(l / TB, 0.7f, 1.4f);
+    }
+    for (int c = 0; c < COLS; c++) for (int rr = 0; rr < ROWS; rr++) {
+      int n = sN[c][rr];
+      if (n < CAM_CELL_MIN_PX) continue;                     // too few pixels on this cell: no vote
+      float r = fminf(255, kr * sR[c][rr] / n), g = fminf(255, kg * sG[c][rr] / n), b = fminf(255, kb * sB[c][rr] / n);
+      camMean[c][rr][0] = (uint8_t)r; camMean[c][rr][1] = (uint8_t)g; camMean[c][rr][2] = (uint8_t)b; camMean[c][rr][3] = (uint8_t)min(n, 255);
+      int k = classify(r, g, b);
+      if (k == JUNK) k = FLOOR;                              // grey / unsure mean = no tile
+      hits[c][rr][k] += 4; any = true;                       // one judgment per cell per frame (3 frames decide a cell)
     }
   }
   if (tele.flags & FLAG_TCS_NEW) {
@@ -621,7 +680,9 @@ void tileTotals(int &nb, int &ng) {
   }
 }
 bool needed(int c, int r) {
-  if (seen[c][r] >= 0 || nSureOpen(c, r) >= 2) return false;
+  // v4.6x3: floor-TCS mode visits every undecided cell with < 3 sure openings (run 5 skipped c2 r2 / c2 r3: the map
+  // gave them 2 openings, so they did not count as possible tile boxes). Crossings (3-4 openings) hold no tile box.
+  if (seen[c][r] >= 0 || nSureOpen(c, r) >= (CAM_TILES ? 2 : 3)) return false;
   for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
   return false;
 }
@@ -696,6 +757,7 @@ bool plan(int c0, int r0, int h0, bool (*goal)(int, int, int), bool allowUnk, bo
 }
 // stand where the camera looks at an undecided possible dead end 1 or 2 cells ahead
 bool exploreGoal(int c, int r, int h) {
+  if (!CAM_TILES) return needed(c, r);           // v4.6x2: floor TCS only -> stand IN the undecided cell
   int nc = c + DC[h], nr = r + DR[h];
   if (!inGrid(nc, nr) || sureWall(c, r, h)) return false;
   if (needed(nc, nr)) return true;
@@ -704,12 +766,25 @@ bool exploreGoal(int c, int r, int h) {
 }
 bool endGoal(int c, int r, int h) { return c == END_C && r == END_R; }
 
+int tofCentreN = 0;                               // v4.6x: maze leg steps that steered on the side ToF walls (log)
 void showMajority() {
   int nb, ng;
   tileTotals(nb, ng);
   bool blue = nb >= ng;
   out.out = (out.out & ~(OUT_LED_BLUE | OUT_LED_GREEN)) | (blue ? OUT_LED_BLUE : OUT_LED_GREEN);
-  logf_("explored. blue=%d green=%d -> %s", nb, ng, blue ? "BLUE" : "GREEN");
+  logf_("explored. blue=%d green=%d -> %s (ToF-centred steps %d)", nb, ng, blue ? "BLUE" : "GREEN", tofCentreN);
+  // v4.6x3: the maze map in the log, one line per row (top row first): per cell colour (B G . = floor ? = not decided)
+  // + its walls N E S W (# wall, o open, - unknown), e.g. "B#o##"
+  for (int r = ROWS - 1; r >= 0; r--) {
+    char ln[COLS * 6 + 8]; int n = snprintf(ln, sizeof(ln), "r%d ", r + 1);
+    for (int c = 0; c < COLS; c++) {
+      const int hs[4] = {0, 1, 2, 3};          // N E S W = heading indices (DC/DR: 0 +r, 1 +c, 2 -r, 3 -c)
+      ln[n++] = seen[c][r] == BLUE ? 'B' : seen[c][r] == GREEN ? 'G' : seen[c][r] == FLOOR ? '.' : '?';
+      for (int k = 0; k < 4; k++) { int e = edge(c, r, hs[k]); ln[n++] = e == WALL ? '#' : e == OPEN ? 'o' : '-'; }
+      ln[n++] = ' ';
+    }
+    ln[n] = 0; logf_("%s", ln);
+  }
 }
 
 bool nextPlan(int c, int r, int h) {
@@ -727,6 +802,39 @@ bool nextPlan(int c, int r, int h) {
 }
 int fwdCount() { int k = 0; for (int i = 1; i < pathN; i++) { if (pathH[i] != pathH[i - 1]) break; k++; } return k; }
 
+// v4.6s4 (10 Dec 2026): maze legs used setVW(v, 0) - no heading hold, no centring - so an offset left by a turn
+// (maze run 2: 4 cm east of the c6 centre after a turn) stayed and the robot hit the side wall. Same steering as
+// driveLine(): heading error + cross-track error to the cell-centre line (lat > 0 = line to the left).
+// v4.6s5: maze run 3 swung ~35 deg off the leg (pose jumps from wall fixes -> big cross-track error x 12) and hit
+// the c4 r3 wall. Now the centring only bends the wanted heading, at most 12 deg, and the heading is held to that.
+// v4.6x (10 Dec 2026): maze legs centre on the side WALLS seen by the side ToF pairs, not on the map line (runs 2-4
+// pushed walls 4/2/12 times: wall fixes moved the pose, the robot steered to the wrong line). A side counts when both
+// ToFs of its pair read a wall within 15 cm (a cell opening reads >= 30 cm) and agree within 3 cm. Both sides: equal
+// distances; one side: half a cell from it (wall face 6 mm from the cell line). None: the map line (as before).
+bool tofLat(float hd, float &lat) {
+  const int pr[2][2] = {{TOF_LF, TOF_LR}, {TOF_RF, TOF_RR}};
+  const float face = 0.5f * CELL - 0.006f;        // 0.119 m: robot centre to wall face when centred
+  float cs = cosf(wrapA(yaw - hd));
+  float dist[2]; bool ok[2];
+  for (int k = 0; k < 2; k++) {
+    float df = D[pr[k][0]], dr = D[pr[k][1]];
+    ok[k] = df > TOF_MIN && df < 0.15f && dr > TOF_MIN && dr < 0.15f && fabsf(df - dr) < 0.03f;
+    dist[k] = (fabsf(SENS[pr[k][0]].y) + 0.5f * (df + dr)) * cs;
+  }
+  if (ok[0] && ok[1]) lat = 0.5f * (dist[0] - dist[1]);
+  else if (ok[0]) lat = dist[0] - face;            // far from the left wall -> line to the left (lat > 0)
+  else if (ok[1]) lat = face - dist[1];
+  else return false;
+  return true;
+}
+
+void mazeSteer(float v, float hd, float lat, bool walls) {
+  float tl;
+  if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) { lat = tl; tofCentreN++; }
+  float want = hd + clampf(3.0f * lat, -0.21f, 0.21f);
+  driveLR(v, clampf(4.0f * wrapA(want - yaw), -1.0f, 1.0f));
+}
+
 void enterMaze() {
   senseHook = mazeSense;
   turnTo(HP_F, 0.008f);
@@ -734,7 +842,8 @@ void enterMaze() {
     step(); mazeSense();
     float rem = 1.455f - py;
     if (rem < 0.004f) break;
-    setVW(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), 0);
+    float cx, cy; centre(0, 0, cx, cy);
+    mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HP_F, px - cx, false);   // heading +y: line to the left when cx < px
   }
   fullStop();
 }
@@ -761,7 +870,7 @@ void runMaze() {
       int k = ok ? fwdCount() : 0;
       float tx, ty; centre(dc + ax * k, dr + ay * k, tx, ty);
       float rem = (tx - px) * ax + (ty - py) * ay;
-      if (rem > 0.004f) setVW(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), 0);
+      if (rem > 0.004f) mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HANG[h], -(tx - px) * ay + (ty - py) * ax, py > MY0 + 0.05f);
       if (rem <= 0.004f || D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) { fullStop(); running = false; wait = 0; }
     } else {
       setVW(0, 0);
@@ -771,6 +880,11 @@ void runMaze() {
       if (pathN == 1) {
         if (c == END_C && r == END_R && !exploring) return;
         wait++;
+        if (!CAM_TILES && inGrid(c, r) && seen[c][r] < 0) {   // v4.6x2: standing in the cell: decide it on the floor TCS votes
+          if (wait > 15 && seen[c][r] < 0) { decideColour(c, r); mapDirty = true; }
+          if (wait > 30 && seen[c][r] < 0) { seen[c][r] = FLOOR; mapDirty = true; }
+          continue;
+        }
         if (wait > 6) {                      // looking at the cells ahead: decide on the votes so far
           int cc = c, cr = r;
           for (int k = 0; k < 2; k++) {
@@ -786,11 +900,24 @@ void runMaze() {
         continue;
       }
       h = pathH[1];
-      if (fabsf(wrapA(HANG[h] - yaw)) > 0.02f) turnTo(HANG[h], 0.02f);
+      float tErr = fabsf(wrapA(HANG[h] - yaw));
+      if (tErr > 0.02f) turnTo(HANG[h], 0.02f);
+      // v4.6x3: a slow turn (4-6 s) is not "no progress" (run 5: 11 false wiggles). v4.6x6: only a real turn
+      // (> 17 deg) - run 7 looped 75 s at c4 r2 with +1 deg turns and the stuck guard never fired.
+      if (tErr > 0.3f) { lastMove = tSim; lx = px; ly = py; }
       running = true;
     }
     if (tSim - lastMove > 6.0f) {
       logf_("wiggle, no progress for 6s");
+      {                                      // v4.6x6: stuck twice in the same cell + heading -> wall ahead
+        static int sc = -1, sr = -1, sh = -1, sn = 0;
+        int cc, cr; cellOf(px, py, cc, cr);
+        if (cc == sc && cr == sr && h == sh) sn++; else { sc = cc; sr = cr; sh = h; sn = 1; }
+        if (sn >= 2 && inGrid(cc, cr)) {
+          int *e = edgeRef(cc, cr, h); e[1] = 2 * e[0] + 4; mapDirty = true; sn = 0;
+          logf_("stuck twice at c%d r%d heading %d: edge marked as wall", cc + 1, cr + 1, h);
+        }
+      }
       for (int i = 0; i < 20; i++) { setVW(-0.08f, 0); step(); }
       fullStop();
       lastMove = tSim; running = false;
@@ -943,6 +1070,12 @@ bool astar(float sx, float sy, float gx, float gy, float hard = R_HARD) {
   // landed near it). Cells within 10 cm of where it stands may then be used, at a high cost, so it can drive out
   // instead of finding "no path" for ever (team test 8 Dec: 30 x "no path" at the same spot).
   const int ESC = (int)(0.10f / G);
+  // v4.6u (robot 10 Dec, run 8: touched boxes 8 and 1 although both were mapped): the escape zone let A* use ANY
+  // cell near the start, even inside a box, and it moved with the robot - short legs (40, 38 mm) inched it through
+  // a 12.7 cm gap between boxes 4 and 8. Now an escape cell must be no closer to anything than the robot is now
+  // (1 cm grid slack): it can only drive out, never in. With good clearance at the start there is no escape zone.
+  int sk = (si >= 0 && si < NX && sj >= 0 && sj < NY) ? sj * NX + si : -1;
+  const float escMin = (sk >= 0 ? fminf(clearD[sk], hard) : hard) - 0.01f;
   for (int k = 0; k < NX * NY; k++) { bestA[k] = 1e9f; prevA[k] = -1; }
   bestA[s] = 0; heapN = 0; hpush({0, 0, s});
   static const int8_t DI[8] = {1, -1, 0, 0, 1, 1, -1, -1}, DJ[8] = {0, 0, 1, -1, 1, -1, 1, -1};
@@ -962,7 +1095,7 @@ bool astar(float sx, float sy, float gx, float gy, float hard = R_HARD) {
       if (a < 0 || a >= NX || b < 0 || b >= NY) continue;
       int k2 = b * NX + a;
       float cl = clearD[k2];
-      if (cl < hard && (abs(a - si) > ESC || abs(b - sj) > ESC)) continue;
+      if (cl < hard && (abs(a - si) > ESC || abs(b - sj) > ESC || cl < escMin)) continue;
       float m = cl < R_INF ? 25.0f : cl < R_SOFT ? 1.0f + 2.5f * (R_SOFT - cl) / (R_SOFT - R_INF) : 1.0f;
       float d2 = e.d + (q < 4 ? 1.0f : 1.41421356f) * m;
       if (d2 < bestA[k2]) {
@@ -1096,6 +1229,11 @@ bool s1ExitOk() {
   // v4.6o: already inside the gap passage (past the wall face at 1.214) with nothing impossible: the search cannot
   // place a robot there (SIL 9 Dec: a robot really at y 1.257 was moved 18 cm back into the field)
   if (bad < 0.08f && py > S1_H + 0.02f) better = false;
+  // v4.6s (robot 10 Dec, run 6): at the gap mouth (0.221, 1.125) nothing was impossible (0.00 m off) but only 1
+  // reading matched a wall, so a 3-match fit 12 cm south "won" - and the robot really was in the gap (the team saw it
+  // stop at the Section 2 entrance). In the last 15 cm before the gap the walls the ToFs can see are few: with no
+  // impossible reading, trust the pose. A real loss (v4.6i: 35 cm off) shows up as impossible readings (> 0.04 m).
+  if (bad < 0.04f && py > S1_H - 0.15f && px > 0.101f && px < 0.339f) better = false;
   if (bad < 0.08f && !better) {
     logf_("S1 exit check: ToF fit the walls here (%d match, %.2f m off; best elsewhere %d match at %.0f cm) - done", good, bad, g2,
           hypotf(bx - px, by - py) * 100);
@@ -1312,8 +1450,13 @@ int whereAmI() {
     wd[q] = D[ax[i]]; wox[q] = ox - px; woy[q] = oy - py;
   }
   float e = wd[0], w = wd[2], so = wd[3];
-  if (!(e < 0.3f && so < 0.3f) && w < 0.2f) {
-    px = 0.101f + w - wox[2];
+  if (!(e < 0.3f && so < 0.3f) && w < 0.3f) {
+    // v4.6s3 (10 Dec 2026): the left ToF sees either the gap / maze left wall (x 0.101) or, where that wall is
+    // not beside it, the arena wall (x 0.006) - maze run 1 took the wrong one and started 9 cm off. Take the one
+    // that puts the centre nearest the middle of the 0.101-0.339 gap.
+    float xa = 0.101f + w - wox[2], xb = 0.006f + w - wox[2];
+    px = fabsf(xa - 0.22f) <= fabsf(xb - 0.22f) ? xa : xb;
+    logf_("maze entrance x: left ToF %.3f -> %.3f (gap wall) or %.3f (arena wall): using %.3f", w, xa, xb, px);
     turnTo(-HP_F, 0.01f); stopNow(3);
     py = D[US_FRONT] < 0.3f ? 1.214f + D[US_FRONT] + SENS[US_FRONT].x : 1.275f;
     logf_("starting at the maze entrance y~%.3f", py);
@@ -1418,6 +1561,14 @@ void stopDrive() { while (fabsf(lastL) > 0.002f || fabsf(lastR) > 0.002f) { driv
 // Fix 4: Section 3 speeds (were 0.12 .. 0.20 m/s and stopped at every crossing)
 static const float S3_V = 0.25f, S3_ACC = 1.2f, CARRY_V = 0.16f, CARRY_ACC = 0.6f, INSPECT_V = 0.20f;
 bool carrying = false;
+// v4.6x8 (10 Dec 2026): real line following in Section 3. The robot drove the MAP line and the line array only nudged
+// the pose (lineCorrect 25 %), so it ran off the tape centre (team, runs 5/6/8). Now, on a map segment going forward
+// with the line seen and no crossing under the array (1..5 dark channels), the cross-track error comes from the tape:
+// lat = m - LINE_X * sin(e) (array 67 mm ahead of the axle). A small integral removes the offset a gyro heading error
+// leaves with the 4*e term (2 deg -> ~1 cm). No line / crossing / reversing / follow=false: the map, as before.
+// Only on while lineFollowS3 is set (Section 3 sets it after the line calibration), so Section 1/2 drive as before.
+bool lineFollowS3 = false;
+uint32_t lfSteps = 0, lfAll = 0;                    // log: steps steered on the tape / all Section 3 drive steps
 void driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool follow = true, float stopTol = 0.004f) {
   crossDone = 0;
   float x0 = px, y0 = py, L = hypotf(tx - x0, ty - y0);
@@ -1426,15 +1577,27 @@ void driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
   int sg = follow ? segOf({x0, y0}, {tx, ty}) : -1;
   float hd = atan2f(uy, ux) + (reverse ? PI_F : 0);
   if (fabsf(wrapA(hd - yaw)) > 0.06f) turnTo(wrapA(hd), 0.012f);
+  float lfI = 0;
   for (int n = 0; n < 3000; n++) {
     step();
     if (sg >= 0) { lineCorrect(LINES[sg]); crossingCorrect(ux, uy); }
     float rem = (tx - px) * ux + (ty - py) * uy;
     if (rem < stopTol) break;
     float lat = -(tx - px) * uy + (ty - py) * ux, e = wrapA(hd - yaw);
+    float wi = 0;
+    if (lineFollowS3 && sg >= 0 && !reverse) {
+      lfAll++;
+      float m; int nd;
+      if (fabsf(e) < 0.35f && lineReading(m, nd) && nd >= 1 && nd <= N_GS - 3) {
+        lat = m - LINE_X * sinf(e);
+        lfI = clampf(lfI + lat * STEP_S, -0.02f, 0.02f);
+        wi = 15.0f * lfI;
+        lfSteps++;
+      }
+    }
     float acc = carrying ? CARRY_ACC : S3_ACC;       // Fix 4: gentle starts (no wheel spin), gentler with a piece
     float v = fminf(fminf(carrying ? CARRY_V : vMax, sqrtf(2 * acc * rem) + 0.015f), fabsf(lastL + lastR) * 0.5f + acc * STEP_S + 0.01f);
-    driveLR(reverse ? -v : v, clampf(4.0f * e + 12.0f * lat, -1.5f, 1.5f));
+    driveLR(reverse ? -v : v, clampf(4.0f * e + 12.0f * lat + wi, -1.5f, 1.5f));
   }
   stopDrive();
 }
@@ -1625,11 +1788,14 @@ int inspectBoard(int occOut[10]) {
     go({1.70f, y}); turnTo(PI_F, 0.01f);
     const float tx = 0.52f;
     Seg sg = {{0.50f, y}, {1.70f, y}};
+    int nStep = 0, nNear[4] = {0, 0, 0, 0}; float dMin[4] = {9, 9, 9, 9};   // v4.6x14: run 10 found 0 with pieces there
     for (int n = 0; px > tx + 0.004f && n < 3000; n++) {
-      step(); lineCorrect(sg);
+      step(); lineCorrect(sg); nStep++;
       for (int s = TOF_LF; s <= TOF_RR; s++) {
         float d = D[s];
+        if (d > TOF_MIN) dMin[s - TOF_LF] = fminf(dMin[s - TOF_LF], d);
         if (d >= 0.20f || d <= TOF_MIN) continue;
+        nNear[s - TOF_LF]++;
         float ox, oy, a; ray(s, ox, oy, a);
         float hx = ox + d * cosf(a), hy = oy + d * sinf(a);
         for (int p = 1; p <= 9; p++) if (hypotf(hx - POS_CELL[p].x, hy - POS_CELL[p].y) < 0.06f) hits[p]++;
@@ -1638,7 +1804,10 @@ int inspectBoard(int occOut[10]) {
       driveLR(fminf(carrying ? CARRY_V : INSPECT_V, sqrtf(2 * 1.2f * (px - tx)) + 0.015f), clampf(4 * e + 12 * lat, -1.5f, 1.5f));
     }
     stopDrive();
+    logf_("[S3] inspection pass y=%.2f (pose y %.3f): %d steps; side ToF < 20 cm: %d/%d/%d/%d, min %.0f/%.0f/%.0f/%.0f mm (sensors %d..%d)",
+          y, py, nStep, nNear[0], nNear[1], nNear[2], nNear[3], dMin[0] * 1000, dMin[1] * 1000, dMin[2] * 1000, dMin[3] * 1000, TOF_LF, TOF_RR);
   }
+  logf_("[S3] inspection hits per position 1-9: %d %d %d %d %d %d %d %d %d", hits[1], hits[2], hits[3], hits[4], hits[5], hits[6], hits[7], hits[8], hits[9]);
   int n = 0;
   for (int p = 1; p <= 9; p++) if (hits[p] >= 3) occOut[n++] = p;    // 50 Hz here vs 60 Hz in the simulation
   logf_("[S3] inspection: %d occupied positions", n);
@@ -1720,7 +1889,7 @@ static void boardFrame(CamPose P, float pitch, int votes[10][2], float &pitchFit
     for (int u = 0; u < CAM_HI_W; u++) {
       float r, g, b; camRGB(camHi[v * CAM_HI_W + u], camGain, r, g, b);
       int k = classify(r, g, b);
-      bLab[v][u] = (k == BLUE || k == GREEN) ? k : 0;
+      bLab[v][u] = (k == BLUE || k == GREEN) && u >= 2 ? k : 0;   // v4.6x8: left edge columns read false blue (test bench)
       bDark[v][u] = fmaxf(r, fmaxf(g, b)) < 90 ? 1 : 0;
     }
   boardCalibrate(P, pitch);
@@ -1751,7 +1920,7 @@ static void boardFrame(CamPose P, float pitch, int votes[10][2], float &pitchFit
           if (a >= 0 && a < CAM_HI_W && b >= 0 && b < CAM_HI_H && !seenPx[b][a] && bLab[b][a] == k) { seenPx[b][a] = 1; stk[ns++] = b * CAM_HI_W + a; }
         }
       }
-      if (npx < 2) continue;
+      if (npx < 6) continue;                      // v4.6x8: was 2; green specks on black line edges (a piece ~50 px at 1 m)
       for (int u = 0; u < CAM_HI_W; u++) {
         if (colBot[u] < 0) continue;
         float hx, hy;
@@ -1862,9 +2031,10 @@ void runPhase3(bool restart) {
   turnTo(HP_F, 0.01f);
   driveLine(EXIT_JUNC.x, 2.44f, 0.20f, false, false);
   calibrateLine();
+  lineFollowS3 = true; lfSteps = lfAll = 0;      // v4.6x8: steer on the tape from here to the END
   driveLine(EXIT_JUNC.x, EXIT_JUNC.y);
+  int seenB[10];                                  // v4.6x10: kept - a part look still colours the ToF finds below
   {
-    int seenB[10];
     if (boardLook(seenB)) {                       // Fix 4: the camera saw all 4 pieces -> no ToF inspection
       for (int p = 1; p <= 9; p++) if (board[p] && board[p] != seenB[p])
         logf_("[S3] clue says position %d is %s, the camera sees %s - trusting the camera", p, board[p] == BLUE ? "BLUE" : "GREEN",
@@ -1880,7 +2050,12 @@ void runPhase3(bool restart) {
     for (int i = 0; i < n; i++) {
       int p = occ_[i];
       if (board[p]) continue;
-      if (unresolvedB && !unresolvedG) board[p] = BLUE;
+      // v4.6x10: the camera saw a colour here (part look) and it is still missing -> use it
+      if (seenB[p] && (seenB[p] == BLUE ? unresolvedB : unresolvedG)) {
+        board[p] = seenB[p];
+        logf_("[S3] position %d: ToF found a piece, the camera saw %s", p, seenB[p] == BLUE ? "BLUE" : "GREEN");
+      }
+      else if (unresolvedB && !unresolvedG) board[p] = BLUE;
       else if (unresolvedG && !unresolvedB) board[p] = GREEN;
       else { int c = lookColour(p); board[p] = c ? c : (unresolvedB >= unresolvedG ? BLUE : GREEN); }
       if (board[p] == BLUE && unresolvedB) unresolvedB--;
@@ -1907,7 +2082,9 @@ void runPhase3(bool restart) {
   placePiece(win);
   go(BOARD_OUT);
   driveLine(END_PT.x, END_PT.y);
-  logf_("[S3] reached the END zone  t=%.1fs", tSim);
+  lineFollowS3 = false;
+  logf_("[S3] reached the END zone  t=%.1fs (line following: %lu of %lu drive steps on the tape)", tSim,
+        (unsigned long)lfSteps, (unsigned long)lfAll);
   { char l2[24]; snprintf(l2, sizeof(l2), "END  t=%.1f s", tSim); show("MISSION COMPLETE", l2); }
   logf_("==================== MISSION COMPLETE ====================");
   out.out |= OUT_BUZZER; waitS(0.5f); out.out &= ~OUT_BUZZER;
@@ -1921,7 +2098,11 @@ void whiteBalance() {
     step();
     if (tele.flags & FLAG_TCS_NEW) { for (int k = 0; k < 3; k++) { f[k] += tele.tcsFloor[k]; } n++; }
   }
-  if (n) for (int k = 0; k < 3; k++) whiteF[k] = fmaxf(1, f[k] / n);
+  // v4.6x5 (maze run 6): a white balance on too dim a surface (40/30/31; good white paper = 85/80/99) made the black
+  // floor look like tiles in 17 cells. Refuse a floor white below 60 counts per channel and keep the old one.
+  if (n && f[0] / n >= 60 && f[1] / n >= 60 && f[2] / n >= 60) { for (int k = 0; k < 3; k++) whiteF[k] = fmaxf(1, f[k] / n); }
+  else { logf_("white balance floor REJECTED (%.0f %.0f %.0f < 60: not white paper?) - kept %.0f %.0f %.0f", n ? f[0] / n : 0, n ? f[1] / n : 0, n ? f[2] / n : 0, whiteF[0], whiteF[1], whiteF[2]);
+         show("CAL: TCS REJECTED", "use white paper"); for (int b = 0; b < 3; b++) { out.out |= OUT_BUZZER; waitS(0.1f); out.out &= ~OUT_BUZZER; waitS(0.1f); } }
   // camera: average the lower middle of the picture (the white paper on the floor in front of the robot)
   float cr = 0, cg = 0, cb = 0; int cn = 0;
   for (int v = CAM_H / 2; v < CAM_H; v++)
@@ -2029,7 +2210,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6s2 (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6x18 (camera tiles on with the locked camera, maze tiles from the floor sensor again, S3 inspection log, camera as text for the terminal, camera pictures off the main page during a run - watchdog, camera: one mean colour per cell, live camera on the main page, camera tiles on, live maze view on the web page, camera tile votes on again, S3 part look colour used before the guess, Section 3 line following, camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
@@ -2079,7 +2260,7 @@ void loop() {
   if (rise & (KEY_START | KEY_MAZE | KEY_S3)) {
     bool s3 = rise & KEY_S3;
 #ifdef WEB_DEBUG
-    webRunning = true; webLegs = webReplans = webSpins = 0;
+    webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs = 0;
 #endif
     show(s3 ? "SECTION 3 RESTART" : "GO", "keep still 1.4 s");
     out.out = OUT_TCS_FLOOR; out.ctl = CTL_ZERO_ODOM | CTL_GYRO_CAL;
@@ -2100,7 +2281,7 @@ void loop() {
         char r1[24], r2[24];
         snprintf(r1, sizeof(r1), "S1 DONE %.1f s", tSim);
         snprintf(r2, sizeof(r2), "at %.2f %.2f", px, py);
-        logf_("SECTION 1 finished: %.1f s, %d legs, %d no-path spins, end %.3f %.3f", tSim, webLegs, webSpins, px, py);
+        logf_("SECTION 1 finished: %.1f s, %d legs, %d no-path spins, end %.3f %.3f, slowest page request %.1f ms", tSim, webLegs, webSpins, px, py, webPollMaxUs / 1000.0f);
         out.out |= OUT_BUZZER | OUT_LED_GREEN; waitS(0.6f); out.out &= ~OUT_BUZZER;
         show(r1, r2); waitS(3.0f); out.out &= ~OUT_LED_GREEN;
         senseHook = nullptr; out.out &= ~OUT_TCS_FLOOR; webRunning = false;

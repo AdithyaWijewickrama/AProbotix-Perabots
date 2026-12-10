@@ -68,7 +68,7 @@ static float ENC_CPR          = 613.0f;    // ticks per wheel revolution (must m
 #ifdef PRACTICE_S1
 static float V_MAX            = 0.20f;     // practice build: slower cruising for the first runs
 #else
-static float V_MAX            = 0.30f;     // m/s cruising (web test build: the speed slider changes it)
+static float V_MAX            = 0.25f;     // m/s cruising (web test build: the speed slider changes it). 10 Dec: 0.30 -> 0.25 (team: a bit slower for the maze)
 #endif
 #if defined(SIL) && !defined(SIL_ROBOT)   // SIL_ROBOT: SIL build with the real robot's motion (sil_s1.py --robot)
 static float ACC              = 1.6f;      // m/s^2 used for the stopping profile
@@ -223,6 +223,8 @@ static const float S1_W = 2.44f, S1_H = 1.22f;
 #endif
 static const float START_X = S1_W - 0.125f, START_Y = 0.125f;
 static const float CELL = 0.25f, MX0 = 0.095f, MY0 = 1.33f;
+#define CAM_TILES 1   // v4.6x2 (10 Dec 2026): 0 = maze tiles from the floor TCS only (camera saw blue on green tiles); 1 = camera votes too. v4.6x10: back to 1 (hue classify works on the test bench); the robot looks into cells from 1-2 cells away. v4.6x11: 0 again - run 10 camera made 14 false tiles. v4.6x12: 1 for a watched camera run (live camera on the web page). v4.6x16: 0 - camera runs 12-15 gave no usable tile signal (camera session works on it)
+#define CAM_CELL_MIN_PX 6   // v4.6x13: a cell needs at least this many camera pixels (of the every-2nd-pixel table) to get a vote
 #define COLS 9
 #define ROWS 4
 static const int END_C = 8, END_R = 3;

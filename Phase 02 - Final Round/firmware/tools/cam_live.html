@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>GuardianBot camera live</title>
+<style>
+body{font:15px system-ui,sans-serif;background:#16181d;color:#ddd;margin:16px}
+canvas{image-rendering:pixelated;border:1px solid #444;cursor:crosshair}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+b{color:#fff} .k{display:inline-block;width:14px;height:14px;vertical-align:middle;margin:0 4px 0 10px}
+input{background:#222;color:#ddd;border:1px solid #555;padding:3px}
+</style></head><body>
+<h3>GuardianBot camera – what the brain sees (48 × 32)</h3>
+<p>Robot <input id="ip" value="192.168.1.24" size="14"> every <input id="ms" value="700" size="4"> ms
+ <button id="go">Start</button> <span id="st">stopped</span></p>
+<div class="row">
+ <div>Picture (after camera gains)<br><canvas id="c1" width="480" height="320"></canvas></div>
+ <div>Colour classes<span class="k" style="background:#2050ff"></span>blue<span class="k" style="background:#10c040"></span>green
+  <span class="k" style="background:#000;border:1px solid #666"></span>floor<span class="k" style="background:#777"></span>other<br>
+  <canvas id="c2" width="480" height="320"></canvas></div>
+</div>
+<p id="cnt"></p><p id="px">Click a pixel to read its colour.</p>
+<script>
+// Same rule as firmware/esp32s3_brain/colour.h classify() (v4.6x17). Keep in step if colour.h changes.
+const FLOOR = 0, BLUE = 1, GREEN = 2, JUNK = -1;
+function hsv(r, g, b) {
+  const m = Math.max(r, g, b), d = m - Math.min(r, g, b);
+  let h = 0;
+  if (d > 0) h = m == r ? ((g - b) / d + 6) % 6 : m == g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, m ? d / m : 0, m, d];
+}
+function classify(r, g, b) {
+  const [h, , m, d] = hsv(r, g, b);
+  if (m < 40) return FLOOR;
+  if (d >= 0.15 * m) {
+    if (h >= 195 && h <= 290) return BLUE;
+    if (h >= 95 && h <= 170 && d >= 0.25 * m) return GREEN;
+    if ((h < 20 || h > 340) && r > 100) return FLOOR;
+  }
+  return JUNK;
+}
+const W = 48, H = 32, S = 10, $ = id => document.getElementById(id);
+let px = null, timer = null, busy = false;
+function rgbAt(i, k) {
+  const v = px[i];
+  return [Math.min(255, ((v >> 11) & 31) * 255 / 31 * k[0]), Math.min(255, ((v >> 5) & 63) * 255 / 63 * k[1]),
+          Math.min(255, (v & 31) * 255 / 31 * k[2])];
+}
+let gain = [1, 1, 1];
+async function poll() {
+  if (busy) return; busy = true;
+  try {
+    const r = await fetch(`http://${$("ip").value}/api/camraw?t=${Date.now()}`, {cache: "no-store"});
+    const x = (r.headers.get("X-Cam") || "1,1,1,0").split(",");
+    gain = x.slice(0, 3).map(Number);
+    px = new Uint16Array(await r.arrayBuffer());
+    draw();
+    $("st").textContent = (x[3] == "1" ? "RUNNING  " : "idle  ") + new Date().toLocaleTimeString();
+  } catch (e) { $("st").textContent = "no picture (" + e.message + ")"; }
+  busy = false;
+}
+function draw() {
+  const a = $("c1").getContext("2d"), b = $("c2").getContext("2d"), n = [0, 0, 0, 0];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const [r, g, bl] = rgbAt(y * W + x, gain), k = classify(r, g, bl);
+    n[k < 0 ? 3 : k]++;
+    a.fillStyle = `rgb(${r},${g},${bl})`; a.fillRect(x * S, y * S, S, S);
+    b.fillStyle = k == BLUE ? "#2050ff" : k == GREEN ? "#10c040" : k == FLOOR ? "#000" : "#777";
+    b.fillRect(x * S, y * S, S, S);
+  }
+  $("cnt").textContent = `pixels: blue ${n[1]}, green ${n[2]}, floor ${n[0]}, other ${n[3]}   (gains ${gain.join(" / ")})`;
+}
+function pick(e) {
+  if (!px) return;
+  const x = Math.floor(e.offsetX / S), y = Math.floor(e.offsetY / S), [r, g, b] = rgbAt(y * W + x, gain);
+  const [h, s, m] = hsv(r, g, b), k = classify(r, g, b);
+  $("px").innerHTML = `pixel (${x}, ${y}): RGB <b>${r.toFixed(0)}/${g.toFixed(0)}/${b.toFixed(0)}</b> hue <b>${h.toFixed(0)}</b> ` +
+    `sat <b>${(s * 100).toFixed(0)} %</b> max <b>${m.toFixed(0)}</b> = <b>${["floor", "BLUE", "GREEN"][k] || "other"}</b>`;
+}
+$("c1").onclick = pick; $("c2").onclick = pick;
+$("go").onclick = () => {
+  if (timer) { clearInterval(timer); timer = null; $("go").textContent = "Start"; $("st").textContent = "stopped"; return; }
+  timer = setInterval(poll, Math.max(300, +$("ms").value)); $("go").textContent = "Stop"; poll();
+};
+</script></body></html>

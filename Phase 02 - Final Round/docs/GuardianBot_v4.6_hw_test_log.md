@@ -13,10 +13,231 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~21:15) – camera run 16 (v4.6x18, locked camera, CAM_TILES 1): 0 tiles, maze cut off at c6, watchdog restart in Section 3
+- Log `docs/runs/2026-12-10_v46x18_cam_run16.*`. 159 s exploring c1-c6 only; the map closed every c6/c7 edge, so "no path?? stuck at c6 r4" -> Section 2 ended at 160 s with blue=0 green=0 (no tile at all, the floor TCS gave none either) -> all Section 3 clues unusable.
+- Camera means per cell (last screen): hues all over, saturation 0-27 %, one cell 40 % (c4 r1 = a real blue tile, but under 12 votes?). The locked camera made the floor dark but the cell means still do not separate the tiles.
+- Section 3: a +20 deg turn timed out at 12 s with PWM 208 (5 deg/s, stuck), then WATCHDOG restart at ~265 s (heap 13 KB, largest block 7.7 KB).
+- Open: why the c6/c7 edges were all closed (no wall there in the maze) and why even the floor sensor decided no tile. Robot handed to the camera session for its /api/camraw upload.
+
+## 10 Dec 2026 (~21:00) – v4.6x18 uploaded: camera tiles ON again with the camera session's locked camera (v4.6x17, f30362a)
+- Team choice: "Camera tiles on". CAM_TILES 1 + CAM_LOCK 1 (auto exposure / gain / WB off after 1.5 s; bright 5, contrast 0x40, exposure 255, gain 101) + new hue limits (blue 195-290 sat >= 15 %, green 95-170 sat >= 25 %, max < 40 = floor). OTA upload OK, host check OK.
+- Parked check through /api/camtxt after boot: the floor is dark ('.'), a few single 'G' pixels (cell means should remove them). Not yet run. (The version text still says "maze tiles from the floor sensor again" from v4.6x16: wrong, fix at the next upload.)
+
+## 10 Dec 2026 (~22:00) – PC camera live view (brain v4.6x18 + /api/camraw), uploaded by USB (team)
+- Team's request: no picture stream on the robot page; watch what the robot sees on the PC instead.
+- Brain web: `/api/camraw` = the 48x32 brain picture as raw RGB565 (3072 bytes, static buffer, CORS open, gains in header X-Cam).
+  The robot page's camera card is hidden and its BMP refresh is off.
+- PC page: `firmware/tools/cam_live.html` (open the file in Chrome/Brave, robot IP, Start): picture + colour classes with the same
+  rule as colour.h (keep in step), pixel counts, click a pixel for RGB / hue / sat / class. Polls every 700 ms, one request at a time.
+- Wi-Fi OTA failed twice (stopped mid-transfer / no answer); USB upload (COM12, env esp32s3_brain_web) worked. Checked: /api/camraw 200, 3072 bytes.
+
+## 10 Dec 2026 (~21:30) – camera LOCKED (v4.6x17): auto exposure / gain / white balance off, new hue limits (team + camera session, test bench on the real maze)
+- Test bench Camera tab, robot parked in the maze view, arena light. The team's settings: all auto OFF (AWB, AGC, AEC, auto UV),
+  saturation 1.0, tint 0, brightness 5, contrast 64, exposure 255, gain 101.
+- Measured (/api/grid 48x32, after camGain 1.07/1.05/1.00):
+  - black floor alone: ~26/19/17, value ~10 %, no pixel blue or green (with auto ON before: hue 170, sat 30 % = read as GREEN)
+  - near tiles: blue 59/64/89 hue 230 sat 33 % (pixels 200-285, sat >= 20 %); green 50/149/59 hue 125 sat 66 % (pixels 117-136, sat >= 50 %)
+  - far tiles (~50 cm): blue hue 229 sat 27 % (209-254, sat >= 17 %); green hue 118-124 sat ~60 % (108-166, sat >= 39 %); beige wall 179/148/127 hue 24
+  - The old rule (green 135-185) missed the locked green (125): that is why "green not recognised".
+- Firmware: `cam_ov7670.h` CAM_LOCK 1: camera starts with the auto loops, waits 1.5 s, then writes COM8 0xE0, COM13 0x00,
+  0x55 = 5, 0x56 = 0x40, 0x10 = 255, 0x00 = 101. `colour.h` classify(): max < 40 = FLOOR; BLUE hue 195-290 sat >= 15 %;
+  GREEN hue 95-170 sat >= 25 %. Brain look(): per-frame grey-world off when CAM_LOCK (it pulled a green cell towards grey).
+  Test bench Camera tab defaults / Reset = these locked values.
+- Checked after a reboot with the new test bench (locked at boot): blue tile hue 230 sat 39 % val 40 %, green tile hue 135 sat 61 % val 46 %,
+  floor val 15 % (a bit brighter than the manual test: the white balance settles on the boot scene).
+- Not yet tested: brain v4.6x17 in a maze run, board look (Section 3) with the locked camera. Exposure 255 is the slider max; if the
+  arena light is darker on the day, check the tiles again on the test bench.
+
+## 10 Dec 2026 (evening) – Section 3 line following CONFIRMED on the tape centre (team)
+- The team confirms that Section 3 now drives on the line centre (v4.6x8 line following, in every build since v4.6x10). Steps steered on the tape: run 9 90 %, run 10 62 % (extra inspection legs), run 11 89 %.
+
+## 10 Dec 2026 (evening) – Section 3: run 10 ToF inspection found 0 pieces with 4 on the board (team) -> inspection log lines
+- Run 10: the team confirms the pieces were on the board, but the camera saw nothing and the ToF inspection counted 0 (run 6, same code, found 4). The passes ran where expected (pose y 2.93 / 3.19), and the side ToFs worked in the maze (1986 ToF-centred steps). The cause can't be found from the log.
+- Change (log only, no behaviour change): after each inspection pass, the log shows the step count, how many side-ToF readings (LF/LR/RF/RR) were under 20 cm, and each sensor's minimum. After both passes it shows the hits for positions 1-9 (3 hits = occupied).
+- Next run with the ToF inspection: read these lines to see whether the ToFs saw the pieces (then the hit-to-cell match is wrong) or not (sensor/height/timing).
+
+## 10 Dec 2026 (~20:15) – camera run 15 (v4.6x15, started on the robot by the team) stopped: camera cell means = noise; v4.6x16 = floor sensor tiles again
+- Run 15 (only the .map was saved; the live logger was closed hard): the terminal view (`--live --cam`) worked. Per-cell camera means had random hues at 1-29 % saturation; the maze ended early (~149 s) and Section 3 got "clue 4 value 0 unusable". Team: "this is not working, stop".
+- v4.6x16: CAM_TILES 0 (floor TCS tiles, as in the good runs 8 / 9 / 11), keeps the terminal live view and no camera pictures during runs; merged the Section 3 inspection log (5389a99). Host check OK. Camera work moved to the camera session (parked bench test). Not uploaded yet (the camera session has the robot).
+
+## 10 Dec 2026 (~19:45) – camera run 14 (v4.6x14): no crash in 109 s, but the camera decided NO tiles -> v4.6x15 camera as text in the terminal
+- Log `docs/runs/2026-12-10_v46x14_cam_run14.log` (stopped by the team at 109.8 s). Run 13 before it crashed (panic) 21 s in; a serial monitor on the S3's USB could not catch a crash (the USB port drops on every reset); 4 RST starts were clean.
+- Per-cell mean colours: noise gone, but tile means (mixed with floor at the edges, washed-out OV7670 colour) fall under the 20 % saturation limit -> no tile. The OV7670's tile colour is at the noise level.
+- v4.6x15: /api/camtxt = the 48 x 32 camera picture as text (B / G classified, else brightness ramp; static buffer, no String); /api/maze adds the camera mean per cell. `s1_run_logger.py --live --cam` shows the picture + per-cell hue / saturation in the terminal every 2 s.
+
+## 10 Dec 2026 (~19:00) – v4.6x13 run 13 never started: S3 watchdog restarts every 50-130 s while the web page was open -> v4.6x14 + terminal live view
+- v4.6x13 uploaded by USB (OTA had failed). "start: ok" but the robot did not move: S3 start reason WATCHDOG, again and again (uptime 50-130 s); lowest free heap fell 18 KB -> 6.4 KB each time. Open web pages polled the 48 x 32 camera pictures (/api/cam.bmp x2 each second) + status + maze.
+- Team: "do a terminal version without the web live, it is slow". v4.6x14: the main page shows the camera pictures only while idle and a box is ticked. `s1_run_logger.py --live`: live text maze (walls, tiles, robot ^ > v <, route *, END) + the newest log lines in the terminal every 2 s, from /api/maze (~400 bytes).
+- Uploaded over Wi-Fi; no restart in the first 77 s with no page open.
+
+## 10 Dec 2026 (~18:30) – brain v4.6x13: camera maze votes from one MEAN colour per cell (+ grey-world per frame), not per pixel
+- Team: do the maze with the camera. Run 12 showed per-pixel votes = random blue / green on the black floor (dark-pixel noise + colour cast).
+- Now: every pixel on a cell's middle (inside 0.36 cell) is added up; one judgment per cell per frame from the MEAN colour (4 votes; 3 agreeing frames decide). Grey-world per frame (with >= 3 cells in view, gains 0.7-1.4) removes the floor's colour cast. Left 2 picture columns (purple stripe) skipped. A cell needs >= 6 pixels (CAM_CELL_MIN_PX). Grey / unsure mean = floor vote. Tile log lines now show the votes and the camera mean colour.
+- Host check OK. Not uploaded yet (robot off the network), not tested.
+
+## 10 Dec 2026 (~18:00) – v4.6x12 camera run 12, watched live: stopped by the team at ~180 s, 21 camera tiles (most false); the black floor is not black to the camera
+- Log `docs/runs/2026-12-10_v46x12_cam_run12.log`. Team screenshots of the live page: the classified picture is full of random green / blue on the black floor + the blue left-edge stripe.
+- Why (numbers from /api/cam.bmp): with auto exposure the black floor comes out at 45-55 % brightness (as bright as the tiles: green 42 %, dark blue 46 %), with a colour cast that changes with the light. Dark pixels are only 6-9 steps of the 5-bit RGB565 channels, so 1-2 steps of noise = 15-30 % "saturation" in a random hue. The tile signal (max - min about 30 of 255) is about the same size as that noise (about 20-25). The hue rule cannot separate them.
+- Floor sensor only (runs 8, 9, 11): 0 false tiles. Camera tile votes: not usable on this camera without locking exposure / white balance and much stricter limits.
+
+## 10 Dec 2026 (~17:30) – v4.6x11 full run 11 (floor sensor tiles, live maze view): team "the run went well"; MISSION COMPLETE 436.6 s -> v4.6x12 camera run with live camera
+- Log `docs/runs/2026-12-10_v46x11_full_run11.{log,track.csv,map,html}`. Tiles: BLUE c2 r3, c4 r1, c7 r4; GREEN c5 r3, c9 r1 -> 5 of 6 right, 0 false (BLUE c8 r2 missed again). Explored 305 s.
+- Stuck twice at c8 r2 heading west again (268-275 s) -> edge marked wall. The c7 r2 / c8 r2 wall keeps being seen as open: c8 r2 is never entered, which is also why its blue tile is never read.
+- Section 3: END 436.6 s, line following 1053 of 1187 steps on the tape (89 %).
+- Team: rerun Section 2 with the camera, watched live -> v4.6x12: CAM_TILES 1 + live camera (48 x 32 raw + classified, /api/cam.bmp ~1 /s) on the main page.
+
+## 10 Dec 2026 (~17:00) – brain v4.6x11: live Section 2 maze view on the web page; CAM_TILES 0 again
+- Team asked to watch the maze run live, like the simulation. New card "Section 2 maze (live)" on http://192.168.1.24: walls (sure / open / unknown), decided tiles, planned route, robot pose; /api/maze (~400 bytes, polled once a second, also during a run).
+- CAM_TILES back to 0 (floor sensor tiles only): run 10's camera votes were 2 right, 14 false (picture docs/runs/2026-12-10_tiles_floor_vs_camera.html).
+- Uploaded over Wi-Fi, page checked in a browser. Not run yet.
+
+## 10 Dec 2026 (~16:30) – v4.6x10 full run 10 (camera tile votes ON): MISSION COMPLETE 421 s but the camera made 11+ false tiles; maze answer right only by luck
+- Log `docs/runs/2026-12-10_v46x10_full_run10.{log,track.csv,map,html}`. One "link lost" at 285.8 s.
+- Maze explored in 219.5 s (faster: the camera looks ahead; ToF-centred steps 1986). The camera decided 16 cells: BLUE c1 r1, c2 r2, c3 r2, c4 r1, c5 r1, c5 r4, c6 r2, c7 r1, c7 r4; GREEN c1 r2, c1 r3, c2 r1, c3 r4, c4 r2, c4 r3, c9 r2. 11 were dropped as "not a dead end".
+  Counted: BLUE c1 r1 (false), c2 r2 (false), c4 r1, c7 r4; GREEN c2 r1 (false) -> blue=4 green=1 -> BLUE. Team truth: BLUE c2 r3, c4 r1, c7 r4, c8 r2; GREEN c5 r3, c9 r1 -> only 2 of 6 right, 4 missed, 3 false.
+  c7 r2 / c8 r2 now has the wall on both sides.
+- So the hue rule that was right on the test bench sheets is NOT right in the maze: most likely the black maze floor / shadows / walls at a distance pass as blue (hue 215-280) or green with >= 20 % saturation. Needs camera pictures from inside the maze before the camera votes again.
+- Section 3: clue 4 "value 4 unusable" (from the wrong green count); camera board look saw nothing; ToF inspection 0 occupied; picked BLUE, winning move 6 (6-5-4), released at (1.50, 2.75); END 421 s; line following 1365 of 2195 steps on the tape (62 %, run 9: 90 %).
+
+## 10 Dec 2026 (~15:30) – v4.6x8 full run 9 (both sections' code, floor TCS tiles): MISSION COMPLETE 481 s; 2 tiles missed; line following 1179 / 1307 steps -> v4.6x10 CAM_TILES 1
+- Log `docs/runs/2026-12-10_v46x8_full_run9.{log,track.csv,map,html}`. One "link lost" at 20.5 s.
+- **Team: "this run went perfectly"** (watched at the arena). v4.6x10 (CAM_TILES 1 + Section 3 part-look colours, merge 6c30446) uploaded over Wi-Fi after it: READY, link up, 11.26 V.
+- Maze explored 296 s, ToF-centred steps 2825. Tiles: BLUE c2 r3, c7 r4, c4 r1; GREEN c9 r1. Missed BLUE c8 r2 (also missed in run 8) and GREEN c5 r3 (found in run 8). blue=3 green=1 -> BLUE (correct).
+- After exploring: 2 wiggles at c8 r2 -> "stuck twice ... edge marked as wall" (v4.6x6 guard) and it went on.
+- Section 3: camera board look (pitch 10.3 deg) saw "6:G 7:G" -> incomplete, ToF inspection decided; picked BLUE, winning move 7, released at (1.10, 2.75), END 481 s; line following on the tape for 1179 of 1307 drive steps.
+- Team: the robot still drives into every cell -> v4.6x10 CAM_TILES 1 (camera looks into cells 1-2 away; hue classify). Section 3 session asked to use the camera wherever S3 can.
+## 10 Dec 2026 (~16:00) – Section 3 camera use (for v4.6x10, team: full run with the camera)
+- Run 9 (v4.6x8, hue colours): the camera board look found the pieces for the first time (". . G / . B B / . G .").
+- Section 3 already asks the camera first (board look from the exit junction) and uses the ToF inspection only if it does not see all 4 pieces. Change: the colours from a PART look are no longer thrown away. When the ToF inspection finds a piece the clues did not explain, the camera's colour for that position is used first; only then the old guess. Before, with both colours missing, the robot guessed (there is no front colour sensor).
+- Nothing else in Section 3 can use the camera: the clues come from Section 2, and picking/placing are on fixed positions.
+
+## 10 Dec 2026 (~15:00) – brain v4.6x8: Section 3 real line following (not on the robot yet, not tested)
+- Problem (team, runs 5/6/8): Section 3 follows the line but not on its centre. The line array is fine (bench check v4.6x3). Cause: `driveLine()` steered to the MAP line; the line array only nudged the pose (`lineCorrect()` 25 %). A heading error of ~2 deg then leaves ~1 cm off the tape.
+- Change: on a Section 3 map segment, driving forward, with the line seen and no crossing under the array (1–5 dark channels, heading within 20 deg), the cross-track error comes from the tape (`m - LINE_X * sin(e)`). A small integral (gain 15, max 0.3 rad/s) removes the offset. At crossings / no line / reversing / pockets / board approach (follow=false): the map, as before. Ends, crossings and turns still come from the map.
+- Only on while `lineFollowS3` is set: after the Section 3 line calibration until the END. Section 1/2 and the web truth-test drive are unchanged. The ToF board inspection still steers on the map (it was not changed).
+- Log: the END line now says "line following: N of M drive steps on the tape".
+- Walls (team question): Section 3 does not need its walls. There are no wall pose fixes in Section 3, and the ToF board inspection only counts hits within 20 cm of the robot AND 6 cm of a board position. Adding them does no harm.
+- Camera board look (same version): with the v4.6x9 hue rule, blobs under 6 pixels are dropped (was 2: green specks on black line edges) and the 2 left-edge picture columns are ignored (false blue stripe). A piece is ~50 px at 1 m. Board look still needs all 4 pieces, else the ToF inspection decides.
+- Host check OK. Built on v4.6x7 (Section 2 branch e000975 + run 8 log); later merged with v4.6x9 colour.h (hue-based classify(), Section 2 branch ec4e4e1).
+
+## 10 Dec 2026 (~15:00) – camera colours checked on the test bench with the team's sheets -> hue-based classify() (v4.6x9 colour.h)
+- Test bench Camera tab on home Wi-Fi (http://192.168.1.24). Sheets (team photo): green, maze DARK blue, light blue. Camera, defaults (AWB on, sat 1.0):
+  green hue 165 deg / sat 28 %, dark blue 255 / 31 %, light blue 196 / 41 % (real sheets ~150 / 235 / 197 deg, 70-90 % sat). Hue right, saturation washed out.
+- Saturation x1.5 / x2 made everything yellow-green: the colour matrix (0x4F-0x54) clips at 255 (0xE4 x 1.12). Slider capped at 1.1. Tint slider added (matrix rotation + sign register 0x58); not needed (hues are right).
+- Team: the maze tiles are the DARK blue. Old classify() (B > 1.5 G + 15) never fired -> new rule: BLUE hue 215-280, GREEN 135-185 (sat >= 20 % / 18 %), red = FLOOR, dark (< 50) = FLOOR, the rest (light blue, grey, white) JUNK.
+- Seen on the test bench grid: the Section 3 blue piece -> blue, green pieces -> green. Some false blue in the picture's left edge column (purple stripe) and green specks on black line edges. Camera tile votes in the maze stay OFF (CAM_TILES 0) until a run checks them.
+
+## 10 Dec 2026 – test bench: live camera tuning on the Camera tab (team request; the brain /cam page lagged)
+
+- `esp32s3_testbench`: new card "Camera tuning (live)": on/off for auto white balance / gain / exposure / UV saturation, sliders saturation (× colour matrix 0x4F–0x54), brightness 0x55, contrast 0x56, manual exposure 0x10 and gain 0x00; "Settings in use" line to copy into the firmware defaults; "Back to firmware defaults" button.
+- A click on the live picture reads a 5×5 patch: RGB, hue, saturation, value (select "sets a lens FOV mark" for the old FOV measurement).
+- New `/api/camreg?r=&v=` writes one OV7670 register (write-only bus, 0x12 reset refused). Settings are lost on restart. Ported from the Section 2 brain /cam page (e000975).
+- Host check passes; page script checked in a browser. Not flashed yet: the test bench needs a USB upload, then re-flash the brain.
+## 10 Dec 2026 (~14:30) – v4.6x6 full run 8: SECTION 2 PERFECT (team) + Section 3 complete, MISSION COMPLETE at 448.6 s
+- Log `docs/runs/2026-12-10_v46x6_maze_run8.{log,track.csv,map,html}`. S3 started after a BROWN-OUT (E1); one "link lost" at 47.7 s; one "turn slipped" 15 mm.
+- Maze explored in 321 s, ToF-centred steps 3224, no wiggles, no stuck loop. **Tiles: BLUE c2 r3, c4 r1, c7 r4; GREEN c5 r3, c9 r1** -> blue=3 green=2 -> BLUE. No false tiles (good white balance 89/89/101 + v4.6x5/x6). BLUE c8 r2 (team truth) was read as floor - majority unchanged.
+- Section 3: clues -> positions 3/2/5/4, camera board look saw nothing (ToF inspection decided), picked BLUE, winning move 7 (7-5-3), released at (1.10, 2.75), END 448.6 s.
+- Team: the Section 3 walls are not built on the test arena; they want line following after the piece is placed. Passed to the Section 3 session (with this run's data).
+
+## 10 Dec 2026 (~14:00) – v4.6x5 maze run 7: right tile so far (BLUE c2 r3), then stuck 75 s at c4 r2 in a +1 deg turn loop -> v4.6x6
+- Log `docs/runs/2026-12-10_v46x5_maze_run7.log` (66 lines; stopped by web STOP at 156 s). White balance 89/89/101 (good). S3 started after a BROWN-OUT (E1) again.
+- Up to 80 s: entrance x 0.220, entered c2 r3, **tile BLUE c2 r3** (correct), no false tiles.
+- From ~80 s at c4 r2 (x 1.008, y 1.705, heading west): turn +1 deg, no drive, turn +1 deg ... for 75 s; the robot stood still. My v4.6x3 change reset the stuck timer after EVERY turn, so the 6 s "no progress" guard never fired.
+- **Brain v4.6x6**: the stuck timer is reset only after a real turn (> 0.3 rad); stuck twice in the same cell + heading -> that edge is marked as a wall and the plan changes. Host check passes.
+- Team asked for the status on the OLED: Mega build 50 has the OLED redraw switched off (team, 9 Dec, wobble) -> needs a Mega change, asked the team.
+
+## 10 Dec 2026 (~13:30) – v4.6x4b maze run 6: maze + Section 3 complete (535 s), but 25 false tile readings (bad white balance) -> v4.6x5 rejects a dim white
+- Log `docs/runs/2026-12-10_v46x4b_maze_run6.log` (+ track, map, **`.html` picture** from the new `firmware/tools/run_plot.py`). S3 started after a BROWN-OUT restart (E1). Battery 11.3 V.
+- Maze explored in 348 s, ToF-centred steps 3433, **no "wiggle"** (v4.6x3 fix works), one "turn slipped" 23 mm. It entered c2 r2 / c2 r3 this time.
+- **Tiles wrong**: 25 tile readings, 17 thrown out by the dead-end filter, 8 counted (4 blue, 4 green; maze has 3 blue + 2 green). Cause: the floor white balance was the team's 2nd key-4 press, 40/30/31 (good white paper = 85/80/99) - against that dim white the black floor scales up to "bright, not blue" = GREEN or bluish = BLUE. Majority still BLUE (right by luck).
+- Section 3: board seen by ToF inspection (G . B / . B G / . . .), winning move position 6 (6-5-4), piece released, END zone at 535 s, MISSION COMPLETE. Camera board look saw nothing (pitch 9.7 deg).
+- Camera check on the real tiles (/cam, v4.6x4b): the shiny blue tile looks pale grey-green (127/150/132), 0 blue pixels -> team decision: tiles from the floor TCS only (CAM_TILES 0 stays).
+- **Team's ground truth for the tiles (run 6 picture):** BLUE c2 r3, c4 r1, c7 r4, c8 r2; GREEN c5 r3, c9 r1. Run 6 wrong: GREEN c1 r1, GREEN c2 r2, BLUE c2 r1 (false), BLUE c4 r1 missed.
+- **Brain v4.6x5**: whiteBalance() refuses a floor white below 60 counts per channel (keeps the old one, logs "REJECTED", OLED + 3 beeps). Host check passes; not uploaded yet.
+
+## 10 Dec 2026 (~12:45) – line array checked OK; brain v4.6x4: camera page /cam (live 48x32 view + classified view + tilt slider)
+- `/api/col` line check (v4.6x3 on the robot): white = all 8 channels 2364-2480 (no dead channel); centred on the line = channels 4-5 black, offset 0.0 mm; robot 1 cm left = channels 3-4, offset -9.5 mm (right size and sign). So Section 3's off-centre driving is not the sensor: Section 3 drives the map line and only nudges the pose (lineCorrect 25 %) -> proposed: real line following on straight segments (not done yet).
+- **v4.6x4b**: the team found the 48x32 page not good enough -> the test bench's full picture ported (cameraTask grabs the 160x120 frame too while /api/frame was asked in the last 2 s; `/api/frame` = test bench format, idle only; page draws it on a canvas, 300 ms). First upload put the 38 KB frame buffer in internal RAM -> the S3 never came back on Wi-Fi (not even after RST); moved to PSRAM, USB upload, works.
+- **v4.6x4** (web build only): `http://192.168.1.24/cam` - live brain camera picture (~1.6 fps), the same picture as classify() sees it (blue / green / grey floor / black junk), camPix counts, and a tilt slider (rad above the maze view, idle only). Uploaded over Wi-Fi at 11.5 V.
+
+## 10 Dec 2026 (~12:20) – v4.6x2 maze run 5: NO wall hits (team: "very good improvement", only light touches); 4 of 5 tiles; c2 r2 / c2 r3 never visited -> v4.6x3
+- Log `docs/runs/2026-12-10_v46x2_maze_run5.log` (+ track, map). Battery 11.6 V, cruise 0.25. Maze explored in 244 s: **tile BLUE c4 r1, BLUE c7 r4, GREEN c5 r3, GREEN c9 r1** (floor TCS only) -> "explored. blue=2 green=2"; ToF-centred steps 2435. Then went on into Section 3 (435 s in all). One "turn slipped" 64 mm at 296 s (Section 3).
+- Team: no wall hits, small touches. Robot passed c2 r2 and c2 r3 without checking them (the third blue tile is missing).
+- Log: 11 × "wiggle, no progress" - every one right after a slow 90/180 deg turn (3-6 s at 0.6 rad/s): the turn time counted as "no progress", the robot backed up 20 steps for nothing.
+- Team: in Section 3 the robot follows the line but **not on its centre**. Section 3 drives the map path and corrects the pose from the line array (lineCorrect, 25 %/reading); the log says "line sensors calibrated: white=2448 black=0" - black 0 = a channel that never discharges (dead/disconnected?) would always read "line" and bias the offset; the array order (left/right) is also unchecked. v4.6x3 adds the 8 line values + offset (mm, + = left) to `/api/col` for a bench check.
+- **Brain v4.6x3**: lastMove reset after each maze turn; in TCS mode a possible tile box = undecided cell with < 3 sure openings (was < 2); the maze map (cell colour + N/E/S/W walls) printed in the log after "explored". Host check passes; not on the robot yet.
+
+## 10 Dec 2026 (~12:00) – brain v4.6x / v4.6x2: ToF wall centring in the maze; maze tiles from the floor TCS only (camera off for tiles)
+- **v4.6x**: maze legs steer on the side ToF pairs (both sides: equal distances; one side: 0.119 m from the wall face; none: map line as before). Both ToFs of a pair must read < 15 cm and agree within 3 cm; heading within 20 deg of the leg. Not in enterMaze. Count logged at the end ("ToF-centred steps"). New web check `/api/col` (floor TCS raw/RGB/class, camera average + pixel class counts).
+- **Colour calibration on the real maze** (team added a light cover around the floor TCS, cut so its LEDs reach the floor; white balance key 4 on white paper): white raw 85/80/99. Blue tile ~27/29/65 -> BLUE 4/4. Black floor ~15/16/20 -> floor. **Green tile (shiny film) reads grey at most spots** (42/48/41, 123/120/100; best spot 69/92/39, G only 1.3 x R). Camera (lower-middle average and pixel classes) did not see green at all and counted ~20 BLUE pixels while facing green; black floor reads ~91/110/99 in the camera.
+- colour.h classifyTcs green rule loosened to G >= 50, G > 1.2 R, G > 1.8 B (copied to the test bench).
+- **v4.6x2**: `CAM_TILES 0` (config.h): camera tile votes off. floorColour(): in the maze, anything not dark, not white (< 230) and not bluish = GREEN. Exploration goal = stand IN each undecided possible dead end and decide it on the TCS votes (~0.3 s), instead of looking at it with the camera from 1-2 cells away. Host check passes; not run in SIL or on the robot yet.
+- Cruise speed 0.25 m/s in this build. Uploads: Wi-Fi OTA failed twice at 11.05 V (battery low), USB worked.
+
+## 10 Dec 2026 (~11:00) – cruise speed V_MAX 0.30 -> 0.25 m/s (team: a bit slower)
+- Set live on the robot (v4.6s5, /api/set vmax; lost on restart, not saved in prefs) and as the code default in `esp32s3_brain/config.h` (web/competition build) for v4.6w. Turn speed / acc unchanged.
+
+## 10 Dec 2026 (~10:50) – TRUTH-TEST SESSION END: state handed to the new Section 2 session
+
+- **Robot runs brain v4.6s5** (web build `esp32s3_brain_web_ota_home`, 192.168.1.24) = v4.6s + R_WHEEL 21.8 + /api/drive,/api/wheels + maze-entrance x fix + maze centring (12 deg cap). Mega build 50 (unchanged).
+- **Calibration in use:** ENC_CPR 613 (confirmed), R_WHEEL 0.0218 (was 0.0215), HALF_TRACK 0.0645, GYRO_K_CCW 1.0141 / CW 1.0011, ToF offsets mm F FL FR LF LR RF RR B = -5 -32 -10 -10 -38 -19 -10 -63, VBAT_CAL 0.786, dir bits 0x2F, KFF 0.15 / KP 0.35 / KI 4.0 / PWM_MIN 30, motion acc 0.20 / brk 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s.
+- Ground truth: battery −0.8 % vs multimeter; encoders 615.6 / 615.0 ticks/turn (613 ok); motors L = R within 0.3 %; gyro drift −0.18 deg/min.
+- Ground truth: drives were 0.9–2.2 % short with 0.0215 → R_WHEEL 0.0218 → 1013 vs 1015 mm (−0.2 %); spins +90 / −90 / 180 / 360 within 1 deg (gyro scale ok); 0.5 m square 11 mm / 2 deg after 2 m.
+- Open drive issue: 15–35 mm left drift per 1 m drive (early ~2 deg yaw); right encoder 0.6–1 % low forward. S3 5 V: 0.4 V drop in the wiring (brown-outs) – solder + 470–1000 uF still to do.
+- Section 1 run 8: done in 136.8 s, end 1 cm off, map 0–1.7 cm on the real boxes; touched boxes 8 and 1 (legs 25 / 61 mm from them) – handed to the errors session.
+- **Open maze problems:** (1) runMaze keeps hitting walls: runs 2–4 had 4 / 2 / 12 "wiggle, no progress" (run 4 = 12 over 277 s, two "turn slipped" 48 / 12 mm); centring (v4.6s4/s5) not proven yet; (2) front ToF / sonar never stop it before the wall (3.6 cm stop not reached); (3) **camera saw no tiles: "explored. blue=0 green=0"** with 3 blue + 2 green on the maze; (4) "link lost" once in run 4 (106 s); (5) pose jumps (0.5 m in run 1) after hits. Track is only every ~3 s – log faster to diagnose.
+- Tools for the team: `firmware/tools/truth_gui.py` (guide `docs/GuardianBot_ground_truth_guide.md`), `s1_run_logger.py --start [--full]`, `s1_map_check.py`.
+
+## 10 Dec 2026 (~10:45) – brain v4.6w = truth-test maze work (v4.6s2-s5) merged with the hand-off branch (v4.6v) on branch `section2`
+
+- One code base for Section 2: light web page, escape-zone fix, R_WHEEL 21.8, truth-test drive, maze-entrance x, maze centring capped at 12 deg. Builds; not on the robot yet (robot runs v4.6s5).
+
+## 10 Dec 2026 (~10:45) – v4.6s5 maze run 4: whole maze explored in 247 s, still 12 wall pushes, camera saw no tiles
+
+- Log `docs/runs/2026-12-10_v46s5_maze_run4.log` (+ track). 277 s until the S3 restart (stop). 12 × "wiggle, no progress", "turn slipped" 48 mm at 117.7 s, "link lost - waiting for the Mega" at 106.2 s, **"explored. blue=0 green=0 -> BLUE" at 246.8 s** (tiles not seen). Team's hit list for this run not recorded.
+
+## 10 Dec 2026 (~10:35) – v4.6s4 maze run 3: hit the LEFT wall of c4 r3 -> v4.6s5 caps the centring at 12 deg
+
+- Log `docs/runs/2026-12-10_v46s4_maze_run3.log` (+ track). Start x 0.215 (right). Up column 1 to row 4, east to c4, south; 2 × "wiggle, no progress" (38, 57 s; was 4 in run 2). Team: **hit the left wall of c4 r3**, STOP at ~95 s.
+- Track 78.8–81 s: after the turn to west (-180) the robot drove at heading -146, ~35 deg off the leg, then two fast correction turns (+56 / -41 deg at 142–159 deg/s). The v4.6s4 centring (12 × cross-track, up to 1.5 rad/s) swings the robot hard when the pose jumps (wall fixes / sideAlign) - not proven which jump from the 6 s track.
+- **Brain v4.6s5**: mazeSteer() only bends the wanted heading by 3 × cross-track, **at most 12 deg**, and holds it with 4 × heading error (max 1 rad/s).
+
+## 10 Dec 2026 (~10:20) – v4.6s3 maze run 2: start right (x 0.214), then hit the RIGHT wall of c6 r3 -> brain v4.6s4 maze centring
+
+- Log `docs/runs/2026-12-10_v46s3_maze_run2.log` (+ track). Start "maze entrance x: left ToF 0.051 -> 0.214 (gap wall) or 0.119 (arena wall): using 0.214" - the v4.6s3 fix works.
+- Explored up the left side to row 4 and east to c6; 4 × "wiggle, no progress" (46, 90, 111, 128 s). Team: **hit the right wall of c6 r3**; team pressed STOP at ~140 s.
+- Track: after the east leg + turn south (95–101 s) the pose was x 1.508 = **3.8 cm east of the c6 centre (1.470)**; the south leg kept that offset (body half-width ~74 mm -> ~1 cm from the wall, plus any heading drift) and touched the right wall.
+- Cause: runMaze() / enterMaze() drove every leg with setVW(v, 0): **no heading hold and no centring** (Webots robot drives straight, the real one does not). **Fixed in brain v4.6s4**: mazeSteer() = driveLR(v, 4·heading error + 12·cross-track error to the cell-centre line), the same gains as driveLine() in Section 1.
+
+## 10 Dec 2026 (~10:00) – v4.6s2 maze run 1 (start at the maze entrance): drove into the left wall of c2 r1, stopped by STOP
+
+- Log `docs/runs/2026-12-10_v46s2_maze_run1.log` (+ track); maze layout from the team `docs/runs/2026-12-10_maze_layout_team.png`. Robot placed centred in the S1 exit gap (~22 cm from the left wall), ~5 cm past the gap line, facing the maze.
+- "starting at the maze entrance" but **start x = 0.311 m, real ~0.22 m: 9 cm off = 0.101 − 0.006**, i.e. the left ToF saw the arena wall (x 0.006) where whereAmI() assumes the gap/maze left wall (x 0.101) - at that spot there is no wall beside the side ToF.
+- With x 9 cm too big the brain believed it was already at the c1/c2 edge, turned east in row y 1.705 and drove for the next cell: **hit the left wall of c2 r1 (team)**. Front ToF / sonar never went under the 3.6 cm stop -> 10 × "wiggle, no progress for 6 s" (20–80 s) pushing on the wall; at 87 s the pose jumped 0.5 m in y (lost). Team pressed STOP (web STOP).
+- **Fixed in brain v4.6s3** (OTA, 10 Dec): whereAmI() computes x from the left ToF against both the gap wall (0.101) and the arena wall (0.006) and takes the one nearest the gap middle (0.22); logs "maze entrance x: ...". Front-stop question still open.
+- To fix: whereAmI() maze-entrance x must not trust one side ToF (pick the wall that puts the centre inside the gap 0.10–0.34, or use both sides); and why the front stop did not trigger against the wall (angle / ToF min range).
+## 10 Dec 2026 (~10:00) – brain v4.6v = truth-test branch merged into the hand-off branch
+
+- `claude/robot-truth-test-bff0ca` (v4.6s2: ground-truth test drive, truth tools, R_WHEEL 0.0218, run 8) merged into `handoff/errors-2026-12-10` (v4.6u: light web page, A* escape-zone fix, error tracker).
+- Conflicts: start-up text (now **v4.6v**), `/api/s` (keeps both: truth fields eL/eR/gr/cpr/rw/ht and stk/heap/blk/seq/wmax), this log (entries of both in time order).
+- Not on the robot (robot runs v4.6s2). Builds: see the commit.
+
+## 10 Dec 2026 (~09:40) – brain v4.6u: A* escape zone can only lead OUT (run 8 touched boxes 8 and 1); error tracker
+
+- **Run 8 (v4.6s2, robot-truth-test):** touched box 8 (legs 43–45: 40 / 38 / 156 mm, centre 65 mm from the box, body 85) and box 1 (leg 12: 61 mm), although both were on the map.
+- **Cause:** `astar()` let every cell within 10 cm of the start be used, even cells inside a box (cost 25), whether or not the robot was in trouble. The zone moves with the robot, so short legs inched it through the 12.7 cm gap between boxes 4 and 8.
+- **Fix (v4.6u, not on the robot, no SIL run yet):** an escape cell must be no closer to anything than the robot is now (1 cm slack); with good clearance at the start there is no escape zone. Box 1 may also have been mapped late (no map at 45 s to check).
+- New tracker of all open errors: `docs/GuardianBot_v4.6_open_errors.md` (with the brown-out hardware steps). Hand-off: `docs/handoffs/2026-12-10_errors_session_handoff.md`.
+
 ## 10 Dec 2026 (~09:30) – ground-truth tester GUI for the team (`firmware/tools/truth_gui.py`)
 
 - A window (Python tkinter, nothing to install) with every test of today: moves (±500/1000, spins, 360, squares), battery, ToF/sonar, encoders by hand, gyro drift / hand turn, wheels in the air, and Section 1 run + map check against the seed17 boxes (missing boxes can be skipped). Results go into `docs/ground_truth/results.json`; real values are typed in the table; "Charts" rebuilds and opens the website page. Guide: `docs/GuardianBot_ground_truth_guide.md`.
 - `s1_map_check.py --skip 10` for boxes not placed. The box-touch finding of run 8 was handed to the errors session.
+
+## 10 Dec 2026 (~09:00) – v4.6t carries R_WHEEL 0.0218 (from the truth-test branch, team OK)
+
+- robot-truth-test put brain v4.6s2 (v4.6s + R_WHEEL 0.0218, commit 43cc738) on the robot for its drives; v4.6t is not on the robot now.
+- The R_WHEEL change (brain config.h non-SIL, test bench R_WHEEL_MM 21.8, as_built README) is copied into the v4.6t branch so the next v4.6t upload keeps it. Start-up text: "v4.6t (..., R_WHEEL 21.8)". The ground-truth test drive itself is still only in v4.6s2.
 
 ## 10 Dec 2026 (~09:00) – v4.6s2 Section 1 run 8 (17 boxes, seed17): DONE in 136.8 s, map on the real boxes (median 0–1.7 cm)
 
@@ -38,6 +259,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - From the ground-truth drives below (odometry 0.9–2.2 % short, mean 1.3 %): brain `config.h` `R_WHEEL` 0.0218 (non-SIL; SIL keeps 0.0215), test bench `R_WHEEL_MM` 21.8, `hardware/as_built/README.md` updated. ENC_CPR 613, the Mega (WHEEL_D_MM 43, build 50) and the gyro scale unchanged.
 - Brain **v4.6s2** uploaded over Wi-Fi (battery 11.79 V, 41 s): "brain v4.6s2 ... R_WHEEL 21.8 ... ready", Mega link OK, /api/s rw 0.0218. Competition env builds.
 - **Check drive +1000 mm with 21.8: odometry 1013.1 mm (L 1017.4 / R 1009.1), tape 1015 mm (team typed "115", taken as 1015), 3.5 mm left: −0.2 %** (was −1.2 to −1.7 % with 21.5).
+
+## 10 Dec 2026 (~07:50) – v4.6t uploaded (Wi-Fi, OK); S1 run 7 stopped at 56 s by the user: page requests still block the loop for up to 2.1 s
+
+- Uploaded esp32s3_brain_web v4.6t over Wi-Fi (esp32s3_brain_web_ota_home, 192.168.1.24): Success, start-up says v4.6t, Mega link OK, 11.79 V.
+- Run 7 (recorded: `docs/runs/2026-12-10_v46t_s1_run7.*`), stopped from the PC at 60.8 s on the user's request (not a crash).
+- **"link lost - waiting for the Mega" again** (once, before the legs started).
+- **Slowest page request (new `wmax`): 0.18 s at 1.5 s, 1.6 s by 6 s, 2.1 s by 8 s**, although the light page sends < 1.5 KB. So it is not the reply size: `WebServer.handleClient()` itself blocks (waiting on a slow / kept-open Wi-Fi client) inside the 20 ms control step. Turns skipped 12–43 Mega packets (0.25–0.9 s with no new data). Lowest free internal heap 11 KB, largest block 7.7 KB.
+- **Next fix (proposed):** run the web server and OTA in their own task on core 0, so a slow client can never stop the control loop; the loop only reads the start/stop flags.
 
 ## 10 Dec 2026 (~05:45) – ground-truth test drives (brain v4.6s, battery 11.8 V): odometry 1–2 % short, gyro good
 
@@ -61,6 +290,14 @@ What it points to:
 - **Left vs right:** on straight drives the right encoder reads 0.6–1.0 % less than the left (0 % backwards). The gyro keeps it straight, so it only costs a little distance. HALF_TRACK not changed (the heading comes from the gyro).
 - **Stopping:** drives overrun the target by 10–13 mm by odometry (25–29 mm real on 1 m); turns end within ±1 deg (one +90 in the 360 took 12 s: held for a moment).
 - **Invalid runs (kept, marked):** the first +500 (S3 brown-out), one +500 (USB cable snagged), one +1000 (started while the robot was being carried back).
+
+## 10 Dec 2026 (~05:00) – brain v4.6t: LIGHT web page during runs (team decision: compete with the web build)
+
+- **Team decision:** the competition gives 30–40 min of calibration time before the runs, where Wi-Fi is OK. From now on the robot runs the web build (`esp32s3_brain_web`) in tests **and** in the competition, so the timing is the same as tested. **Check with the organisers that Wi-Fi may stay on during the runs (rule 4.2).**
+- **Why:** the page handler runs inside the 20 ms control step. Before, it sent 3–6 KB every 250 ms (60 log lines, sensor beams, path) plus the 8 KB map every 700 ms while running. Each request pauses the loop (est. 2–50 ms; Mega packets get skipped, > 200 ms = "link lost"), Wi-Fi transmits in 0.4–0.5 A bursts (brown-outs), and big replies use stack/heap (run 6 crash suspect).
+- **Change:** while a section runs, `/api/s` sends no beams and no path, and only the log lines after `?since=` (page and `s1_run_logger.py` keep the rest themselves). The page polls every 1 s during a run and does not ask for the map (it updates when the run ends). The logger still saves the map every 15 s. Idle: full page as before (calibration, settings, test turns).
+- **Measured from now on:** slowest page request of the run (`wmax`, µs) in `/api/s`, on the page ("slowest page request"), at the end of the "SECTION 1 finished" line and in the logger track CSV (`web_max_us`).
+- Built: esp32s3_brain_web, esp32s3_brain, esp32s3_brain_s1practice; host check. Start-up text says v4.6t. Not on the robot yet (upload when the battery is charged).
 
 ## 10 Dec 2026 (~05:00) – Wi-Fi uploads failed because the battery was LOW; at 11.8 V the Wi-Fi upload works
 
@@ -90,12 +327,21 @@ Data: `docs/ground_truth/results.json` (website page ground_truth.html). Tool: `
 - **The S3 browned out in the 500 mm drive** ("S3 start reason: BROWN-OUT: supply dipped"): the brain restarted mid-drive, the Mega lost the link and eased to a stop at 550 mm instead of 500. Odometry and gyro of that drive were lost. The S3 runs from an LM2596 5 V buck (both bucks on the robot are LM2596). The 10 Dec run 6 also ended in an S3 restart (panic). Check: the 5 V at the S3 under motor start (scope / min-hold meter), a large capacitor (470–1000 uF) at the S3 5 V input, and the ground path from the battery to the S3.
 - Right encoder 1.6 % short of the left on the same straight 550 mm: one wheel or tyre slightly smaller, or slip. The brain takes its heading from the gyro, so this mostly affects distance (−0.8 % on the average).
 
+## 10 Dec 2026 (~03:40) – brain v4.6s: exit-check fix at the gap, bigger stack against the run 6 crash (not on the robot yet)
+
+- **Team report on run 6:** the robot physically stopped exactly at the Section 2 entrance (where it was when the S3 crashed). So the pose at the gap mouth was right and the exit check's 12 cm move back was wrong.
+- **Exit check:** in the last 15 cm before the gap (y > 1.064, x inside the gap 0.101–0.339) and with no impossible reading (< 0.04 m off) the pose is trusted, even if only 1 reading matches a wall. Run 6 had 0.00 m off, 1 match. A real loss (v4.6i: 35 cm) gives impossible readings and is still corrected.
+- **Crash (panic, run 6 at ~277 s):** no backtrace (it goes to USB serial only). Everything runs on the Arduino loop task (8 KB stack), and the web handlers run deep inside it (runS1 → step → webPoll → WebServer). A stack overflow is the likeliest cause: the loop task now has 16 KB (`SET_LOOP_TASK_STACK_SIZE`).
+- **To find it if it happens again:** the web build keeps the last log line, the lowest free loop stack and the lowest free internal heap in RTC memory. After a crash, watchdog or brown-out restart it logs `before the restart: lowest free stack … B, heap … B (largest block … B); last log: …`. `/api/s` also gives `stk`, `heap`, `blk`, and `s1_run_logger.py` writes them into the track CSV.
+- Builds: esp32s3_brain and esp32s3_brain_web (PlatformIO), host check and SIL compile. Start-up text says v4.6s. Code commit 8818002.
+
 ## 10 Dec 2026 (~03:30) – brain v4.6s: ground-truth test tools (web build only); results go on the team website
 
 - `esp32s3_brain_web` (WEB_DEBUG only, not in the competition build): `/api/drive?mm=N` = straight drive on odometry only (no line / wall fixes), one log line with ticks per wheel, odometry forward / sideways and the Mega gyro change; `/api/wheels?l=&r=&ms=` = wheel speed test (WHEELS IN THE AIR), log line with the measured speed of each wheel. `/api/s` now also gives encoder ticks (eL, eR), the raw Mega gyro angle (gr), ENC_CPR, R_WHEEL, HALF_TRACK. Calibration unchanged.
 - `firmware/tools/truth_test.py`: runs one move or check at a time over Wi-Fi and prints the firmware's numbers; the measured values go into `docs/ground_truth/results.json`.
 - Website: new page `ground_truth.html` (versions/build_site.py, linked from the main page): results table (firmware, real, difference, % error), firmware-vs-real bars, ToF reading vs real distance, test-drive path vs real end point, wheel speed and heading over a move, battery. Seeded with the 10 Dec sensor calibration (ToF / sonar sweep, gyro). Goes live when merged to main.
 - Upload: Wi-Fi upload timed out again (espota invitation, PC on the home Wi-Fi); uploaded over USB (COM12). The S3 stayed silent after the USB flash until the RST button was pressed. After the restart: "brain v4.6s ... ready", but **"link lost – waiting for the Mega"** (battery 0 V) – check the Mega's power.
+
 
 ## 10 Dec 2026 (~03:15) – ToF offsets made the code default; results sheet filled
 

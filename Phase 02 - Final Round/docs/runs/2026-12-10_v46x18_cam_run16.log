@@ -1,0 +1,95 @@
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: software / upload (3)
+[   0.0] GuardianBot brain v4.6x18 (camera tiles on with the locked camera, maze tiles from the floor sensor again, S3 
+[  32.1] link lost - waiting for the Mega
+[   0.3] start heading: side ToF say -28.3 deg off - too much to trust, assuming straight
+[   0.3] turn -0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end -0.0 deg, 0.02 s
+[   0.3]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   0.4] maze entrance x: left ToF 0.042 -> 0.205 (gap wall) or 0.110 (arena wall): using 0.205
+[   6.1] turn +180 deg [1.5/0.60 new]: peak 60 deg/s, past 0.0 deg, end +0.4 deg, 5.70 s
+[   6.1]   data age max 0 ms, skipped 0, peak PWM L -80 R 72
+[   6.2] starting at the maze entrance y~1.275
+[  11.9] turn -180 deg [1.5/0.60 new]: peak 89 deg/s, past 0.5 deg, end +0.5 deg, 5.74 s
+[  11.9]   data age max 0 ms, skipped 0, peak PWM L 96 R -72
+[  13.4] turn -1 deg [1.5/0.60 new]: peak 6 deg/s, past 0.0 deg, end -1.1 deg, 0.02 s
+[  13.4]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[  15.9] turn +5 deg [1.5/0.60 new]: peak 19 deg/s, past 0.0 deg, end +0.6 deg, 0.60 s
+[  15.9]   data age max 0 ms, skipped 0, peak PWM L -42 R 46
+[  20.9] turn -90 deg [1.5/0.60 new]: peak 61 deg/s, past 1.7 deg, end +0.9 deg, 4.38 s
+[  20.9]   data age max 0 ms, skipped 0, peak PWM L -60 R -70
+[  25.3] turn +90 deg [1.5/0.60 new]: peak 52 deg/s, past 0.2 deg, end -0.3 deg, 3.54 s
+[  25.3]   data age max 0 ms, skipped 0, peak PWM L -60 R 50
+[  33.9] turn -177 deg [1.5/0.60 new]: peak 50 deg/s, past 0.0 deg, end +0.1 deg, 5.86 s
+[  33.9]   data age max 0 ms, skipped 0, peak PWM L 56 R -52
+[  37.9] turn +90 deg [1.5/0.60 new]: peak 57 deg/s, past 0.1 deg, end -0.2 deg, 3.38 s
+[  37.9]   data age max 0 ms, skipped 0, peak PWM L -64 R 54
+[  43.6] turn -88 deg [1.5/0.60 new]: peak 56 deg/s, past 1.5 deg, end +1.1 deg, 3.88 s
+[  43.6]   data age max 0 ms, skipped 0, peak PWM L 58 R -56
+[  52.6] turn -178 deg [1.5/0.60 new]: peak 65 deg/s, past 3.3 deg, end -0.3 deg, 7.16 s
+[  52.6]   data age max 0 ms, skipped 0, peak PWM L 76 R -66
+[  58.7] turn +90 deg [1.5/0.60 new]: peak 51 deg/s, past 2.9 deg, end +1.0 deg, 4.22 s
+[  58.7]   data age max 0 ms, skipped 0, peak PWM L -54 R 52
+[  64.2] turn +88 deg [1.5/0.60 new]: peak 50 deg/s, past 1.9 deg, end -1.0 deg, 3.70 s
+[  64.2]   data age max 0 ms, skipped 0, peak PWM L -60 R 52
+[  73.0] turn -177 deg [1.5/0.60 new]: peak 55 deg/s, past 0.4 deg, end +0.6 deg, 5.94 s
+[  73.0]   data age max 0 ms, skipped 0, peak PWM L 60 R -54
+[  79.1] turn -87 deg [1.5/0.60 new]: peak 51 deg/s, past 0.0 deg, end -1.0 deg, 3.22 s
+[  79.1]   data age max 0 ms, skipped 0, peak PWM L 60 R -58
+[  87.6] turn -111 deg [1.5/0.60 new]: peak 71 deg/s, past 0.0 deg, end -0.2 deg, 4.46 s
+[  87.6]   data age max 0 ms, skipped 0, peak PWM L 138 R -106
+[  93.0] turn +88 deg [1.5/0.60 new]: peak 52 deg/s, past 0.0 deg, end +0.8 deg, 3.34 s
+[  93.0]   data age max 0 ms, skipped 0, peak PWM L -72 R 64
+[ 100.0] turn -179 deg [1.5/0.60 new]: peak 61 deg/s, past 2.4 deg, end +1.0 deg, 6.96 s
+[ 100.0]   data age max 0 ms, skipped 12, peak PWM L 74 R 60
+[ 105.1] turn +94 deg [1.5/0.60 new]: peak 57 deg/s, past 0.0 deg, end +1.1 deg, 3.32 s
+[ 105.1]   data age max 0 ms, skipped 0, peak PWM L -58 R 56
+[ 111.4] turn +93 deg [1.5/0.60 new]: peak 61 deg/s, past 0.0 deg, end +0.2 deg, 3.56 s
+[ 111.4]   data age max 0 ms, skipped 14, peak PWM L -56 R 54
+[ 117.2] turn -180 deg [1.5/0.60 new]: peak 58 deg/s, past 0.0 deg, end -0.9 deg, 5.76 s
+[ 117.2]   data age max 0 ms, skipped 0, peak PWM L 68 R -58
+[ 121.3] turn -88 deg [1.5/0.60 new]: peak 56 deg/s, past 0.0 deg, end -0.8 deg, 3.34 s
+[ 121.3]   data age max 0 ms, skipped 0, peak PWM L 64 R -58
+[ 127.3] turn -84 deg [1.5/0.60 new]: peak 56 deg/s, past 0.0 deg, end -1.1 deg, 3.12 s
+[ 127.3]   data age max 0 ms, skipped 0, peak PWM L 64 R -62
+[ 132.6] turn -86 deg [1.5/0.60 new]: peak 62 deg/s, past 0.5 deg, end +0.7 deg, 3.30 s
+[ 132.6]   data age max 0 ms, skipped 0, peak PWM L 70 R -58
+[ 139.0] turn +93 deg [1.5/0.60 new]: peak 50 deg/s, past 3.4 deg, end +0.8 deg, 4.48 s
+[ 139.0]   data age max 0 ms, skipped 0, peak PWM L -62 R 54
+[ 145.1] turn +91 deg [1.5/0.60 new]: peak 50 deg/s, past 0.6 deg, end -0.7 deg, 3.44 s
+[ 145.1]   data age max 0 ms, skipped 0, peak PWM L -56 R 52
+[ 150.5] turn +94 deg [1.5/0.60 new]: peak 55 deg/s, past 0.0 deg, end +1.0 deg, 3.58 s
+[ 150.5]   data age max 0 ms, skipped 0, peak PWM L -66 R 58
+[ 154.0] turn -89 deg [1.5/0.60 new]: peak 55 deg/s, past 0.5 deg, end +0.6 deg, 3.46 s
+[ 154.0]   data age max 0 ms, skipped 0, peak PWM L 74 R -54
+[ 159.1] turn -86 deg [1.5/0.60 new]: peak 53 deg/s, past 1.1 deg, end +1.1 deg, 3.38 s
+[ 159.1]   data age max 0 ms, skipped 0, peak PWM L 62 R -54
+[ 159.1] explored. blue=0 green=0 -> BLUE (ToF-centred steps 1290)
+[ 159.1] r4 .#oo# .#ooo .#o#o .#ooo .#o#o .#ooo .###o ?#--# ?##-- 
+[ 159.1] r3 .o#o# .o### .#oo# .o#oo .#o## .o#oo .#--# ?---- ?-#-- 
+[ 159.1] r2 .ooo# .##oo .o#o# .oo## .#ooo .o##o ?---# ?---- ?-#-- 
+[ 159.1] r1 .o#o# .oo## .oo#o .###o .oo## .###o ?--## ?--#- ?-##- 
+[ 160.0] no path?? stuck at c6 r4
+[ 160.0] section 2 maze done t=160.0s
+[ 160.0] ========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========
+[ 160.0] [S3] clues: blue tiles=0 green tiles=0 right turns=0 left turns=0 (path -1 cells)
+[ 160.0] [S3] robot plays for the Blue Sentinels (cylinder)
+[ 160.0] [S3] clue 1 value 0 unusable
+[ 160.0] [S3] clue 2 value 0 unusable
+[ 160.0] [S3] clue 3 value 0 unusable
+[ 160.0] [S3] clue 4 value 0 unusable
+[ 164.2] turn +92 deg [1.5/0.60 new]: peak 50 deg/s, past 2.7 deg, end -0.2 deg, 4.16 s
+[ 164.2]   data age max 0 ms, skipped 0, peak PWM L -62 R 56
+[ 168.2] turn -73 deg [1.5/0.60 new]: peak 49 deg/s, past 2.1 deg, end +0.3 deg, 4.02 s
+[ 168.2]   data age max 0 ms, skipped 0, peak PWM L 66 R -54
+[ 240.7] turn +20 deg [1.5/0.60 new]: peak 5 deg/s, past 0.0 deg, end +20.0 deg, 12.08 s
+[ 240.7]   data age max 0 ms, skipped 0, peak PWM L -208 R 208
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] before the restart: lowest free stack 12560 B, heap 13016 B (largest block 7668 B); last log: [   0.0] camera 
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: WATCHDOG (5)
+[   0.0] GuardianBot brain v4.6x18 (camera tiles on with the locked camera, maze tiles from the floor sensor again, S3 
