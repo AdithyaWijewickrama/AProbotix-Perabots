@@ -627,6 +627,14 @@ void hFrame() {
   portEXIT_CRITICAL(&camMux);
   web.send_P(200, "application/octet-stream", (const char *)out, 4 + w * h * 2);
 }
+void hCamReg() {   // live camera tuning: write one OV7670 register (write-only bus; 0x12 = reset is refused)
+  sensor_t *sn = esp_camera_sensor_get();
+  if (!camOk || !sn) { web.send(500, "text/plain", "no camera"); return; }
+  int r = strtol(web.arg("r").c_str(), nullptr, 0), v = strtol(web.arg("v").c_str(), nullptr, 0);
+  if (r < 0 || r > 0xC9 || v < 0 || v > 255 || r == 0x12) { web.send(400, "text/plain", "bad"); return; }
+  SCCB_Write(sn->slv_addr, (uint8_t)r, (uint8_t)v);
+  web.send(200, "text/plain", "ok");
+}
 void hGrid() {
   static uint16_t g[CAM_W * CAM_H];
   portENTER_CRITICAL(&camMux);
@@ -746,6 +754,7 @@ void setup() {
   web.on("/api/ctl", hCtl);
   web.on("/api/frame", hFrame);
   web.on("/api/grid", hGrid);
+  web.on("/api/camreg", hCamReg);
   web.on("/api/routine", hRoutine);
   web.on("/api/set", hSet);
   web.on("/api/tofzero", hTofZero);
