@@ -1,0 +1,32 @@
+# GuardianBot v4.6 – open errors tracker
+
+One line per robot / firmware error, most dangerous first. Kept by the "errors" Claude session (branch `claude/errors-9039e6`).
+Details of every test are in [GuardianBot_v4.6_hw_test_log.md](GuardianBot_v4.6_hw_test_log.md). Last updated: 10 Dec 2026.
+
+Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIXED-CODE** (fixed in code, not tested on the robot), **HW-STEPS** (team must do the steps below), **VERIFIED** (works on the robot), **CLOSED**.
+
+| ID | Symptom | Evidence | Cause | Status | Owner |
+|---|---|---|---|---|---|
+| E1 | S3 brown-out restarts (also with motors off) | Start reason BROWN-OUT; buck 5.0 V but S3 5 V pin 4.6 V at idle (robot-truth-test, 10 Dec ~04:30) | ~3 ohm in the 5 V / GND path to the S3 (Dupont joints suspected); Wi-Fi peaks 0.4–0.5 A drop it > 1 V | **HW-STEPS** (below) | team |
+| E2 | S3 crash (panic) in S1 run 6 at 277 s | `S3 start reason: CRASH (panic) (4)`, no backtrace | Most likely loop-task stack overflow (web handlers run deep inside the loop). v4.6s: 16 KB loop stack + RTC breadcrumbs (stack / heap / last log line printed after a crash) | **FIXED-CODE** (no crash in runs 7, 8; run 7 lowest free heap 11 KB, block 7.7 KB: watch) | errors |
+| E3 | Control loop stalls: "link lost – waiting for the Mega" at S1 start, 12–43 Mega packets skipped per turn | Run 7 (v4.6t): slowest page request **2.1 s** (`wmax`), though the light page sends < 1.5 KB | `WebServer.handleClient()` runs inside the 20 ms `step()` and blocks on a slow / kept-open Wi-Fi client | **CAUSE** – fix proposed: web server + OTA in their own task on core 0 (waiting for team OK) | errors |
+| E4 | Robot touched boxes 8 and 1 in S1 run 8 although both were mapped | Run 8 (v4.6s2) legs 43–45: 40 / 38 / 156 mm legs, centre 65 mm from box 8 (body 85); leg 12: 61 mm from box 1 | A* "escape zone" (10 cm around the start) let the path use any cell, even inside a box, with or without trouble at the start; it moves with the robot, so short legs inched it through a 12.7 cm gap | **FIXED-CODE** v4.6u: escape cells must be no closer than the robot is now (1 cm slack). Box 1 may also have been mapped late (not checked: no map at 45 s) | errors |
+| E5 | S1 exit check moved a correct pose 12 cm back at the gap (run 6) | Run 6 log 250.7 s | Too few wall matches at the gap mouth were treated as "lost" | **VERIFIED** – v4.6s fix; run 8 (v4.6s2) finished at the exit in 136.8 s, end ~1 cm off | — |
+| E6 | SIM: artificial low strip run still ends ~28 cm off | webots-sim SIL runs (PR #19) | Stuck check does not fire against a low obstacle under all ToFs (SIM only; not in the arena) | **OPEN** – needs a Webots run (ask the user first) | errors |
+| E7 | Left-rear ToF reads short from 60 cm (−16 … −154 mm) | Sensor calibration 10 Dec | Probably tilted down (sees the floor far away) | **HW-STEPS**: check it is level, re-run `sensor_cal.py` for LR | team |
+| E8 | Two brain builds in parallel: v4.6s2 (truth-test drive, R_WHEEL 21.8) and v4.6t/u (light page, escape-zone fix) | branches `claude/robot-truth-test-bff0ca`, `claude/errors-9039e6` | — | **OPEN** – merge needed (team decides); R_WHEEL 21.8 already carried into v4.6t/u | coordinator |
+| E9 | Host check failed on Windows (MinGW `strnlen_s` clash); test bench WiFi stub | `check.sh` | Stub redefined a MinGW function | **OPEN again** – MinGW clash fixed, but `check.sh` fails when a local `wifi_secrets.h` exists: the test bench home-Wi-Fi code needs WiFi.mode/begin/status/setHostname/setSleep/disconnect, WIFI_STA, WL_CONNECTED in `hostcheck/Arduino.h` | errors |
+| E10 | After a USB flash the S3 stays silent until RST; Wi-Fi uploads sometimes time out | robot-truth-test, 10 Dec | Not known (USB auto-reset / Wi-Fi with low 5 V, see E1) | **OPEN** – OTA worked twice on 10 Dec at 11.79 V | — |
+
+## E1 – hardware steps (brown-outs): find the bad joint, then add a capacitor
+
+Robot on the bench, battery charged, motors off, S3 running (Wi-Fi on). Multimeter on DC volts (2 V or 20 V range).
+
+1. **Total drop:** red probe on the LM2596 OUT+, black probe on the **S3 5V pin** (on the S3 board itself). Write it down (was ~0.4 V; good < 0.1 V).
+2. **Find the hop that loses it** – measure the volts **across** each joint on the 5 V side (red on the buck side, black on the S3 side):
+   a. buck OUT+ → deck 5 V input pad; b. deck 5 V input → Mega 5V1 header **R7C23**; c. R7C23 → S3PWR pin 1 **R5C43**; d. R5C43 → S3 5V pin (PWR cable + its Dupont ends).
+3. Same on the **GND side** (red on the S3 side, black on the buck side): S3 GND pin → S3PWR pin 2 **R5C44** → deck GND → buck OUT−.
+4. **Any hop above 0.05 V is bad.** Typical: a loose Dupont housing, a thin jumper wire, a cold solder joint. Re-solder it, or replace that hop with a short soldered wire (0.5 mm² or thicker), 5 V and GND twisted together.
+5. **Capacitor:** solder a **470–1000 µF, 10 V or higher** electrolytic across 5 V / GND right at the S3 carrier (S3PWR R5C43 = +, R5C44 = −; **stripe to GND**), plus a 100 nF ceramic next to it if you have one.
+6. **Check:** S3 5V pin ≥ **4.9 V** at idle and ≥ **4.75 V** during a Wi-Fi upload (watch the meter during an OTA). Report the numbers; they go in the hw test log.
+7. Do not raise the buck above 5.0 V to hide the drop: the Mega and sensors share that rail.

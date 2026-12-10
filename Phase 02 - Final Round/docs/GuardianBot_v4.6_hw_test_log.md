@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~09:40) – brain v4.6u: A* escape zone can only lead OUT (run 8 touched boxes 8 and 1); error tracker
+
+- **Run 8 (v4.6s2, robot-truth-test):** touched box 8 (legs 43–45: 40 / 38 / 156 mm, centre 65 mm from the box, body 85) and box 1 (leg 12: 61 mm), although both were on the map.
+- **Cause:** `astar()` let every cell within 10 cm of the start be used, even cells inside a box (cost 25), whether or not the robot was in trouble. The zone moves with the robot, so short legs inched it through the 12.7 cm gap between boxes 4 and 8.
+- **Fix (v4.6u, not on the robot, no SIL run yet):** an escape cell must be no closer to anything than the robot is now (1 cm slack); with good clearance at the start there is no escape zone. Box 1 may also have been mapped late (no map at 45 s to check).
+- New tracker of all open errors: `docs/GuardianBot_v4.6_open_errors.md` (with the brown-out hardware steps). Hand-off: `docs/handoffs/2026-12-10_errors_session_handoff.md`.
+
 ## 10 Dec 2026 (~09:00) – v4.6t carries R_WHEEL 0.0218 (from the truth-test branch, team OK)
 
 - robot-truth-test put brain v4.6s2 (v4.6s + R_WHEEL 0.0218, commit 43cc738) on the robot for its drives; v4.6t is not on the robot now.

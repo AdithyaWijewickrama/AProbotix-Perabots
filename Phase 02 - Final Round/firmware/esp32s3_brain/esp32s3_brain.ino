@@ -948,6 +948,12 @@ bool astar(float sx, float sy, float gx, float gy, float hard = R_HARD) {
   // landed near it). Cells within 10 cm of where it stands may then be used, at a high cost, so it can drive out
   // instead of finding "no path" for ever (team test 8 Dec: 30 x "no path" at the same spot).
   const int ESC = (int)(0.10f / G);
+  // v4.6u (robot 10 Dec, run 8: touched boxes 8 and 1 although both were mapped): the escape zone let A* use ANY
+  // cell near the start, even inside a box, and it moved with the robot - short legs (40, 38 mm) inched it through
+  // a 12.7 cm gap between boxes 4 and 8. Now an escape cell must be no closer to anything than the robot is now
+  // (1 cm grid slack): it can only drive out, never in. With good clearance at the start there is no escape zone.
+  int sk = (si >= 0 && si < NX && sj >= 0 && sj < NY) ? sj * NX + si : -1;
+  const float escMin = (sk >= 0 ? fminf(clearD[sk], hard) : hard) - 0.01f;
   for (int k = 0; k < NX * NY; k++) { bestA[k] = 1e9f; prevA[k] = -1; }
   bestA[s] = 0; heapN = 0; hpush({0, 0, s});
   static const int8_t DI[8] = {1, -1, 0, 0, 1, 1, -1, -1}, DJ[8] = {0, 0, 1, -1, 1, -1, 1, -1};
@@ -967,7 +973,7 @@ bool astar(float sx, float sy, float gx, float gy, float hard = R_HARD) {
       if (a < 0 || a >= NX || b < 0 || b >= NY) continue;
       int k2 = b * NX + a;
       float cl = clearD[k2];
-      if (cl < hard && (abs(a - si) > ESC || abs(b - sj) > ESC)) continue;
+      if (cl < hard && (abs(a - si) > ESC || abs(b - sj) > ESC || cl < escMin)) continue;
       float m = cl < R_INF ? 25.0f : cl < R_SOFT ? 1.0f + 2.5f * (R_SOFT - cl) / (R_SOFT - R_INF) : 1.0f;
       float d2 = e.d + (q < 4 ? 1.0f : 1.41421356f) * m;
       if (d2 < bestA[k2]) {
@@ -2039,7 +2045,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6t (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6u (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
