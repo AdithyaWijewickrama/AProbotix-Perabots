@@ -29,6 +29,8 @@ inline int classifyTcs(float r, float g, float b) {
   float m = fmaxf(r, fmaxf(g, b));
   if (m < 40) return FLOOR;                                  // dark: black line / nothing under the sensor
   if (b >= 40 && b > 1.4f * r && b > 1.4f * g) return BLUE;
-  if (g >= 40 && g > 1.4f * r && g > 1.4f * b) return GREEN;
+  // 10 Dec 2026 (real maze, covered sensor): the shiny green tile reads ~69/92/39 (G only 1.3 x R) -> looser green rule;
+  // black floor ~15/16/20 (< 40), blue tile ~27/29/65 (G < 50) cannot pass it
+  if (g >= 50 && g > 1.2f * r && g > 1.8f * b) return GREEN;
   return JUNK;                                               // white floor, tile edges, anything unsure
 }

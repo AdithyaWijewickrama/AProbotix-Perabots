@@ -223,6 +223,7 @@ static const float S1_W = 2.44f, S1_H = 1.22f;
 #endif
 static const float START_X = S1_W - 0.125f, START_Y = 0.125f;
 static const float CELL = 0.25f, MX0 = 0.095f, MY0 = 1.33f;
+#define CAM_TILES 0   // v4.6x2 (10 Dec 2026): 0 = maze tiles from the floor TCS only (camera saw blue on green tiles); 1 = camera votes too
 #define COLS 9
 #define ROWS 4
 static const int END_C = 8, END_R = 3;

@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~12:00) – brain v4.6x / v4.6x2: ToF wall centring in the maze; maze tiles from the floor TCS only (camera off for tiles)
+- **v4.6x**: maze legs steer on the side ToF pairs (both sides: equal distances; one side: 0.119 m from the wall face; none: map line as before). Both ToFs of a pair must read < 15 cm and agree within 3 cm; heading within 20 deg of the leg. Not in enterMaze. Count logged at the end ("ToF-centred steps"). New web check `/api/col` (floor TCS raw/RGB/class, camera average + pixel class counts).
+- **Colour calibration on the real maze** (team added a light cover around the floor TCS, cut so its LEDs reach the floor; white balance key 4 on white paper): white raw 85/80/99. Blue tile ~27/29/65 -> BLUE 4/4. Black floor ~15/16/20 -> floor. **Green tile (shiny film) reads grey at most spots** (42/48/41, 123/120/100; best spot 69/92/39, G only 1.3 x R). Camera (lower-middle average and pixel classes) did not see green at all and counted ~20 BLUE pixels while facing green; black floor reads ~91/110/99 in the camera.
+- colour.h classifyTcs green rule loosened to G >= 50, G > 1.2 R, G > 1.8 B (copied to the test bench).
+- **v4.6x2**: `CAM_TILES 0` (config.h): camera tile votes off. floorColour(): in the maze, anything not dark, not white (< 230) and not bluish = GREEN. Exploration goal = stand IN each undecided possible dead end and decide it on the TCS votes (~0.3 s), instead of looking at it with the camera from 1-2 cells away. Host check passes; not run in SIL or on the robot yet.
+- Cruise speed 0.25 m/s in this build. Uploads: Wi-Fi OTA failed twice at 11.05 V (battery low), USB worked.
+
 ## 10 Dec 2026 (~11:00) – cruise speed V_MAX 0.30 -> 0.25 m/s (team: a bit slower)
 - Set live on the robot (v4.6s5, /api/set vmax; lost on restart, not saved in prefs) and as the code default in `esp32s3_brain/config.h` (web/competition build) for v4.6w. Turn speed / acc unchanged.
 

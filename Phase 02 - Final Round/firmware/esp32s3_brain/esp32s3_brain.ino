@@ -419,7 +419,16 @@ void waitS(float sec) { for (int i = 0; i < (int)(sec / STEP_S); i++) { driveLR(
 
 // ============================================================ colour
 #include "colour.h"   // FLOOR / BLUE / GREEN / JUNK, tcsRGB(), classify(): shared with the test bench
-int floorColour() { uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c)); float r, g, b; tcsRGB(c, whiteF, r, g, b); return classifyTcs(r, g, b); }
+// v4.6x2 (10 Dec 2026, real maze): the shiny green tiles often read grey to the covered TCS (42/48/41, 123/120/100), the
+// black floor reads ~15-20 and blue stays clearly blue. In the maze (the only user of floorColour) anything bright that is
+// not blue and not white is the green tile.
+int floorColour() {
+  uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c)); float r, g, b; tcsRGB(c, whiteF, r, g, b);
+  int k = classifyTcs(r, g, b);
+  float m = fmaxf(r, fmaxf(g, b));
+  if (k == JUNK && m < 230 && b < 1.2f * fmaxf(r, g)) k = GREEN;
+  return k;
+}
 int frontColour() { return JUNK; }   // v4.5: no front TCS3200 (telemetry slot is now diag[])
 
 // ============================================================ SECTION 2: maze model
@@ -544,6 +553,7 @@ void look() {
   memset(hits, 0, sizeof(hits));
   bool any = false;
   float c_ = cosf(yaw), s_ = sinf(yaw);
+  if (camNew && !CAM_TILES) camNew = false;     // v4.6x2: camera tile votes off until the camera is tuned
   if (camNew) {
     camNew = false;
     float camx = px + c_ * CAM_X - s_ * CAM_Y, camy = py + s_ * CAM_X + c_ * CAM_Y;
@@ -703,6 +713,7 @@ bool plan(int c0, int r0, int h0, bool (*goal)(int, int, int), bool allowUnk, bo
 }
 // stand where the camera looks at an undecided possible dead end 1 or 2 cells ahead
 bool exploreGoal(int c, int r, int h) {
+  if (!CAM_TILES) return needed(c, r);           // v4.6x2: floor TCS only -> stand IN the undecided cell
   int nc = c + DC[h], nr = r + DR[h];
   if (!inGrid(nc, nr) || sureWall(c, r, h)) return false;
   if (needed(nc, nr)) return true;
@@ -711,12 +722,13 @@ bool exploreGoal(int c, int r, int h) {
 }
 bool endGoal(int c, int r, int h) { return c == END_C && r == END_R; }
 
+int tofCentreN = 0;                               // v4.6x: maze leg steps that steered on the side ToF walls (log)
 void showMajority() {
   int nb, ng;
   tileTotals(nb, ng);
   bool blue = nb >= ng;
   out.out = (out.out & ~(OUT_LED_BLUE | OUT_LED_GREEN)) | (blue ? OUT_LED_BLUE : OUT_LED_GREEN);
-  logf_("explored. blue=%d green=%d -> %s", nb, ng, blue ? "BLUE" : "GREEN");
+  logf_("explored. blue=%d green=%d -> %s (ToF-centred steps %d)", nb, ng, blue ? "BLUE" : "GREEN", tofCentreN);
 }
 
 bool nextPlan(int c, int r, int h) {
@@ -739,7 +751,30 @@ int fwdCount() { int k = 0; for (int i = 1; i < pathN; i++) { if (pathH[i] != pa
 // driveLine(): heading error + cross-track error to the cell-centre line (lat > 0 = line to the left).
 // v4.6s5: maze run 3 swung ~35 deg off the leg (pose jumps from wall fixes -> big cross-track error x 12) and hit
 // the c4 r3 wall. Now the centring only bends the wanted heading, at most 12 deg, and the heading is held to that.
-void mazeSteer(float v, float hd, float lat) {
+// v4.6x (10 Dec 2026): maze legs centre on the side WALLS seen by the side ToF pairs, not on the map line (runs 2-4
+// pushed walls 4/2/12 times: wall fixes moved the pose, the robot steered to the wrong line). A side counts when both
+// ToFs of its pair read a wall within 15 cm (a cell opening reads >= 30 cm) and agree within 3 cm. Both sides: equal
+// distances; one side: half a cell from it (wall face 6 mm from the cell line). None: the map line (as before).
+bool tofLat(float hd, float &lat) {
+  const int pr[2][2] = {{TOF_LF, TOF_LR}, {TOF_RF, TOF_RR}};
+  const float face = 0.5f * CELL - 0.006f;        // 0.119 m: robot centre to wall face when centred
+  float cs = cosf(wrapA(yaw - hd));
+  float dist[2]; bool ok[2];
+  for (int k = 0; k < 2; k++) {
+    float df = D[pr[k][0]], dr = D[pr[k][1]];
+    ok[k] = df > TOF_MIN && df < 0.15f && dr > TOF_MIN && dr < 0.15f && fabsf(df - dr) < 0.03f;
+    dist[k] = (fabsf(SENS[pr[k][0]].y) + 0.5f * (df + dr)) * cs;
+  }
+  if (ok[0] && ok[1]) lat = 0.5f * (dist[0] - dist[1]);
+  else if (ok[0]) lat = dist[0] - face;            // far from the left wall -> line to the left (lat > 0)
+  else if (ok[1]) lat = face - dist[1];
+  else return false;
+  return true;
+}
+
+void mazeSteer(float v, float hd, float lat, bool walls) {
+  float tl;
+  if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) { lat = tl; tofCentreN++; }
   float want = hd + clampf(3.0f * lat, -0.21f, 0.21f);
   driveLR(v, clampf(4.0f * wrapA(want - yaw), -1.0f, 1.0f));
 }
@@ -752,7 +787,7 @@ void enterMaze() {
     float rem = 1.455f - py;
     if (rem < 0.004f) break;
     float cx, cy; centre(0, 0, cx, cy);
-    mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HP_F, px - cx);   // heading +y: line to the left when cx < px
+    mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HP_F, px - cx, false);   // heading +y: line to the left when cx < px
   }
   fullStop();
 }
@@ -779,7 +814,7 @@ void runMaze() {
       int k = ok ? fwdCount() : 0;
       float tx, ty; centre(dc + ax * k, dr + ay * k, tx, ty);
       float rem = (tx - px) * ax + (ty - py) * ay;
-      if (rem > 0.004f) mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HANG[h], -(tx - px) * ay + (ty - py) * ax);
+      if (rem > 0.004f) mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HANG[h], -(tx - px) * ay + (ty - py) * ax, py > MY0 + 0.05f);
       if (rem <= 0.004f || D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) { fullStop(); running = false; wait = 0; }
     } else {
       setVW(0, 0);
@@ -789,6 +824,11 @@ void runMaze() {
       if (pathN == 1) {
         if (c == END_C && r == END_R && !exploring) return;
         wait++;
+        if (!CAM_TILES && inGrid(c, r) && seen[c][r] < 0) {   // v4.6x2: standing in the cell: decide it on the floor TCS votes
+          if (wait > 15 && seen[c][r] < 0) { decideColour(c, r); mapDirty = true; }
+          if (wait > 30 && seen[c][r] < 0) { seen[c][r] = FLOOR; mapDirty = true; }
+          continue;
+        }
         if (wait > 6) {                      // looking at the cells ahead: decide on the votes so far
           int cc = c, cr = r;
           for (int k = 0; k < 2; k++) {
@@ -2063,7 +2103,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6w (as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6x2 (maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

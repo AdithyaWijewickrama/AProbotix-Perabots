@@ -246,6 +246,25 @@ void webBegin() {
     if (bweb.hasArg("s1only")) webS1Only = bweb.arg("s1only").toInt() != 0;
     webStartReq = true; bweb.send(200, "text/plain", "ok");
   });
+  bweb.on("/api/col", []() {                  // v4.6x calibration check: floor TCS + camera (lower middle) colour now
+    uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c));
+    float r, g, b; tcsRGB(c, whiteF, r, g, b);
+    float cr = 0, cg = 0, cb = 0; int cn = 0;
+    for (int v = CAM_H / 2; v < CAM_H; v++) for (int u = CAM_W / 4; u < 3 * CAM_W / 4; u++) {
+      float pr, pg, pb; camRGB(camImg[v * CAM_W + u], camGain, pr, pg, pb); cr += pr; cg += pg; cb += pb; cn++;
+    }
+    if (cn) { cr /= cn; cg /= cn; cb /= cn; }
+    int pc[4] = {0, 0, 0, 0};                 // whole picture: pixels per class (floor, blue, green, junk)
+    for (int i = 0; i < CAM_W * CAM_H; i++) { float pr, pg, pb; camRGB(camImg[i], camGain, pr, pg, pb); int k = classify(pr, pg, pb); pc[k < 0 ? 3 : k]++; }
+    const char *nm[] = {"floor", "BLUE", "GREEN"};
+    int kt = classifyTcs(r, g, b), kc = classify(cr, cg, cb);
+    char s[440];
+    snprintf(s, sizeof(s), "{\"tcsRaw\":[%u,%u,%u,%u],\"tcsRGB\":[%.0f,%.0f,%.0f],\"tcs\":\"%s\",\"white\":[%.0f,%.0f,%.0f],"
+             "\"camRGB\":[%.0f,%.0f,%.0f],\"cam\":\"%s\",\"camGain\":[%.2f,%.2f,%.2f],\"camPix\":{\"floor\":%d,\"blue\":%d,\"green\":%d,\"junk\":%d}}",
+             c[0], c[1], c[2], c[3], r, g, b, kt < 0 ? "junk" : nm[kt], whiteF[0], whiteF[1], whiteF[2],
+             cr, cg, cb, kc < 0 ? "junk" : nm[kc], camGain.r, camGain.g, camGain.b, pc[0], pc[1], pc[2], pc[3]);
+    bweb.send(200, "application/json", s);
+  });
   bweb.on("/api/stop", []() {
     snprintf(rtcStopWho, sizeof(rtcStopWho), "web STOP from %s (%s) at %.1f s", bweb.client().remoteIP().toString().c_str(),
              bweb.header("User-Agent").substring(0, 48).c_str(), tSim);
