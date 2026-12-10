@@ -64,7 +64,11 @@ static const float HALF_TRACK = 0.062f;    // 124 mm track (v4.6 design, Webots 
 #else
 static const float HALF_TRACK = 0.0645f;   // 9 Dec 2026 as built: wheel outer edges 147 (user) - 18 mm wheel width (assumed) = 129
 #endif
-static float ENC_CPR          = 613.0f;    // ticks per wheel revolution (must match mega_body; test bench "cpr"). 9 Dec 2026: team's calibration (1 m drive ~1000 mm, no wobble)
+#ifdef SIL
+static float ENC_CPR          = 613.0f;    // Matches the encoder model in mega_sil.py.
+#else
+static float ENC_CPR          = 897.0f;    // 6 V N20 pair. A saved test-bench CPR takes precedence.
+#endif
 #ifdef PRACTICE_S1
 static float V_MAX            = 0.20f;     // practice build: slower cruising for the first runs
 #else

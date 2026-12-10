@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GuardianBot Field Kit</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+</head>
+<body>
+<aside class="rail">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true">G</span><span>GuardianBot<small>FIELD KIT</small></span></a>
+  <nav aria-label="Workspace">
+    <button data-view="practice" aria-current="page"><span>◉</span> Practice bench</button>
+    <button data-view="arena"><span>▧</span> Arena lab</button>
+    <button data-view="library"><span>≡</span> Run library</button>
+    <button data-view="usb"><span>⇣</span> USB firmware</button>
+  </nav>
+  <div class="rail-foot"><strong>PeraBots 2026</strong><span>University finals · 12 Dec</span><span>Local workspace</span></div>
+</aside>
+<main>
+  <header class="top">
+    <div><div class="eyebrow" id="section-name">PRACTICE BENCH</div><h1 id="heading">Arena calibration</h1></div>
+    <div class="row top-actions"><span id="connection" class="status">Robot disconnected</span><button id="stop" class="danger" disabled>Stop motors</button></div>
+  </header>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <section id="practice" class="view">
+    <div class="event">
+      <div><span class="eyebrow">DO2 · FROM 7:00 A.M.</span><h2>Practice window <strong>30–40 min</strong></h2><p>Run diagnostics, record measurements and stage the final USB flash before handover.</p></div>
+      <div><span class="eyebrow">DO1 · OFFICIAL ARENA</span><h2>Final calibration <strong>2 min</strong></h2><p>Use the onboard <b>K4 CAL</b> button as permitted by officials. Bring your university ID.</p></div>
+    </div>
+    <article class="card connect-card">
+      <div><h2>Practice robot</h2><p id="bench-detail">Connect to the ESP test bench on the local network.</p></div>
+      <div class="row"><label for="robot-ip">Robot IP</label><input id="robot-ip" value="192.168.1.24" inputmode="decimal" size="14"><button id="connect" class="primary">Connect</button><a id="native" target="_blank" rel="noopener" hidden>Native bench ↗</a></div>
+    </article>
+    <div class="practice-grid">
+      <article class="card">
+        <div class="section-head"><h2>Run a check</h2><span class="status" id="test-location">Static</span></div>
+        <label for="check">Test</label>
+        <select id="check">
+          <optgroup label="Perception"><option value="range">ToF and sonar · near / far</option><option value="colour">Floor colour swatch</option><option value="camera">Camera frame and classification</option><option value="white">Save white balance on robot</option><option value="line-sample">Line sensor surface reference</option></optgroup>
+          <optgroup label="Movement"><option value="stationary">Idle baseline and current</option><option value="drift">Gyro bias / drift</option><option value="turn90">90° gyro and encoder check</option><option value="drive1m">Loaded 1 m drive</option><option value="slip">Acceleration and braking sweep</option><option value="line">Low-speed line-follow check</option><option value="step">Speed control step, lifted</option><option value="dirspin">Wheel direction, lifted</option><option value="deadzone">PWM minimum, lifted</option><option value="kff">Feed-forward, lifted</option><option value="servo">Grip, lift and camera tilt</option></optgroup>
+        </select>
+        <p id="test-hint"></p>
+        <div id="test-fields" class="fields"></div>
+        <label for="run-name">Run label</label><input id="run-name" placeholder="e.g. DO2 / loaded / run 1">
+        <label class="checkrow" id="ready-row" hidden><input id="ready" type="checkbox"><span id="ready-text"></span></label>
+        <button class="primary" id="run-test" disabled>Record test</button>
+      </article>
+      <article class="card">
+        <div class="section-head"><h2 id="result-title">Live evidence</h2><span id="record-status" class="status">Idle</span></div>
+        <div id="result" class="muted">Connect the robot and run a check. Raw measurements and setup notes are saved on this PC.</div>
+        <div id="camera-view" hidden><canvas id="camera" width="480" height="320" aria-label="48 by 32 robot camera view"></canvas><label class="checkrow"><input id="overlay" type="checkbox"> Show colour classes</label></div>
+        <div id="charts" hidden><canvas id="telemetry" width="760" height="280" aria-label="Motor current, PWM and heading over time"></canvas><div class="row legend"><span class="cyan">L current</span><span class="purple">R current</span><span class="green">Heading</span><span class="orange">PWM</span></div></div>
+        <div id="floor-path" hidden><h3>Estimated floor path</h3><canvas id="floor-trace" width="760" height="190" aria-label="Estimated drive path and measured tape endpoint"></canvas><div class="row legend"><span class="cyan">Encoder and gyro estimate</span><span class="red">Tape endpoint</span></div></div>
+        <div id="result-files" class="row exports"></div>
+      </article>
+    </div>
+    <article id="measure-card" class="card" hidden>
+      <h2>Pair floor measurements with the trace</h2>
+      <div class="form-grid">
+        <label>Distance (mm)<input id="actual-distance" type="number" min="0"></label>
+        <label>Offset (mm, + left)<input id="actual-left" type="number"></label>
+        <label>Payload (g)<input id="load" type="number" min="0"></label>
+        <label>Braking distance (mm)<input id="brake-distance" type="number" min="0"></label>
+        <label>Visible slip<select id="slip"><option value="">Unobserved</option><option>None seen</option><option>Startup slip</option><option>Braking slip</option><option>Both</option></select></label>
+      </div>
+      <label>Floor, alignment or lighting notes<input id="measurement-notes"></label>
+      <button id="save-notes">Save observations</button>
+    </article>
+  </section>
+  <section id="arena" class="view" hidden>
+    <div class="arena-grid">
+      <article class="card">
+        <div class="section-head"><h2>Scenario</h2><span class="status" id="arena-status">Ready</span></div>
+        <div class="form-grid">
+          <label>Layout seed<input id="seed" type="number" value="0" min="0" max="999999"></label>
+          <label>Start at<select id="start"><option value="full">Section 1 · full run</option><option value="maze">Section 2 · maze</option><option value="s3">Section 3 · board</option></select></label>
+        </div>
+        <div id="restart-clues" class="form-grid" hidden>
+          <label>Blue tiles<input id="clue-blue" type="number" min="1" max="9" placeholder="Auto"></label>
+          <label>Green tiles<input id="clue-green" type="number" min="1" max="9" placeholder="Auto"></label>
+          <label>Right turns<input id="clue-right" type="number" min="1" max="9" placeholder="Auto"></label>
+          <label>Left turns<input id="clue-left" type="number" min="1" max="9" placeholder="Auto"></label>
+        </div>
+        <div class="row"><button id="generate">Generate layout</button><button class="primary" id="simulate" disabled>Run Webots</button><button id="reference-run">Open saved reference run</button></div>
+        <h3>Edit the map</h3>
+        <label for="tool">Placement tool</label>
+        <select id="tool"><option value="select">Inspect / move box</option><option value="box">Add box</option><option value="remove">Remove box</option><option value="tile">Cycle maze tile</option><option value="piece">Cycle board piece</option></select>
+        <p class="muted" id="layout-details">Seed 0 loads the rulebook example.</p>
+        <div id="board-keys" aria-label="Tic-tac-toe positions" class="board"></div>
+        <p id="arena-result" class="muted">Generate a layout to preview the three sections.</p>
+        <div id="arena-files" class="row exports"></div>
+      </article>
+      <article class="card map-card">
+        <div class="section-head"><h2>Three-section arena</h2><span class="status">2.44 × 3.66 m</span></div>
+        <canvas id="map" width="620" height="830" aria-label="Editable arena map and robot path"></canvas>
+        <label class="row timeline">Replay <input type="range" id="timeline" min="0" max="100" value="100" disabled><span id="time-readout">Complete</span></label>
+        <div class="row legend"><span class="cyan">True path</span><span class="orange">Robot estimate</span><span class="red">Contact</span><button id="save-map" disabled>Save map image</button></div>
+      </article>
+    </div>
+  </section>
+  <section id="library" class="view" hidden>
+    <article class="card">
+      <div class="section-head"><h2>Practice recordings</h2><button id="refresh-library">Refresh</button></div>
+      <p>Pair the onboard current, PWM and heading traces with tape measurements. Current is the driver telemetry estimate.</p>
+      <p><a href="/api/baseline" download="recorded-drive-comparison.csv">Download the recorded drive comparison</a></p>
+      <div class="table-wrap"><table><thead><tr><th>Run</th><th>Status</th><th>Peak L/R mA</th><th>Min V</th><th>Startup yaw</th><th>Tape offset</th><th>Slip</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
+      <label for="archive">Existing tracked-drive CSV</label><div class="row"><select id="archive"></select><button id="open-archive">Open trace</button></div>
+    </article>
+  </section>
+  <section id="usb" class="view" hidden>
+    <div class="practice-grid">
+      <article class="card">
+        <h2>Verified USB packages</h2>
+        <label for="image">Firmware target</label>
+        <select id="image"><option value="esp-competition">ESP32-S3 · autonomous, Wi-Fi off</option><option value="esp-practice">ESP32-S3 · practice test bench</option><option value="mega">Mega 2560 · calibrated 6 V body</option></select>
+        <p id="usb-description">Stage the autonomous image while the practice bench remains available.</p>
+        <div class="row"><label for="port">USB port</label><select id="port"></select><button id="ports">Scan ports</button></div>
+        <label class="checkrow"><input type="checkbox" id="usb-ready"> Robot battery off, only this board on USB, and ESP external 5 V lead disconnected if flashing the ESP.</label>
+        <button id="flash" class="danger" disabled>Verify and flash over USB</button>
+        <div id="usb-result" class="muted"></div>
+      </article>
+      <article class="card">
+        <h2>Before handover</h2>
+        <ol class="checklist"><li>Finish the camera and floor-colour checks under venue light.</li><li>Confirm 897 CPR, motor directions, the gyro and the Mega link.</li><li>Flash the autonomous ESP image over USB if it passed practice. Keep the verified Mega build installed.</li><li>Restore normal power. Check the OLED, K4 calibration and autonomous start, then hand over.</li></ol>
+        <p class="muted">The official two-minute window is for onboard calibration and battery handling under the judges’ instructions.</p>
+      </article>
+    </div>
+  </section>
+</main>
+</body></html>

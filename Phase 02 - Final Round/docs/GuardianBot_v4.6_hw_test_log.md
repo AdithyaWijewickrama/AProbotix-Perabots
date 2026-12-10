@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Competition practice tools and USB images staged
+
+- Added a local Field Kit for range, colour and camera evidence, QTR, gyro, motion, servo checks, run comparisons and USB flashing. A read-only camera capture used the current ESP test bench. No physical motion or firmware upload was performed as part of this setup.
+- Built the Wi-Fi-disabled autonomous ESP candidate with 897 CPR as the hardware default. The existing saved calibration still takes precedence. Staged the verified practice ESP image and the already-installed 6 V Mega image as separate USB choices.
+- The Webots rulebook layout cleared Section 1 without a recorded contact. The brain counted zero blue and green tiles after exploring the maze, then stopped Section 3 on invalid clues. A separate Section 3 restart from valid clues found winning position 7 and picked up the blue piece, then stopped after a placement turn timeout. Prioritize real venue colour/camera and placement checks before selecting the competition image.
+
 ## 11 Dec 2026 – Bidirectional taped one-metre comparison at 897 CPR
 
 - Same forward-ramp firmware, regulated 6 V rail and both chassis marks aligned. The first three A→B runs all stopped on the 1 m mark. The team measured 5 mm left, 20 mm left, then reported the third run exactly on the mark and centred.

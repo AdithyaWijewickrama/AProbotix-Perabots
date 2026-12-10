@@ -1,0 +1,116 @@
+# GuardianBot Field Kit
+
+Open **Start-FieldKit.cmd** on the venue laptop. The local dashboard is
+[127.0.0.1:8765](http://127.0.0.1:8765/). Python serves it from this checkout.
+Practice controls use the ESP test bench over its local network or access point.
+USB programming and Webots need no Wi-Fi or internet connection.
+
+## Saturday, 12 December 2026
+
+Bring university IDs. Practice in **DO2 from 7:00 a.m.**, approximately
+**30–40 minutes per team** on a separate practice arena. Finish programming
+and hardware adjustments before handing the robot over. The official
+competition is in **DO1 from 8:30 a.m. to 3:15 p.m.** Check your assigned time
+with the officials.
+
+The **two minutes at the official arena** are for battery handling and the
+robot's built-in calibration. Rulebook §5.3 excludes uploads, code changes
+and other hardware adjustments during this period. Follow the officials'
+instructions. The robot's **K4 CAL** button selects its onboard white-balance
+routine when idle. The OLED tells you where to place the white reference.
+The competition period is **15 minutes with up to three starts**. Use the
+autonomous image and onboard controls for official attempts. See the
+[final-round rulebook](../../../docs/PeraBots2026_University_Final_Round_Rulebook.pdf)
+and the participant instructions supplied by the organizers.
+
+## Use the practice window
+
+| Time | Check | Evidence to keep |
+| --- | --- | --- |
+| First 4 min | Battery, regulated 6 V motor rail, Mega link, idle gyro | Save idle trace. Record battery and regulator readings, payload, tyre and surface condition. Confirm 897 CPR. |
+| Next 8 min | Floor colour and camera | Capture white, black, blue, green and red under venue light. Check blue and green across the frame and under shadow, then board pieces, camera tilt and focus. Save white balance if needed. |
+| Next 7 min | ToF, sonar and line sensors | Check near and far from the sensor face, one aiming direction at a time. Compare error and spread. Check a line reference on all eight channels and the centre over the tape. |
+| Next 9 min | Loaded straight drive, gyro turn, braking, grip and lift | Use marks and the same payload. Compare one parameter at a time. Write actual distance, sideways offset, braking distance and visible slip into the recording. Check servo pose and hold physically. |
+| Remaining time | Autonomous USB image and full practice check | Lead with a confirmed camera/floor-colour check. Allow time to flash, restore power, verify calibrations and complete a real practice run before handover. Shorten low-priority tests if time is limited. |
+
+### Practice evidence
+
+- **ToF + sonar:** choose the sensor facing the measured reference. Use a flat
+  target, for example near 100 mm and farther at 400–600 mm. Invalid or
+  out-of-range observations are excluded from the statistics. Apply a ToF
+  reference only while the same target is still in place. Verify at the other
+  distance. The bench exposes the front sonar; a back reading can be absent.
+- **Colours + camera:** compare raw floor RGBC and camera centre RGB alongside
+  the firmware's B/G/floor/unknown classes. Red, white and black are reference
+  swatches. The course detector is not a five-label classifier. Use **Native
+  bench** for exposure, live camera controls and the individual board views.
+- **Motion:** the recorder saves current estimates per wheel, packed PWM,
+  battery input voltage, encoders, gyro, commands, sensor channels and servo
+  targets. The scope of the current estimate is the motor drivers; use a meter
+  for the 6 V rail or battery current. A measured tape offset or external
+  video provides evidence of slip that wheel counts alone cannot provide.
+- **Acceleration and braking:** make an identical low-speed run with different
+  values, one parameter at a time. Mark where braking starts or use a fixed
+  camera angle. Compare tape travel, stopping distance, offsets and visible
+  slip. The test uses the practice bench command path and reports the inputs.
+  Selecting a profile does not write the autonomous controller's gains.
+- **Line:** capture QTR white and black references, verify which side channel 1
+  is on, then run the bounded low-speed PC practice tracker. Validate the
+  competition firmware's own Section 3 line following in a full practice run.
+- **Servos:** exercise one pose at a time within the displayed grip, lift and
+  tilt ranges, support the claw and check movement yourself. Reported values
+  are commands and targets, since the servos have no angle feedback.
+- **Run library:** open earlier onboard CSVs, review the linked timeline and
+  attach tape measurements and setup notes. New capture folders save the raw
+  onboard CSV, sample data, robot state, inputs and notes. A trace records only
+  the interval during which the recorder is enabled. It cannot reconstruct
+  data from an earlier run that was never recorded.
+
+## Flashing without Wi-Fi
+
+Three verified packages are staged in **offline-build/fieldkit/usb**.
+
+- **ESP32-S3 autonomous:** the no-web PlatformIO build, with 897 as the hardware
+  default CPR. It loads saved calibration from the robot if present.
+- **ESP32-S3 practice:** the currently tested forward-ramp bench build, for
+  venue testing if you need to restore it.
+- **Mega 2560:** the already verified 6 V body build with 897 CPR, KFF 0.22
+  and PWM_MIN 54. Keep the installed build when it is working.
+
+Choose **USB firmware**. Switch the robot off, disconnect the battery, unplug
+the ESP external 5 V lead when flashing the ESP, and attach only the intended
+board over USB. Scan ports, select the board, confirm the setup and verify.
+The ESP uploader writes the bootloader, partition table, boot selection and app
+separately to preserve NVS. The Mega uploader writes the flash image and
+preserves EEPROM. Disconnect USB before restoring normal power. Confirm the
+OLED, Mega link and K4 calibration before handover.
+
+## Arena lab
+
+**Generate layout** from a seed (0 is the rulebook example). Drag or add Section
+1 boxes, cycle Section 2 tiles and edit the numbered Section 3 board cells.
+Choose a full run or a Section 2/3 start, then click **Run Webots**. For an isolated Section 3 test, enter four distinct saved
+clues if the generated layout's clues overlap. The app runs
+the repository's headless Webots judge and software-in-the-loop brain. The map
+overlays true position, robot odometry and contacts. Move the replay slider to
+see where the two paths diverge. Export the scenario, full-rate judge path,
+odometry, controller log and result. A custom board can intentionally disagree
+with the clues; it is useful for stress testing. Simulation results remain
+separate from real robot observations.
+
+The first offline full check of the rulebook layout crossed Section 1 without
+a recorded contact. It mapped the maze but reported no blue or green tiles,
+so the Section 3 controller stopped on invalid clues. Treat the staged
+autonomous image as a candidate pending venue camera/colour validation. A separate
+Section 3 restart with valid saved clues found the winning position and picked
+up the blue piece, then timed out on the placement turn. Review both traces in
+the run library before treating a configuration as ready.
+
+## Local files
+
+All new trials, simulated worlds, traces and USB logs are kept in
+**offline-build/fieldkit**. Practice and simulation never start just by opening
+the page. The USB page requires its own selection and confirmation. If the
+browser reports a Wi-Fi timeout, use the physical stop and inspect the bench
+state before restarting a movement. The local server does not need a cloud
+account.

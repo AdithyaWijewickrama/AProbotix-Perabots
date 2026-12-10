@@ -2,6 +2,9 @@
 
 PeraBots 2026, University category, final round (physical robot) – team AProbotix.
 
+For the venue, open the [GuardianBot Field Kit guide](firmware/tools/fieldkit/README.md).
+It covers the local practice dashboard, Webots arena lab, telemetry and staged USB firmware.
+
 Our robot is **GuardianBot v4.5**: a 150 mm round robot, every structural part in 3 mm laser-cut acrylic.
 
 - **Controllers:**

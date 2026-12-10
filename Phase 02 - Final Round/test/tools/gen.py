@@ -264,7 +264,9 @@ def piece(name, x, y, col):
             'geometry %s } ]\n  name "%s"\n  boundingObject %s\n  physics Physics { density -1 mass 0.03 }\n}\n' % (x, y, rgb, geo, name, geo))
 
 
-def build(name, seed, start="full"):
+def build(name, seed, start="full", *, output=None, layout=None):
+    output = output or TEST
+    layout = layout or {}
     rng = random.Random(seed)
     arena = open(os.path.join(SIM, "protos", "Arena.proto")).read()
     obst = open(os.path.join(SIM, "protos", "Obstacles.proto")).read()
@@ -298,6 +300,11 @@ def build(name, seed, start="full"):
         tiles = dict(zip(deads[:nt], cols))
         obs = random_obstacles(rng)
 
+    if "obstacles" in layout:
+        obs = layout["obstacles"]
+    if "tiles" in layout:
+        tiles = {tuple(map(int, key.split(","))): colour for key, colour in layout["tiles"].items()}
+
     nb = sum(1 for v in tiles.values() if v == "BLUE")
     ng = len(tiles) - nb
     R, L, path = clue_turns(vw, hw)
@@ -306,12 +313,15 @@ def build(name, seed, start="full"):
         note = ["official Figure 1 board"]
     else:
         board, note = make_board(rng, nb, ng, R, L)
+    if "board" in layout:
+        board = {int(key): colour for key, colour in layout["board"].items()}
+        note = ["Board pieces edited independently of the generated clues"]
     clan = "BLUE" if nb >= ng else "GREEN"
     deads = [(c, r) for c in range(COLS) for r in range(ROWS) if n_open(vw, hw, c, r) == 1 and (c, r) not in ((0, 0), END)]
 
     # ---- protos
     a2 = arena
-    if seed != 0:
+    if seed != 0 or "tiles" in layout:
         a2 = re.sub(r'^      Solid \{ translation [^\n]*name "maze_(wall|tile)_[^\n]*\n', "", a2, flags=re.M)
         body = ""
         for (k, r) in sorted(vw):
@@ -329,9 +339,9 @@ def build(name, seed, start="full"):
     for i, (x, y) in enumerate(obs):
         o2 += solid("obstacle_%d" % (i + 1), x, y, 0.05, 0.1, 0.1, 0.1)
     o2 += "    ]\n  }\n}\n"
-    os.makedirs(os.path.join(TEST, "protos"), exist_ok=True)
-    open(os.path.join(TEST, "protos", "Arena_%s.proto" % name), "w").write(a2)
-    open(os.path.join(TEST, "protos", "Obstacles_%s.proto" % name), "w").write(o2)
+    os.makedirs(os.path.join(output, "protos"), exist_ok=True)
+    open(os.path.join(output, "protos", "Arena_%s.proto" % name), "w").write(a2)
+    open(os.path.join(output, "protos", "Obstacles_%s.proto" % name), "w").write(o2)
 
     # ---- world
     w = open(os.path.join(SIM, "worlds", "perabots_arena.wbt")).read()
@@ -358,8 +368,8 @@ def build(name, seed, start="full"):
              '  controller "test_runner"%s\n}\n' % (x0, y0, a0, args))
     w = head + pieces + robot
     w = w.replace('title "PeraBots 2026 - The Nine Seals of Pera"', 'title "GuardianBot test world %s (seed %d, start %s)"' % (name, seed, start))
-    os.makedirs(os.path.join(TEST, "worlds"), exist_ok=True)
-    open(os.path.join(TEST, "worlds", "%s.wbt" % name), "w").write(w)
+    os.makedirs(os.path.join(output, "worlds"), exist_ok=True)
+    open(os.path.join(output, "worlds", "%s.wbt" % name), "w").write(w)
 
     truth = {
         "name": name, "seed": seed, "start": start, "start_pose": [x0, y0, a0],
@@ -371,8 +381,8 @@ def build(name, seed, start="full"):
         "clan": clan, "winning_cells": winning_cells(board, clan),
         "legal_20cm_route": s1_reachable(obs),
     }
-    os.makedirs(os.path.join(TEST, "truth"), exist_ok=True)
-    json.dump(truth, open(os.path.join(TEST, "truth", "%s.json" % name), "w"), indent=1)
+    os.makedirs(os.path.join(output, "truth"), exist_ok=True)
+    json.dump(truth, open(os.path.join(output, "truth", "%s.json" % name), "w"), indent=1)
     return truth
 
 
