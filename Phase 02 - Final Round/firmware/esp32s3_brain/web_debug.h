@@ -68,6 +68,10 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
   <div class="note">Live during the run (1 update a second). Thick black = wall the robot is sure of, thin grey = open,
    dotted = not known yet. Cell fill = tile it decided (blue / green / light = floor, white = not decided). Orange = its planned route,
    blue circle = the robot. Red square = END.</div></div>
+ <div class="card" style="grid-column:1/-1"><h3>Camera live (what the brain uses, 48 x 32)</h3>
+  <div class="row"><img id="camr" style="width:47%;image-rendering:pixelated;border-radius:6px"><img id="camc" style="width:47%;image-rendering:pixelated;border-radius:6px"></div>
+  <div class="note">Left: the camera picture after white balance. Right: what the colour rule makes of each pixel
+   (blue / green = tile, grey = floor, black = unsure). About 1 picture a second, also during a run.</div></div>
  <div class="card"><h3>Run</h3>
   <div class="row"><button class="pri" id="go">Start Section 1</button></div>
   <div class="row"><label><input type="checkbox" id="s1only" checked> stop after Section 1</label></div>
@@ -93,7 +97,7 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 </div>
 <script>
 "use strict";
-const $=s=>document.querySelector(s);let MZ=null,S=null,map=null,lastMap=0,seq=0,LOG=[],wasRun=false;
+const $=s=>document.querySelector(s);let lastCam=0,MZ=null,S=null,map=null,lastMap=0,seq=0,LOG=[],wasRun=false;
 const api=u=>fetch(u,{cache:"no-store"});
 $("#go").onclick=()=>api("api/start?s1only="+($("#s1only").checked?1:0));
 $("#stop").onclick=()=>api("api/stop");
@@ -113,6 +117,7 @@ async function poll(){
   if(wasRun&&!S.running)lastMap=0;wasRun=S.running;
   if(!S.running&&Date.now()-lastMap>2500){lastMap=Date.now();const t=await (await api("api/map")).text();map=t;}
   try{MZ=await (await api("api/maze")).json()}catch(e){}
+  if(Date.now()-lastCam>900){lastCam=Date.now();const q="&t="+Date.now();$("#camr").src="api/cam.bmp?cls=0"+q;$("#camc").src="api/cam.bmp?cls=1"+q;}
   render();
  }catch(e){$("#st").textContent="NO CONNECTION";$("#st").className="pill bad"}
  setTimeout(poll,S&&S.running?1000:250);

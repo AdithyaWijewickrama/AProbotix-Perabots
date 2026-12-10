@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~17:30) – v4.6x11 full run 11 (floor sensor tiles, live maze view): team "the run went well"; MISSION COMPLETE 436.6 s -> v4.6x12 camera run with live camera
+- Log `docs/runs/2026-12-10_v46x11_full_run11.{log,track.csv,map,html}`. Tiles: BLUE c2 r3, c4 r1, c7 r4; GREEN c5 r3, c9 r1 -> 5 of 6 right, 0 false (BLUE c8 r2 missed again). Explored 305 s.
+- Stuck twice at c8 r2 heading west again (268-275 s) -> edge marked wall. The c7 r2 / c8 r2 wall keeps being seen as open: c8 r2 is never entered, which is also why its blue tile is never read.
+- Section 3: END 436.6 s, line following 1053 of 1187 steps on the tape (89 %).
+- Team: rerun Section 2 with the camera, watched live -> v4.6x12: CAM_TILES 1 + live camera (48 x 32 raw + classified, /api/cam.bmp ~1 /s) on the main page.
+
 ## 10 Dec 2026 (~17:00) – brain v4.6x11: live Section 2 maze view on the web page; CAM_TILES 0 again
 - Team asked to watch the maze run live, like the simulation. New card "Section 2 maze (live)" on http://192.168.1.24: walls (sure / open / unknown), decided tiles, planned route, robot pose; /api/maze (~400 bytes, polled once a second, also during a run).
 - CAM_TILES back to 0 (floor sensor tiles only): run 10's camera votes were 2 right, 14 false (picture docs/runs/2026-12-10_tiles_floor_vs_camera.html).
