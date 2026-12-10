@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~07:50) – v4.6t uploaded (Wi-Fi, OK); S1 run 7 stopped at 56 s by the user: page requests still block the loop for up to 2.1 s
+
+- Uploaded esp32s3_brain_web v4.6t over Wi-Fi (esp32s3_brain_web_ota_home, 192.168.1.24): Success, start-up says v4.6t, Mega link OK, 11.79 V.
+- Run 7 (recorded: `docs/runs/2026-12-10_v46t_s1_run7.*`), stopped from the PC at 60.8 s on the user's request (not a crash).
+- **"link lost - waiting for the Mega" again** (once, before the legs started).
+- **Slowest page request (new `wmax`): 0.18 s at 1.5 s, 1.6 s by 6 s, 2.1 s by 8 s**, although the light page sends < 1.5 KB. So it is not the reply size: `WebServer.handleClient()` itself blocks (waiting on a slow / kept-open Wi-Fi client) inside the 20 ms control step. Turns skipped 12–43 Mega packets (0.25–0.9 s with no new data). Lowest free internal heap 11 KB, largest block 7.7 KB.
+- **Next fix (proposed):** run the web server and OTA in their own task on core 0, so a slow client can never stop the control loop; the loop only reads the start/stop flags.
+
 ## 10 Dec 2026 (~05:00) – brain v4.6t: LIGHT web page during runs (team decision: compete with the web build)
 
 - **Team decision:** the competition gives 30–40 min of calibration time before the runs, where Wi-Fi is OK. From now on the robot runs the web build (`esp32s3_brain_web`) in tests **and** in the competition, so the timing is the same as tested. **Check with the organisers that Wi-Fi may stay on during the runs (rule 4.2).**

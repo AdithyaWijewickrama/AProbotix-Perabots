@@ -1,0 +1,67 @@
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: software / upload (3)
+[   0.0] GuardianBot brain v4.6t (as-built geometry, sensor cal 10 Dec) ready - K1 start, K3 Section 3 restart, K4 whit
+[  31.9] link lost - waiting for the Mega
+[   0.4] start heading: placed 1.6 deg off straight (from the side ToF pairs)
+[   1.0] turn -2 deg [1.5/0.60 new]: peak 13 deg/s, past 0.0 deg, end +0.1 deg, 0.60 s
+[   1.0]   data age max 0 ms, skipped 0, peak PWM L 48 R -54
+[   1.1] start walls: right 77 mm, back 70 mm, front 987 mm, left 353 mm (sonar 572) -> x 2.295 y 0.148
+[   1.1] start pose 2.295 0.148
+[   1.1] S1 leg 1: at 2.30 0.15, turn to 135 deg, drive 656 mm (path 112 cells)
+[   3.5] turn +45 deg [1.5/0.60 new]: peak 49 deg/s, past 0.3 deg, end -0.4 deg, 2.40 s
+[   3.5]   data age max 0 ms, skipped 36, peak PWM L -60 R 64
+[   3.5] S1 leg 2: at 2.30 0.15, turn to 135 deg, drive 46 mm (path 134 cells)
+[   4.4] S1 leg 3: at 2.26 0.18, turn to 90 deg, drive 166 mm (path 132 cells)
+[   7.1] turn -45 deg [1.5/0.60 new]: peak 45 deg/s, past 1.1 deg, end +0.6 deg, 2.70 s
+[   7.1]   data age max 0 ms, skipped 25, peak PWM L 58 R -48
+[   8.7] S1 leg 4: at 2.26 0.36, turn to 90 deg, drive 151 mm (path 125 cells)
+[   9.0] turn -2 deg [1.5/0.60 new]: peak 14 deg/s, past 0.0 deg, end -0.5 deg, 0.36 s
+[   9.0]   data age max 0 ms, skipped 1, peak PWM L 46 R -34
+[  10.9] S1 leg 5: at 2.26 0.52, turn to 135 deg, drive 44 mm (path 119 cells)
+[  13.0] turn +45 deg [1.5/0.60 new]: peak 55 deg/s, past 0.0 deg, end +0.4 deg, 2.12 s
+[  13.0]   data age max 0 ms, skipped 16, peak PWM L -48 R 44
+[  14.0] S1 leg 6: at 2.22 0.55, turn to 90 deg, drive 164 mm (path 119 cells)
+[  16.3] turn -45 deg [1.5/0.60 new]: peak 59 deg/s, past 0.0 deg, end -0.6 deg, 2.30 s
+[  16.3]   data age max 0 ms, skipped 34, peak PWM L 50 R -48
+[  17.9] S1 leg 7: at 2.20 0.71, turn to 135 deg, drive 488 mm (path 110 cells)
+[  20.2] turn +41 deg [1.5/0.60 new]: peak 48 deg/s, past 1.3 deg, end -0.5 deg, 2.32 s
+[  20.2]   data age max 0 ms, skipped 22, peak PWM L -46 R 44
+[  20.2] S1 leg 8: at 2.20 0.71, turn to 135 deg, drive 291 mm (path 108 cells)
+[  23.1] S1 leg 9: at 1.99 0.91, turn to 149 deg, drive 73 mm (path 97 cells)
+[  24.2] turn +14 deg [1.5/0.60 new]: peak 27 deg/s, past 0.3 deg, end -0.4 deg, 1.12 s
+[  24.2]   data age max 0 ms, skipped 12, peak PWM L -40 R 38
+[  24.2] S1 leg 10: at 1.99 0.91, turn to -180 deg, drive 42 mm (path 97 cells)
+[  26.2] turn +30 deg [1.5/0.60 new]: peak 51 deg/s, past 1.3 deg, end +0.5 deg, 2.02 s
+[  26.2]   data age max 0 ms, skipped 23, peak PWM L -44 R 48
+[  26.2] S1 leg 11: at 1.98 0.90, turn to 135 deg, drive 94 mm (path 103 cells)
+[  28.8] turn -44 deg [1.5/0.60 new]: peak 47 deg/s, past 1.3 deg, end +0.0 deg, 2.60 s
+[  28.8]   data age max 0 ms, skipped 18, peak PWM L 52 R 50
+[  28.8] S1 leg 12: at 1.98 0.90, turn to 135 deg, drive 96 mm (path 101 cells)
+[  29.0] S1 leg 13: at 1.98 0.90, turn to 135 deg, drive 96 mm (path 101 cells)
+[  29.4] S1 leg 14: at 1.97 0.91, turn to 135 deg, drive 84 mm (path 101 cells)
+[  29.5] turn -1 deg [1.5/0.60 new]: peak 11 deg/s, past 0.0 deg, end -0.5 deg, 0.10 s
+[  29.5]   data age max 0 ms, skipped 1, peak PWM L 0 R 30
+[  29.5] S1 leg 15: at 1.97 0.91, turn to 135 deg, drive 85 mm (path 101 cells)
+[  29.9] S1: stuck 3 legs at 1.965 0.915 - backing up about 8 cm
+[  31.9] S1: no path from 2.037 0.844 - turning 90 deg to look around
+[  35.3] turn +92 deg [1.5/0.60 new]: peak 48 deg/s, past 0.1 deg, end -0.2 deg, 3.48 s
+[  35.3]   data age max 0 ms, skipped 43, peak PWM L -42 R 46
+[  36.2] S1: no way out on the map at 2.072 0.882 - forgetting obstacles within 35 cm
+[  36.2] S1: no path from 2.072 0.882 - turning 90 deg to look around
+[  39.3] turn +92 deg [1.5/0.60 new]: peak 56 deg/s, past 0.0 deg, end +0.9 deg, 3.16 s
+[  39.3]   data age max 0 ms, skipped 25, peak PWM L -46 R 46
+[  40.0] S1: no path from 2.057 0.903 - turning 90 deg to look around
+[  43.4] turn +92 deg [1.5/0.60 new]: peak 55 deg/s, past 0.0 deg, end +0.9 deg, 3.38 s
+[  43.4]   data age max 0 ms, skipped 33, peak PWM L -54 R 48
+[  44.1] S1: no way out on the map at 2.025 0.873 - forgetting obstacles within 80 cm
+[  44.1] S1: no path from 2.025 0.873 - turning 90 deg to look around
+[  49.5] turn +92 deg [1.5/0.60 new]: peak 52 deg/s, past 2.3 deg, end -0.2 deg, 5.42 s
+[  49.5]   data age max 0 ms, skipped 28, peak PWM L -50 R 54
+[  49.5] S1 leg 16: at 2.04 0.87, turn to -90 deg, drive 62 mm (path 130 cells)
+[  55.1] turn +129 deg [1.5/0.60 new]: peak 54 deg/s, past 2.9 deg, end +0.2 deg, 5.64 s
+[  55.1]   data age max 0 ms, skipped 43, peak PWM L -48 R 56
+[  56.2] S1 leg 17: at 2.02 0.79, turn to 0 deg, drive 71 mm (path 139 cells)
+[   0.0] last restart: web STOP from 192.168.1.21 (curl/8.23.0) at 60.8 s
