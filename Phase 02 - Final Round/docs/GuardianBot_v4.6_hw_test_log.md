@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Loaded one-metre drive with the new Mega firmware
+
+- Team lined up the robot on a clear floor at the 1 m tape mark. At 897 CPR the bench reported 1001 mm (left 1010 mm, right 992 mm) and −0.2° final heading drift. The largest sampled heading change was 4.1°, compared with 4.6° on the previous run. Physical tape and lateral offsets are pending measurement by the team.
+- Both motor outputs and wheel speeds were verified at zero after the run. No firmware was uploaded and no calibration values were changed.
+
 ## 11 Dec 2026 – 6 V Mega calibration flashed and speed step tested
 
 - Flashed the verified 6 V Mega image to COM6 and AVRDUDE verified all 26,344 bytes. The bench reported 897 CPR after power-on. The ESP32-S3 was not flashed.
