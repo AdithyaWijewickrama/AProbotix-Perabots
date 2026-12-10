@@ -13,6 +13,9 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~10:50) – v4.6s5 maze run 4: only the end map was saved (`runs/2026-12-10_v46s5_maze_run4.map`); no log, result not recorded
+- The truth-test session left the map uncommitted and no log entry. Outcome unknown: ask the team, or repeat the run on v4.6w.
+
 ## 10 Dec 2026 (~10:45) – brain v4.6w = truth-test maze work (v4.6s2-s5) merged with the hand-off branch (v4.6v) on branch `section2`
 
 - One code base for Section 2: light web page, escape-zone fix, R_WHEEL 21.8, truth-test drive, maze-entrance x, maze centring capped at 12 deg. Builds; not on the robot yet (robot runs v4.6s5).
