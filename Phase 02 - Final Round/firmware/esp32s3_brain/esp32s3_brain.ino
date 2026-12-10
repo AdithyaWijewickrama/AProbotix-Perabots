@@ -2172,7 +2172,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6x8 (Section 3 line following, camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6x10 (camera tile votes on again, Section 3 line following, camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
