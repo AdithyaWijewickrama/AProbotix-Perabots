@@ -247,14 +247,33 @@ void webBegin() {
   // the maze view> moves the tilt servo (only while idle).
   bweb.on("/cam", []() {
     bweb.send(200, "text/html", F("<!doctype html><meta name=viewport content='width=device-width'><title>cam</title>"
-      "<style>img{width:96vw;max-width:480px;image-rendering:pixelated;border:1px solid #888;display:block;margin:4px 0}"
-      "body{font-family:sans-serif}</style><b>Camera (brain view, 48x32)</b><img id=a><b>Classified</b> "
-      "(blue/green = tile, grey = floor, black = junk)<img id=b><div>Tilt above maze view: <input type=range id=t min=0 "
-      "max=0.6 step=0.02 value=0><b id=tv>0</b> rad</div><pre id=c></pre><script>"
-      "let n=0;function f(){n++;a.src='/api/cam.bmp?'+n;b.src='/api/cam.bmp?cls=1&'+n;"
-      "fetch('/api/col').then(r=>r.json()).then(j=>{c.textContent='camPix '+JSON.stringify(j.camPix)+'   camGain '+j.camGain})"
-      ".catch(()=>{})}setInterval(f,600);f();"
+      "<style>canvas,img{width:96vw;max-width:480px;image-rendering:pixelated;border:1px solid #888;display:block;margin:4px 0}"
+      "body{font-family:sans-serif}</style><b>Camera 160x120 (live, idle only)</b> <span id=i></span><canvas id=f width=480 height=360></canvas>"
+      "<b>Brain grid 48x32, classified</b> (blue/green = tile, grey = floor, black = junk)<img id=b>"
+      "<div>Tilt above maze view: <input type=range id=t min=0 max=0.5 step=0.02 value=0><b id=tv>0</b> rad</div><pre id=c></pre><script>"
+      "function rgb(v){return[((v>>11)&31)*255/31,((v>>5)&63)*255/63,(v&31)*255/31]}"
+      "async function loop(){try{const r=await fetch('/api/frame');if(r.ok){const d=new DataView(await r.arrayBuffer());"
+      "const W=d.getUint16(0,true),H=d.getUint16(2,true);if(W*H>0){const g=f.getContext('2d'),im=g.createImageData(W,H);"
+      "for(let k=0;k<W*H;k++){const[x,y,z]=rgb(d.getUint16(4+2*k,true));im.data.set([x,y,z,255],k*4)}"
+      "const t2=document.createElement('canvas');t2.width=W;t2.height=H;t2.getContext('2d').putImageData(im,0,0);"
+      "g.imageSmoothingEnabled=false;g.drawImage(t2,0,0,f.width,f.height);i.textContent=W+'x'+H}}else i.textContent='(robot running)';"
+      "b.src='/api/cam.bmp?cls=1&'+Date.now();const j=await (await fetch('/api/col')).json();"
+      "c.textContent='camPix '+JSON.stringify(j.camPix)+'   camGain '+j.camGain}catch(e){i.textContent='no picture'}setTimeout(loop,300)}loop();"
       "t.oninput=()=>{tv.textContent=t.value;fetch('/api/tilt?up='+t.value)}</script>"));
+  });
+  bweb.on("/api/frame", []() {               // v4.6x4: test bench format: 4-byte w/h header + raw RGB565 (idle only)
+    if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
+    camFullAskMs = millis();
+    // in PSRAM: a 38 KB static buffer took the internal RAM Wi-Fi needs (v4.6x4 first upload never came back on Wi-Fi)
+    static uint8_t *out = (uint8_t *)heap_caps_malloc(4 + 160 * 120 * 2, MALLOC_CAP_SPIRAM);
+    if (!out) { bweb.send(500, "text/plain", "no psram"); return; }
+    int w, h;
+    portENTER_CRITICAL(&camMux);
+    w = camFW; h = camFH;
+    out[0] = w & 0xFF; out[1] = w >> 8; out[2] = h & 0xFF; out[3] = h >> 8;
+    if (camFullBuf && w * h > 0) memcpy(out + 4, camFullBuf, w * h * 2);
+    portEXIT_CRITICAL(&camMux);
+    bweb.send_P(200, "application/octet-stream", (const char *)out, 4 + w * h * 2);
   });
   bweb.on("/api/cam.bmp", []() {
     static uint8_t bmp[54 + CAM_W * CAM_H * 3];

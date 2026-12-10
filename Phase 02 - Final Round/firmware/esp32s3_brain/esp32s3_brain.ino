@@ -139,9 +139,21 @@ static volatile bool camGridNew = false;
 static uint16_t *camHiGrid = nullptr;          // PSRAM
 static volatile bool camHiGridNew = false;
 static portMUX_TYPE camMux = portMUX_INITIALIZER_UNLOCKED;
+#ifdef WEB_DEBUG
+// v4.6x4: full 160 x 120 picture for the /cam page (ported from the test bench), only while the page asks (not in runs)
+uint16_t *camFullBuf = nullptr; int camFW = 0, camFH = 0; volatile uint32_t camFullAskMs = 0;
+#endif
 void cameraTask(void *) {
   static uint16_t grid[CAM_W * CAM_H];
+  uint16_t *fo = nullptr; int fw = 0, fh = 0;
+#ifdef WEB_DEBUG
+  static uint16_t *full = (uint16_t *)heap_caps_malloc(160 * 120 * 2, MALLOC_CAP_SPIRAM);
+  if (!camFullBuf) camFullBuf = (uint16_t *)heap_caps_malloc(160 * 120 * 2, MALLOC_CAP_SPIRAM);
+#endif
   for (;;) {
+#ifdef WEB_DEBUG
+    fo = (full && millis() - camFullAskMs < 2000) ? full : nullptr;
+#endif
     if (camHiReq && camHiGrid) {                 // board look: one 96 x 64 grid per frame while requested
       static uint16_t hi[CAM_HI_W * CAM_HI_H];
       if (!camGrab(hi, CAM_HI_W, CAM_HI_H, CAM_FOV, LENS_HFOV)) { vTaskDelay(5); continue; }
@@ -151,10 +163,13 @@ void cameraTask(void *) {
       portEXIT_CRITICAL(&camMux);
       continue;
     }
-    if (!camGrab(grid, CAM_W, CAM_H, CAM_FOV, LENS_HFOV)) { vTaskDelay(5); continue; }
+    if (!camGrab(grid, CAM_W, CAM_H, CAM_FOV, LENS_HFOV, fo, &fw, &fh)) { vTaskDelay(5); continue; }
     portENTER_CRITICAL(&camMux);
     memcpy(camGrid, grid, sizeof(grid));
     camGridNew = true;
+#ifdef WEB_DEBUG
+    if (fo && camFullBuf && fw * fh <= 160 * 120) { memcpy(camFullBuf, fo, fw * fh * 2); camFW = fw; camFH = fh; }
+#endif
     portEXIT_CRITICAL(&camMux);
   }
 }

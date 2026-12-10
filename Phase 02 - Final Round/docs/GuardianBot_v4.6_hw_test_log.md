@@ -15,6 +15,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 10 Dec 2026 (~12:45) – line array checked OK; brain v4.6x4: camera page /cam (live 48x32 view + classified view + tilt slider)
 - `/api/col` line check (v4.6x3 on the robot): white = all 8 channels 2364-2480 (no dead channel); centred on the line = channels 4-5 black, offset 0.0 mm; robot 1 cm left = channels 3-4, offset -9.5 mm (right size and sign). So Section 3's off-centre driving is not the sensor: Section 3 drives the map line and only nudges the pose (lineCorrect 25 %) -> proposed: real line following on straight segments (not done yet).
+- **v4.6x4b**: the team found the 48x32 page not good enough -> the test bench's full picture ported (cameraTask grabs the 160x120 frame too while /api/frame was asked in the last 2 s; `/api/frame` = test bench format, idle only; page draws it on a canvas, 300 ms). First upload put the 38 KB frame buffer in internal RAM -> the S3 never came back on Wi-Fi (not even after RST); moved to PSRAM, USB upload, works.
 - **v4.6x4** (web build only): `http://192.168.1.24/cam` - live brain camera picture (~1.6 fps), the same picture as classify() sees it (blue / green / grey floor / black junk), camPix counts, and a tilt slider (rad above the maze view, idle only). Uploaded over Wi-Fi at 11.5 V.
 
 ## 10 Dec 2026 (~12:20) – v4.6x2 maze run 5: NO wall hits (team: "very good improvement", only light touches); 4 of 5 tiles; c2 r2 / c2 r3 never visited -> v4.6x3
