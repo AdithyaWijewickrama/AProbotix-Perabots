@@ -124,7 +124,7 @@ function tof() { const el = $("#tof"), only = $("#tofs").value, P = [];
   c.done(); }
 $("#tofs").onchange = tof; tof();
 // ---- moves (tests with a time series)
-const MV = T.filter(t => t.series && t.series.rows && t.series.rows.length);
+const MV = T.filter(t => t.group != "invalid" && t.series && t.series.rows && t.series.rows.length);
 $("#mv").innerHTML = MV.length ? MV.map((t, i) => `<option value="${i}">${t.date} ${esc(t.name)}</option>`).reverse().join("") : "<option>no recorded moves yet</option>";
 function move() { const t = MV[+$("#mv").value];
   if (!t) { ["#path", "#wheel", "#head"].forEach(s => empty($(s), "No recorded moves yet.")); return; }

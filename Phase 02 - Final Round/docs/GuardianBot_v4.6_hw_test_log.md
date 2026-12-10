@@ -13,6 +13,29 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~05:45) – ground-truth test drives (brain v4.6s, battery 11.8 V): odometry 1–2 % short, gyro good
+
+Tool `firmware/tools/truth_test.py`, data `docs/ground_truth/results.json` (website page ground_truth.html). Tape / angle by the team. Drives are odometry-only (no line or wall fixes).
+
+| Move | Firmware | Real | Error |
+|---|---|---|---|
+| Drive +500 | odometry 510.4 mm (L 512.4 / R 508.6), gyro −0.1 deg | 515 mm, straight | −0.9 % (L −0.5, R −1.2) |
+| Drive +1000 | 1013.1 mm (L 1018.3 / R 1008.0), gyro −1.4 deg | 1025 mm, slightly LEFT | −1.2 % (L −0.7, R −1.7) |
+| Drive +1000 (repeat) | 1011.1 mm (L 1014.4 / R 1007.8), gyro −0.3 deg | 1029 ±3 mm, 15 mm off the line, angle ~0 | −1.7 % |
+| Drive −500 | −511.6 mm (L = R), gyro −0.1 deg | −523 mm, 5 mm left, angle ~0 | −2.2 % |
+| Spin +90 | brain 90.2 / raw gyro 89.0 / encoders 88.0 | ~90 | brain +0.3 %, encoders −2.2 % |
+| Spin −90 | −90.6 / −90.5 / −89.0 | −90 | brain −0.7 % |
+| Spin +180 | 179.7 / 177.2 / 175.2 | 179 | brain +0.4 %, raw −1.0 %, encoders −2.1 % |
+| Spin 360 (4 × +90) | raw 355.6 (× 1.0141 = 360.6), encoders 350.6 | 362 | scaled −0.4 %, raw −1.8 %, encoders −3.2 % |
+| Square 0.5 m, left turns | end 3.8 mm fwd, 16.1 mm left, turn raw 353.0 (scaled 358.0) | 3 mm back, 25 mm left, 3–5 deg clockwise (~356) | ~11 mm and ~2 deg after 2 m |
+
+What it points to:
+- **Distance: the robot travels 1–2 % further than the odometry says** (mean of the 5 valid drives −1.3 %; backwards −2.2 %). The encoder turn angles are low by the same amount (2–3 %), so it is the wheel size, not the track. **Proposal (NOT applied, needs the team's OK): brain `R_WHEEL` 0.0215 -> 0.0218 m** (+1.3 %, config.h non-SIL + test bench R_WHEEL_MM), ENC_CPR 613 and the Mega (WHEEL_D_MM 43) unchanged.
+- **Gyro: the per-direction scale of v4.6r is right** (brain heading within 0.3–0.7 % at ±90 / 180 / 360; the raw gyro is 1–1.8 % low anticlockwise). No change.
+- **Left vs right:** on straight drives the right encoder reads 0.6–1.0 % less than the left (0 % backwards). The gyro keeps it straight, so it only costs a little distance. HALF_TRACK not changed (the heading comes from the gyro).
+- **Stopping:** drives overrun the target by 10–13 mm by odometry (25–29 mm real on 1 m); turns end within ±1 deg (one +90 in the 360 took 12 s: held for a moment).
+- **Invalid runs (kept, marked):** the first +500 (S3 brown-out), one +500 (USB cable snagged), one +1000 (started while the robot was being carried back).
+
 ## 10 Dec 2026 (~05:00) – Wi-Fi uploads failed because the battery was LOW; at 11.8 V the Wi-Fi upload works
 
 - Team: the earlier Wi-Fi (espota) upload failures and the S3 dropping off Wi-Fi were caused by the **low battery** (it read ~11.0 V). After charging (robot reads 11.79 V) the Wi-Fi upload of brain v4.6s worked first time and the S3 was back on the page 35 s later; it then stayed up 60 s with no restart and drove 500 mm without a brown-out. Fits the 0.4 V drop found between the 5 V buck and the S3: with a lower battery the margin was gone. **Rule: charge before uploading over Wi-Fi or testing.**
