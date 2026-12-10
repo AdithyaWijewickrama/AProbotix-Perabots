@@ -517,12 +517,15 @@ void mazeRay(int n, bool fix) {
   }
 }
 
+uint8_t camMean[COLS][ROWS][4];   // v4.6x13: last camera cell mean R G B + pixel count (log only)
 void decideColour(int c, int r) {
   int f = votes[c][r][0], b = votes[c][r][1], g = votes[c][r][2], tot = f + b + g;
   if (b >= 5 && b > g && b >= 0.25f * tot) seen[c][r] = BLUE;
   else if (g >= 5 && g > b && g >= 0.25f * tot) seen[c][r] = GREEN;
   else seen[c][r] = FLOOR;
-  if (seen[c][r] != FLOOR) logf_("tile %s at c%d r%d", seen[c][r] == BLUE ? "BLUE" : "GREEN", c + 1, r + 1);
+  if (seen[c][r] != FLOOR) logf_("tile %s at c%d r%d (votes floor %d blue %d green %d; camera mean %d/%d/%d of %d px)",
+                                 seen[c][r] == BLUE ? "BLUE" : "GREEN", c + 1, r + 1, f, b, g,
+                                 camMean[c][r][0], camMean[c][r][1], camMean[c][r][2], camMean[c][r][3]);
 }
 
 // pixel -> floor point table (every 2nd pixel), same as the Webots controller
@@ -573,18 +576,41 @@ void look() {
     camNew = false;
     float camx = px + c_ * CAM_X - s_ * CAM_Y, camy = py + s_ * CAM_X + c_ * CAM_Y;
     int8_t ok[COLS][ROWS]; memset(ok, -1, sizeof(ok));
+    // v4.6x13 (run 12: per-pixel votes = random blue / green on the black floor): add up every pixel of a cell's
+    // middle, then judge the MEAN colour once per frame. Pixel noise (random hue in the dark) averages to grey;
+    // a real tile keeps its colour. The 2 left-edge columns (purple stripe) are skipped.
+    static float sR[COLS][ROWS], sG[COLS][ROWS], sB[COLS][ROWS]; static int sN[COLS][ROWS];
+    memset(sR, 0, sizeof(sR)); memset(sG, 0, sizeof(sG)); memset(sB, 0, sizeof(sB)); memset(sN, 0, sizeof(sN));
     for (int i = 0; i < nPix; i++) {
-      uint16_t v = camImg[pixIdx[i]];
-      float r, g, b;
-      camRGB(v, camGain, r, g, b);
-      int k = classify(r, g, b);
-      if (k == JUNK) continue;
+      if (pixIdx[i] % CAM_W < 2) continue;
       float wx = px + c_ * pixGx[i] - s_ * pixGy[i], wy = py + s_ * pixGx[i] + c_ * pixGy[i];
       float fx = (wx - MX0) / CELL, fy = (wy - MY0) / CELL;
       int c = (int)floorf(fx), rr = (int)floorf(fy);
       if (!inGrid(c, rr) || fabsf(fx - c - 0.5f) > 0.36f || fabsf(fy - rr - 0.5f) > 0.36f) continue;
       if (ok[c][rr] < 0) ok[c][rr] = canSee(camx, camy, c, rr);
-      if (ok[c][rr]) { hits[c][rr][k]++; any = true; }
+      if (!ok[c][rr]) continue;
+      float r, g, b;
+      camRGB(camImg[pixIdx[i]], camGain, r, g, b);
+      sR[c][rr] += r; sG[c][rr] += g; sB[c][rr] += b; sN[c][rr]++;
+    }
+    // Grey-world per frame: the black floor has a colour cast that changes with the light (run 12: the whole floor
+    // looked green). With 3 or more cells in view, most of what is seen is floor: scale R G B so their mean is grey.
+    float TR = 0, TG = 0, TB = 0; int nc = 0;
+    for (int c = 0; c < COLS; c++) for (int rr = 0; rr < ROWS; rr++)
+      if (sN[c][rr] >= CAM_CELL_MIN_PX) { TR += sR[c][rr] / sN[c][rr]; TG += sG[c][rr] / sN[c][rr]; TB += sB[c][rr] / sN[c][rr]; nc++; }
+    float kr = 1, kg = 1, kb = 1;
+    if (nc >= 3 && TR > 1 && TG > 1 && TB > 1) {
+      float l = (TR + TG + TB) / 3;
+      kr = constrain(l / TR, 0.7f, 1.4f); kg = constrain(l / TG, 0.7f, 1.4f); kb = constrain(l / TB, 0.7f, 1.4f);
+    }
+    for (int c = 0; c < COLS; c++) for (int rr = 0; rr < ROWS; rr++) {
+      int n = sN[c][rr];
+      if (n < CAM_CELL_MIN_PX) continue;                     // too few pixels on this cell: no vote
+      float r = fminf(255, kr * sR[c][rr] / n), g = fminf(255, kg * sG[c][rr] / n), b = fminf(255, kb * sB[c][rr] / n);
+      camMean[c][rr][0] = (uint8_t)r; camMean[c][rr][1] = (uint8_t)g; camMean[c][rr][2] = (uint8_t)b; camMean[c][rr][3] = (uint8_t)min(n, 255);
+      int k = classify(r, g, b);
+      if (k == JUNK) k = FLOOR;                              // grey / unsure mean = no tile
+      hits[c][rr][k] += 4; any = true;                       // one judgment per cell per frame (3 frames decide a cell)
     }
   }
   if (tele.flags & FLAG_TCS_NEW) {
@@ -2177,7 +2203,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6x12 (live camera on the main page, camera tiles on, live maze view on the web page, camera tile votes on again, S3 part look colour used before the guess, Section 3 line following, camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6x13 (camera: one mean colour per cell, live camera on the main page, camera tiles on, live maze view on the web page, camera tile votes on again, S3 part look colour used before the guess, Section 3 line following, camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~18:30) – brain v4.6x13: camera maze votes from one MEAN colour per cell (+ grey-world per frame), not per pixel
+- Team: do the maze with the camera. Run 12 showed per-pixel votes = random blue / green on the black floor (dark-pixel noise + colour cast).
+- Now: every pixel on a cell's middle (inside 0.36 cell) is added up; one judgment per cell per frame from the MEAN colour (4 votes; 3 agreeing frames decide). Grey-world per frame (with >= 3 cells in view, gains 0.7-1.4) removes the floor's colour cast. Left 2 picture columns (purple stripe) skipped. A cell needs >= 6 pixels (CAM_CELL_MIN_PX). Grey / unsure mean = floor vote. Tile log lines now show the votes and the camera mean colour.
+- Host check OK. Not uploaded yet (robot off the network), not tested.
+
 ## 10 Dec 2026 (~18:00) – v4.6x12 camera run 12, watched live: stopped by the team at ~180 s, 21 camera tiles (most false); the black floor is not black to the camera
 - Log `docs/runs/2026-12-10_v46x12_cam_run12.log`. Team screenshots of the live page: the classified picture is full of random green / blue on the black floor + the blue left-edge stripe.
 - Why (numbers from /api/cam.bmp): with auto exposure the black floor comes out at 45-55 % brightness (as bright as the tiles: green 42 %, dark blue 46 %), with a colour cast that changes with the light. Dark pixels are only 6-9 steps of the 5-bit RGB565 channels, so 1-2 steps of noise = 15-30 % "saturation" in a random hue. The tile signal (max - min about 30 of 255) is about the same size as that noise (about 20-25). The hue rule cannot separate them.
