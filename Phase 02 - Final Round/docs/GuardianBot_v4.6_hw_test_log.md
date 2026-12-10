@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~15:00) – camera colours checked on the test bench with the team's sheets -> hue-based classify() (v4.6x9 colour.h)
+- Test bench Camera tab on home Wi-Fi (http://192.168.1.24). Sheets (team photo): green, maze DARK blue, light blue. Camera, defaults (AWB on, sat 1.0):
+  green hue 165 deg / sat 28 %, dark blue 255 / 31 %, light blue 196 / 41 % (real sheets ~150 / 235 / 197 deg, 70-90 % sat). Hue right, saturation washed out.
+- Saturation x1.5 / x2 made everything yellow-green: the colour matrix (0x4F-0x54) clips at 255 (0xE4 x 1.12). Slider capped at 1.1. Tint slider added (matrix rotation + sign register 0x58); not needed (hues are right).
+- Team: the maze tiles are the DARK blue. Old classify() (B > 1.5 G + 15) never fired -> new rule: BLUE hue 215-280, GREEN 135-185 (sat >= 20 % / 18 %), red = FLOOR, dark (< 50) = FLOOR, the rest (light blue, grey, white) JUNK.
+- Seen on the test bench grid: the Section 3 blue piece -> blue, green pieces -> green. Some false blue in the picture's left edge column (purple stripe) and green specks on black line edges. Camera tile votes in the maze stay OFF (CAM_TILES 0) until a run checks them.
+
 ## 10 Dec 2026 – test bench: live camera tuning on the Camera tab (team request; the brain /cam page lagged)
 
 - `esp32s3_testbench`: new card "Camera tuning (live)": on/off for auto white balance / gain / exposure / UV saturation, sliders saturation (× colour matrix 0x4F–0x54), brightness 0x55, contrast 0x56, manual exposure 0x10 and gain 0x00; "Settings in use" line to copy into the firmware defaults; "Back to firmware defaults" button.

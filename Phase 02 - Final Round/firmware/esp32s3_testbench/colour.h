@@ -13,12 +13,20 @@ inline void tcsRGB(const uint16_t *c, const float *white, float &r, float &g, fl
   b = fminf(255.f, 255.f * c[2] / white[2]);
 }
 
+// v4.6x9 (10 Dec 2026, test bench camera check with the team's sheets): the OV7670 keeps the hue but washes the
+// saturation out (green 165 deg / 28 %, maze dark blue 255 deg / 31 %, light blue 196 deg / 41 %; real sheets 70-90 %),
+// and the camera cannot add saturation (its colour matrix clips above x1.1). The old ratio rule (B > 1.5 G + 15) never
+// fired, so the rule is now hue + saturation. Light blue (not a maze colour) and grey / white stay JUNK.
 inline int classify(float r, float g, float b) {
-  float m = fmaxf(r, fmaxf(g, b));
-  if (m < 50) return FLOOR;
-  if (b > 45 && b > 1.5f * g + 15 && b > 1.5f * r + 15) return BLUE;
-  if (g > 45 && g > 1.5f * b + 15 && g > 1.5f * r + 15) return GREEN;
-  if (r > 100 && r > 2 * g && r > 2 * b) return FLOOR;
+  float m = fmaxf(r, fmaxf(g, b)), d = m - fminf(r, fminf(g, b));
+  if (m >= 30 && d >= 0.20f * m) {
+    float h = m == r ? fmodf((g - b) / d + 6.f, 6.f) : m == g ? (b - r) / d + 2.f : (r - g) / d + 4.f;
+    h *= 60.f;                                                   // hue 0..360 deg
+    if (h >= 215.f && h <= 280.f) return BLUE;                   // dark blue tile / piece
+    if (h >= 135.f && h <= 185.f && d >= 0.18f * m) return GREEN;
+    if ((h < 20.f || h > 340.f) && r > 100) return FLOOR;        // red start / end marks: not a tile
+  }
+  if (m < 50) return FLOOR;                                      // black floor
   return JUNK;
 }
 
