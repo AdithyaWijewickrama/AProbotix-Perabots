@@ -238,7 +238,7 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
         <label><input type="checkbox" id="cAgc" checked> auto gain</label>
         <label><input type="checkbox" id="cAec" checked> auto exposure</label>
         <label><input type="checkbox" id="cUva" checked> auto UV saturation</label></div>
-      <div class="row">Saturation × <input type="range" id="cSat" min="0.5" max="3" step="0.1" value="1"> <b id="cSatV">1.0</b></div>
+      <div class="row">Saturation × <input type="range" id="cSat" min="0.5" max="1.1" step="0.05" value="1"> (above 1.1 the camera matrix clips and colours go wrong) <b id="cSatV">1.0</b></div>
       <div class="row">Tint (hue shift, °) <input type="range" id="cHue" min="-60" max="60" step="2" value="0"> <b id="cHueV">0</b></div>
       <div class="row">Brightness <input type="range" id="cBri" min="-100" max="100" step="5" value="0"> <b id="cBriV">0</b></div>
       <div class="row">Contrast <input type="range" id="cCon" min="16" max="160" step="4" value="64"> <b id="cConV">64</b></div>
