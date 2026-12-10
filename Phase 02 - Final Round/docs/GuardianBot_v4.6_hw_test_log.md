@@ -19,6 +19,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - **Tiles wrong**: 25 tile readings, 17 thrown out by the dead-end filter, 8 counted (4 blue, 4 green; maze has 3 blue + 2 green). Cause: the floor white balance was the team's 2nd key-4 press, 40/30/31 (good white paper = 85/80/99) - against that dim white the black floor scales up to "bright, not blue" = GREEN or bluish = BLUE. Majority still BLUE (right by luck).
 - Section 3: board seen by ToF inspection (G . B / . B G / . . .), winning move position 6 (6-5-4), piece released, END zone at 535 s, MISSION COMPLETE. Camera board look saw nothing (pitch 9.7 deg).
 - Camera check on the real tiles (/cam, v4.6x4b): the shiny blue tile looks pale grey-green (127/150/132), 0 blue pixels -> team decision: tiles from the floor TCS only (CAM_TILES 0 stays).
+- **Team's ground truth for the tiles (run 6 picture):** BLUE c2 r3, c4 r1, c7 r4, c8 r2; GREEN c5 r3, c9 r1. Run 6 wrong: GREEN c1 r1, GREEN c2 r2, BLUE c2 r1 (false), BLUE c4 r1 missed.
 - **Brain v4.6x5**: whiteBalance() refuses a floor white below 60 counts per channel (keeps the old one, logs "REJECTED", OLED + 3 beeps). Host check passes; not uploaded yet.
 
 ## 10 Dec 2026 (~12:45) – line array checked OK; brain v4.6x4: camera page /cam (live 48x32 view + classified view + tilt slider)
