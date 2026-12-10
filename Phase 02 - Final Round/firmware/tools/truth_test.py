@@ -89,7 +89,7 @@ def row(a, b, s):
 def record_until_idle(a, s0, rows, t_min=0.0, timeout=90):
     seen, t0 = False, time.time()
     while time.time() - t0 < timeout:
-        time.sleep(0.15)
+        time.sleep(0.5)                       # slow polling: page requests can stall the 20 ms loop
         try:
             s = st()
         except Exception:

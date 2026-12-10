@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~05:00) – Wi-Fi uploads failed because the battery was LOW; at 11.8 V the Wi-Fi upload works
+
+- Team: the earlier Wi-Fi (espota) upload failures and the S3 dropping off Wi-Fi were caused by the **low battery** (it read ~11.0 V). After charging (robot reads 11.79 V) the Wi-Fi upload of brain v4.6s worked first time and the S3 was back on the page 35 s later; it then stayed up 60 s with no restart and drove 500 mm without a brown-out. Fits the 0.4 V drop found between the 5 V buck and the S3: with a lower battery the margin was gone. **Rule: charge before uploading over Wi-Fi or testing.**
+- Brain v4.6t (errors session) was on the robot; replaced by v4.6s for the ground-truth drives (team's choice, no merge).
+
 ## 10 Dec 2026 (~04:30) – CAUSE of the S3 brown-outs: 0.4 V lost between the 5 V buck and the S3 (idle)
 
 - The S3 browned out again **with the motors off** (start reason BROWN-OUT right after the USB was unplugged). Measured by the team, robot idle: **LM2596 output 5.0 V, S3 5 V pin 4.6 V**. 0.4 V at ~0.1–0.15 A = roughly 3 ohm in the path (buck -> deck -> Mega 5V1 R7C23 -> S3PWR R5C43 -> PWR cable -> S3; GND back via S3PWR.2 R5C44). Wi-Fi transmit peaks (0.4–0.5 A) then drop it by >1 V: brown-out. Also explains the earlier "S3 restarted" runs.
