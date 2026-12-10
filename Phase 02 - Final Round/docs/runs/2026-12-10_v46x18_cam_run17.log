@@ -1,0 +1,17 @@
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 613  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] camera PID 0x76
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] S3 start reason: power on / RST button (1)
+[   0.0] GuardianBot brain v4.6x18 (camera tiles on with the locked camera, maze tiles from the floor sensor again, S3 
+[ 762.3] link lost - waiting for the Mega
+[   0.3] start heading: side ToF say 13.4 deg off - too much to trust, assuming straight
+[   0.3] turn -0 deg [1.5/0.60 new]: peak 1 deg/s, past 0.0 deg, end -0.0 deg, 0.02 s
+[   0.3]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   0.4] maze entrance x: left ToF 0.066 -> 0.229 (gap wall) or 0.134 (arena wall): using 0.229
+[  12.5] turn +180 deg [1.5/0.60 new]: peak 1 deg/s, past 180.0 deg, end -179.9 deg, 12.08 s
+[  12.5]   data age max 0 ms, skipped 0, peak PWM L -208 R 208
+[  12.5] starting at the maze entrance y~1.275
+[  12.6] turn +0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.1 deg, end -0.1 deg, 0.02 s
+[  12.6]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[  12.7] tile GREEN at c1 r3 (votes floor 4 blue 0 green 8; camera mean 26/39/25 of 10 px)

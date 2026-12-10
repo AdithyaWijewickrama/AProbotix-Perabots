@@ -24,7 +24,9 @@ inline void tcsRGB(const uint16_t *c, const float *white, float &r, float &g, fl
 // Old rule (green 135-185, blue 215-280) was set with auto exposure on and missed the locked green (125).
 inline int classify(float r, float g, float b) {
   float m = fmaxf(r, fmaxf(g, b)), d = m - fminf(r, fminf(g, b));
-  if (m < 40) return FLOOR;                                      // black floor (locked camera: max ~26)
+  // run 17 (v4.6x18): the black floor under the locked camera can be green-tinted (cell mean 26/39/25, some frames
+  // brighter) and gave a false GREEN at c1 r3. Tiles: max 89-149 (far blue 89). Floor: max 26-45 -> floor below 60.
+  if (m < 60) return FLOOR;
   if (d >= 0.15f * m) {
     float h = m == r ? fmodf((g - b) / d + 6.f, 6.f) : m == g ? (b - r) / d + 2.f : (r - g) / d + 4.f;
     h *= 60.f;                                                   // hue 0..360 deg
