@@ -15,6 +15,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ## 10 Dec 2026 (~15:30) – v4.6x8 full run 9 (both sections' code, floor TCS tiles): MISSION COMPLETE 481 s; 2 tiles missed; line following 1179 / 1307 steps -> v4.6x10 CAM_TILES 1
 - Log `docs/runs/2026-12-10_v46x8_full_run9.{log,track.csv,map,html}`. One "link lost" at 20.5 s.
+- **Team: "this run went perfectly"** (watched at the arena). v4.6x10 (CAM_TILES 1 + Section 3 part-look colours, merge 6c30446) uploaded over Wi-Fi after it: READY, link up, 11.26 V.
 - Maze explored 296 s, ToF-centred steps 2825. Tiles: BLUE c2 r3, c7 r4, c4 r1; GREEN c9 r1. Missed BLUE c8 r2 (also missed in run 8) and GREEN c5 r3 (found in run 8). blue=3 green=1 -> BLUE (correct).
 - After exploring: 2 wiggles at c8 r2 -> "stuck twice ... edge marked as wall" (v4.6x6 guard) and it went on.
 - Section 3: camera board look (pitch 10.3 deg) saw "6:G 7:G" -> incomplete, ToF inspection decided; picked BLUE, winning move 7, released at (1.10, 2.75), END 481 s; line following on the tape for 1179 of 1307 drive steps.
