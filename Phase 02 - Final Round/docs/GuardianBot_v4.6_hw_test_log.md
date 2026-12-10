@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – One-metre drive confirmed at 897 CPR
+
+- Team marked a 1 m path on a clear floor. With Mega build 51 and 897 CPR, the test bench reported 1000 mm (left 1010 mm, right 990 mm) and 0.2° final heading drift. The largest sampled heading change was 4.6° shortly after starting. The team confirmed that the centre of the front bumper stopped on the 1 m tape mark and was centred.
+- Confirmed both motor outputs stopped at PWM 0. No firmware was uploaded and no calibration values were changed.
+
 ## 11 Dec 2026 – 90° turn check passes at 897 CPR
 
 - Team confirmed a clear floor and a regulated 6 V motor supply. Ran the test bench’s 90° left turn and return with Mega build 51 and 897 CPR. Outbound gyro 89.641°, encoder 88.963° (ratio 0.9924). Return heading relative to start: gyro −0.439°, encoder −0.401°. Previous test at 613 CPR read 89.9° by gyro and 129.2° by encoder.
