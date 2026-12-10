@@ -1,0 +1,187 @@
+#include <cassert>
+#include <deque>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include "esp32s3_brain.ino"
+
+uint32_t hostMillis = 0;
+static std::deque<uint8_t> incoming;
+static bool simulateTravel = false;
+static float simYaw, simLeft, simRight;
+int hostSerialAvailable() { return incoming.size(); }
+int hostSerialRead() { int b = incoming.front(); incoming.pop_front(); return b; }
+size_t hostSerialWrite(const uint8_t *frame, size_t length) {
+  if (frame[2] != PKT_COMMAND) return length;
+  Telemetry sim{};
+  sim.ms = hostMillis += 20;
+  sim.yaw = yaw - yawOff;
+  if (simulateTravel) {
+    Command drive;
+    memcpy(&drive, frame + 4, sizeof(drive));
+    const float distancePerTick = 2 * PI_F * R_WHEEL / ENC_CPR;
+    simLeft += drive.vL * 0.001f * STEP_S / distancePerTick;
+    simRight += drive.vR * 0.001f * STEP_S / distancePerTick;
+    sim.gz = (drive.vR - drive.vL) * 0.001f / (2 * HALF_TRACK);
+    simYaw += sim.gz * STEP_S;
+    sim.yaw = simYaw;
+    sim.encL = lroundf(simLeft);
+    sim.encR = lroundf(simRight);
+  }
+  sim.us[0] = sim.us[1] = 2500;
+  for (int i = 0; i < 8; ++i) sim.tof[i] = 1200;
+  auto *bytes = reinterpret_cast<const uint8_t *>(&sim);
+  uint8_t sum = PKT_TELEMETRY + sizeof(sim);
+  incoming.insert(incoming.end(), {0xa5, 0x5a, PKT_TELEMETRY, sizeof(sim)});
+  for (size_t i = 0; i < sizeof(sim); i++) { sum += bytes[i]; incoming.push_back(bytes[i]); }
+  incoming.push_back(sum);
+  return length;
+}
+void loadMap(const char *filename) {
+  mazeInit();
+  std::ifstream log(filename);
+  assert(log);
+  int rows = 0;
+  for (std::string line; std::getline(log, line);) {
+    size_t offset = line.find("] r");
+    if (offset == std::string::npos) continue;
+    int r = line[offset + 3] - '1';
+    if (r < 0 || r >= ROWS) continue;
+    std::istringstream values(line.substr(offset + 5));
+    for (int c = 0; c < COLS; ++c) {
+      std::string cell;
+      values >> cell;
+      assert(cell.size() == 5);
+      if (cell[0] == 'B' || cell[0] == 'G') {
+        for (int n = 0; n < 3; ++n) recordTile(c, r, cell[0] == 'B' ? BLUE : GREEN, true);
+      }
+      for (int h = 0; h < 4; ++h) {
+        char edgeSymbol = cell[h + 1];
+        if (edgeSymbol == 'o') edgeRef(c, r, h)[0] = 5;
+        if (edgeSymbol == '#') edgeRef(c, r, h)[1] = 5;
+      }
+    }
+    ++rows;
+  }
+  assert(rows == ROWS);
+}
+int main() {
+  mazeInit();
+  for (int i = 0; i < 4; ++i) recordTile(0, 1, FLOOR, false);
+  assert(seen[0][1] < 0 && needed(0, 1));
+  for (int i = 0; i < 4; ++i) recordTile(0, 1, GREEN, false);
+  assert(seen[0][1] == GREEN && !tileCounts(0, 1));
+  for (int i = 0; i < 3; ++i) recordTile(0, 1, BLUE, true);
+  for (int i = 0; i < 8; ++i) recordTile(0, 1, GREEN, false);
+  assert(seen[0][1] == BLUE && tileCounts(0, 1));
+  puts("PASS camera ambiguity and floor sensor priority");
+
+  mazeInit();
+  cameraExploration = true;
+  edgeRef(0, 0, 0)[0] = 5;
+  assert(exploreGoal(0, 0, 0));
+  requestFloorVisit(0, 0, 0);
+  assert(seen[0][1] < 0 && exploreGoal(0, 1, 0));
+  tSim = 2;
+  look();
+  assert(!cameraExploration && exploreGoal(0, 1, 0));
+  puts("PASS missing and inconclusive camera fallback");
+
+  mazeInit();
+  px = 0.22f; py = 1.455f; yaw = 0;
+  Telemetry sample{};
+  sample.us[0] = 2500;
+  sample.us[1] = RANGE_TAG | 1;
+  sample.tof[0] = 1200;
+  updateRanges(sample);
+  mazeRay(TOF_FRONT, false);
+  assert(edge(0, 0, 1) == UNK);
+  sample.us[1] = RANGE_TAG;
+  sample.tof[0] = 430;
+  updateRanges(sample);
+  mazeRay(TOF_FRONT, false);
+  assert(edge(0, 0, 1) == UNK);
+  sample.us[1] |= 1;
+  for (int n = 0; n < 3; ++n) { updateRanges(sample); mazeRay(TOF_FRONT, false); }
+  assert(sureOpen(0, 0, 1));
+  puts("PASS invalid ranges and conversion freshness");
+
+  int nb, ng, right, left;
+  loadMap("docs/runs/2026-12-10_v46x11_full_run11.log");
+  assert(mazeClues(nb, ng, right, left));
+  assert(nb == 3 && ng == 2 && right == 5 && left == 4);
+  assert(saveClues(nb, ng, right, left));
+  loadMap("docs/runs/2026-12-10_v46x18_cam_run16.log");
+  assert(!mazeClues(nb, ng, right, left));
+  assert(!saveClues(nb, ng, right, left));
+  assert(!saveClues(4, 2, 5, 4));
+  assert(loadClues(nb, ng, right, left) && nb == 3 && ng == 2 && right == 5 && left == 4);
+  exploring = false;
+  assert(!plan(5, 3, 0, endGoal, true, false));
+  assert(nextPlan(5, 3, 0) && rechecking);
+  assert(!confirmOpening(5, 0, 1, 6, 1));
+  assert(edge(5, 0, 1) == WALL);
+  assert(confirmOpening(5, 0, 1, 4, 0));
+  assert(plan(5, 3, 0, endGoal, true, false));
+  assert(!plan(-1, 0, 0, endGoal, true, false));
+  puts("PASS two real map replays, bounded rescan and saved clue retention");
+
+  gridAlloc();
+  gridInit();
+  static RunSnapshot snapshots[3];
+  runSnapshots = snapshots;
+  webRunning = true;
+  px = 0.2;
+  publishRunSnapshot();
+  RunSnapshot &reader = takeRunSnapshot();
+  std::string initial = reader.status;
+  px = 1.4;
+  publishRunSnapshot();
+  publishRunSnapshot();
+  assert(initial == reader.status);
+  releaseRunSnapshot();
+  assert(std::string(takeRunSnapshot().status).find("\"x\":1.4000") != std::string::npos);
+  releaseRunSnapshot();
+  webRunning = false;
+  hostResetReason = ESP_RST_TASK_WDT;
+  strcpy(rtcCrumbLog, "pre-reset maze event");
+  rtcCrumbMagic = 0xC0DE4601;
+  webLogLastStop();
+  assert(strstr(wlog[(wlogHead - 1 + WLOG_N) % WLOG_N], "pre-reset maze event"));
+  puts("PASS snapshot reader isolation and previous reset log");
+
+  s3Init();
+  memset(board, 0, sizeof(board));
+  board[5] = BLUE; board[4] = BLUE; board[2] = GREEN;
+  int seenBoard[10] = {}, occupied[10] = {2, 4, 5, 7};
+  assert(!resolveBoard(seenBoard, occupied, 0));
+  assert(!resolveBoard(seenBoard, occupied, 3));
+  assert(resolveBoard(seenBoard, occupied, 4) && board[7] == GREEN);
+  int line[3];
+  assert(winningCell(BLUE, line) == 6);
+  assert(!placePiece(0) && !placePiece(5));
+  senseHook = mazeSense;
+  assert(!saveClues(0, 0, 0, 0));
+  prefs.bytes.clear();
+  runPhase3(true);
+  assert(senseHook == nullptr && !lineFollowS3);
+  px = 1; py = 1.15; yaw = yawOff = 0;
+  firstStep = true;
+  assert(!driveLine(1.2f, 1.15f, 0.1f, false, false));
+  assert(fabsf(lastL) <= 0.002f && fabsf(lastR) <= 0.002f);
+  puts("PASS board evidence, winning placement and blocked movement timeout");
+
+  assert(saveClues(3, 2, 5, 4));
+  simulateTravel = true;
+  for (int trial = 0; trial < 3; ++trial) {
+    centre(END_C, END_R, px, py);
+    yaw = HP_F;
+    yawOff = HP_F;
+    simYaw = simLeft = simRight = 0;
+    firstStep = true;
+    runPhase3(true);
+    assert(hypotf(px - END_PT.x, py - END_PT.y) < 0.05f);
+    assert(!lineFollowS3 && !carrying);
+  }
+  puts("PASS three complete Section 3 runs with mocked odometry and saved clues");
+}
