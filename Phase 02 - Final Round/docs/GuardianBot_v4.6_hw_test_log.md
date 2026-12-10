@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~09:00) – v4.6s2 Section 1 run 8 (17 boxes, seed17): DONE in 136.8 s, map on the real boxes (median 0–1.7 cm)
+
+- Log `docs/runs/2026-12-10_v46s2_s1_run8.log` (+ track, map, `_final.map`), picture `docs/runs/2026-12-10_v46s2_s1_run8_map.svg`, check `..._mapcheck.json` with the new `firmware/tools/s1_map_check.py` (robot map vs `docs/sim/seed17_placement.svg`).
+- Start heading −1.8 deg (side ToF), start walls -> pose 2.299 0.153. 49 legs, 0 no-path spins, 2 "stuck 3 legs" (64.9 / 71.9 s at 0.88 0.80), exit check "ToF fit the walls here" -> **section 1 done t=136.8 s at 0.211 1.162** (in the exit gap). No brown-out (battery 11.8 V).
+- **Map vs real boxes: 16 of 17 mapped, median 0–1.7 cm from the true outline** (box 14 not passed; box 10 one cell). The pose stayed right all run (runs 4–7 drifted 10–15 cm).
+- 301 ghost cells (> 4 cm from a box): mostly arcs / tails beside real boxes (ring round box 8, column between boxes 7 and 9, smears at 3, 4, 12, 13) = ToF hits drawn on the 25 deg cone centre line when the box is at the cone edge. The 2 stuck-legs were next to the 7–9 column. Not a pose error; it narrows gaps.
+
 ## 10 Dec 2026 (~08:50) – check drive with R_WHEEL 0.0218: odometry now −0.2 % (was −1.2…−1.7 %)
 
 - Drive +1000 mm on v4.6s2: odometry 1013.1 mm (L 1017.4 / R 1009.1), gyro −1.6 deg; **tape 1015 mm**, end angle about −1 deg, **35 mm left** of the line. Distance error −0.2 % (L +0.2, R −0.6 %): the R_WHEEL fix works.
