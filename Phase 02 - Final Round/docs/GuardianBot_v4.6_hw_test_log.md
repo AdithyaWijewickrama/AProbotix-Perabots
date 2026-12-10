@@ -19,6 +19,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - Only on while `lineFollowS3` is set: after the Section 3 line calibration until the END. Section 1/2 and the web truth-test drive are unchanged. The ToF board inspection still steers on the map (it was not changed).
 - Log: the END line now says "line following: N of M drive steps on the tape".
 - Walls (team question): Section 3 does not need its walls. There are no wall pose fixes in Section 3, and the ToF board inspection only counts hits within 20 cm of the robot AND 6 cm of a board position. Adding them does no harm.
+- Camera board look (same version): with the v4.6x9 hue rule, blobs under 6 pixels are dropped (was 2: green specks on black line edges) and the 2 left-edge picture columns are ignored (false blue stripe). A piece is ~50 px at 1 m. Board look still needs all 4 pieces, else the ToF inspection decides.
 - Host check OK. Built on v4.6x7 (Section 2 branch e000975 + run 8 log); later merged with v4.6x9 colour.h (hue-based classify(), Section 2 branch ec4e4e1).
 
 ## 10 Dec 2026 (~15:00) – camera colours checked on the test bench with the team's sheets -> hue-based classify() (v4.6x9 colour.h)

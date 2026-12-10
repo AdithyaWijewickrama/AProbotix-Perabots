@@ -1856,7 +1856,7 @@ static void boardFrame(CamPose P, float pitch, int votes[10][2], float &pitchFit
     for (int u = 0; u < CAM_HI_W; u++) {
       float r, g, b; camRGB(camHi[v * CAM_HI_W + u], camGain, r, g, b);
       int k = classify(r, g, b);
-      bLab[v][u] = (k == BLUE || k == GREEN) ? k : 0;
+      bLab[v][u] = (k == BLUE || k == GREEN) && u >= 2 ? k : 0;   // v4.6x8: left edge columns read false blue (test bench)
       bDark[v][u] = fmaxf(r, fmaxf(g, b)) < 90 ? 1 : 0;
     }
   boardCalibrate(P, pitch);
@@ -1887,7 +1887,7 @@ static void boardFrame(CamPose P, float pitch, int votes[10][2], float &pitchFit
           if (a >= 0 && a < CAM_HI_W && b >= 0 && b < CAM_HI_H && !seenPx[b][a] && bLab[b][a] == k) { seenPx[b][a] = 1; stk[ns++] = b * CAM_HI_W + a; }
         }
       }
-      if (npx < 2) continue;
+      if (npx < 6) continue;                      // v4.6x8: was 2; green specks on black line edges (a piece ~50 px at 1 m)
       for (int u = 0; u < CAM_HI_W; u++) {
         if (colBot[u] < 0) continue;
         float hx, hy;
