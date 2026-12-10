@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~12:20) – v4.6x2 maze run 5: NO wall hits (team: "very good improvement", only light touches); 4 of 5 tiles; c2 r2 / c2 r3 never visited -> v4.6x3
+- Log `docs/runs/2026-12-10_v46x2_maze_run5.log` (+ track, map). Battery 11.6 V, cruise 0.25. Maze explored in 244 s: **tile BLUE c4 r1, BLUE c7 r4, GREEN c5 r3, GREEN c9 r1** (floor TCS only) -> "explored. blue=2 green=2"; ToF-centred steps 2435. Then went on into Section 3 (435 s in all). One "turn slipped" 64 mm at 296 s (Section 3).
+- Team: no wall hits, small touches. Robot passed c2 r2 and c2 r3 without checking them (the third blue tile is missing).
+- Log: 11 × "wiggle, no progress" - every one right after a slow 90/180 deg turn (3-6 s at 0.6 rad/s): the turn time counted as "no progress", the robot backed up 20 steps for nothing.
+- **Brain v4.6x3**: lastMove reset after each maze turn; in TCS mode a possible tile box = undecided cell with < 3 sure openings (was < 2); the maze map (cell colour + N/E/S/W walls) printed in the log after "explored". Host check passes; not on the robot yet.
+
 ## 10 Dec 2026 (~12:00) – brain v4.6x / v4.6x2: ToF wall centring in the maze; maze tiles from the floor TCS only (camera off for tiles)
 - **v4.6x**: maze legs steer on the side ToF pairs (both sides: equal distances; one side: 0.119 m from the wall face; none: map line as before). Both ToFs of a pair must read < 15 cm and agree within 3 cm; heading within 20 deg of the leg. Not in enterMaze. Count logged at the end ("ToF-centred steps"). New web check `/api/col` (floor TCS raw/RGB/class, camera average + pixel class counts).
 - **Colour calibration on the real maze** (team added a light cover around the floor TCS, cut so its LEDs reach the floor; white balance key 4 on white paper): white raw 85/80/99. Blue tile ~27/29/65 -> BLUE 4/4. Black floor ~15/16/20 -> floor. **Green tile (shiny film) reads grey at most spots** (42/48/41, 123/120/100; best spot 69/92/39, G only 1.3 x R). Camera (lower-middle average and pixel classes) did not see green at all and counted ~20 BLUE pixels while facing green; black floor reads ~91/110/99 in the camera.

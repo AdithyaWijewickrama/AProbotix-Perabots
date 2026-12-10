@@ -638,7 +638,9 @@ void tileTotals(int &nb, int &ng) {
   }
 }
 bool needed(int c, int r) {
-  if (seen[c][r] >= 0 || nSureOpen(c, r) >= 2) return false;
+  // v4.6x3: floor-TCS mode visits every undecided cell with < 3 sure openings (run 5 skipped c2 r2 / c2 r3: the map
+  // gave them 2 openings, so they did not count as possible tile boxes). Crossings (3-4 openings) hold no tile box.
+  if (seen[c][r] >= 0 || nSureOpen(c, r) >= (CAM_TILES ? 2 : 3)) return false;
   for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
   return false;
 }
@@ -729,6 +731,18 @@ void showMajority() {
   bool blue = nb >= ng;
   out.out = (out.out & ~(OUT_LED_BLUE | OUT_LED_GREEN)) | (blue ? OUT_LED_BLUE : OUT_LED_GREEN);
   logf_("explored. blue=%d green=%d -> %s (ToF-centred steps %d)", nb, ng, blue ? "BLUE" : "GREEN", tofCentreN);
+  // v4.6x3: the maze map in the log, one line per row (top row first): per cell colour (B G . = floor ? = not decided)
+  // + its walls N E S W (# wall, o open, - unknown), e.g. "B#o##"
+  for (int r = ROWS - 1; r >= 0; r--) {
+    char ln[COLS * 6 + 8]; int n = snprintf(ln, sizeof(ln), "r%d ", r + 1);
+    for (int c = 0; c < COLS; c++) {
+      const int hs[4] = {0, 1, 2, 3};          // N E S W = heading indices (DC/DR: 0 +r, 1 +c, 2 -r, 3 -c)
+      ln[n++] = seen[c][r] == BLUE ? 'B' : seen[c][r] == GREEN ? 'G' : seen[c][r] == FLOOR ? '.' : '?';
+      for (int k = 0; k < 4; k++) { int e = edge(c, r, hs[k]); ln[n++] = e == WALL ? '#' : e == OPEN ? 'o' : '-'; }
+      ln[n++] = ' ';
+    }
+    ln[n] = 0; logf_("%s", ln);
+  }
 }
 
 bool nextPlan(int c, int r, int h) {
@@ -845,6 +859,7 @@ void runMaze() {
       }
       h = pathH[1];
       if (fabsf(wrapA(HANG[h] - yaw)) > 0.02f) turnTo(HANG[h], 0.02f);
+      lastMove = tSim; lx = px; ly = py;     // v4.6x3: a slow turn (4-6 s) is not "no progress" (run 5: 11 false wiggles)
       running = true;
     }
     if (tSim - lastMove > 6.0f) {
@@ -2103,7 +2118,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6x2 (maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6x3 (no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {
