@@ -2000,8 +2000,8 @@ void runPhase3(bool restart) {
   calibrateLine();
   lineFollowS3 = true; lfSteps = lfAll = 0;      // v4.6x8: steer on the tape from here to the END
   driveLine(EXIT_JUNC.x, EXIT_JUNC.y);
+  int seenB[10];                                  // v4.6x10: kept - a part look still colours the ToF finds below
   {
-    int seenB[10];
     if (boardLook(seenB)) {                       // Fix 4: the camera saw all 4 pieces -> no ToF inspection
       for (int p = 1; p <= 9; p++) if (board[p] && board[p] != seenB[p])
         logf_("[S3] clue says position %d is %s, the camera sees %s - trusting the camera", p, board[p] == BLUE ? "BLUE" : "GREEN",
@@ -2017,7 +2017,12 @@ void runPhase3(bool restart) {
     for (int i = 0; i < n; i++) {
       int p = occ_[i];
       if (board[p]) continue;
-      if (unresolvedB && !unresolvedG) board[p] = BLUE;
+      // v4.6x10: the camera saw a colour here (part look) and it is still missing -> use it
+      if (seenB[p] && (seenB[p] == BLUE ? unresolvedB : unresolvedG)) {
+        board[p] = seenB[p];
+        logf_("[S3] position %d: ToF found a piece, the camera saw %s", p, seenB[p] == BLUE ? "BLUE" : "GREEN");
+      }
+      else if (unresolvedB && !unresolvedG) board[p] = BLUE;
       else if (unresolvedG && !unresolvedB) board[p] = GREEN;
       else { int c = lookColour(p); board[p] = c ? c : (unresolvedB >= unresolvedG ? BLUE : GREEN); }
       if (board[p] == BLUE && unresolvedB) unresolvedB--;
@@ -2172,7 +2177,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot brain v4.6x10 (camera tile votes on again, Section 3 line following, camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
+  logf_("GuardianBot brain v4.6x10 (camera tile votes on again, S3 part look colour used before the guess, Section 3 line following, camera tuning on /cam, stuck guard back for small turns + stuck edge = wall, white balance rejects a dim white, camera page /cam, line sensors in /api/col, no false wiggles after turns, TCS mode visits 2-opening cells, maze map in the log, maze tiles from the floor TCS, ToF wall centring in the maze, as-built geometry, sensor cal 10 Dec, R_WHEEL 21.8, truth-test drive, light web, escape fix, maze-entrance x, maze centring 12 deg cap) ready - K1 start, K3 Section 3 restart, K4 white balance");
 }
 
 void loop() {

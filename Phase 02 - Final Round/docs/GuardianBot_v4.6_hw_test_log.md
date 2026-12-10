@@ -19,6 +19,10 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - After exploring: 2 wiggles at c8 r2 -> "stuck twice ... edge marked as wall" (v4.6x6 guard) and it went on.
 - Section 3: camera board look (pitch 10.3 deg) saw "6:G 7:G" -> incomplete, ToF inspection decided; picked BLUE, winning move 7, released at (1.10, 2.75), END 481 s; line following on the tape for 1179 of 1307 drive steps.
 - Team: the robot still drives into every cell -> v4.6x10 CAM_TILES 1 (camera looks into cells 1-2 away; hue classify). Section 3 session asked to use the camera wherever S3 can.
+## 10 Dec 2026 (~16:00) – Section 3 camera use (for v4.6x10, team: full run with the camera)
+- Run 9 (v4.6x8, hue colours): the camera board look found the pieces for the first time (". . G / . B B / . G .").
+- Section 3 already asks the camera first (board look from the exit junction) and uses the ToF inspection only if it does not see all 4 pieces. Change: the colours from a PART look are no longer thrown away. When the ToF inspection finds a piece the clues did not explain, the camera's colour for that position is used first; only then the old guess. Before, with both colours missing, the robot guessed (there is no front colour sensor).
+- Nothing else in Section 3 can use the camera: the clues come from Section 2, and picking/placing are on fixed positions.
 
 ## 10 Dec 2026 (~15:00) – brain v4.6x8: Section 3 real line following (not on the robot yet, not tested)
 - Problem (team, runs 5/6/8): Section 3 follows the line but not on its centre. The line array is fine (bench check v4.6x3). Cause: `driveLine()` steered to the MAP line; the line array only nudged the pose (`lineCorrect()` 25 %). A heading error of ~2 deg then leaves ~1 cm off the tape.
