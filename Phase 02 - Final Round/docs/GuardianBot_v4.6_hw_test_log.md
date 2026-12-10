@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Both drive wheels give zero counts during the web motor test
+
+- Team confirmed both wheels were lifted. Test bench v4.6 with Mega build 50 at `192.168.1.24`. Each 0.7 s direction pulse applied PWM 90 to one channel, with 0 encoder counts on both channels. The dead-zone routine found no wheel movement in its ramp to PWM 160. Peak sampled PWM was 156 on each channel, and both encoder deltas were still 0.
+- The Mega link stayed up during both completed tests. Minimum reported battery voltage was 11.59 V on the ramp. Physical wheel motion and driver output voltage were not measured by the web tests. The stop command was confirmed with both PWM outputs at 0. No firmware was uploaded.
+
 ## 10 Dec 2026 – Spare Uno N20 tester flashed
 
 - Flashed the bench tester to the spare Arduino Uno R3 on COM9. AVRDUDE verified the flash. A USB serial check confirmed the firmware help, encoder zero and CPR commands, and a locked motor output with the bench wiring disconnected. The hand-turn measurement is pending. The [bench guide](../firmware/selftest/n20_uno_vnh5019/README.md) includes wiring and serial test illustrations.
