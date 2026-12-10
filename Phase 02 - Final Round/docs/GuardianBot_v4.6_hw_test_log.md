@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~22:00) – ERROR: wheels do not move at all (runs 17-19); run 19 stopped by Claude after 20 s
+- Runs 17 / 18 (camera session) and 19 (`--start --full`, brain v4.6x18 + floor < 60, 1f710cd): the start turn runs 12 s with PWM L -196 R +196 (runs 17/18: +-208), gyro peak 1-8 deg/s, encoders stay at eL -4 eR 0. Run 16's Section 3 turn (PWM 208, 5 deg/s) was the first sign.
+- Link true, battery 11.37 V read by the Mega, so the Mega and its battery sense are alive; BOTH motors get no drive -> a shared cause: VBAT to the two VNH5019 carriers (fuse / switch / plug / VNHP wires), the shared GND, or the carriers themselves. Not a code change (same brain drove fine in run 16's maze).
+- Next: wheels in the air, check VIN on both VNH5019s with a multimeter while /api/wheels drives them; re-seat the battery plug and the motor power wires.
+
 ## 10 Dec 2026 (~21:15) – camera run 16 (v4.6x18, locked camera, CAM_TILES 1): 0 tiles, maze cut off at c6, watchdog restart in Section 3
 - Log `docs/runs/2026-12-10_v46x18_cam_run16.*`. 159 s exploring c1-c6 only; the map closed every c6/c7 edge, so "no path?? stuck at c6 r4" -> Section 2 ended at 160 s with blue=0 green=0 (no tile at all, the floor TCS gave none either) -> all Section 3 clues unusable.
 - Camera means per cell (last screen): hues all over, saturation 0-27 %, one cell 40 % (c4 r1 = a real blue tile, but under 12 votes?). The locked camera made the floor dark but the cell means still do not separate the tiles.
