@@ -34,11 +34,14 @@ def main():
     ap.add_argument('map')
     ap.add_argument('--layout', default='seed17')
     ap.add_argument('--json', default='')
+    ap.add_argument('--skip', default='', help='boxes not placed this run, e.g. 10 or 3,10')
     o = ap.parse_args()
     nx, ny, cells = open(o.map).read().strip().split(',', 2)
     nx, ny = int(nx), int(ny)
     occ = [((k % nx + 0.5) * G, (k // nx + 0.5) * G) for k, c in enumerate(cells) if c == '2']
     B = boxes(o.layout)
+    skip = {int(x) for x in o.skip.split(',') if x.strip()}
+    B = [b if i + 1 not in skip else (9, 9, 9, 9) for i, b in enumerate(B)]   # far away = not placed
     per = [[] for _ in B]
     ghosts = []
     for x, y in occ:
@@ -57,6 +60,8 @@ def main():
             md = sorted(q[2] for q in p)[len(p) // 2] * 100
             print('box %2d (%.2f-%.2f, %.2f-%.2f): %3d cells, median %.1f cm from the outline, max %.1f' %
                   (i + 1, b[0], b[2], b[1], b[3], len(p), md, max(q[2] for q in p) * 100))
+        elif i + 1 in skip:
+            print('box %2d: not placed' % (i + 1))
         else:
             print('box %2d (%.2f-%.2f, %.2f-%.2f): not mapped' % (i + 1, b[0], b[2], b[1], b[3]))
         out.append(dict(box=i + 1, cells=len(p), median_cm=round(md, 1) if p else None))

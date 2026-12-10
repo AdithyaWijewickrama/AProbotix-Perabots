@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 (~09:30) – ground-truth tester GUI for the team (`firmware/tools/truth_gui.py`)
+
+- A window (Python tkinter, nothing to install) with every test of today: moves (±500/1000, spins, 360, squares), battery, ToF/sonar, encoders by hand, gyro drift / hand turn, wheels in the air, and Section 1 run + map check against the seed17 boxes (missing boxes can be skipped). Results go into `docs/ground_truth/results.json`; real values are typed in the table; "Charts" rebuilds and opens the website page. Guide: `docs/GuardianBot_ground_truth_guide.md`.
+- `s1_map_check.py --skip 10` for boxes not placed. The box-touch finding of run 8 was handed to the errors session.
+
 ## 10 Dec 2026 (~09:00) – v4.6s2 Section 1 run 8 (17 boxes, seed17): DONE in 136.8 s, map on the real boxes (median 0–1.7 cm)
 
 - Log `docs/runs/2026-12-10_v46s2_s1_run8.log` (+ track, map, `_final.map`), picture `docs/runs/2026-12-10_v46s2_s1_run8_map.svg`, check `..._mapcheck.json` with the new `firmware/tools/s1_map_check.py` (robot map vs `docs/sim/seed17_placement.svg`).
