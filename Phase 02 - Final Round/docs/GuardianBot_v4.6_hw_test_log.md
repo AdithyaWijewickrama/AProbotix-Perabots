@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 10 Dec 2026 – Uno N20 bench tester, offline only
+
+- Added a separate Uno R3 build for one Pololu VNH5019 carrier and the Uno driver profile in the shared N20 tester GUI. The [bench wiring and encoder test guide](../firmware/selftest/n20_uno_vnh5019/README.md) covers the USB-only hand-turn test, powered bench wiring and the Uno upload command.
+- Compiled for Uno. Offline tests with mocked pin inputs and serial frames checked quadrature counts, CPR, driver locking, watchdog stops and desktop handling of Uno and Mega telemetry. No device was flashed and no hardware measurements were taken.
+
 ## 10 Dec 2026 – ChatGPT firmware candidate, offline only
 
 - Isolated checkout `Final/chatgpt`, branch `chatgpt/offline-fixes`, based on handoff commit `0d84677`.

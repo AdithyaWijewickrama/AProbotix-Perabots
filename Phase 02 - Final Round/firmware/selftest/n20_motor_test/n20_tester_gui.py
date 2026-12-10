@@ -1,12 +1,12 @@
 """
-n20_tester_gui.py - real-time N20 encoder motor tester (talks to n20_motor_test on the Arduino Mega).
+n20_tester_gui.py - real-time N20 encoder motor tester (Arduino Mega or Uno bench firmware).
 
 Needs Python 3 + pyserial:   pip install pyserial
 Run:                         python n20_tester_gui.py
 Close the Arduino Serial Monitor first (the port can only be open once).
 
-Drivers: DRV8833 (the robot's driver, no current sense) or MC33926 dual carrier (current feedback FB = 0.525 V per A,
-fault flag SF): pick it in the top bar.
+Drivers: DRV8833 and MC33926 on the Mega; one VNH5019 carrier on the Uno.
+Pick the driver in the top bar.
 Tabs:  Live (numbers, power slider, live RPM + current charts)  |  Tests 1-5  |  Compare motors (ranking, best pair,
 values for mega_body). Results are saved per motor in results/<name>.json next to this script.
 Guide: docs/GuardianBot_v4.5_test_guide.md, section 3 (full GUI description: versions/v4.2_camera_tilt/archive/docs/GuardianBot_v4.2_sensor_test_guide.md, A13).
@@ -25,8 +25,9 @@ from tkinter import messagebox, ttk
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(HERE, "results")
 WHEEL_D_MM = 43.0
-FB_V_PER_A = 0.525                                     # MC33926 current feedback
-DRIVERS = ["DRV8833 (robot driver)", "MC33926 (current sense)"]
+VNH5019 = 2
+FB_V_PER_A = {1: 0.525, VNH5019: 0.140}
+DRIVERS = ["DRV8833 (Mega)", "MC33926 (current sense)", "VNH5019 (Uno)"]
 RUN_MS = 300                                           # step test: power on for 300 ms, then 500 ms to stop
 DEFAULT_CPR = 613.0
 G = 9.81
@@ -34,13 +35,29 @@ COLORS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c
 
 
 # =============================================================================================== serial link
+def estimate_current(samples):
+    """Estimate battery and winding current from PWM-averaged feedback."""
+    if not samples:
+        return None
+    driver = samples[-1][8]
+    volts_per_amp = FB_V_PER_A.get(driver)
+    if not volts_per_amp:
+        return None
+    samples = [sample for sample in samples if sample[6] >= 0 and sample[8] == driver]
+    if not samples:
+        return None
+    battery = sum(sample[6] for sample in samples) / len(samples) / 1000 / volts_per_amp
+    duty = sum(abs(sample[3]) for sample in samples) / len(samples) / 255
+    return battery, battery / duty if duty >= 0.12 else None
+
+
 class Link:
-    """Serial connection to the Mega. A reader thread keeps the telemetry history; RD blocks (step tests) go to
-    a queue. A keep-alive thread sends K every 100 ms (the Mega stops the motor 0.5 s after the last command)."""
+    """A reader thread keeps telemetry history. RD blocks (step tests) go to
+    a queue. A keep-alive thread sends K every 100 ms (the tester stops the motor 0.5 s after the last command)."""
 
     def __init__(self):
         self.port = None
-        # (pc_time, mega_us, count, pwm, errors, channel, fb_mV (-1 = none), fault, driver)
+        # (pc_time, mcu_us, count, pwm, errors, channel, fb_mV, fault, driver, armed)
         self.hist = collections.deque(maxlen=3000)
         self.rd = queue.Queue()
         self.lock = threading.Lock()
@@ -50,8 +67,9 @@ class Link:
     def open(self, name):
         import serial
         self.port = serial.Serial(name, 115200, timeout=0.05)
-        time.sleep(2.2)                                 # the Mega restarts when the port opens
+        time.sleep(2.2)                                 # allow the tester to restart
         self.port.reset_input_buffer()
+        self.hist.clear()
         self.running = True
         threading.Thread(target=self._reader, daemon=True).start()
         threading.Thread(target=self._keepalive, daemon=True).start()
@@ -105,8 +123,9 @@ class Link:
                     p = l.split()
                     if len(p) >= 6:
                         try:
-                            v = [int(x) for x in p[1:9]] + [-1, 0, 0][max(0, len(p) - 7):]
-                            self.hist.append((time.time(), *v[:8]))
+                            v = [int(x) for x in p[1:10]]
+                            v += [-1, 0, 0, 0][len(v) - 5:]
+                            self.hist.append((time.time(), *v))
                         except ValueError:
                             pass
                 elif l.startswith("RD "):
@@ -126,15 +145,7 @@ class Link:
         return (pts[-1][2] - pts[0][2]) / (du / 1e6) if du else None
 
     def current_between(self, t0, t1):
-        """MC33926 feedback over [t0, t1]: (battery-side A, motor A) or None. FB measures the high-side switch, so its
-        average is the battery current; the motor current is that divided by the PWM duty (steady current in the
-        brake part of each PWM period)."""
-        pts = [h for h in list(self.hist) if t0 <= h[0] <= t1 and h[6] >= 0]
-        if not pts:
-            return None
-        ib = sum(h[6] for h in pts) / len(pts) / 1000 / FB_V_PER_A
-        duty = sum(abs(h[3]) for h in pts) / len(pts) / 255
-        return ib, (ib / duty if duty >= 0.12 else None)
+        return estimate_current([h for h in list(self.hist) if t0 <= h[0] <= t1])
 
     def current_now(self, window=0.2):
         now = time.time()
@@ -273,6 +284,7 @@ class App(tk.Tk):
         self.link = Link()
         self.ui = queue.Queue()
         self.busy = False
+        self.pending_uno_profile = False
         self.stop_test = threading.Event()
         self.results = {}
         os.makedirs(RESULTS, exist_ok=True)
@@ -307,10 +319,11 @@ class App(tk.Tk):
         ttk.Label(top, text="Channel").pack(side="left", padx=(12, 2))
         self.ch_var = tk.IntVar(value=0)
         ttk.Radiobutton(top, text="A", variable=self.ch_var, value=0, command=self.set_channel).pack(side="left")
-        ttk.Radiobutton(top, text="B", variable=self.ch_var, value=1, command=self.set_channel).pack(side="left")
+        self.channel_b = ttk.Radiobutton(top, text="B", variable=self.ch_var, value=1, command=self.set_channel)
+        self.channel_b.pack(side="left")
         ttk.Label(top, text="Max %").pack(side="left", padx=(12, 2))
         self.cap_var = tk.IntVar(value=80)
-        ttk.Spinbox(top, from_=20, to=100, increment=5, textvariable=self.cap_var, width=5, command=self.set_cap).pack(side="left")
+        ttk.Spinbox(top, from_=5, to=100, increment=5, textvariable=self.cap_var, width=5, command=self.set_cap).pack(side="left")
         row2 = ttk.Frame(self, padding=(6, 0))
         row2.pack(fill="x")
         self.status = tk.Label(row2, text="  not connected  ", bg="#999", fg="white", font=("Segoe UI", 11, "bold"),
@@ -362,7 +375,7 @@ class App(tk.Tk):
         charts.pack(side="left", fill="both", expand=True)
         self.live_plot = Plot(charts, "Live speed (last 10 s)", "time (s)", "RPM")
         self.live_plot.pack(fill="both", expand=True, padx=6, pady=(6, 2))
-        self.live_cur = Plot(charts, "Current (MC33926 driver)", "time (s)", "A", height=190)
+        self.live_cur = Plot(charts, "Estimated current", "time (s)", "A", height=190)
         self.live_cur.pack(fill="x", padx=6, pady=(2, 6))
 
     def _build_tests(self):
@@ -407,7 +420,7 @@ class App(tk.Tk):
         right.pack(side="left", fill="both", expand=True)
         self.test_plot = Plot(right, "Run a test", "", "")
         self.test_plot.pack(fill="both", expand=True, padx=4, pady=4)
-        self.test_plot2 = Plot(right, "Current (MC33926 driver)", "", "A", height=170)
+        self.test_plot2 = Plot(right, "Estimated current", "", "A", height=170)
         self.test_plot2.pack(fill="x", padx=4, pady=(0, 4))
         self.test_text = tk.Text(right, height=9, font=("Consolas", 10))
         self.test_text.pack(fill="x", padx=4, pady=4)
@@ -455,25 +468,42 @@ class App(tk.Tk):
             return
         name = self.port_var.get().strip()
         if not name:
-            messagebox.showinfo("Port", "Pick the Mega's COM port first (Device Manager > Ports).")
+            messagebox.showinfo("Port", "Pick the tester COM port first (Device Manager > Ports).")
             return
         self.set_status("connecting...", "#f9a825")
 
         def go():
             try:
                 self.link.open(name)
-                self.ui.put(lambda: (self.conn_btn.config(text="Disconnect"), self.set_driver(), self.set_cap(),
-                                     self.set_channel()))
+                self.ui.put(lambda: (self.conn_btn.config(text="Disconnect"), self.set_driver()))
             except Exception as e:
                 msg = "Could not open %s:\n%s\n\nIs the Serial Monitor still open?" % (name, e)
                 self.ui.put(lambda: (messagebox.showerror("Port", msg), self.set_status("not connected", "#999")))
         threading.Thread(target=go, daemon=True).start()
 
     def driver(self):
-        return 1 if self.drv_var.get().startswith("MC") else 0
+        return DRIVERS.index(self.drv_var.get())
 
     def set_driver(self):
-        self.link.send("D %d" % self.driver())
+        self.emergency_stop()
+        uno = self.driver() == VNH5019
+        self.channel_b.config(state="disabled" if uno else "normal")
+        self.pending_uno_profile = uno
+        if uno:
+            self.ch_var.set(0)
+            self.cap_var.set(10)
+        else:
+            self.link.send("D %d" % self.driver())
+            self.set_cap()
+            self.set_channel()
+
+    def power_ready(self):
+        frame = self.link.latest()
+        if not self.link.port or not frame or time.time() - frame[0] > 0.5:
+            return False
+        if self.driver() == VNH5019 or frame[8] == VNH5019:
+            return self.driver() == frame[8] == VNH5019 and bool(frame[9])
+        return True
 
     def set_status(self, text, color):
         self.status.config(text="  %s  " % text, bg=color)
@@ -485,13 +515,13 @@ class App(tk.Tk):
         try:
             return max(5, min(100, int(self.cap_var.get())))
         except (ValueError, tk.TclError):
-            return 80
+            return 10 if self.driver() == VNH5019 else 80
 
     def set_channel(self):
         self.link.send("C %d" % self.ch_var.get())
 
     def manual_power(self, pct):
-        if self.busy:
+        if self.busy or not self.power_ready():
             return
         pct = max(-self.cap(), min(self.cap(), pct))
         self.link.send("P %d" % round(pct * 2.55))
@@ -503,7 +533,8 @@ class App(tk.Tk):
 
     def brake(self):
         self.pow_var.set(0)
-        self.link.send("B")
+        if self.power_ready():
+            self.link.send("B")
 
     def cpr(self):
         r = self.results.get(self.motor(), {})
@@ -529,8 +560,13 @@ class App(tk.Tk):
         if self.link.port and h:
             age = time.time() - h[0]
             if age > 0.5:
-                self.set_status("no data from the Mega", "#c62828")
+                self.set_status("no tester data", "#c62828")
             else:
+                if self.pending_uno_profile and h[8] == VNH5019:
+                    self.link.send("D %d" % VNH5019)
+                    self.set_cap()
+                    self.set_channel()
+                    self.pending_uno_profile = False
                 cps = self.link.cps_now(0.1) or 0
                 rpm = cps * 60 / self.cpr()
                 self.rpm_lbl.config(text="%.0f" % rpm)
@@ -550,12 +586,16 @@ class App(tk.Tk):
                 else:
                     for k in ("motor current A", "battery current A", "input power W"):
                         self.vals[k].config(text="- (DRV8833)" if h[8] == 0 else "-")
-                self.vals["driver fault"].config(text="FAULT" if h[7] else "ok" if h[8] == 1 else "-",
+                self.vals["driver fault"].config(text="FAULT" if h[7] else "ok" if h[8] in FB_V_PER_A else "-",
                                                  foreground="#c62828" if h[7] else "black")
                 if h[7]:
-                    self.set_status("DRIVER FAULT (SF)", "#c62828")
+                    self.set_status("DRIVER FAULT", "#c62828")
                 elif self.busy:
                     self.set_status("test running", "#1565c0")
+                elif self.driver() != h[8] and VNH5019 in (self.driver(), h[8]):
+                    self.set_status("check driver choice", "#c62828")
+                elif h[8] == VNH5019 and not h[9]:
+                    self.set_status("encoder only", "#1565c0")
                 elif abs(h[3]) > 0 and abs(rpm) < 3:
                     self.set_status("STALLED?", "#c62828")
                 elif abs(h[3]) > 0:
@@ -588,13 +628,13 @@ class App(tk.Tk):
         cx, cm, cb = [], [], []
         for i in range(4, len(hist), 2):
             seg = hist[i - 4:i + 1]
-            if seg[-1][6] < 0:
+            current = estimate_current(seg)
+            if current is None:
                 continue
-            ib = sum(x[6] for x in seg) / len(seg) / 1000 / FB_V_PER_A
-            duty = sum(abs(x[3]) for x in seg) / len(seg) / 255
+            battery, motor = current
             cx.append(seg[-1][0] - now)
-            cb.append(ib)
-            cm.append(ib / duty if duty >= 0.12 else 0)
+            cb.append(battery)
+            cm.append(motor if motor is not None else 0)
         self.live_cur.set([{"name": "motor A", "color": "#d62728", "xs": cx, "ys": cm},
                            {"name": "battery A", "color": "#ff7f0e", "xs": cx, "ys": cb, "width": 1}],
                           xlim=(-10, 0))
@@ -608,10 +648,13 @@ class App(tk.Tk):
 
     def run_test(self, fn):
         if not self.link.port:
-            messagebox.showinfo("Not connected", "Connect to the Mega first.")
+            messagebox.showinfo("Not connected", "Connect to the tester first.")
             return
         if self.busy:
             messagebox.showinfo("Busy", "A test is running (Abort first).")
+            return
+        if fn != self.t_encoder and not self.power_ready():
+            messagebox.showinfo("Motor locked", "Check the driver selection and powered-test wiring.")
             return
         self.busy = True
         self.stop_test.clear()
@@ -666,6 +709,7 @@ class App(tk.Tk):
     def t_encoder(self):
         self.link.send("S")
         self.link.send("Z")
+        self.wait(0.15)
         self.enc_done = threading.Event()
         self.ui.put(lambda: self.done_btn.config(state="normal"))
         self.say("Encoder check: turn the wheel exactly 10 turns FORWARD (the direction the robot drives forward),\n"
@@ -679,17 +723,20 @@ class App(tk.Tk):
                 self.ui.put(lambda: self.done_btn.config(state="disabled"))
                 return
         self.ui.put(lambda: self.done_btn.config(state="disabled"))
-        time.sleep(0.1)
+        self.wait(0.1)
         h = self.link.latest()
+        if not h or time.time() - h[0] > 0.5:
+            raise RuntimeError("No fresh encoder data. Check the port and repeat the test.")
         cnt, err = h[2], h[4]
+        if not cnt or err:
+            self.say("Count: %d. Encoder errors: %d. Check encoder power, ground, A and B, then repeat." % (cnt, err))
+            return
         cpr = abs(cnt) / 10
         ok = cnt > 0
         d = {"count_10": cnt, "cpr": cpr, "errors": err, "forward_positive": ok}
         self.store("encoder", d)
-        self.say("10 turns: %d counts  ->  %.0f counts per turn (CPR)\nencoder errors: %d %s\ndirection: %s\n\n"
-                 "mega_body.ino / config.h use ENC_CPR = 613; if yours differs by more than 2 %%, use %.0f."
-                 % (cnt, cpr, err, "(ok)" if err == 0 else "(some: check the encoder wires / 5 V)",
-                    "forward counts UP (ok)" if ok else "forward counts DOWN: swap the encoder A and B wires", cpr))
+        self.say("10 turns: %d counts  ->  %.1f counts per turn (CPR)\nEncoder errors: %d\nDirection: %s"
+                 % (cnt, cpr, err, "positive" if ok else "negative"))
 
     def encoder_done(self):
         if hasattr(self, "enc_done"):
@@ -731,7 +778,7 @@ class App(tk.Tk):
                  "straight-line fit: %.2f RPM per %%  ->  KFF about %.3f PWM per mm/s (mega_body uses 0.33)\n%s"
                  % (res["dead_f"], res["dead_r"], res["pwm_min"], 60, res["rpm_f"], res["rpm_r"], res["diff_pct"],
                     res["slope"], res["kff"] or 0,
-                    ("no-load motor current at 60 %%: %.3f A" % i60) if i60 is not None else "(no current: DRV8833 driver)"))
+                    ("no-load motor current at 60 %%: %.3f A" % i60) if i60 is not None else "(no current reading)"))
 
     # ---- 3 step
     def t_step(self):
@@ -807,7 +854,7 @@ class App(tk.Tk):
         self.plot2([{"name": "motor A", "color": "#d62728", "xs": [p["torque_kgcm"] for p in cpts],
                      "ys": [p["current_a"] for p in cpts], "style": "points"},
                     {"name": "Kt fit", "color": "#888", "xs": res.get("kt_fit_x", []), "ys": res.get("kt_fit_y", []), "dash": True}],
-                   title="Current vs torque (MC33926)", xlabel="torque (kg·cm)", ylabel="A")
+                   title="Estimated current vs torque", xlabel="torque (kg·cm)", ylabel="A")
         lines = ["load %.0f g on %.1f mm radius = %.3f kg·cm (%.1f mN·m)" % (mass, rad, torque_nm / G * 100, torque_nm * 1000),
                  "STALLED (motor could not lift it)" if stalled else "lifted at %.0f RPM" % rpm]
         if i_meas is not None:
@@ -1012,7 +1059,7 @@ def analyse_torque(pts, sweep, pct):
 
 
 def analyse_kt(pts, sweep, pct):
-    """Torque constant from the MC33926 current: torque = Kt * (I - I0). Uses the weight points with a measured
+    """Torque constant from estimated motor current: torque = Kt * (I - I0). Uses the weight points with a measured
     current (+ the no-load current from the sweep). Stall torque from the stall current, if a point stalled."""
     # only points where the weight was lifted: at a stall the weight is heavier than the motor torque
     use = [p for p in pts if p.get("current_measured") and not p.get("stalled") and abs(p["power_pct"] - pct) < 1]

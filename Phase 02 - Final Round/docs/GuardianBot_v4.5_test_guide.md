@@ -14,6 +14,7 @@ The v4.2 bench guide (2 Megas, ESP8266, camera on the Mega) is archived in `vers
 | Body build, sensor mounting, connectors | `hardware/acrylic_v4.5/README.md`, `tof_mounting.png` |
 | Mega self-test (tests 1–14) | `firmware/selftest/mega_selftest/` |
 | N20 motor tester (GUI) | `firmware/selftest/n20_motor_test/` |
+| Uno + VNH5019 bench tester | [`firmware/selftest/n20_uno_vnh5019/`](../firmware/selftest/n20_uno_vnh5019/README.md) |
 | ESP32-S3 first test | `firmware/selftest/esp32s3_selftest/` |
 | S3 test bench (web page) / S3 brain / Mega body | `firmware/esp32s3_testbench/`, `firmware/esp32s3_brain/`, `firmware/mega_body/` |
 
@@ -58,7 +59,7 @@ Upload it, open the monitor, type a test number and press Enter. Enter again sto
 
 The 12 V N20s are new, so `ENC_CPR`, `KFF` and `PWM_MIN` in `firmware/mega_body/mega_body.ino` (and `ENC_CPR` in `firmware/esp32s3_brain/config.h`) are still the old motors' values. **Measure them; don't guess them.**
 
-1. Use the tester in `firmware/selftest/n20_motor_test` with its **MC33926** carrier, on the 3S pack (about 12 V) through the fuse and switch. The robot's VNH5019s are not a tester option. Wiring: `docs/images/n20_motor_tester_mc33926_schematic.png`.
+1. Use the tester in `firmware/selftest/n20_motor_test` with its **MC33926** carrier, on the 3S pack (about 12 V) through the fuse and switch. For an Uno and spare VNH5019, use the [separate Uno tester and wiring guide](../firmware/selftest/n20_uno_vnh5019/README.md). Mega bench wiring: `docs/images/n20_motor_tester_mc33926_schematic.png`.
 2. `pip install pyserial`, then `python n20_tester_gui.py`. Pick the port, driver **MC33926**, channel, motor name, and battery voltage.
 3. Set **Max %** to **95** (12 V motors on a 12 V pack); the default 80 was for 6 V motors on 2S.
 4. Run tests 1–5 on each motor:
