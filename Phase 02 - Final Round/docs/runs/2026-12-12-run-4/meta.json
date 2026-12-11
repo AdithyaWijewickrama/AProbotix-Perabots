@@ -1,0 +1,30 @@
+{
+  "ip": "192.168.1.24",
+  "section": null,
+  "start_text": "GO",
+  "last_text": "READY 1:GO 3:S3 4:CAL",
+  "started": "2026-12-12T00:23:54",
+  "duration_s": 0,
+  "robot_t_end": 1.52,
+  "samples": 1,
+  "log_lines": 10,
+  "open": false,
+  "end_reason": "run ended",
+  "image": null,
+  "source": "Field Kit Live run (practice web image)",
+  "ended": "2026-12-12T00:23:56",
+  "section2": {
+    "expected": null,
+    "detected": {
+      "blue": 0,
+      "green": 0,
+      "right": 0,
+      "left": 0
+    },
+    "tiles_counted": [],
+    "reached_exit": false,
+    "duration_s": 0.0,
+    "route_steps": null,
+    "matches": null
+  }
+}

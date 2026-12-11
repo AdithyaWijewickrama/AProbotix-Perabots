@@ -1,0 +1,246 @@
+{
+  "name": "2026-12-11-1",
+  "time": "2026-12-11T23:54:33",
+  "ip": "192.168.1.24",
+  "label": "check1",
+  "true_pose": {
+    "x": 0.975,
+    "y": 1.961,
+    "h": 3
+  },
+  "measured": {
+    "tof0": 66,
+    "tof1": 373,
+    "tof2": 115,
+    "tof3": 280,
+    "tof4": 280,
+    "tof5": 328,
+    "tof6": 325,
+    "tof7": 290,
+    "sonar": 65,
+    "battery": 11.3,
+    "floor_colour": "black",
+    "camera_colour": "white"
+  },
+  "tolerances": {
+    "tof": 20.0,
+    "sonar": 20.0,
+    "heading": 3.0,
+    "pose": 30.0,
+    "battery": 0.2
+  },
+  "mark_before": null,
+  "reported_median": {
+    "samples": 10,
+    "col_samples": 10,
+    "x": 2.3152,
+    "y": 0.125,
+    "h": 9.23999999999998,
+    "gr": -81.13,
+    "vbat": 11121.0,
+    "eL": 35253.0,
+    "eR": 38741.0,
+    "cpr": 897.0,
+    "rw": 0.0218,
+    "d": [
+      62.0,
+      70.0,
+      359.0,
+      104.0,
+      281.0,
+      281.0,
+      337.0,
+      335.0,
+      309.0
+    ],
+    "state": "READY 1:GO 3:S3 4:CAL",
+    "link": true,
+    "tcs": "floor",
+    "tcsRGB": [
+      14.0,
+      11.0,
+      14.0
+    ],
+    "cam": "junk",
+    "camRGB": [
+      179.0,
+      171.0,
+      164.0
+    ],
+    "line": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lineW": 350.0,
+    "lineB": 0.0
+  },
+  "rows": [
+    {
+      "name": "pose x",
+      "unit": "mm",
+      "measured": 975.0,
+      "reported": 2315.2,
+      "diff": 1340.2,
+      "tol": 30.0,
+      "result": "FAIL",
+      "note": ""
+    },
+    {
+      "name": "pose y",
+      "unit": "mm",
+      "measured": 1961.0,
+      "reported": 125.0,
+      "diff": -1836.0,
+      "tol": 30.0,
+      "result": "FAIL",
+      "note": ""
+    },
+    {
+      "name": "pose heading",
+      "unit": "deg",
+      "measured": 3.0,
+      "reported": 9.2,
+      "diff": 6.2,
+      "tol": 3.0,
+      "result": "FAIL",
+      "note": ""
+    },
+    {
+      "name": "ToF front",
+      "unit": "mm",
+      "measured": 66.0,
+      "reported": 70.0,
+      "diff": 4.0,
+      "tol": 20.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "ToF front-left",
+      "unit": "mm",
+      "measured": 373.0,
+      "reported": 359.0,
+      "diff": -14.0,
+      "tol": 20.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "ToF front-right",
+      "unit": "mm",
+      "measured": 115.0,
+      "reported": 104.0,
+      "diff": -11.0,
+      "tol": 20.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "ToF left-front",
+      "unit": "mm",
+      "measured": 280.0,
+      "reported": 281.0,
+      "diff": 1.0,
+      "tol": 20.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "ToF left-rear",
+      "unit": "mm",
+      "measured": 280.0,
+      "reported": 281.0,
+      "diff": 1.0,
+      "tol": 20.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "ToF right-front",
+      "unit": "mm",
+      "measured": 328.0,
+      "reported": 337.0,
+      "diff": 9.0,
+      "tol": 20.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "ToF right-rear",
+      "unit": "mm",
+      "measured": 325.0,
+      "reported": 335.0,
+      "diff": 10.0,
+      "tol": 20.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "ToF back",
+      "unit": "mm",
+      "measured": 290.0,
+      "reported": 309.0,
+      "diff": 19.0,
+      "tol": 20.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "sonar front",
+      "unit": "mm",
+      "measured": 65.0,
+      "reported": 62.0,
+      "diff": -3.0,
+      "tol": 20.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "battery",
+      "unit": "V",
+      "measured": 11.3,
+      "reported": 11.121,
+      "diff": -0.179,
+      "tol": 0.2,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "floor colour (TCS)",
+      "unit": "class",
+      "measured": "black",
+      "reported": "floor RGB 14/11/14",
+      "diff": null,
+      "tol": null,
+      "result": "PASS",
+      "note": "the brain should say floor for black (it only tells blue and green apart)"
+    },
+    {
+      "name": "camera colour",
+      "unit": "class",
+      "measured": "white",
+      "reported": "junk RGB 179/171/164",
+      "diff": null,
+      "tol": null,
+      "result": "PASS",
+      "note": "the brain should say junk for white (it only tells blue and green apart)"
+    },
+    {
+      "name": "line array (on black)",
+      "unit": "8 ch",
+      "measured": null,
+      "reported": "BBBBBBBB (values 0 0 0 0 0 0 0 0)",
+      "diff": null,
+      "tol": null,
+      "result": null,
+      "note": ""
+    }
+  ],
+  "summary": "Sensor check 2026-12-11-1 (Field Kit Live run, 192.168.1.24, robot idle, median of 10 status / 10 colour samples): pose x measured 975.0, robot 2315.2 (+1340.2 mm) FAIL; pose y measured 1961.0, robot 125.0 (-1836 mm) FAIL; pose heading measured 3.0, robot 9.2 (+6.2 deg) FAIL; ToF front measured 66.0, robot 70.0 (+4 mm) PASS; ToF front-left measured 373.0, robot 359.0 (-14 mm) PASS; ToF front-right measured 115.0, robot 104.0 (-11 mm) PASS; ToF left-front measured 280.0, robot 281.0 (+1 mm) PASS; ToF left-rear measured 280.0, robot 281.0 (+1 mm) PASS; ToF right-front measured 328.0, robot 337.0 (+9 mm) PASS; ToF right-rear measured 325.0, robot 335.0 (+10 mm) PASS; ToF back measured 290.0, robot 309.0 (+19 mm) PASS; sonar front measured 65.0, robot 62.0 (-3 mm) PASS; battery measured 11.3, robot 11.121 (-0.179 V) PASS; floor colour (TCS) measured black, robot floor RGB 14/11/14 PASS; camera colour measured white, robot junk RGB 179/171/164 PASS. 12 of 15 checks passed."
+}

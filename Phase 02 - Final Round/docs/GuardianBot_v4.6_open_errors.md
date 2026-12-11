@@ -1,7 +1,7 @@
 # GuardianBot v4.6 – open errors tracker
 
 One line per robot / firmware error, most dangerous first. Kept by the "errors" Claude session (branch `claude/errors-9039e6`).
-Details of every test are in [GuardianBot_v4.6_hw_test_log.md](GuardianBot_v4.6_hw_test_log.md). Last updated: 10 Dec 2026.
+Details of every test are in [GuardianBot_v4.6_hw_test_log.md](GuardianBot_v4.6_hw_test_log.md). Last updated: 12 Dec 2026 (E11–E14).
 
 Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIXED-CODE** (fixed in code, not tested on the robot), **HW-STEPS** (team must do the steps below), **VERIFIED** (works on the robot), **CLOSED**.
 
@@ -16,6 +16,10 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 | E7 | Left-rear ToF reads short from 60 cm (−16 … −154 mm) | Sensor calibration 10 Dec | Probably tilted down (sees the floor far away) | **HW-STEPS**: check it is level, re-run `sensor_cal.py` for LR | team |
 | E8 | Two brain builds in parallel (v4.6s2 truth-test, v4.6t/u errors) | branches | — | **CLOSED** – merged into `handoff/errors-2026-12-10` as **v4.6v** (10 Dec ~10:00); builds, not on the robot | — |
 | E9 | Host check failed on Windows (MinGW `strnlen_s` clash); test bench WiFi stub | `check.sh` | Stub redefined a MinGW function | **OPEN again** – MinGW clash fixed, but `check.sh` fails when a local `wifi_secrets.h` exists: the test bench home-Wi-Fi code needs WiFi.mode/begin/status/setHostname/setSleep/disconnect, WIFI_STA, WL_CONNECTED in `hostcheck/Arduino.h` | errors |
+| E11 | Section 2: camera colours wrong after a normal power-on (both greens read BLUE, false BLUEs) | Maze run 1, 11 Dec: wall 111/194/209, floor 47/71/103 | Auto white balance runs 1.5 s at power-on and is then frozen (`CAM_LOCK`), on whatever is in front of the camera | **HW-STEPS**: power on with white paper ~10 cm in front of the camera for 5 s (floor then 52/50/51). Run 3a (paper too late) read false tiles again | team |
+| E12 | Section 2: false tile in the cell next to a real one (BLUE c2 r2 in runs 1, 2, 3a, 3b; GREEN c5 r2 in 3b); green tile never read | Runs 1–3b, 11–12 Dec | Cell colour = mean of all its pixels: light wall faces washed greens out, a slice of a tile made the neighbour coloured | **FIXED-CODE** (12 Dec): wall pixels left out, 40 % of the cell's pixels must have the colour (`CAM_TILE_SHARE`), same-colour neighbours joined by an opening count once. Run 3b read GREEN c5 r3 (first green). Webots 3/3 seeds pass | Section 2 session |
+| E13 | Section 2: robot hugs the left wall and hits walls | Runs 1, 2: left side ToFs 18–35 mm, right 60–85 mm (24 samples); Field Kit run-5 (12 Dec) | A side ToF under 31 mm counted as "no wall" (the wall about to be touched was dropped) and 25 mm off the centre gave only 4° of correction | **FIXED-CODE** (12 Dec): near readings kept, maze gain 3 → 5 (`MAZE_LAT_K`), entrance drive centres on its walls | Section 2 session |
+| E14 | Brain web image: S3 WATCHDOG restart mid-run (run 3b at 97 s); page requests up to 11.4 s | Run 3b, 12 Dec, Field Kit Live + a 1 s log poller | Most likely the web server blocking the loop (see E3). Competition image has no Wi-Fi | **OPEN** (web builds only): poll less during runs | — |
 | E10 | After a USB flash the S3 stays silent until RST; Wi-Fi uploads sometimes time out | robot-truth-test, 10 Dec | Not known (USB auto-reset / Wi-Fi with low 5 V, see E1) | **OPEN** – OTA worked twice on 10 Dec at 11.79 V | — |
 
 ## ChatGPT offline candidate

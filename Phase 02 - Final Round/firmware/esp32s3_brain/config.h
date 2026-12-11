@@ -254,6 +254,8 @@ static float TILT_DEG_S2 = 104.0f;          // servo angle for Section 2 (prefs 
 #define CAM_WALL_RANGE 0.60f                // m from the camera: wall feet used for wall votes
 #define CAM_WALL_MIN 90                     // a wall pixel: classify() JUNK, brightest channel >= this, saturation < 40 %
 #define CAM_WAIT_STEPS 60                   // brain steps standing at a view point before the undecided cells take their votes
+#define CAM_TILE_SHARE 0.40f                // 11 Dec night: a tile needs its colour on 40 % of the cell's floor pixels
+#define MAZE_LAT_K 5.0f                     // 12 Dec: maze legs, rad of heading bend per m off the wall-centre line (was 3)
 #define COLS 9
 #define ROWS 4
 static const int END_C = 8, END_R = 3;

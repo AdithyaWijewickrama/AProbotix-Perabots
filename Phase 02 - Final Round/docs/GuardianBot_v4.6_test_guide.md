@@ -212,6 +212,13 @@ Everything is saved in the S3's flash, and the brain loads it.
 
 **Section 1 with the real walls:** use the web build `esp32s3_brain_web`. It shows the live map, path and log on http://192.168.4.1, has the motion sliders, and can be uploaded over Wi-Fi. See [GuardianBot_v4.6_section1_guide.md](GuardianBot_v4.6_section1_guide.md). Every result and change goes into [GuardianBot_v4.6_hw_test_log.md](GuardianBot_v4.6_hw_test_log.md).
 
+**Section 2 (maze) run, camera tiles (12 Dec 2026):**
+1. Battery **OFF**. Hold **white paper ~10 cm in front of the camera**.
+2. Battery **ON** and keep the paper there **5 s** (the camera sets its colour balance in the first 1.5 s and then keeps it). Then take the paper away. Do **not** power-cycle again before the run; if you do, repeat steps 1–2.
+3. Robot **in the maze entrance throat**, centred between its walls, facing into the maze (log: `starting at the maze entrance y~1.275`). Placed inside the first cell instead, **K2** stops at once with `entrance not identified`.
+4. **K2**. Let it run to the exit. Score the `S2_TILE` / `S2_RESULT` lines against the maze drawing.
+5. Web image only: keep Field Kit / page polling light during the run (a watchdog restart happened at 97 s with two pollers).
+
 **Pass:** no link errors; the start position it reports (from the back ToF and the front sensors) is close to where the robot really is; it drives straight and turns the right way.
 
 ---

@@ -1,0 +1,35 @@
+{
+  "expected": null,
+  "detected": {
+    "blue": 4,
+    "green": 0,
+    "right": 0,
+    "left": 0
+  },
+  "tiles_counted": [
+    {
+      "column": 2,
+      "row": 1,
+      "colour": "BLUE"
+    },
+    {
+      "column": 2,
+      "row": 2,
+      "colour": "BLUE"
+    },
+    {
+      "column": 2,
+      "row": 3,
+      "colour": "BLUE"
+    },
+    {
+      "column": 4,
+      "row": 1,
+      "colour": "BLUE"
+    }
+  ],
+  "reached_exit": false,
+  "duration_s": 110.5,
+  "route_steps": null,
+  "matches": null
+}

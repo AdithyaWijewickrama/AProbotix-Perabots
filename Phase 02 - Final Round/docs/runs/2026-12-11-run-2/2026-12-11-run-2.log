@@ -1,0 +1,96 @@
+[  96.4] link lost - waiting for the Mega
+[   0.6] start heading: placed -8.6 deg off straight (side ToF pairs)
+[   1.4] turn +9 deg [1.5/0.60 new]: peak 24 deg/s, past 0.2 deg, end -0.2 deg, 0.76 s
+[   1.4]   data age max 0 ms, skipped 0, peak PWM L -68 R 68
+[   1.5] maze entrance x: left ToF 0.045 -> 0.208 (gap wall) or 0.113 (arena wall): using 0.208
+[   7.2] turn +180 deg [1.5/0.60 new]: peak 51 deg/s, past 0.3 deg, end -0.3 deg, 5.76 s
+[   7.2]   data age max 0 ms, skipped 0, peak PWM L -74 R 76
+[   7.3] starting at the maze entrance y~1.275
+[   7.3] S2 camera view: tilt 104 deg = 24.6 deg down, lens 67 mm ahead, 159 mm up, camera edges off
+[  12.8] tile floor at c1 r1 (camera)
+[  12.8] tile floor at c1 r2 (camera)
+[  13.4] turn +180 deg [1.5/0.60 new]: peak 47 deg/s, past 0.2 deg, end -0.2 deg, 5.82 s
+[  13.4]   data age max 0 ms, skipped 0, peak PWM L -76 R 68
+[  14.5] tile floor at c1 r3 (camera)
+[  15.2] turn +2 deg [1.5/0.60 new]: peak 1 deg/s, past 0.0 deg, end +1.0 deg, 0.20 s
+[  15.2]   data age max 0 ms, skipped 0, peak PWM L -66 R 62
+[  16.7] tile floor at c1 r4 (camera)
+[  18.6] tile BLUE at c1 r4 (camera)
+[  22.6] tile floor at c2 r4 (camera)
+[  22.7] tile floor at c3 r4 (camera)
+[  23.1] turn -86 deg [1.5/0.60 new]: peak 51 deg/s, past 0.0 deg, end -0.6 deg, 3.06 s
+[  23.1]   data age max 0 ms, skipped 0, peak PWM L 68 R -70
+[  24.7] tile floor at c4 r4 (camera)
+[  27.7] tile BLUE at c2 r3 (camera)
+[  28.3] turn -86 deg [1.5/0.60 new]: peak 50 deg/s, past 0.0 deg, end -0.1 deg, 3.20 s
+[  28.3]   data age max 0 ms, skipped 0, peak PWM L 70 R -68
+[  31.0] tile floor at c1 r4 (camera)
+[  32.2] turn -90 deg [1.5/0.60 new]: peak 55 deg/s, past 0.0 deg, end +0.0 deg, 3.34 s
+[  32.2]   data age max 0 ms, skipped 0, peak PWM L 66 R -66
+[  32.4] tile BLUE at c1 r4 (camera)
+[  37.5] turn +91 deg [1.5/0.60 new]: peak 49 deg/s, past 0.4 deg, end -0.4 deg, 3.38 s
+[  37.5]   data age max 0 ms, skipped 0, peak PWM L -72 R 66
+[  43.5] tile BLUE at c2 r2 (camera)
+[  44.1] turn +92 deg [1.5/0.60 new]: peak 49 deg/s, past 0.0 deg, end +0.1 deg, 3.34 s
+[  44.1]   data age max 0 ms, skipped 0, peak PWM L -68 R 70
+[  46.9] tile floor at c1 r4 (camera)
+[  47.6] turn +90 deg [1.5/0.60 new]: peak 52 deg/s, past 0.2 deg, end -0.2 deg, 3.46 s
+[  47.6]   data age max 0 ms, skipped 0, peak PWM L -68 R 66
+[  54.1] turn -86 deg [1.5/0.60 new]: peak 55 deg/s, past 0.0 deg, end -0.5 deg, 3.10 s
+[  54.1]   data age max 0 ms, skipped 0, peak PWM L 68 R -70
+[  57.8] tile floor at c5 r4 (camera)
+[  58.2] turn +2 deg [1.5/0.60 new]: peak 21 deg/s, past 0.0 deg, end -0.2 deg, 0.32 s
+[  58.2]   data age max 0 ms, skipped 0, peak PWM L -68 R 60
+[  61.5] camera undecided at c6 r4 after 1.2 s: counted as floor (last class -1 x0)
+[  64.2] tile floor at c4 r2 (camera)
+[  64.2] tile floor at c4 r3 (camera)
+[  65.0] tile floor at c3 r2 (camera)
+[  65.1] turn -95 deg [1.5/0.60 new]: peak 55 deg/s, past 0.3 deg, end +0.4 deg, 3.56 s
+[  65.1]   data age max 0 ms, skipped 0, peak PWM L 70 R -76
+[  68.5] camera undecided at c4 r1 after 1.2 s: counted as floor (last class -1 x0)
+[  68.9] turn -4 deg [1.5/0.60 new]: peak 17 deg/s, past 0.0 deg, end -1.0 deg, 0.42 s
+[  68.9]   data age max 0 ms, skipped 0, peak PWM L 60 R -62
+[  71.0] tile BLUE at c4 r1 (camera)
+[  73.7] tile floor at c5 r1 (camera)
+[  73.7] tile floor at c5 r2 (camera)
+[  73.7] tile floor at c6 r2 (camera)
+[  74.1] tile floor at c6 r1 (camera)
+[  74.2] turn +90 deg [1.5/0.60 new]: peak 50 deg/s, past 0.0 deg, end +0.2 deg, 3.22 s
+[  74.2]   data age max 0 ms, skipped 0, peak PWM L -78 R 74
+[  77.7] turn +90 deg [1.5/0.60 new]: peak 55 deg/s, past 0.0 deg, end +0.2 deg, 3.36 s
+[  77.7]   data age max 0 ms, skipped 0, peak PWM L -68 R 68
+[  79.8] tile BLUE at c4 r4 (camera)
+[  82.9] turn +92 deg [1.5/0.60 new]: peak 49 deg/s, past 0.0 deg, end +0.6 deg, 3.24 s
+[  82.9]   data age max 0 ms, skipped 0, peak PWM L -70 R 82
+[  87.6] tile floor at c3 r1 (camera)
+[  88.2] turn +90 deg [1.5/0.60 new]: peak 50 deg/s, past 0.0 deg, end +0.8 deg, 3.28 s
+[  88.2]   data age max 0 ms, skipped 0, peak PWM L -72 R 76
+[  91.5] turn +91 deg [1.5/0.60 new]: peak 50 deg/s, past 0.0 deg, end +0.4 deg, 3.30 s
+[  91.5]   data age max 0 ms, skipped 0, peak PWM L -70 R 70
+[  94.8] turn -90 deg [1.5/0.60 new]: peak 54 deg/s, past 0.0 deg, end +0.0 deg, 3.28 s
+[  94.8]   data age max 0 ms, skipped 0, peak PWM L 70 R -70
+[  97.2] tile BLUE at c3 r1 (camera)
+[ 100.5] tile floor at c2 r1 (camera)
+[ 101.4] turn -87 deg [1.5/0.60 new]: peak 53 deg/s, past 0.0 deg, end +0.2 deg, 3.24 s
+[ 101.4]   data age max 0 ms, skipped 0, peak PWM L 70 R -70
+[ 102.4] tile BLUE at c2 r1 (camera)
+[ 104.9] tile floor at c3 r3 (camera)
+[ 105.5] turn -88 deg [1.5/0.60 new]: peak 49 deg/s, past 0.0 deg, end -0.4 deg, 3.30 s
+[ 105.5]   data age max 0 ms, skipped 0, peak PWM L 66 R -70
+[ 112.1] turn -88 deg [1.5/0.60 new]: peak 49 deg/s, past 0.0 deg, end -0.7 deg, 3.22 s
+[ 112.1]   data age max 0 ms, skipped 0, peak PWM L 74 R -78
+[ 117.8] no reliable camera reading from c4 r3 heading 1
+[ 117.8] tile at c3 r1 ignored: unconfirmed or not a dead end
+[ 117.8] tile at c4 r4 ignored: unconfirmed or not a dead end
+[ 117.8] S2_RESULT blue=4 green=0 right=0 left=0 steps=-1 exit=0 seconds=110.5
+[ 117.8] S2_VISITS unique=12 repeat_entries=10
+[ 117.8] S2_TILE c2 r1 BLUE
+[ 117.8] S2_REMOTE c2 r1 read and mapped without driving to centre
+[ 117.8] S2_TILE c2 r2 BLUE
+[ 117.8] S2_REMOTE c2 r2 read and mapped without driving to centre
+[ 117.8] S2_TILE c2 r3 BLUE
+[ 117.8] S2_REMOTE c2 r3 read and mapped without driving to centre
+[ 117.8] S2_TILE c4 r1 BLUE
+[ 117.8] S2_REMOTE c4 r1 read and mapped without driving to centre
+[ 117.8] S2 camera edges: 0 wall votes, 0 open votes
+[ 117.8] maze incomplete, saved clues retained

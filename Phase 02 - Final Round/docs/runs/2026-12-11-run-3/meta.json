@@ -1,0 +1,25 @@
+{
+  "ip": "192.168.1.24",
+  "section": "s2",
+  "start_text": "GO",
+  "last_text": "SECTION 2 maze",
+  "started": "2026-12-11T23:56:22",
+  "duration_s": 52.56,
+  "robot_t_end": 53.38,
+  "samples": 51,
+  "log_lines": 48,
+  "open": false,
+  "end_reason": "S3 restarted (clock went back)",
+  "image": null,
+  "source": "Field Kit Live run (practice web image)",
+  "ended": "2026-12-11T23:57:38",
+  "section2": {
+    "expected": null,
+    "detected": null,
+    "tiles_counted": [],
+    "reached_exit": null,
+    "duration_s": null,
+    "route_steps": null,
+    "matches": null
+  }
+}
