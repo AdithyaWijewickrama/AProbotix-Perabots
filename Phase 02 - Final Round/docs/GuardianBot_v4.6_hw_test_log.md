@@ -13,6 +13,17 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 1 exit retries and west-wall x fix (v4.6t, simulation only)
+
+- Review of the S1 exit: any single problem at the opening ended the whole run (`SECTION 1 STOPPED`): a timed-out turn to +Y, a blocked approach, or an offset over 2 cm. Before entering there was no absolute x check, and the old-build K1 run hit the divider beside the opening.
+- New: at the approach point the left ToF pair reads the west arena wall and sets x. Both sensors must agree within 2 cm and the fix must be under 8 cm. If x is still more than 2 cm off the gap line, the robot shifts sideways before entering. A blocked or off-centre entry backs out and tries again, up to 3 tries, using the chamber-wall offset as the new x. On the third try, a robot in the chamber with one or both walls measured is accepted off centre. It stops only if every try is blocked or it sees no chamber wall. A timed-out turn that ends within 2° of +Y is accepted.
+- Webots on this PC, 897 CPR, S1-only SIL brain, Field Kit motion profile. Times are simulated seconds to `section 1 done`. Parking offset and heading are from the Webots true pose.
+  - Old build: seed 0 85.4 s, −5 mm, 89.1°; seed 1 101.9 s, −6 mm, 89.1°; seed 2 54.1 s, +2 mm, 90.4°; seed 3 (−11.0° start) 74.6 s, +3 mm, 90.8°; random seed 101 (+17.3° start, 35 boxes) 87.8 s, +10 mm, 90.2°; random seed 202 (34 boxes) 79.7 s, +11 mm, 90.1°.
+  - New build (10 mm shift threshold): seed 0 72.9 s, +3 mm, 90.3°; seed 1 108.7 s, −1 mm, 89.7°; seed 2 56.8 s, +6 mm, 90.6°; seed 3 68.3 s, +2 mm, 90.5°; seed 101 124.0 s, +12 mm, 90.0°; seed 202 79.7 s, +6 mm, 91.1°.
+  - All 12 runs had zero body contacts, zero no-path events and zero STUCK events. Every new-build run was centred on its first try. The west-wall fix agreed with odometry within 2 mm, so the retry path was not exercised. The route times vary with the path taken.
+  - The seed 1 shift of 11 mm took 10 s of turning. The shift threshold was then raised to 2 cm, and that change has not been run in Webots yet. The x-error recovery tests (fake +6 / −7 cm x error at the approach, `-DSIL_S1_XERR`) are queued for the HP Victus.
+- Host check passed. PlatformIO is not installed on this PC, so the ESP32-S3 images were not built here. No firmware was uploaded.
+
 ## 11 Dec 2026 – Web practice camera connection
 
 - The prior USB startup capture identified the OV7670 (PID 0x76) and the ESP's home address of 192.168.1.24. HTTP still timed out from the PC and phone. The router-side cause remains unverified.
