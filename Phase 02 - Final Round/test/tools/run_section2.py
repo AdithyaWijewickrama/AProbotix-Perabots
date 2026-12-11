@@ -1,12 +1,35 @@
 """Run and score maze-only Webots scenarios against a fresh SIL brain."""
 import argparse
+import csv
 import json
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "firmware" / "tools" / "fieldkit"))
 import arena
+
+
+def count_visits(trace):
+    """Count distinct cell centre arrivals from the judge's true positions."""
+    if not trace.is_file():
+        return None
+    visited = set()
+    previous = None
+    repeats = 0
+    with trace.open(newline="", encoding="utf-8") as stream:
+        for sample in csv.DictReader(stream):
+            fx = (float(sample["x"]) - arena.gen.MX0) / arena.gen.CELL - 0.5
+            fy = (float(sample["y"]) - arena.gen.MY0) / arena.gen.CELL - 0.5
+            c, r = round(fx), round(fy)
+            if (0 <= c < arena.gen.COLS and 0 <= r < arena.gen.ROWS
+                    and max(abs(fx - c), abs(fy - r)) * arena.gen.CELL < 0.06
+                    and (c, r) != previous):
+                previous = c, r
+                repeats += previous in visited
+                visited.add(previous)
+    return {"unique": len(visited), "repeat_entries": repeats}
 
 
 def main():
@@ -42,6 +65,7 @@ def main():
         steps = len(truth["clues"]["clue_path"]) - 1
         log_path = folder / "brain.log"
         log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
+        visits = re.search(r"S2_VISITS unique=(\d+) repeat_entries=(\d+)", log)
         result = {
             "seed": seed, **status, "reason": judge.get("reason"), "true_stop": [x, y],
             "reached_exit": bool(reached), "collisions": collisions, "duration_s": report["duration_s"],
@@ -49,6 +73,8 @@ def main():
             "missing_tiles": sorted(expected_tiles - tiles), "unexpected_tiles": sorted(tiles - expected_tiles),
             "link_losses": log.count("link lost - waiting for the Mega"),
             "other_section_started": "section 1 done" in log or "[S3]" in log,
+            "true_visits": count_visits(folder / "true-path.csv"),
+            "brain_visits": dict(zip(("unique", "repeat_entries"), map(int, visits.groups()))) if visits else None,
         }
         result["passed"] = bool(
             status["webots_exit"] == 0 and result["reason"] == "Section 2 result" and reached

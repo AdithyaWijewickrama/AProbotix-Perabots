@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 2 cell visits and repeat trips
+
+- The brain tracks distinct cell-centre arrivals and repeat entries in each maze run. The Webots report counts the same events independently from the judge's true chassis position. The previous seven runs totalled 136 repeat entries.
+- The first exploration trial reduced the bias toward cells far from the exit and added a revisit penalty. It preserved all tiles and clues, but repeat entries rose to 174. Keeping the original exit bias and reducing the penalty brought the tally back to 136.
+- Increasing the original exit bias by 15% with the smaller penalty also produced 136 repeat entries. Each of the three variants passed seven Section 2-only runs with exact tiles, clues and shortest-route length. The firmware retains the original route selection and adds visit tracking.
+- With visit tracking alone, the official-layout run and seed 16 at −12° passed. The firmware matched the judge on both traces, counting 36 distinct cells with 38 and 22 repeats respectively. The run summaries are in `offline-build/fieldkit/section2-visits-final-*`.
+- Reversing from a confirmed dead end could save turn time. The official-layout baseline spent about 30 simulated seconds rotating at five coloured dead ends. That is observed turn time. The net saving from reversing needs its own run because the robot may still need to turn at the junction.
+
 ## 11 Dec 2026 – Section 2-only Webots
 
 - In the seed 16 control run, a +12° start was measured correctly by the side ToFs, then rejected by the ±4° startup guard. True heading was still 9.0° off at the first maze-cell boundary. With the K2 maze-start correction it was 0.2° off. In a separate Webots check, pressing K2 on the Section 1 START mark reported an entrance error and stayed within 2 cm of the placement.

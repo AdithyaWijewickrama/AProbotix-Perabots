@@ -60,3 +60,5 @@ CROOK=-12 python -B test/tools/run_section2.py offline-build/section2-minus12 16
 ```
 
 Each command takes a new output directory and writes a `summary.json` alongside the run logs and true pose traces. The judge checks the exit pose, body contacts above 55 mm, the shortest route length, all four clues, and the location and colour of every tile. The Field Kit uses rendered floor RGB when available and simulated floor-sensor readings otherwise.
+
+The summary includes visit counts from the firmware and the judge's true chassis position. A visit is an arrival within 60 mm of the cell centre on both axes. Consecutive samples in the same cell count once. Returning after another cell-centre arrival counts as a repeat entry.

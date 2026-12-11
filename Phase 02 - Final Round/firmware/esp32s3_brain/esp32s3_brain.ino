@@ -498,10 +498,15 @@ bool mapDirty = true, exploring = true;
 bool rechecking = false;
 uint8_t checkedWalls[COLS][ROWS], stalledEdges[COLS][ROWS];
 bool connectsToExit[COLS][ROWS], unreadBeyond[COLS][ROWS];
+bool mazeVisited[COLS][ROWS];
+int visitedCells, repeatEntries, lastVisitC, lastVisitR;
 bool mazeHaveSample = false;
 uint32_t mazeSampleMs = 0;
 
 void mazeInit() {
+  memset(mazeVisited, 0, sizeof(mazeVisited));
+  visitedCells = repeatEntries = 0;
+  lastVisitC = lastVisitR = -1;
   memset(checkedWalls, 0, sizeof(checkedWalls));
   memset(stalledEdges, 0, sizeof(stalledEdges));
   mazeHaveSample = false;
@@ -734,6 +739,19 @@ void mazeSense() {
     for (int n = 0; n < N_SENS; n++) mazeRay(n, fix && axisSens(n));
   }
   sideAlign();
+  int c, r;
+  cellOf(px, py, c, r);
+  if (inGrid(c, r) && (c != lastVisitC || r != lastVisitR)) {
+    float cx, cy;
+    centre(c, r, cx, cy);
+    // Count centre arrivals so jitter at a shared edge does not count as backtracking.
+    if (fabsf(px - cx) < 0.06f && fabsf(py - cy) < 0.06f) {
+      if (mazeVisited[c][r]) repeatEntries++;
+      else { mazeVisited[c][r] = true; visitedCells++; }
+      lastVisitC = c;
+      lastVisitR = r;
+    }
+  }
   look();
 }
 
@@ -2021,6 +2039,7 @@ void logSection2(bool reachedExit, float start) {
   mazeClues(nb, ng, right, left, &steps);
   logf_("S2_RESULT blue=%d green=%d right=%d left=%d steps=%d exit=%d seconds=%.1f",
         nb, ng, right, left, steps, reachedExit, tSim - start);
+  logf_("S2_VISITS unique=%d repeat_entries=%d", visitedCells, repeatEntries);
   for (int c = 0; c < COLS; ++c) for (int r = 0; r < ROWS; ++r)
     if (tileCounts(c, r)) logf_("S2_TILE c%d r%d %s", c+1, r+1, seen[c][r] == BLUE ? "BLUE" : "GREEN");
 }
