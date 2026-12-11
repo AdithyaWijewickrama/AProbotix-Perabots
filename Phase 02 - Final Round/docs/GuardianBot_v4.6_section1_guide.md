@@ -129,7 +129,16 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
      3. if it keeps failing, forget sensed obstacles within 35 cm, then 80 cm, then all of them.
    - **3 legs with < 1 cm movement:** back up about 8 cm.
    - **Stuck check while driving (v4.6i–o):** every 5 cm of wheel travel (10 cm for ranges over 60 cm), the front ToF (or the back ToF) must have changed by the distance driven. v4.6o: one window keeps one sensor. After a STUCK, v4.6o fits the walls, marks the spot ahead as a blocker that "forget" keeps, and backs off 6 cm. v4.6q: a front reading over 40 cm needs a second opinion. If the back ToF grew with the wheels, the robot is moving and it is not a STUCK (log: "not stuck"). With no back reading it needs two windows. v4.6p: the 80 cm / whole-map "no way out" forget also clears the blocker marks.
-7. **Finish:** within 10 cm of the far wall and 3 cm of x = 22 cm. Log: `SECTION 1 finished: time, legs, no-path spins, end x y`.
+7. **Finish (v4.6t, 11 Dec):** the grid route ends at the approach point (x 22 cm, 12 cm before the divider). Then up to 3 tries:
+   1. turn to +Y (a timed-out turn that ends within 2° is accepted);
+   2. **west-wall fix:** the left ToF pair reads the arena's west wall (about 15 cm away) and sets x. Both sensors must agree within 2 cm and the fix must be under 8 cm (else a box is in the way and it is skipped). Log: `S1 opening: west wall puts x at …`;
+   3. if x is more than 2 cm off the gap line, turn to ±X, drive across, turn back (`S1 opening: shifting … mm`);
+   4. enter at up to 0.10 m/s. Inside the chamber it steers on the side ToFs. Front ToF / sonar < 5 cm or a diagonal ≤ 3.7 cm = blocked;
+   5. **check:** both side ToFs see the chamber walls with the right width and the offset is ≤ 2 cm → done (`S1 opening centred: lateral … try N`). The measured offset becomes the x handed to Section 2.
+   - Blocked or off centre: back out to the approach point (x set from the chamber walls if they were measured) and try again.
+   - Third try, in the chamber with at least one wall measured but more than 2 cm off: accepted (`S1 opening accepted off centre`), because Section 2 centres on the maze walls.
+   - Only blocked on all 3 tries, or no chamber wall seen: `S1 opening alignment not confirmed after 3 tries`, OLED `SECTION 1 STOPPED`.
+   - Log at the end: `SECTION 1 finished: time, legs, no-path spins, end x y`.
 
 **Position:**
 - Wheel encoders plus the gyro.
@@ -151,6 +160,10 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 | `S1: STUCK refit: walls fit … better` (v4.6o) | after a STUCK the walls fitted another pose clearly better (3+ matches): the position is moved there and the box map cleared | fine once; if it happens often, check for false STUCK lines (v4.6o is tested in simulation only) |
 | `turn slipped: …` (v4.6j) | during a turn the wheels said the centre moved more than a pivot allows: one wheel slipped (pinned against a box) | position put back to the turn start; many of them = the robot rubs boxes while turning |
 | `S1 exit check: ToF do NOT fit the walls …` (v4.6i) | the robot thought it was at the gap but the walls say otherwise: it was lost | it moves its position to the best wall fit and keeps going; check for slipping / stuck spots before that. v4.6o: it moves only for 3+ matches and more than 12 cm, and never when the robot is already inside the gap passage. v4.6s: also not in the last 15 cm before the gap when no reading is impossible (run 6: a correct pose at the gap mouth was moved 12 cm back) |
+| `S1 opening: west wall puts x at A (odometry B)` (v4.6t) | x fix before entering the gap | a few mm is normal; several cm = odometry drifted in the field (write it down) |
+| `S1 opening approach N blocked or timed out` (v4.6t) | the nose or a diagonal came within 4–5 cm of the divider | it backs out and tries again; on every try = x is wrong and the west-wall fix was refused (box next to the west wall, or left ToF offsets) |
+| `S1 opening try N not centred … (both walls / one wall / no walls …)` (v4.6t) | in the chamber but more than 2 cm off, or no side wall seen | it backs out and re-enters on the measured line; "no walls" every time = check the LF / RF ToFs |
+| `S1 opening accepted off centre` (v4.6t) | third try still more than 2 cm off | the run goes on into Section 2; measure the real offset and report it |
 | `link lost - waiting for the Mega` | Mega reset or cable | check the Mega power and the Serial2 link |
 
 ## Simulation of Section 1 with the real brain (SIL, 9 Dec 2026)
