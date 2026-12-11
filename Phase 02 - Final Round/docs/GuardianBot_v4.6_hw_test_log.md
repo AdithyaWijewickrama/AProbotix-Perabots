@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Brain web image: requests reach the brain only when the PC gives up; Wi-Fi then dies
+
+- Temporary test image (brain web + per-request USB log + `/api/big?n=` + camera pause; not committed). S3 on PC USB on the robot. The team reports the S3 5 V lead was also plugged in by mistake during part of this; now known.
+- Robot battery off (S3 on USB only): 100 % ping loss.
+- Battery on, after an RST: ping 6/6, 21 ms average. Each request reached the brain's handler exactly when curl closed the connection after its 12 s timeout (log at 24.38, 36.60, 48.80 s). The handler then sent 100 B in 2 ms and 4,000 B in 6 ms; 12,000 B took 10,034 ms (the client was gone). Within about a minute pings dropped to 100 % loss and the log went silent.
+- The plain Wi-Fi test sketch ran 30 min on the same robot without loss, so something the brain runs breaks the Wi-Fi over time. First suspect: the camera (continuous frames into PSRAM). Next: the same image with the camera not started.
+
 ## 11 Dec 2026 – Brain web image on the robot: Wi-Fi clean, but page requests hang
 
 - Team flashed `esp-exit-web` (power save off, app 1,354,304 bytes) to the robot's S3 (MAC 68:9d:d2:c1:48:38) by USB; all four regions verified.
