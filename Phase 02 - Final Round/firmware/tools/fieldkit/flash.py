@@ -6,13 +6,11 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from arena import ROOT, DATA
+from arena import ROOT
+from competition import ESP_REGIONS, USB, package_parts, read_catalog
 
 PIO = Path.home() / ".platformio"
-USB = DATA / "usb"
-ESP_PARTITIONS = ("0x0000", "0x8000", "0xe000", "0x10000")
-ESP_FILES = ("bootloader.bin", "partitions.bin", "boot_app0.bin", "firmware.bin")
-TARGETS = ("esp-competition", "esp-practice", "mega")
+TARGETS = ("esp-competition", "esp-competition-baseline", "esp-practice", "mega")
 
 
 def sha(path):
@@ -21,21 +19,33 @@ def sha(path):
 
 def stage():
     manifest = {}
-    for target, env in (("esp-competition", "esp32s3_brain"), ("esp-practice", "esp32s3_testbench")):
+    for build in read_catalog()["builds"].values():
+        if not build.get("target"):
+            continue
+        try:
+            parts = package_parts(build)
+        except FileNotFoundError:
+            continue
+        target = build["target"]
         folder = USB / target
         folder.mkdir(parents=True, exist_ok=True)
-        build = ROOT / "firmware" / env / ".pio" / "build" / env
-        boot = PIO / "packages" / "framework-arduinoespressif32" / "tools" / "partitions" / "boot_app0.bin"
-        for name in ESP_FILES:
-            shutil.copy2(boot if name == "boot_app0.bin" else build/name, folder/name)
-        manifest[target] = {name:sha(folder/name) for name in ESP_FILES}
-        if target == "esp-competition":
-            shutil.copy2(build/"firmware.factory.bin", ROOT/"offline-release"/"guardianbot-esp32s3-section2-897.factory.bin")
+        for name, data in parts.items():
+            (folder / name).write_bytes(data)
+        manifest[target] = {name:sha(folder/name) for name in parts}
+    folder = USB / "esp-practice"
+    folder.mkdir(parents=True, exist_ok=True)
+    build = ROOT / "firmware" / "esp32s3_testbench" / ".pio" / "build" / "esp32s3_testbench"
+    boot = PIO / "packages" / "framework-arduinoespressif32" / "tools" / "partitions" / "boot_app0.bin"
+    for name in ESP_REGIONS:
+        shutil.copy2(boot if name == "boot_app0.bin" else build/name, folder/name)
+    manifest["esp-practice"] = {name:sha(folder/name) for name in ESP_REGIONS}
     folder = USB / "mega"
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT/"offline-release"/"guardianbot-mega-6v-897cpr.hex",folder/"firmware.hex")
     manifest["mega"] = {"firmware.hex":sha(folder/"firmware.hex")}
-    (USB/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    temporary = USB / "manifest.tmp"
+    temporary.write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    temporary.replace(USB / "manifest.json")
     return manifest
 
 
@@ -53,7 +63,9 @@ def flash(target, port, folder):
         raise RuntimeError("Connect just the expected Arduino Mega or Espressif native USB device and refresh the port list.")
     package = USB / target
     manifest = json.loads((USB/"manifest.json").read_text(encoding="utf-8"))
-    if not all(sha(package/file) == expected for file,expected in manifest[target].items()):
+    files = manifest.get(target, {})
+    required = {"firmware.hex"} if target == "mega" else ESP_REGIONS.keys()
+    if files.keys() != required or not all(sha(package/file) == expected for file,expected in files.items()):
         raise RuntimeError("Firmware did not match its staged checksum.")
     if target == "mega":
         tool = PIO / "packages" / "tool-avrdude"
@@ -63,8 +75,8 @@ def flash(target, port, folder):
         command = [str(PIO/"penv"/"Scripts"/"esptool.exe"),"--chip","esp32s3","--port",port,"--baud","921600",
                    "--before","default-reset","--after","hard-reset","write-flash","-z","--flash-mode","dio",
                    "--flash-freq","80m","--flash-size","detect"]
-        for addr, file in zip(ESP_PARTITIONS,ESP_FILES):
-            command.extend([addr,str(package/file)])
+        for file, (address, _size) in ESP_REGIONS.items():
+            command.extend([hex(address),str(package/file)])
     log = folder / "usb.log"
     with log.open("wb") as stream:
         code = subprocess.run(command, cwd=package, stdout=stream, stderr=subprocess.STDOUT, timeout=120,

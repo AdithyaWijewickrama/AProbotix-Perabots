@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – ESP update availability and competition build comparison
+
+- A read-only web check reached the ESP test bench v4.6 at `192.168.1.24` with saved 897 CPR. The ESP advertised the Arduino OTA service on port 3232. The bench reported no Mega telemetry, so the battery voltage and Mega build could not be confirmed. No OTA session, test routine or firmware upload was started.
+- The Field Kit Competition firmware tab lists the checksummed 897 CPR Section 2 recovery and earlier autonomous USB packages. It links GitHub commits, archived tracks and Webots replays and records physical practice results by image and layout. Current-hardware comparison requires a verified clue, placement and END result to count as a clean finish.
+- Offline browser and HTTP checks verified both USB ZIPs against their staged parts, opened a saved maze replay, and used temporary observations to check that incorrect and stopped runs could not win the clean-time comparison. The practice log has no test fixtures.
+- Archived run 11 (v4.6x11 floor sensor) reached END at 436.6 s with five of six relevant tiles and no false tiles. Run 10 (v4.6x10 camera) reached END at 421 s with incorrect tile counts. Both were on the earlier motor/encoder setup. No physical qualification run for either current autonomous package is recorded.
+
 ## 11 Dec 2026 – Section 2 brain and maze editor checked offline
 
 - Added internal wall editing, saved layouts, build dimensions, a Calibration tab and a Section 2 clue export to the Field Kit. Browser checks confirmed a wall could be removed, saved and restored with the tile positions preserved.

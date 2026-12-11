@@ -29,6 +29,7 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 | E3 control loop and watchdog evidence | HTTP servicing during motion runs in its own task with snapshots. RTC diagnostics run at boot before other logs. Physical Wi-Fi timing and the underlying watchdog cause remain to be verified. |
 | E9 host-check stubs | Host check covers web and non-web firmware. The stubs now support the Wi-Fi calls used by the optional home-network configuration. |
 | Venue testing | [Field Kit](../firmware/tools/fieldkit/README.md) and an autonomous 897 CPR USB candidate are staged. Full Webots had zero recognised maze tiles. A Section 3 restart found the winning cell, then timed out during placement. Confirm colour and placement in practice. |
+| Competition firmware selection | The Field Kit records comparable physical results against the exact 897 CPR USB image. Section 2 recovery matched the reference Webots clues and placed in the wrong board cell. A clean physical full run is still needed. The connected ESP advertised OTA, with no Mega telemetry during the read-only check. |
 | Replacement 6 V N20 calibration | Team confirmed 897 CPR. The Mega build with PWM_MIN 54 and KFF 0.22 compiled offline. Test the new speed-control constants under load after flashing. |
 
 ## E1 – hardware steps (brown-outs): find the bad joint, then add a capacitor

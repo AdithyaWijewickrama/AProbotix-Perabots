@@ -1,0 +1,176 @@
+{
+  "builds": {
+    "section2-897": {
+      "name": "Section 2 recovery · 897 CPR",
+      "commit": "ed14a5c6da036b6edd967f28cf52b8b14c026651",
+      "target": "esp-competition",
+      "image": "guardianbot-esp32s3-section2-897.factory.bin",
+      "sha256": "990fb2fbcd267f59ff67f43dac495bfbe26597b31c7caf579987e8e79a7caf04",
+      "notes": "First practice candidate. The Webots maze run matched all four clues. Verify the Section 3 piece and winning cell on the physical arena."
+    },
+    "baseline-897": {
+      "name": "Earlier autonomous build · 897 CPR",
+      "commit": "718bb95396c141f300e6b4b037256b5afb2cc3bb",
+      "target": "esp-competition-baseline",
+      "image": "guardianbot-esp32s3-competition-897.factory.bin",
+      "sha256": "03d9cb847c3099a25c5f515373edd488c850b04895e428e241d7981a07a0cd4b",
+      "notes": "Comparison build. The full Webots run crossed Section 1 and stopped after the maze with unavailable colour clues. The simulation supplied zero floor RGB."
+    },
+    "v46x11": {
+      "name": "v4.6x11 · floor sensor",
+      "commit": "92ace28d8e95e184428405cb37376ea6818d63db",
+      "github": true,
+      "notes": "Strongest archived physical comparison here. Counted 5 of 6 tiles with zero false tiles. Legacy 613 CPR configuration."
+    },
+    "v46x10": {
+      "name": "v4.6x10 · camera tiles",
+      "commit": "6c30446060f179ca01ab0d830638c77e1696ba2a",
+      "github": true,
+      "notes": "Early camera tile voting with the legacy 613 CPR configuration."
+    },
+    "v46x8": {
+      "name": "v4.6x8 · tape steering",
+      "commit": "f70417254dd3a721a90b80f109e42f5fa43fbd49",
+      "github": true,
+      "notes": "Floor sensor tiles and Section 3 line tracking. Legacy 613 CPR configuration."
+    },
+    "v46x18": {
+      "name": "v4.6x18 · locked camera",
+      "commit": "bd4ae25de8c51dd75da39e2cd6d23cf0868e74c2",
+      "github": true,
+      "notes": "The GitHub main lineage followed this camera build. The logged run used the legacy 613 CPR configuration."
+    },
+    "v45": {
+      "name": "v4.5 · first VNH5019 drive",
+      "commit": "0c31bd490a3e6e91e12d230eeb58c72aaecbf506",
+      "github": true,
+      "notes": "The specification is for 12 V N20 motors on 3S. It records no new full-mission judge run."
+    },
+    "v42": {
+      "name": "v4.2 · tilting camera mast",
+      "commit": "df5675ee07b4d14e464bb247ae42a0bbc8fb4381",
+      "github": true,
+      "notes": "Earlier chassis and drive. Its 102.4 s firmware run and successful board placement were recorded in Webots."
+    },
+    "v41": {
+      "name": "v4.1 · S3 and OV7670",
+      "commit": "de5373f1b81fb54408c540810469c3cb8578ef9b",
+      "github": true,
+      "notes": "Earlier chassis, 2S power and DRV8833 drivers. The published firmware time came from Webots."
+    }
+  },
+  "runs": [
+    {
+      "id": "recovery-maze",
+      "build": "section2-897",
+      "setting": "webots",
+      "label": "Reference layout",
+      "scope": "Section 2 start → END",
+      "result": "Maze correct, board placement incorrect",
+      "elapsed_s": 393.7,
+      "clock": "Maze only",
+      "notes": "Blue 3, green 2, right 3, left 3. The piece landed in cell 8 instead of 7. One Section 3 contact. Simulated floor RGB substituted for missing rendered frames.",
+      "replay": "arena-section2-real-motion"
+    },
+    {
+      "id": "baseline-full",
+      "build": "baseline-897",
+      "setting": "webots",
+      "label": "Reference layout",
+      "scope": "Full attempt",
+      "result": "Stopped after the maze",
+      "elapsed_s": 37.98,
+      "clock": "Section 1 only",
+      "notes": "Section 1 had no recorded contacts. Both tile counts were zero with the older simulated floor sensor, and Section 3 received unusable clues.",
+      "replay": "arena-verification"
+    },
+    {
+      "id": "baseline-board",
+      "build": "baseline-897",
+      "setting": "webots",
+      "label": "Seed 8 board",
+      "scope": "Section 3 restart",
+      "result": "Placement turn timed out",
+      "notes": "Started with supplied clues. Found winning cell 7 and picked up the blue piece.",
+      "replay": "arena-board-verification"
+    },
+    {
+      "id": "x11-run11",
+      "build": "v46x11",
+      "setting": "historical",
+      "label": "Team arena · run 11",
+      "scope": "Full attempt",
+      "result": "Reached END, one tile missed",
+      "elapsed_s": 436.6,
+      "clock": "To END",
+      "notes": "5/6 real tiles, zero false tiles. Blue 3, green 2, right 5, left 4. The brain selected cell 7.",
+      "log": "2026-12-10_v46x11_full_run11",
+      "evidence_commit": "54b063322b8097ad9a73c08245f6ae76e06ef6b4"
+    },
+    {
+      "id": "x10-run10",
+      "build": "v46x10",
+      "setting": "historical",
+      "label": "Team arena · run 10",
+      "scope": "Full attempt",
+      "result": "Reached END, incorrect clues",
+      "elapsed_s": 421.0,
+      "clock": "To END",
+      "notes": "2/6 real tiles and three false tiles in the final count. The camera missed pieces on the board and the brain selected cell 6.",
+      "log": "2026-12-10_v46x10_full_run10",
+      "evidence_commit": "36c302fbc521ebca7a3febd70a01a4551a3cf400"
+    },
+    {
+      "id": "x8-run9",
+      "build": "v46x8",
+      "setting": "historical",
+      "label": "Team arena · run 9",
+      "scope": "Full attempt",
+      "result": "Reached END, two tiles missed",
+      "elapsed_s": 481.0,
+      "clock": "To END",
+      "notes": "4/6 real tiles. The brain selected cell 7. Section 3 steered on the tape in 1179 of 1307 drive steps.",
+      "log": "2026-12-10_v46x8_full_run9",
+      "evidence_commit": "0f528aabfc2ac66e073e0241bfeb1049a540b5ca"
+    },
+    {
+      "id": "x18-run16",
+      "build": "v46x18",
+      "setting": "historical",
+      "label": "Team arena · run 16",
+      "scope": "Section 2 start",
+      "result": "Maze blocked, ESP restarted in Section 3",
+      "elapsed_s": 160.0,
+      "clock": "To maze abort",
+      "notes": "The map cut off the route at column 6. The brain logged zero tiles and zero turns before attempting Section 3.",
+      "log": "2026-12-10_v46x18_cam_run16",
+      "evidence_commit": "187d55426b8001c61a4715370b653279fe964c66"
+    },
+    {
+      "id": "v42-sil",
+      "build": "v42",
+      "setting": "webots",
+      "label": "Archived reference layout",
+      "scope": "Firmware software-in-the-loop",
+      "result": "Reached END, piece placed",
+      "elapsed_s": 102.4,
+      "clock": "Simulated END",
+      "notes": "The separate simulation controller finished in 97.7 s. This model used the earlier camera and drive setup.",
+      "source_path": "versions/v4.2_camera_tilt/spec.yaml",
+      "evidence_commit": "df5675ee07b4d14e464bb247ae42a0bbc8fb4381"
+    },
+    {
+      "id": "v41-sil",
+      "build": "v41",
+      "setting": "webots",
+      "label": "Archived reference layout",
+      "scope": "Firmware software-in-the-loop",
+      "result": "Reported firmware END",
+      "elapsed_s": 187.7,
+      "clock": "Simulated END",
+      "notes": "The GitHub comparison reports 153.6 s for the separate simulation controller.",
+      "source_path": "versions/README.md",
+      "evidence_commit": "de5373f1b81fb54408c540810469c3cb8578ef9b"
+    }
+  ]
+}

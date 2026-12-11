@@ -13,6 +13,7 @@ import argparse
 
 import arena
 import bench
+import competition
 import flash
 
 HERE = Path(__file__).resolve().parent
@@ -97,13 +98,15 @@ def archived():
 
 
 class Handler(BaseHTTPRequestHandler):
-    def reply(self, value, status=200, kind="application/json; charset=utf-8"):
+    def reply(self, value, status=200, kind="application/json; charset=utf-8", filename=None):
         payload = value if isinstance(value,bytes) else json.dumps(value,default=str).encode()
         self.send_response(status)
         self.send_header("Content-Type",kind)
         self.send_header("Content-Length",str(len(payload)))
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Content-Type-Options","nosniff")
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers()
         self.wfile.write(payload)
 
@@ -128,8 +131,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < size < 65536:
                     raise ValueError("Invalid request size.")
                 self.reply(self.action(name,json.loads(self.rfile.read(size))))
-            elif name in ("/","/calibration","/arena","/app.js","/style.css"):
-                file = HERE / ("index.html" if name in ("/","/calibration","/arena") else name[1:])
+            elif name in ("/","/calibration","/arena","/competition","/app.js","/style.css"):
+                file = HERE / (name[1:] if name in ("/app.js","/style.css") else "index.html")
                 self.reply(file.read_bytes(),kind=mimetypes.guess_type(file)[0] or "application/octet-stream")
             elif name == "/api/state":
                 self.reply(bench.Robot(q["ip"]).state())
@@ -137,6 +140,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(bench.Robot(q["ip"]).camera())
             elif name == "/api/ports":
                 self.reply({"ports":flash.ports(),"staged":read_json(flash.USB/"manifest.json",{})})
+            elif name == "/api/competition":
+                self.reply(competition.report())
+            elif name == "/api/competition-package":
+                ident = q["build"]
+                self.reply(competition.bundle(ident), kind="application/zip", filename=f"guardianbot-{ident}-usb.zip")
+            elif name == "/api/competition-evidence":
+                run = next((r for r in competition.read_catalog()["runs"] if r["id"] == q["run"]), None)
+                if run is None:
+                    raise FileNotFoundError("Run evidence is unavailable.")
+                file = competition.local_evidence(run, q["kind"])
+                kind = "text/csv" if file.suffix == ".csv" else "text/plain"
+                self.reply(file.read_bytes(),kind=f"{kind}; charset=utf-8",filename=file.name)
             elif name == "/api/history":
                 self.reply({"jobs":history(),"archives":list(archived())})
             elif name == "/api/baseline":
@@ -171,6 +186,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error":str(error)},503)
 
     def action(self, name, form):
+        if name == "/api/competition-run":
+            return competition.record(form)
         if name == "/api/practice":
             kind = form["kind"]
             if kind not in STATIC and kind not in bench.ROUTINES:

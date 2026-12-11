@@ -7,8 +7,9 @@ let connected = false, activeBench = false, activeArena = false, activeUsb = fal
 let benchId = null, grid = null, whiteLine = null, blackLine = null, lastTrajectory = null;
 let scene = null, paths = {}, selectedBox = -1;
 let loadedTargetInfo = {};
+let competitionData = null;
 const headers = {practice:["PRACTICE BENCH","Practice tests"],calibration:["CALIBRATION","Sensor calibration"],arena:["SIMULATION","Arena lab"],
-  library:["TELEMETRY","Run library"],usb:["LOCAL FLASHING","USB firmware"]};
+  library:["TELEMETRY","Run library"],competition:["FIRMWARE TEST RESULTS","Competition firmware"],usb:["LOCAL FLASHING","USB firmware"]};
 const definition = {
   range:["Static","Place a flat target at a measured distance from the sensor face. Capture a near and a far result for each direction."],
   colour:["Static","Position the chosen swatch under the floor sensor. Capture all five swatches under venue light."],
@@ -63,6 +64,7 @@ function view(name) {
   $("heading").textContent = headers[name][1];
   if (name === "arena" && !scene) generate().catch(e => showNotice(e.message,true));
   if (name === "library") library().catch(e => showNotice(e.message,true));
+  if (name === "competition") loadCompetition().catch(e => showNotice(e.message,true));
   if (name === "usb") scan().catch(e => showNotice(e.message,true));
 }
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click",()=>view(b.dataset.view)));
@@ -135,7 +137,6 @@ function testFields() {
 }
 $("check").onchange=testFields;
 testFields();
-view(location.pathname === "/arena" ? "arena" : location.pathname === "/calibration" ? "calibration" : "practice");
 
 async function job(id, status, max=390) {
   for (let count=0;count<max;count++) {
@@ -453,12 +454,15 @@ action("save-map",()=>{
   link.href=m.toDataURL("image/png");
   link.click();
 });
-action("reference-run",async()=>{
+async function openArenaRun(id) {
   if(activeArena)return;
-  const id="arena-verification";
-  const [data,info]=await Promise.all([api("/api/arena-path?id="+id),api("/api/job?id="+id)]);
+  const [data,info]=await Promise.all([api("/api/arena-path?id="+enc(id)),api("/api/job?id="+enc(id))]);
+  if (!data.scenario) throw new Error("This replay has no saved arena layout.");
+  scene=data.scenario;
+  view("arena");
   arenaOutcome(data,id,info);
-});
+}
+action("reference-run",()=>openArenaRun("arena-verification"));
 action("simulate",async()=>{
   if(activeArena)return;
   activeArena=true;$("simulate").disabled=true;$("generate").disabled=true;$("save-layout").disabled=true;
@@ -508,6 +512,129 @@ action("open-archive",async()=>{
   $("result-files").innerHTML='<a download="onboard.csv" href="/api/replay?view=csv&amp;name='+enc(name)+'">Original CSV</a>';
 });
 
+const evidenceSettings = {physical:"Current robot",historical:"Earlier robot",webots:"Webots"};
+const layoutKey = label => label.trim().toLowerCase();
+const seconds = value => value.toLocaleString("en",{maximumFractionDigits:2})+" s";
+
+async function loadCompetition(preferredLayout) {
+  competitionData = await api("/api/competition");
+  const layout = $("competition-layout");
+  const previous = preferredLayout ?? layout.value;
+  const layouts = new Map(competitionData.runs.filter(r=>r.same_image).map(r=>[layoutKey(r.layout),r.layout]));
+  layout.innerHTML = layouts.size
+    ? [...layouts].map(([key,label])=>'<option value="'+esc(key)+'">'+esc(label)+'</option>').join("")
+    : '<option value="">No physical attempts recorded</option>';
+  layout.disabled = layouts.size === 0;
+  if (layouts.has(previous)) layout.value = previous;
+  const entries = Object.entries(competitionData.builds);
+  const choices = $("competition-build");
+  const choice = choices.value;
+  choices.innerHTML = entries.filter(([,b])=>b.download).map(([key,b])=>
+    '<option value="'+esc(key)+'">'+esc(b.name)+'</option>').join("");
+  if ([...choices.options].some(o=>o.value===choice)) choices.value = choice;
+  $("record-competition").disabled = !choices.value;
+  $("competition-archive").innerHTML = entries.filter(([,b])=>b.source_url).map(([,b])=>
+    '<li><a href="'+esc(b.source_url)+'" target="_blank" rel="noopener">'+esc(b.name)+
+    '</a> <code>'+esc(b.commit.slice(0,7))+'</code><p class="muted">'+esc(b.notes)+'</p></li>').join("");
+  renderCompetition();
+}
+
+function renderCompetition() {
+  if (!competitionData) return;
+  const {builds,runs} = competitionData;
+  const layout = $("competition-layout").value;
+  const matched = runs.filter(r=>r.same_image && layoutKey(r.layout)===layout);
+  const physical = Object.entries(builds).filter(([,b])=>b.target).map(([key,build])=>{
+    const attempts = matched.filter(r=>r.build===key);
+    const clean = attempts.filter(r=>r.outcome==="pass");
+    return {key,build,attempts:attempts.length,clean:clean.length,
+      best:clean.length ? Math.min(...clean.map(r=>r.elapsed_s)) : null};
+  });
+  const qualified = physical.filter(r=>r.clean);
+  const byRate = [...qualified].sort((a,b)=>b.clean/b.attempts-a.clean/a.attempts || b.attempts-a.attempts);
+  const bySpeed = [...qualified].sort((a,b)=>a.best-b.best);
+  const bestRate = byRate[0], fastest = bySpeed[0];
+  const tiedRate = bestRate && byRate.filter(r=>r.clean*bestRate.attempts===bestRate.clean*r.attempts &&
+    r.attempts===bestRate.attempts).map(r=>r.build.name).join(" / ");
+  const tiedSpeed = fastest && bySpeed.filter(r=>r.best===fastest.best).map(r=>r.build.name).join(" / ");
+  $("competition-summary").innerHTML =
+    '<div><span class="muted">Highest observed clean-finish rate</span><b>'+
+    (bestRate ? esc(tiedRate+" · "+bestRate.clean+"/"+bestRate.attempts) : "No verified clean finish")+
+    '</b></div><div><span class="muted">Fastest clean finish</span><b>'+
+    (fastest ? esc(tiedSpeed+" · "+seconds(fastest.best)) : "Waiting for a verified time")+'</b></div>';
+  $("competition-packages").innerHTML = physical.map(({key,build,attempts,clean,best})=>{
+    const readiness = build.staged ? "USB staged" : build.download ? "Download available" : "Image unavailable";
+    const download = build.download ? '<a href="/api/competition-package?build='+enc(key)+'">Download USB ZIP</a>' : "";
+    const selection = build.staged ? '<button type="button" data-firmware-target="'+esc(build.target)+'">Open USB firmware</button>' : "";
+    const summary = attempts ? clean+" of "+attempts+" clean · "+(best===null ? "No clean time" : seconds(best)+" best") :
+      "No physical attempts for this layout";
+    return '<div class="competition-package"><div class="row"><h3>'+esc(build.name)+
+      '</h3><span class="status">'+readiness+'</span></div><small class="muted">Commit <code>'+esc(build.commit.slice(0,7))+
+      '</code> · Image SHA-256 <code>'+esc(build.sha256.slice(0,12))+'…</code></small><p>'+esc(build.notes)+'</p>'+
+      '<p><b>'+esc(summary)+'</b></p><div class="row">'+download+selection+'</div></div>';
+  }).join("");
+  const filter = $("competition-filter").value;
+  const visible = runs.filter(r=>filter==="all" || r.setting===filter);
+  $("competition-runs").innerHTML = visible.map(r=>{
+    const local = (r.local_files || []).map(kind=>'<a href="/api/competition-evidence?run='+enc(r.id)+'&amp;kind='+enc(kind)+'">'+
+      (kind==="log" ? "Run log" : "Track CSV")+'</a>').join("");
+    const replay = r.replay ? '<a href="/arena?run='+enc(r.replay)+'">Replay path</a>' : "";
+    const source = r.source_url ? '<a href="'+esc(r.source_url)+'" target="_blank" rel="noopener">GitHub evidence</a>' : "";
+    const name = r.build_name || builds[r.build].name;
+    const time = r.elapsed_s == null ? "—" : esc(seconds(r.elapsed_s))+'<small>'+esc(r.clock)+'</small>';
+    const previous = r.same_image === false ? '<small class="muted">Earlier image checksum</small>' : "";
+    return '<tr><td><b>'+esc(name)+'</b><small>'+esc(r.label)+'</small>'+previous+'</td><td>'+
+      esc(evidenceSettings[r.setting])+'<small>'+esc(r.scope)+'</small></td><td>'+time+'</td><td>'+
+      esc(r.result)+'<small>'+esc(r.notes)+'</small></td><td><div class="evidence-links">'+
+      (local+replay+source || "Team observation")+'</div></td></tr>';
+  }).join("") || '<tr><td colspan="5">No runs in this view.</td></tr>';
+}
+$("competition-filter").onchange = $("competition-layout").onchange = renderCompetition;
+$("competition-packages").onclick = event=>{
+  const target = event.target.dataset.firmwareTarget;
+  if (!target) return;
+  $("image").value = target;
+  $("usb-ready").checked = false;
+  view("usb");
+};
+$("competition-form").onsubmit = async event=>{
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = $("record-competition");
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const values = Object.fromEntries(new FormData(form));
+    values.sha256 = competitionData.builds[values.build].sha256;
+    const saved = await api("/api/competition-run",values);
+    form.elements.elapsed_s.value = "";
+    form.elements.outcome.value = "";
+    form.elements.notes.value = "";
+    $("competition-filter").value = "physical";
+    await loadCompetition(layoutKey(saved.layout));
+    showNotice("Saved the physical practice result.");
+  } catch (error) {
+    showNotice(error.message,true);
+  } finally {
+    button.disabled = !$("competition-build").value;
+  }
+};
+action("read-installed",async()=>{
+  const result = $("installed-esp");
+  result.hidden = false;
+  result.textContent = "Reading the ESP at "+currentIp()+"…";
+  try {
+    const state = await api("/api/state?ip="+enc(currentIp()));
+    const link = state.link?.ok ? "Mega build "+state.diag.ver : "No Mega telemetry";
+    const battery = state.link?.ok && state.vbat > 0 ? (state.vbat/1000).toFixed(2)+" V battery" : "Battery reading unavailable";
+    result.textContent = [state.fw,state.cal?.cpr != null && "Saved "+state.cal.cpr+" CPR",link,battery]
+      .filter(Boolean).join(" · ");
+  } catch (error) {
+    result.textContent = "ESP web status unavailable at "+currentIp()+".";
+    throw error;
+  }
+});
+
 async function scan(){
   const {ports,staged}=await api("/api/ports");
   loadedTargetInfo=staged;
@@ -529,3 +656,11 @@ action("flash",async()=>{
     showNotice("USB flash verified on "+result.result.port+".");
   }finally{activeUsb=false;$("usb-ready").checked=false;checkButtons();}
 });
+
+const entry = {"/arena":"arena","/calibration":"calibration","/competition":"competition"}[location.pathname];
+const replayId = new URLSearchParams(location.search).get("run");
+if (entry === "arena" && replayId) {
+  openArenaRun(replayId).catch(error=>{view("arena");showNotice(error.message,true);});
+} else {
+  view(entry || "practice");
+}

@@ -70,12 +70,39 @@ reference captures. Use **Practice bench** for powered checks and recordings.
   the interval during which the recorder is enabled. It cannot reconstruct
   data from an earlier run that was never recorded.
 
+## Compare competition firmware
+
+Open **Competition firmware** to compare two Wi-Fi-disabled ESP32-S3
+images built for the 897 CPR setup. Each USB package carries the exact
+source commit and SHA-256 checksums. **Open USB firmware** selects that
+package for the normal USB confirmation and verification.
+
+Start the practice comparison with **Section 2 recovery**. Its Webots
+maze attempt matched all four clues. The same attempt placed in the wrong
+board cell, so check the piece and winning cell on the physical arena.
+Review **Test evidence** for the archived physical trials and the Webots
+replays. The quickest archived physical finish shown, v4.6x10 at 421 s,
+used incorrect maze counts. The floor-sensor v4.6x11 run reached END in
+436.6 s with five of six tiles and zero false tiles. Its source has legacy
+613 CPR defaults. Earlier-source links are for reference.
+
+For current hardware, record each complete or stopped practice attempt
+under the same layout name. Mark a clean finish when all four Section 2
+clues, the correct piece in the winning cell, and END are confirmed. The
+page shows the observed clean-finish rate and quickest clean time per
+layout, with the attempt count. Older hardware and Webots don't enter
+those figures. Observations are saved in
+`offline-build/fieldkit/competition-runs` with the exact image checksum.
+**Read installed ESP** requests the practice bench's web status and shows
+the Mega link, reported battery voltage and saved CPR when available.
+
 ## Flashing without Wi-Fi
 
-Three verified packages are staged in **offline-build/fieldkit/usb**.
+Four packages are staged in **offline-build/fieldkit/usb**.
 
-- **ESP32-S3 autonomous:** the no-web PlatformIO build, with 897 as the hardware
-  default CPR. It loads saved calibration from the robot if present.
+- **ESP32-S3 Section 2 recovery** and **earlier autonomous:** the two
+  checksummed images listed on the Competition firmware tab. Both default to
+  897 CPR and load the robot's saved calibration if present.
 - **ESP32-S3 practice:** the currently tested forward-ramp bench build, for
   venue testing if you need to restore it.
 - **Mega 2560:** the already verified 6 V body build with 897 CPR, KFF 0.22

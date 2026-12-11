@@ -21,6 +21,7 @@
     <button data-view="calibration"><span>◎</span> Calibration</button>
     <button data-view="arena"><span>▧</span> Arena lab</button>
     <button data-view="library"><span>≡</span> Run library</button>
+    <button data-view="competition"><span>◆</span> Competition firmware</button>
     <button data-view="usb"><span>⇣</span> USB firmware</button>
   </nav>
   <div class="rail-foot"><strong>PeraBots 2026</strong><span>University finals · 12 Dec</span><span>Local workspace</span></div>
@@ -118,12 +119,55 @@
       <label for="archive">Existing tracked-drive CSV</label><div class="row"><select id="archive"></select><button id="open-archive">Open trace</button></div>
     </article>
   </section>
+  <section id="competition" class="view" hidden>
+    <article class="card">
+      <div class="section-head competition-head">
+        <h2>Physical practice comparison</h2>
+        <button type="button" id="read-installed">Read installed ESP</button>
+      </div>
+      <p id="installed-esp" class="muted" aria-live="polite" hidden></p>
+      <p>Compare complete attempts on the same layout with the regulated 6 V motors and 897 CPR. A clean finish requires all four maze clues, the correct piece in the winning cell, and reaching END.</p>
+      <div class="row"><label for="competition-layout">Practice layout</label><select id="competition-layout"><option value="">No physical attempts recorded</option></select></div>
+      <div class="competition-summary" id="competition-summary" aria-live="polite"></div>
+    </article>
+    <article class="card">
+      <div class="section-head competition-head"><h2>Autonomous USB packages</h2><span class="status">ESP32-S3 N16R8 · Wi-Fi off</span></div>
+      <div id="competition-packages" class="competition-packages">Loading packages…</div>
+    </article>
+    <details class="card" id="competition-entry">
+      <summary>Record a physical practice attempt</summary>
+      <form id="competition-form">
+        <p class="muted">Use the same layout label for identical boxes, maze walls, tiles, board and start. Record every attempt, including stops, so the pass rate reflects repeats.</p>
+        <div class="form-grid">
+          <label>Build used<select name="build" id="competition-build" required></select></label>
+          <label>Layout label<input name="layout" required maxlength="80" placeholder="e.g. DO2 layout A"></label>
+          <label>Elapsed seconds to END or stop<input name="elapsed_s" type="number" min="0.01" step="any" required></label>
+          <label>Observed outcome<select name="outcome" required><option value="">Choose result</option><option value="pass">Clean finish, all checks verified</option><option value="incorrect">Reached END, errors or unverified checks</option><option value="stopped">Stopped before END</option></select></label>
+        </div>
+        <label>Clues, expected and actual board cell, battery or other notes<textarea name="notes" rows="2" maxlength="500"></textarea></label>
+        <button class="primary" id="record-competition" disabled>Save practice result</button>
+      </form>
+    </details>
+    <article class="card">
+      <div class="section-head competition-head">
+        <h2>Test evidence</h2>
+        <div class="row"><label for="competition-filter">Show</label><select id="competition-filter"><option value="all">All runs</option><option value="physical">Current robot · practice</option><option value="historical">Earlier robot · physical</option><option value="webots">Webots</option></select></div>
+      </div>
+      <div class="table-wrap">
+        <table class="competition-evidence"><thead><tr><th scope="col">Build / run</th><th scope="col">Setting / scope</th><th scope="col">Elapsed</th><th scope="col">Result</th><th scope="col">Evidence</th></tr></thead><tbody id="competition-runs"></tbody></table>
+      </div>
+    </article>
+    <details class="card" id="competition-history">
+      <summary>Earlier firmware on GitHub</summary>
+      <ul id="competition-archive" class="competition-archive"></ul>
+    </details>
+  </section>
   <section id="usb" class="view" hidden>
     <div class="practice-grid">
       <article class="card">
         <h2>Verified USB packages</h2>
         <label for="image">Firmware target</label>
-        <select id="image"><option value="esp-competition">ESP32-S3 · autonomous, Wi-Fi off</option><option value="esp-practice">ESP32-S3 · practice test bench</option><option value="mega">Mega 2560 · calibrated 6 V body</option></select>
+        <select id="image"><option value="esp-competition">ESP32-S3 · Section 2 recovery, 897 CPR</option><option value="esp-competition-baseline">ESP32-S3 · earlier autonomous, 897 CPR</option><option value="esp-practice">ESP32-S3 · practice test bench</option><option value="mega">Mega 2560 · calibrated 6 V body</option></select>
         <p id="usb-description">Stage the autonomous image while the practice bench remains available.</p>
         <div class="row"><label for="port">USB port</label><select id="port"></select><button id="ports">Scan ports</button></div>
         <label class="checkrow"><input type="checkbox" id="usb-ready"> Robot battery off, only this board on USB, and ESP external 5 V lead disconnected if flashing the ESP.</label>
