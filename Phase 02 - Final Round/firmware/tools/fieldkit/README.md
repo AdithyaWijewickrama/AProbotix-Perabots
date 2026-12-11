@@ -233,6 +233,52 @@ requests, `--restart-at 8` fakes an S3 restart). Connect the tab to
 `127.0.0.1:8770`. Set `FIELDKIT_LIVE_RUNS` to a scratch folder so test runs do
 not go into `docs/runs`.
 
+### Coordinates overlay (Arena lab and Live run)
+
+Tick **Coordinates** under either map (remembered by the browser). It draws the
+arena frame: origin and +X/+Y arrows at the Section 1 south-west inside corner,
+grid lines every 0.25 m (stronger every 0.5 m) with metre labels, section
+borders at y 1.22 and 2.44, maze cells c0r0..c8r3 (centre x 0.095 + (c + 0.5) ×
+0.25, y 1.33 + (r + 0.5) × 0.25), the Section 3 board positions (6 1 8 / 7 5 3 /
+2 9 4 on rows x 1.50 / 1.10 / 0.70, columns y 2.75 / 3.05 / 3.35) and a compass
+(0° = +X, 90° = +Y = the start heading). The pointer readout shows x, y and what
+is under it; in Live run also the distance and bearing from the robot. Click
+to pin a point (in Arena lab: Inspect tool, away from a box), click again for
+the distance and heading A → B; Esc clears the pins.
+
+### Sensor check (Live run, robot idle)
+
+1. Set the robot's true pose: type x, y, heading (tape, protractor), **= START
+   mark**, or **Click on map** and then fine-tune the numbers. The dashed orange
+   circle on the map is the true pose.
+2. Fill in what you measured; empty fields are skipped. The "Robot now" column
+   shows the brain's live value.
+3. For the gyro and wheels: **Mark before hand turn / push**, turn or push the
+   robot by hand, enter the angle or distance.
+4. **Capture and compare** takes 10 samples of `/api/s` and `/api/col` over 2 s,
+   uses the medians and checks each against the tolerances (defaults ToF and
+   sonar ±20 mm, heading ±3°, pose ±30 mm, battery ±0.2 V, colours must match).
+   The result goes to `docs/runs/sensor-checks/<date>-<n>.json` (or
+   `FIELDKIT_LIVE_RUNS`), with a paragraph to paste into the hw test log.
+
+What the brain compares: pose x / y / heading (`x`, `y`, `h`), the 8 ToFs and
+the front sonar (`d[]`, 2400 = no reading), battery (`vbat`), hand turn (change
+of `h` and of the Mega yaw `gr`), hand push (encoder change `eL`/`eR` with `cpr`
+and `rw`, and the pose change), floor colour (`tcs`), camera colour (`cam`) and
+the line array (`line[]` against the `lineW`/`lineB` midpoint). The colour
+classes only tell blue and green apart, so the expected answer is: blue → BLUE,
+green → GREEN, black → floor, white → junk, red → junk (floor TCS) or floor
+(camera). Any reading the firmware does not send shows "not reported by this
+firmware".
+
+**Measured end pose of a saved run:** in Saved runs → Replay, enter where the
+robot really stopped (x, y, heading) and **Compare and save**. The error against
+the brain's last estimate (x, y, distance, along and left of the heading) goes
+into the run folder as `end-pose-check.json`.
+
+For tests the fake brain also has `/fake/push?mm=150&deg=90` (fake only: moves
+its encoders, pose and gyro as if the robot was pushed or turned by hand).
+
 ## Local files
 
 All new trials, simulated worlds, traces and USB logs are kept in

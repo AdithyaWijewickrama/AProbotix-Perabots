@@ -127,6 +127,7 @@ class Live:
         self.stop_reply = None
         self.thread = None
         self.quit = Event()
+        self.check_mark = None        # sensor check: readings before a hand turn / push
 
     # ------------------------------------------------------------------ HTTP to the robot (always one at a time)
     def _request(self, path, kind, binary=False, base=None):
@@ -200,6 +201,7 @@ class Live:
             self.seq, self.status, self.status_at, self.lines = 0, None, None, []
             self.map = self.maze = self.col = self.cam = None
             self.fails, self.last_t = 0, None
+            self.check_mark = None
             self.requests.clear()
             self.due = {k: 0.0 for k in STREAMS}
         self.quit = Event()
@@ -495,7 +497,7 @@ class Live:
                 "requests": list(self.requests)[-40:],
                 "recording": {"name": run.name(), "section": run.section, "samples": len(run.track),
                               "track": run.track[-2000:]} if run else None,
-                "last_saved": self.last_saved,
+                "last_saved": self.last_saved, "check_mark": self.check_mark,
                 "session": self.session.name if self.session else None,
             }
 
@@ -532,7 +534,9 @@ class Live:
         maze = read(".maze.json")
         return {"name": name, "meta": json.loads((folder / "meta.json").read_text(encoding="utf-8")), "track": track,
                 "log": (read(".log") or "").splitlines(), "map": (read(".map") or "").strip() or None,
-                "maze": json.loads(maze) if maze else None}
+                "maze": json.loads(maze) if maze else None,
+                "end_pose_check": json.loads((folder / "end-pose-check.json").read_text(encoding="utf-8"))
+                if (folder / "end-pose-check.json").is_file() else None}
 
 
 LIVE = Live()

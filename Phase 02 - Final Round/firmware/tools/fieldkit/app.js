@@ -355,7 +355,99 @@ function arenaLabels(p) {
   p.c.font="bold 13px Segoe UI";p.c.fillStyle="#4c6c62";
   for(const [name,y] of [["S1",.6],["S2",1.83],["S3",3.05]])p.c.fillText(name,14,p.Y(y));
 }
-function drawArena() {
+// ---------------------------------------------------------------- Coordinate overlay (Arena lab + Live run)
+// World frame = brain frame: origin at the Section 1 south-west inside corner, +X east (2.44 m), +Y north (3.66 m),
+// heading 0 deg = +X, 90 deg = +Y (the start heading).
+const COORDS={on:localStorage.getItem("fieldkit-coords")==="1"};
+const BOARD_POS=(()=>{const M=[[6,1,8],[7,5,3],[2,9,4]],RX=[1.50,1.10,0.70],CY=[2.75,3.05,3.35],o={};
+  M.forEach((row,i)=>row.forEach((n,j)=>{o[n]=[RX[i],CY[j]];}));return o;})();
+const wrapDeg=a=>((a+180)%360+360)%360-180;
+const bearing=(dx,dy)=>Math.atan2(dy,dx)*180/Math.PI;
+function placeAt(x,y){
+  if(x<0||x>2.44||y<0||y>3.66)return "outside the arena";
+  const parts=[y<1.22?"Section 1":y<2.44?"Section 2":"Section 3"];
+  const c=Math.floor((x-.095)/.25),r=Math.floor((y-1.33)/.25);
+  if(c>=0&&c<9&&r>=0&&r<4&&x<=2.345&&y<=2.33)parts.push("maze c"+c+"r"+r);
+  const b=Object.entries(BOARD_POS).find(([,p])=>Math.abs(x-p[0])<.19&&Math.abs(y-p[1])<.145);
+  if(b)parts.push("board position "+b[0]);
+  return parts.join(" · ");
+}
+function drawOverlay(P,pins){
+  if(!COORDS.on)return;
+  const c=P.c;c.save();
+  for(let k=0;k*.25<=3.66+1e-9;k++){const y=k*.25,strong=k%2===0;P.line(0,y,2.44,y,strong?"rgba(30,90,160,.45)":"rgba(30,90,160,.18)",strong?1.2:1);}
+  for(let k=0;k*.25<=2.44+1e-9;k++){const x=k*.25,strong=k%2===0;P.line(x,0,x,3.66,strong?"rgba(30,90,160,.45)":"rgba(30,90,160,.18)",strong?1.2:1);}
+  c.font="10px Segoe UI";c.fillStyle="#1e5aa0";
+  for(let k=0;k*.5<=2.44;k++){c.textAlign="center";c.fillText((k*.5).toFixed(1),P.X(k*.5),P.Y(0)+13);}
+  c.fillText("x m",P.X(2.44)+14,P.Y(0)+13);
+  c.textAlign="left";for(let k=0;k*.5<=3.66;k++)c.fillText((k*.5).toFixed(1),P.X(2.44)+4,P.Y(k*.5)+3);
+  c.fillText("y m",P.X(2.44)+4,P.Y(3.66)-6);
+  c.setLineDash([8,5]);P.line(0,1.22,2.44,1.22,"#1e5aa0",2);P.line(0,2.44,2.44,2.44,"#1e5aa0",2);c.setLineDash([]);
+  c.fillText("y 1.22",P.X(2.44)-36,P.Y(1.22)-4);c.fillText("y 2.44",P.X(2.44)-36,P.Y(2.44)-4);
+  c.font="9px Segoe UI";c.fillStyle="rgba(20,60,110,.8)";
+  for(let r=0;r<4;r++)for(let cc=0;cc<9;cc++)c.fillText("c"+cc+"r"+r,P.X(.095+cc*.25)+3,P.Y(1.33+(r+1)*.25)+10);
+  c.font="bold 12px Segoe UI";c.textAlign="center";
+  for(const [n,[x,y]] of Object.entries(BOARD_POS)){c.strokeStyle="#1e5aa0";c.lineWidth=1.5;c.beginPath();c.arc(P.X(x),P.Y(y),10,0,2*Math.PI);c.stroke();c.fillStyle="#1e5aa0";c.fillText(n,P.X(x),P.Y(y)+4);}
+  // origin + axes
+  c.strokeStyle=c.fillStyle="#c0392b";c.lineWidth=2.5;
+  const arrow=(x2,y2,label)=>{c.beginPath();c.moveTo(P.X(0),P.Y(0));c.lineTo(P.X(x2),P.Y(y2));c.stroke();
+    const a=Math.atan2(P.Y(y2)-P.Y(0),P.X(x2)-P.X(0));c.beginPath();c.moveTo(P.X(x2),P.Y(y2));
+    c.lineTo(P.X(x2)-9*Math.cos(a-.4),P.Y(y2)-9*Math.sin(a-.4));c.lineTo(P.X(x2)-9*Math.cos(a+.4),P.Y(y2)-9*Math.sin(a+.4));c.fill();
+    c.font="bold 12px Segoe UI";c.textAlign="left";c.fillText(label,P.X(x2)+(x2?4:-6),P.Y(y2)-(y2?6:-14));};
+  arrow(.3,0,"+X");arrow(0,.3,"+Y");
+  c.beginPath();c.arc(P.X(0),P.Y(0),4,0,2*Math.PI);c.fill();c.font="11px Segoe UI";c.fillText("(0, 0)",P.X(0)+4,P.Y(0)+14);
+  // compass: 0 deg = +X, 90 deg = +Y
+  const cx=P.X(2.44)+40,cy=P.Y(3.25),R=20;c.strokeStyle="#1e5aa0";c.fillStyle="#1e5aa0";c.lineWidth=1.5;
+  c.beginPath();c.arc(cx,cy,R,0,2*Math.PI);c.stroke();
+  c.beginPath();c.moveTo(cx,cy);c.lineTo(cx+R,cy);c.moveTo(cx,cy);c.lineTo(cx,cy-R);c.stroke();
+  c.font="10px Segoe UI";c.textAlign="center";c.fillText("0°",cx+R+9,cy+3);c.fillText("90°",cx,cy-R-4);c.fillText("180°",cx-R-11,cy+3);c.fillText("-90°",cx,cy+R+11);
+  // pins
+  (pins||[]).forEach((p,i)=>{c.fillStyle="#d35400";c.beginPath();c.arc(P.X(p[0]),P.Y(p[1]),5,0,2*Math.PI);c.fill();
+    c.font="bold 11px Segoe UI";c.textAlign="left";c.fillText(String.fromCharCode(65+i)+" "+p[0].toFixed(3)+", "+p[1].toFixed(3),P.X(p[0])+7,P.Y(p[1])-6);});
+  if(pins?.length===2){const [a,b]=pins;c.strokeStyle="#d35400";c.setLineDash([5,4]);c.lineWidth=2;c.beginPath();c.moveTo(P.X(a[0]),P.Y(a[1]));c.lineTo(P.X(b[0]),P.Y(b[1]));c.stroke();c.setLineDash([]);
+    c.fillStyle="#7a2f00";c.font="bold 12px Segoe UI";c.textAlign="center";
+    c.fillText(pinText(a,b),(P.X(a[0])+P.X(b[0]))/2,(P.Y(a[1])+P.Y(b[1]))/2-8);}
+  c.restore();
+}
+function pinText(a,b){const dx=b[0]-a[0],dy=b[1]-a[1];return "A→B "+(Math.hypot(dx,dy)*1000).toFixed(0)+" mm, heading "+bearing(dx,dy).toFixed(1)+"°";}
+function canvasPoint(canvas,e){
+  const r=canvas.getBoundingClientRect(),s=Math.min(r.width/canvas.width,r.height/canvas.height);
+  const px=(e.clientX-r.x-(r.width-s*canvas.width)/2)/s,py=(e.clientY-r.y-(r.height-s*canvas.height)/2)/s;
+  return [(px-mapLeft)/scale,mapHeight-(py-mapTop)/scale];
+}
+const coordTip=document.createElement("div");coordTip.className="coord-tip";coordTip.hidden=true;document.body.appendChild(coordTip);
+const coordCanvases=[];
+function coordSetup(canvas,redraw,robotPose){
+  const st={canvas,redraw,robotPose,pins:[]};coordCanvases.push(st);
+  canvas.addEventListener("pointermove",e=>{
+    if(!COORDS.on){coordTip.hidden=true;return;}
+    const [x,y]=canvasPoint(canvas,e);
+    let t="x "+x.toFixed(3)+"  y "+y.toFixed(3)+" m\n"+placeAt(x,y);
+    const rp=robotPose&&robotPose();
+    if(rp){const dx=x-rp[0],dy=y-rp[1],b=bearing(dx,dy);t+="\nfrom robot "+(Math.hypot(dx,dy)*1000).toFixed(0)+" mm, bearing "+b.toFixed(1)+"° ("+(wrapDeg(b-rp[2])>=0?"+":"")+wrapDeg(b-rp[2]).toFixed(1)+"° from its heading)";}
+    if(st.pins.length===1){const a=st.pins[0];t+="\nfrom pin A "+(Math.hypot(x-a[0],y-a[1])*1000).toFixed(0)+" mm, heading "+bearing(x-a[0],y-a[1]).toFixed(1)+"°";}
+    if(st.pins.length===2)t+="\n"+pinText(...st.pins);
+    coordTip.textContent=t;coordTip.hidden=false;
+    coordTip.style.left=Math.min(innerWidth-300,e.clientX+16)+"px";coordTip.style.top=(e.clientY+16)+"px";
+  });
+  canvas.addEventListener("pointerleave",()=>{coordTip.hidden=true;});
+  return st;
+}
+function coordPin(st,e){
+  const p=canvasPoint(st.canvas,e);
+  if(p[0]<-.05||p[0]>2.5||p[1]<-.05||p[1]>3.7)return false;
+  if(st.pins.length>=2)st.pins=[];
+  st.pins.push(p);st.redraw();return true;
+}
+function coordToggle(on){
+  COORDS.on=on;localStorage.setItem("fieldkit-coords",on?"1":"0");
+  for(const id of ["coords-arena","coords-live"])$(id).checked=on;
+  if(!on)coordTip.hidden=true;
+  for(const st of coordCanvases)st.redraw();
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){for(const st of coordCanvases){if(st.pins.length){st.pins=[];st.redraw();}}}});
+function drawArena(){drawArenaScene();if(scene)drawOverlay(arenaPainter(m),arenaCoords.pins);}
+function drawArenaScene() {
   if(!scene) return;
   const P=arenaPainter(m);
   arenaBase(P);
@@ -406,8 +498,13 @@ function mazeEdgeAt(x,y) {
   return dx<=dy ? ["v_walls",column,Math.min(3,Math.floor(r))] : ["h_walls",Math.min(8,Math.floor(c)),row];
 }
 let drag=null;
+const arenaCoords=coordSetup(m,()=>drawArena(),null);
 m.onpointerdown=e=>{
   if(!scene||activeArena)return;
+  if(COORDS.on&&$("tool").value==="select"){       // overlay on: a click away from a box pins a point
+    const [x,y]=position(e);
+    if(!scene.obstacles.some(p=>Math.abs(x-p[0])<.065&&Math.abs(y-p[1])<.065)){coordPin(arenaCoords,e);return;}
+  }
   const [x,y]=position(e);
   if(x<0||x>2.44||y<0||y>3.66)return;
   const tool=$("tool").value, nearest=scene.obstacles.findIndex(p=>Math.abs(x-p[0])<.065&&Math.abs(y-p[1])<.065);
@@ -786,6 +883,7 @@ function liveRender(){
   $("live-requests").textContent=d.requests.slice().reverse().map(r=>new Date(r.t*1000).toTimeString().slice(0,8)+"  "+
     r.path.padEnd(22)+" "+String(r.code??r.err).padEnd(10)+" "+r.ms+" ms").join("\n");
   $("live-lines").textContent=LV.lines.length+" lines";
+  scNow();
   if(!LV.replay){
     const log=$("live-log"),atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-8;
     log.textContent=LV.lines.join("\n");if(atEnd)log.scrollTop=log.scrollHeight;
@@ -845,7 +943,18 @@ function liveTrack(P,track,upto){
   for(const p of track){if(upto!==undefined&&p[0]>upto)break;if(last)P.c.lineTo(P.X(p[1]),P.Y(p[2]));else P.c.moveTo(P.X(p[1]),P.Y(p[2]));last=p;}
   P.c.stroke();return last;
 }
-function drawLive(){
+function drawLive(){drawLiveScene();const P=arenaPainter(liveCanvas);sensorPoseGhost(P);drawOverlay(P,liveCoords.pins);}
+function livePose(){
+  if(LV.replay){const T=LV.replay.track;if(!T.length)return null;const t0=T[0][0],t=t0+(T.at(-1)[0]-t0)*$("live-timeline").value/1000;
+    let last=T[0];for(const p of T){if(p[0]>t)break;last=p;}return [last[1],last[2],last[3]];}
+  const S=LV.data?.status;return S?[S.x,S.y,S.h]:null;
+}
+const liveCoords=coordSetup(liveCanvas,()=>drawLive(),livePose);
+liveCanvas.addEventListener("pointerdown",e=>{
+  if(SC.armed){const [x,y]=canvasPoint(liveCanvas,e);sensorSetPose(x,y);return;}
+  if(COORDS.on)coordPin(liveCoords,e);
+});
+function drawLiveScene(){
   const P=arenaPainter(liveCanvas);arenaBase(P);
   const R=LV.replay;
   if(R){
@@ -913,7 +1022,11 @@ function liveReplayUi(){
   const on=!!LV.replay;
   $("live-timeline").disabled=!on;$("live-back").disabled=!on;
   $("live-map-title").textContent=on?"Replay "+LV.replay.name:"Live arena";
-  if(on){$("live-log").textContent=LV.replay.log.join("\n");}
+  $("endpose").hidden=!on;
+  if(on){$("live-log").textContent=LV.replay.log.join("\n");
+    const e=LV.replay.end_pose_check;
+    $("ep-x").value=e?.measured.x??"";$("ep-y").value=e?.measured.y??"";$("ep-h").value=e?.measured.h??"";$("ep-note").value=e?.measured.note??"";
+    $("ep-out").textContent=e?e.summary:"";}
 }
 action("live-refresh",liveRuns);
 action("live-load",async()=>{
@@ -929,6 +1042,86 @@ document.addEventListener("keydown",e=>{
   }
 });
 
+
+// ---------------------------------------------------------------- Sensor check (Live run; sensor_check.py does the capture)
+const SC={armed:false,mark:null,col:null};
+const NA='<span class="sc-na">not reported by this firmware</span>';
+const SC_TOF=["front","front-left","front-right","left-front","left-rear","right-front","right-rear","back"];
+const SC_ROWS=[
+  ...SC_TOF.map((n,i)=>({id:"tof"+i,label:"ToF "+n+" (mm)",now:S=>S.d?.[i+1]===undefined?null:S.d[i+1]>=2400?"no reading":S.d[i+1]})),
+  {id:"sonar",label:"Front sonar (mm)",now:S=>S.d?.[0]===undefined?null:S.d[0]>=2400?"no echo":S.d[0]},
+  {id:"battery",label:"Battery (V, meter)",step:"0.01",now:S=>S.vbat===undefined?null:(S.vbat/1000).toFixed(2)},
+  {id:"floor_colour",label:"Floor colour under the TCS",colour:true,now:()=>SC.col?SC.col.tcs+" · RGB "+SC.col.tcsRGB.join("/"):"after a capture"},
+  {id:"camera_colour",label:"Camera colour (lower middle)",colour:true,now:()=>SC.col?SC.col.cam+" · RGB "+SC.col.camRGB.join("/"):"after a capture"},
+  {id:"line",label:"Line array: channels on black (1–8)",line:true,now:()=>SC.col?.line?SC.col.line.map(v=>v<(SC.col.lineW+SC.col.lineB)/2?"B":"w").join(""):"after a capture"},
+  {id:"gyro_turn",label:"Gyro: turned by hand (°, + = anticlockwise)",now:S=>SC.mark&&S.h!==undefined?wrapDeg(S.h-SC.mark.h).toFixed(1)+"° (Mega "+(S.gr!==undefined&&SC.mark.gr!=null?wrapDeg(S.gr-SC.mark.gr).toFixed(1):"–")+"°)":"mark before first"},
+  {id:"wheel_push",label:"Wheels: pushed by hand (mm)",now:S=>{if(!SC.mark)return "mark before first";if(S.eL===undefined)return null;
+    const per=2*Math.PI*S.rw*1000/S.cpr;return "L "+((S.eL-SC.mark.eL)*per).toFixed(0)+" / R "+((S.eR-SC.mark.eR)*per).toFixed(0)+" mm";}},
+];
+function scBuild(){
+  $("sc-rows").innerHTML=[
+    '<tr><td>Pose x / y / heading</td><td>true pose above</td><td id="sc-now-pose"></td></tr>',
+    ...SC_ROWS.map(r=>{
+      let input;
+      if(r.colour)input='<select id="sc-'+r.id+'"><option value="">—</option>'+["white","blue","green","red","black"].map(c=>"<option>"+c+"</option>").join("")+"</select>";
+      else if(r.line)input='<label class="checkrow sc-line"><input type="checkbox" id="sc-line-on"><span>check</span></label>'+[...Array(8)].map((_,i)=>'<input type="checkbox" id="sc-line'+i+'" title="channel '+(i+1)+' on black">').join("");
+      else input='<input id="sc-'+r.id+'" type="number" step="'+(r.step||"1")+'">';
+      return "<tr><td>"+esc(r.label)+"</td><td>"+input+'</td><td id="sc-now-'+r.id+'"></td></tr>';
+    })].join("");
+}
+scBuild();
+function scNow(){
+  const S=LV.data?.status;if(!S)return;
+  $("sc-now-pose").innerHTML=S.x===undefined?NA:`${S.x.toFixed(3)} / ${S.y.toFixed(3)} m / ${S.h.toFixed(1)}°`;
+  for(const r of SC_ROWS){const v=r.now(S);$("sc-now-"+r.id).innerHTML=v===null?NA:esc(v);}
+  const running=!!S.running||!!LV.data.recording,ok=LV.data.connected&&LV.data.link_ok;
+  $("sc-capture").disabled=$("sc-mark").disabled=!ok||running;
+  $("sc-status").textContent=running?"Not during a run":ok?"Ready (idle)":"Connect first";
+}
+function scNum(id){const v=$(id).value;return v===""?null:Number(v);}
+function sensorSetPose(x,y){$("sc-x").value=x.toFixed(3);$("sc-y").value=y.toFixed(3);SC.armed=false;$("sc-pick").textContent="Click on map";drawLive();}
+function sensorPoseGhost(P){
+  const x=scNum("sc-x"),y=scNum("sc-y"),h=scNum("sc-h");
+  if(x===null||y===null)return;
+  const c=P.c;c.save();c.setLineDash([6,4]);c.strokeStyle="#d35400";c.lineWidth=2;
+  c.beginPath();c.arc(P.X(x),P.Y(y),.085*scale,0,2*Math.PI);c.stroke();
+  if(h!==null){const a=h*Math.PI/180;c.beginPath();c.moveTo(P.X(x),P.Y(y));c.lineTo(P.X(x+.12*Math.cos(a)),P.Y(y+.12*Math.sin(a)));c.stroke();}
+  c.restore();
+}
+for(const id of ["sc-x","sc-y","sc-h"])$(id).oninput=()=>drawLive();
+$("sc-pick").onclick=()=>{SC.armed=!SC.armed;$("sc-pick").textContent=SC.armed?"Click the robot centre…":"Click on map";};
+$("sc-start").onclick=()=>{$("sc-x").value="2.315";$("sc-y").value="0.125";$("sc-h").value="90";drawLive();};
+action("sc-mark",async()=>{
+  SC.mark=await api("/api/live/check/mark",{});
+  $("sc-mark-out").textContent="Before: heading "+(SC.mark.h??"–")+"°, Mega yaw "+(SC.mark.gr??"–")+"°, encoders "+SC.mark.eL+" / "+SC.mark.eR+" ("+SC.mark.time+"). Now turn or push the robot by hand, then capture.";
+});
+action("sc-capture",async()=>{
+  const measured={};
+  for(const r of SC_ROWS){
+    if(r.line){if($("sc-line-on").checked)measured.line=[...Array(8)].map((_,i)=>$("sc-line"+i).checked);continue;}
+    const v=$("sc-"+r.id).value;if(v!=="")measured[r.id]=r.colour?v:Number(v);
+  }
+  const tol={};for(const k of ["tof","sonar","heading","pose","battery"])tol[k]=scNum("sc-tol-"+k);
+  $("sc-status").textContent="Capturing…";
+  const res=await api("/api/live/check/capture",{measured,tol,label:$("sc-label").value,
+    true_pose:{x:scNum("sc-x"),y:scNum("sc-y"),h:scNum("sc-h")}});
+  const R=res.reported_median;
+  if(R.tcs!==undefined)SC.col={tcs:R.tcs,tcsRGB:(R.tcsRGB||[]).map(v=>Math.round(v)),cam:R.cam,camRGB:(R.camRGB||[]).map(v=>Math.round(v)),line:R.line,lineW:R.lineW,lineB:R.lineB};
+  const cell=v=>v===null||v===undefined?"":v==="not reported by this firmware"?NA:esc(typeof v==="object"?JSON.stringify(v):v);
+  $("sc-result").innerHTML="<h3>Result "+esc(res.name)+"</h3><div class='table-wrap'><table class='sc-table'><thead><tr><th>Reading</th><th>Measured</th><th>Robot (median)</th><th>Diff</th><th>±</th><th></th></tr></thead><tbody>"+
+    res.rows.map(r=>"<tr title='"+esc(r.note)+"'><td>"+esc(r.name)+(r.unit?" ("+esc(r.unit)+")":"")+"</td><td>"+cell(r.measured)+"</td><td>"+cell(r.reported)+"</td><td>"+cell(r.diff)+"</td><td>"+cell(r.tol)+
+      "</td><td class='"+(r.result==="PASS"?"pass":r.result==="FAIL"?"fail":"")+"'>"+(r.result||"")+"</td></tr>").join("")+
+    "</tbody></table></div><p class='muted small'>Saved: "+esc(res.file)+"</p><label>Paste into the hw test log<textarea id='sc-summary' readonly></textarea></label>";
+  $("sc-summary").value=res.summary;
+  scNow();
+});
+action("ep-save",async()=>{
+  if(!LV.replay)return;
+  const r=await api("/api/live/endpose",{name:LV.replay.name,x:scNum("ep-x"),y:scNum("ep-y"),h:scNum("ep-h"),note:$("ep-note").value});
+  LV.replay.end_pose_check=r;$("ep-out").textContent=r.summary;
+});
+$("coords-arena").checked=$("coords-live").checked=COORDS.on;
+$("coords-arena").onchange=$("coords-live").onchange=e=>coordToggle(e.target.checked);
 
 const entry = {"/arena":"arena","/live":"live","/calibration":"calibration","/competition":"competition","/usb":"usb"}[location.pathname];
 const replayId = new URLSearchParams(location.search).get("run");

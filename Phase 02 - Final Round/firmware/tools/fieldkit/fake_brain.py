@@ -99,6 +99,8 @@ class Brain:
         self.legs = 0
         self.t_idle = 0.0
         self.ended_at = None
+        self.enc = [0, 0]                    # encoder counts; /fake/push moves them (fake only, not on the brain)
+        self.gyro = 0.0                      # Mega yaw offset from hand turns
         self.say("fake brain up (Field Kit test server, not the robot)")
 
     def say(self, text):
@@ -173,6 +175,7 @@ class Brain:
         if since > self.seq:
             since = 0
         d = [round(range_of(x, y, h, s)[3] * 1000) for s in SENS]
+        d = [v if v >= 2400 else v + random.randint(-4, 4) for v in d]   # sensor noise
         rays, path = [], []
         if not self.running:
             for s in SENS:
@@ -182,7 +185,8 @@ class Brain:
                              1 if dist < 1.2 else 0])
             path = [[round(px, 3), round(py, 3)] for px, py in ROUTE]
         return {"state": self.state, "running": self.running, "t": round(self.t(), 2), "x": round(x, 4), "y": round(y, 4),
-                "h": round(h, 2), "gz": 0.0, "vbat": 11800, "eL": 0, "eR": 0, "gr": round(h, 2), "cpr": 613.0,
+                "h": round(h, 2), "gz": 0.0, "vbat": 11800 + random.randint(-20, 20), "eL": self.enc[0], "eR": self.enc[1],
+                "gr": round((h + 0.4 * self.gyro / 90 + 180) % 360 - 180, 2), "cpr": 613.0,
                 "rw": 0.0215, "ht": 0.0645, "link": True, "vmax": 0.25, "acc": 0.6, "brk": 0.9, "tacc": 5.0, "tw": 1.6,
                 "fresh": True, "legs": self.legs, "replans": 0, "spins": 0, "stk": 2100, "heap": 61000, "blk": 30000,
                 "seq": self.seq, "wmax": 41000, "d": d, "rays": rays, "path": path,
@@ -237,6 +241,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, brain.maze())
         elif p == "/api/map":
             self.send(200, brain.map(), "text/plain")
+        elif p == "/fake/push" and not busy:          # fake only: the robot turned / pushed by hand
+            mm, deg = float(q.get("mm", 0)), float(q.get("deg", 0))
+            x, y, h = brain.pose
+            a = radians(h)
+            brain.pose = (x + mm / 1000 * cos(a), y + mm / 1000 * sin(a), (h + deg + 180) % 360 - 180)
+            counts = round(mm / (2 * 3.14159265 * 21.5) * 613)
+            brain.enc = [brain.enc[0] + counts, brain.enc[1] + counts]
+            brain.gyro += deg
+            self.send(200, "pushed", "text/plain")
         elif p == "/api/stop":
             brain.stop(self.client_address[0])
             self.send(200, "stopping", "text/plain")
@@ -246,10 +259,10 @@ class Handler(BaseHTTPRequestHandler):
             brain.start()
             self.send(200, "ok", "text/plain")
         elif p == "/api/col":
-            self.send(200, {"tcsRaw": [812, 640, 590, 2100], "tcsRGB": [180, 176, 171], "tcs": "floor",
+            self.send(200, {"tcsRaw": [812, 640, 590, 2100], "tcsRGB": [180, 176, 171], "tcs": "junk",
                             "white": [1, 1, 1], "camRGB": [150, 148, 140], "cam": "floor", "camGain": [1.1, 1.0, 1.3],
                             "camPix": {"floor": 1400, "blue": 60, "green": 20, "junk": 56},
-                            "line": [900] * 8, "lineW": 900, "lineB": 120, "lineMmm": 0, "lineOn": 0, "lineN": 0})
+                            "line": [900, 880, 410, 150, 130, 870, 905, 890], "lineW": 900, "lineB": 120, "lineMmm": 0, "lineOn": 0, "lineN": 0})
         elif p == "/api/camraw":
             px = []
             for v in range(32):

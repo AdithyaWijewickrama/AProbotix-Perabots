@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Field Kit coordinate overlay and sensor check (PC only)
+
+- Arena lab and Live run: **Coordinates** toggle (grid every 0.25 m, origin and +X/+Y arrows, maze cells c0r0..c8r3, board positions, compass 0° = +X, 90° = +Y), pointer readout, click-to-pin distance and heading.
+- Live run: **Sensor check** panel. Enter measured values (true pose, 8 ToF, sonar, battery, floor/camera colour, line array, hand turn, hand push); 10 samples over 2 s, median, pass/fail; saved in `docs/runs/sensor-checks/`. Saved runs get a measured end pose check (`end-pose-check.json`).
+- Tested only with the fake brain, not the robot. No real sensor numbers yet.
+- The brain reports every reading asked for, with two limits: the colour classes only tell blue and green apart (white/red/black come out as floor or junk), and the line array, floor and camera colours only answer while idle (`/api/col`).
+
 ## 11 Dec 2026 – Field Kit Live run tab (PC only)
 
 - New **Live run** tab in the Field Kit watches a brain run on the practice web image and draws it on the Arena lab drawing. PC only: no ESP or Mega change, nothing flashed.

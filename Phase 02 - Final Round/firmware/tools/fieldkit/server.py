@@ -16,6 +16,7 @@ import bench
 import competition
 import flash
 from live import LIVE
+import sensor_check
 
 HERE = Path(__file__).resolve().parent
 DATA = arena.DATA
@@ -114,6 +115,12 @@ def live_action(name, form):
         return LIVE.colour()
     if name == "cam":
         return LIVE.camera()
+    if name == "check/mark":
+        return sensor_check.mark(LIVE)
+    if name == "check/capture":
+        return sensor_check.capture(LIVE, form)
+    if name == "endpose":
+        return sensor_check.end_pose(LIVE, form)
     raise ValueError("Unknown live action.")
 
 
