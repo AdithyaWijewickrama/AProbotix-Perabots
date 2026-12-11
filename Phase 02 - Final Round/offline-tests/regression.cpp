@@ -218,14 +218,83 @@ int main() {
   puts("PASS snapshot reader isolation and previous reset log");
 
   s3Init();
-  memset(board, 0, sizeof(board));
-  board[5] = BLUE; board[4] = BLUE; board[2] = GREEN;
-  int seenBoard[10] = {}, occupied[10] = {2, 4, 5, 7};
-  assert(!resolveBoard(seenBoard, occupied, 0));
-  assert(!resolveBoard(seenBoard, occupied, 3));
-  assert(resolveBoard(seenBoard, occupied, 4) && board[7] == GREEN);
-  int line[3];
-  assert(winningCell(BLUE, line) == 6);
+  {
+    // Old test: clues place 5B 4B 2G; ToF finds 2 4 5 7 -> the missing GREEN is in 7, BLUE wins in 6.
+    int clue[10] = {}, cam[10] = {}, occupied[10] = {2, 4, 5, 7};
+    clue[5] = BLUE; clue[4] = BLUE; clue[2] = GREEN;
+    BoardDecision d = decideBoard(BLUE, clue, cam, occupied, 4);
+    assert(d.cell == 6 && d.nAgree == d.nBest && board[7] == GREEN);
+    int line[3];
+    assert(winningCell(BLUE, line) == 6);
+
+    // Webots restart seed 0, clues 3,2,5,4 (complete): one board, cell 7, no look needed.
+    // The camera there read 3:B 4:B 9:B; it must not change the clue piece in 4 (was "Board unresolved").
+    int full[10] = {};
+    full[3] = BLUE; full[2] = GREEN; full[5] = BLUE; full[4] = GREEN;
+    d = decideBoard(BLUE, full, cam, occupied, 0);
+    assert(d.missing == 0 && d.nCand == 1 && d.cell == 7);
+    int camWebots[10] = {}; camWebots[3] = BLUE; camWebots[4] = BLUE; camWebots[9] = BLUE;
+    int occWebots[10] = {2, 3, 4, 5};
+    d = decideBoard(BLUE, full, camWebots, occWebots, 4);
+    assert(d.cell == 7 && board[4] == GREEN && !d.camUsed);
+
+    // Webots full run seed 0, clues 3,2,3,3: clues place 3B 2G only. Real board 3B 5B 2G 4G, winning cell 7.
+    int part[10] = {}; part[3] = BLUE; part[2] = GREEN;
+    // the same camera reading contradicts the ToF (piece in empty 9) -> ignored; 7 and 8 tie, the row win (7-5-3) is taken
+    d = decideBoard(BLUE, part, camWebots, occWebots, 4);
+    assert(!d.camUsed && d.nBest == 2 && d.cell == 7 && board[5] == BLUE && board[4] == GREEN);
+    assert(!cameraDecides(part, camWebots, d));
+    // a correct camera alone (both missing pieces, right colours) decides without the ToF inspection
+    int camGood[10] = {}; camGood[5] = BLUE; camGood[4] = GREEN; camGood[3] = BLUE;
+    d = decideBoard(BLUE, part, camGood, occWebots, 0);
+    assert(d.cell == 7 && cameraDecides(part, camGood, d));
+    // a camera that saw only one of the two missing pieces is not enough on its own
+    int camHalf[10] = {}; camHalf[5] = BLUE;
+    d = decideBoard(BLUE, part, camHalf, occWebots, 0);
+    assert(!cameraDecides(part, camHalf, d));
+    // a camera colour that contradicts a clue piece is ignored
+    int camBad[10] = {}; camBad[2] = BLUE; camBad[4] = BLUE; camBad[5] = GREEN;
+    d = decideBoard(BLUE, part, camBad, occWebots, 4);
+    assert(!d.camUsed && d.cell == 7);
+    // the ToF missed pieces (run 10 found 0): the exact rule is skipped and the camera still decides
+    d = decideBoard(BLUE, part, camGood, occWebots, 0);
+    assert(d.cell == 7 && board[5] == BLUE);
+    // ToF with 4 cells that cannot fit the clues (clue cell 2 empty) is dropped, not trusted
+    int occWrong[10] = {3, 4, 5, 9};
+    d = decideBoard(BLUE, part, camGood, occWrong, 4);
+    assert(!d.tofUsed && d.cell == 7);
+    // every legal board (2 BLUE + 2 GREEN), both sides: complete clues, or 2 clue pieces + correct camera,
+    // or 2 clue pieces + exact ToF only, always give a move that wins on the real board when one exists
+    int boards = 0, guesses = 0;
+    for (int b1 = 1; b1 <= 9; b1++) for (int b2 = b1 + 1; b2 <= 9; b2++)
+      for (int g1 = 1; g1 <= 9; g1++) for (int g2 = g1 + 1; g2 <= 9; g2++) {
+        if (g1 == b1 || g1 == b2 || g2 == b1 || g2 == b2) continue;
+        int real[10] = {}; real[b1] = real[b2] = BLUE; real[g1] = real[g2] = GREEN;
+        int occ[4] = {b1, b2, g1, g2};
+        for (int clan = BLUE; clan == BLUE || clan == GREEN; clan = clan == BLUE ? GREEN : 99) {
+          int realWins = winMask(real, clan);
+          if (!realWins) continue;
+          boards++;
+          d = decideBoard(clan, real, cam, occ, 0);
+          assert(realWins & (1 << d.cell));
+          int clue2[10] = {}, camR[10] = {}; clue2[b1] = BLUE; clue2[g1] = GREEN; camR[b2] = BLUE; camR[g2] = GREEN;
+          d = decideBoard(clan, clue2, camR, occ, 0);
+          assert(cameraDecides(clue2, camR, d) && (realWins & (1 << d.cell)));
+          d = decideBoard(clan, clue2, cam, occ, 4);
+          assert(d.tofUsed && d.cell);
+          if (!(realWins & (1 << d.cell))) guesses++;
+        }
+      }
+    printf("  board sweep: %d boards with a winning move; ToF-only (no colour for 2 pieces) guessed wrong on %d\n", boards, guesses);
+    // placement turn: the robot does not turn (mock without travel), so turnTo times out.
+    // 1 deg from the target is accepted for the Section 3 pocket moves, 5 deg is not.
+    px = 1.9f; py = 3.05f; yawOff = 0; firstStep = true;
+    yaw = 0.0175f;
+    assert(turnS3(0.0f, 0.008f));
+    yaw = 0.0873f; firstStep = true;
+    assert(!turnS3(0.0f, 0.008f));
+    puts("PASS Section 3 board decision (clues first, camera only fills, Webots seed 0 cases)");
+  }
   assert(!placePiece(0) && !placePiece(5));
   senseHook = mazeSense;
   assert(!saveClues(0, 0, 0, 0));
