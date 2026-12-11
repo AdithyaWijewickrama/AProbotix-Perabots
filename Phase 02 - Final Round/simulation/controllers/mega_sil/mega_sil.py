@@ -91,7 +91,8 @@ RUNS = os.path.join(HERE, 'sil_runs')
 if TAG:
     os.makedirs(RUNS, exist_ok=True)
 log = open(os.path.join(RUNS, TAG + '.log') if TAG else os.path.join(HERE, 'sil_log.txt'), 'w')
-trace = open(os.path.join(RUNS, TAG + '.csv'), 'w') if TAG else None
+# The judge can end Webots before this controller closes its trace.
+trace = open(os.path.join(RUNS, TAG + '.csv'), 'w', buffering=1) if TAG else None
 benv = dict(os.environ)
 if TAG:                                      # fresh prefs per run (sil_prefs.bin format of firmware/sil/Preferences.h)
     benv['SIL_MAP'] = os.path.join(RUNS, TAG + '.map')

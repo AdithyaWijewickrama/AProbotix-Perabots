@@ -1598,14 +1598,40 @@ void runS1() {
 #endif
 
 // ============================================================ start detection
+// At START the right pair looks into the east wall and the rear ToF sees the south wall.
+// Use the measured angle only if those ranges still place the chassis near the START mark.
+bool s1StartYaw(float frontRight, float rearRight, float back, float &offset) {
+  if (frontRight <= TOF_MIN || rearRight <= TOF_MIN || back <= TOF_MIN ||
+      frontRight >= 0.25f || rearRight >= 0.25f || back >= 0.25f) return false;
+  const float angle = atan2f(frontRight - rearRight, SIDE_PAIR_DX);
+  if (fabsf(angle) > 0.35f) return false;
+  const float heading = HP_F + angle, c = cosf(heading), s = sinf(heading);
+  const SensDef &right = SENS[TOF_RF], &rear = SENS[TOF_BACK];
+  const float x = S1_W - 0.006f - (c * right.x - s * right.y + frontRight * cosf(heading + right.a));
+  const float y = 0.006f - (s * rear.x + c * rear.y + back * sinf(heading + rear.a));
+  if (fabsf(x - START_X) >= 0.06f || fabsf(y - START_Y) >= 0.06f) return false;
+  offset = angle;
+  return true;
+}
+
 // Fix 1 (test plan): the robot may be placed a little crooked, and the gyro only knows how far it has turned.
-// While it stands still, the two side ToF pairs (66 mm apart) give its angle to a straight wall beside it
+// While it stands still, the side ToF pairs give its angle to a straight wall beside it
 // (the east wall in the START area, the chamber / maze walls at the maze entrance). Same signs as sideAlign().
 void startHeading(int n = 15) {
   float sum[2] = {0, 0}; int cnt[2] = {0, 0};
+  float rightFrontSum = 0, rightRearSum = 0, rearSum = 0;
+  int startSamples = 0;
   const int pr[2][2] = {{TOF_LF, TOF_LR}, {TOF_RF, TOF_RR}};
   for (int i = 0; i < n; i++) {
     step();
+    const float frontRight = D[TOF_RF], rearRight = D[TOF_RR], back = D[TOF_BACK];
+    if (frontRight > TOF_MIN && rearRight > TOF_MIN && back > TOF_MIN &&
+        frontRight < 0.25f && rearRight < 0.25f && back < 0.25f) {
+      rightFrontSum += frontRight;
+      rightRearSum += rearRight;
+      rearSum += back;
+      startSamples++;
+    }
     for (int k = 0; k < 2; k++) {
       float df = D[pr[k][0]], dr = D[pr[k][1]];
       if (df > TOF_MIN && df < 0.25f && dr > TOF_MIN && dr < 0.25f) {
@@ -1614,20 +1640,26 @@ void startHeading(int n = 15) {
       }
     }
   }
-  float th = 0; int m = 0;
-  for (int k = 0; k < 2; k++)
-    if (cnt[k] >= n / 2 && fabsf(sum[k] / cnt[k]) < 0.5f) { th += sum[k] / cnt[k]; m++; }
-  if (!m) { logf_("start heading: no wall beside the robot - assuming it is straight"); return; }
-  th /= m;
-  if (fabsf(th) > 0.07f) {                       // v4.6c: > 4 deg is a bad reading (side sensors 5-6 cm from the wall)
-    logf_("start heading: side ToF say %.1f deg off - too much to trust, assuming straight", th * 180.0f / PI_F);
-    return;
+  float th = 0;
+  const bool startWalls = startSamples > 0 && startSamples >= n / 2 &&
+    s1StartYaw(rightFrontSum / startSamples, rightRearSum / startSamples, rearSum / startSamples, th);
+  if (!startWalls) {
+    int m = 0;
+    for (int k = 0; k < 2; k++)
+      if (cnt[k] > 0 && cnt[k] >= n / 2 && fabsf(sum[k] / cnt[k]) < 0.5f) { th += sum[k] / cnt[k]; m++; }
+    if (!m) { logf_("start heading: no wall beside the robot - assuming it is straight"); return; }
+    th /= m;
+    if (fabsf(th) > 0.07f) {
+      logf_("start heading: side ToF say %.1f deg off - too much to trust, assuming straight", th * 180.0f / PI_F);
+      return;
+    }
   }
   float k = roundf(yaw / HP_F);
   float c = wrapA(k * HP_F + th - yaw);
   yawOff += c;
   yaw = wrapA(yaw + c);
-  logf_("start heading: placed %.1f deg off straight (from the side ToF pairs)", th * 180.0f / PI_F);
+  logf_("start heading: placed %.1f deg off straight (%s)", th * 180.0f / PI_F,
+        startWalls ? "east and south START walls" : "side ToF pairs");
 }
 
 int whereAmI() {

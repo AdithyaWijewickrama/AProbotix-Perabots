@@ -66,6 +66,24 @@ void loadMap(const char *filename) {
   assert(rows == ROWS);
 }
 int main() {
+  auto startRange = [](int sensor, float heading, float x, float y) {
+    const auto &s = SENS[sensor];
+    float c = cosf(heading), sn = sinf(heading);
+    return s1WallDist(x + c * s.x - sn * s.y, y + sn * s.x + c * s.y, heading + s.a);
+  };
+  for (float degrees : {-10.7f, 0.0f, 12.0f}) {
+    const float theta = degrees * PI_F / 180.0f;
+    const float heading = HP_F + theta;
+    const float fr = startRange(TOF_RF, heading, START_X, START_Y);
+    const float rr = startRange(TOF_RR, heading, START_X, START_Y);
+    const float rear = startRange(TOF_BACK, heading, START_X, START_Y);
+    float measured = 0;
+    assert(s1StartYaw(fr, rr, rear, measured) && fabsf(measured - theta) < 1e-4f);
+    assert(!s1StartYaw(fr, rr, rear + 0.10f, measured));
+    assert(!s1StartYaw(fr, rr, 1.20f, measured));
+  }
+  puts("PASS Section 1 start heading with corroborated corner ranges");
+
   mazeInit();
   for (int i = 0; i < 4; ++i) recordTile(0, 1, FLOOR, false);
   assert(seen[0][1] < 0 && needed(0, 1));

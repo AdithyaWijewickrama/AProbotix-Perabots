@@ -4,6 +4,8 @@ The build files in this folder come from the local `chatgpt/offline-fixes` branc
 
 | File | Board | Use |
 |---|---|---|
+| `guardianbot-esp32s3-section1-897.factory.bin` | ESP32-S3 N16R8 | Autonomous candidate with the Section 1 START-corner heading fix and 897 CPR |
+| `guardianbot-esp32s3-section1-web.factory.bin` | ESP32-S3 N16R8 | Same Section 1 changes with the practice web interface |
 | `guardianbot-esp32s3-web.factory.bin` | ESP32-S3 N16R8 | Autonomous brain with the bench dashboard and live run snapshots |
 | `guardianbot-esp32s3-section2-897.factory.bin` | ESP32-S3 N16R8 | Updated autonomous candidate with 897 CPR, maze boundary recovery and clue logs |
 | `guardianbot-esp32s3-section2-web.factory.bin` | ESP32-S3 N16R8 | Same Section 2 changes with the practice web interface |

@@ -1,5 +1,6 @@
 """Run the repository's replayable Webots scenarios from the local field kit."""
 import csv
+from hashlib import sha256
 import json
 import os
 import re
@@ -18,7 +19,9 @@ from section2_clues import extract
 
 MAGIC = gen.MAGIC
 WEBOTS = Path(os.environ.get("WEBOTS_EXE", r"C:\Program Files\Webots\msys64\mingw64\bin\webots.exe"))
-BRAIN = DATA / "brain_sil_robot.exe"
+BRAIN = DATA / "brain_sil_verified.exe"
+if not BRAIN.is_file():
+    BRAIN = DATA / "brain_sil_robot.exe"
 SOURCES = ROOT / "simulation"
 COLOURS = {"BLUE", "GREEN"}
 
@@ -157,7 +160,8 @@ else:
             shutil.copy2(source, folder / dest)
     clues = section2(folder)
     (folder / "section2.json").write_text(json.dumps(clues, indent=2), encoding="utf-8")
-    return {"webots_exit": exit_code, "judge_complete": (folder / "judge.json").is_file()}
+    return {"webots_exit": exit_code, "judge_complete": (folder / "judge.json").is_file(),
+            "brain_sha256": sha256(brain.read_bytes()).hexdigest()}
 
 
 def section2(folder):

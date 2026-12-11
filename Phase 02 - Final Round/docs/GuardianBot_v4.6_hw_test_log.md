@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 1 START alignment and Webots seeds 1–3
+
+- Team baseline runs used the same 41-box layouts later replayed for this check. The old brain ignored corrections over 4° and started these layouts with actual angles of −5.30°, +6.69° and −10.56° from straight. Seed 1 crossed the Section 1 exit in 118.66 simulated seconds. Seeds 2 and 3 never crossed in the saved paths and logged 82 and 57 no-path events.
+- The brain now uses the east-wall right ToF pair for larger heading corrections when the rear range also places it near the START mark. In the replays the measured offsets were −5.5°, +6.4° and −10.4°. The judge measured Section 1 crossings at 120.51, 41.62 and 70.83 s respectively. All three had zero no-path events and zero judged body contacts. The straight-start seed 0 also passed in 66.74 s. Seed 1 crossed in 85.62 s in the first replay, so its timing varied.
+- Arena Lab saves the estimated path as the simulator runs and records the exact brain checksum in each new result. The original run IDs, layout checksums, replays and comparison are in `offline-build/fieldkit/section1-study`. The regression check and both ESP32-S3 builds passed. No firmware was uploaded.
+
 ## 11 Dec 2026 – ESP update availability and competition build comparison
 
 - A read-only web check reached the ESP test bench v4.6 at `192.168.1.24` with saved 897 CPR. The ESP advertised the Arduino OTA service on port 3232. The bench reported no Mega telemetry, so the battery voltage and Mega build could not be confirmed. No OTA session, test routine or firmware upload was started.
