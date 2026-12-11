@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 2 brain and maze editor checked offline
+
+- Added internal wall editing, saved layouts, build dimensions, a Calibration tab and a Section 2 clue export to the Field Kit. Browser checks confirmed a wall could be removed, saved and restored with the tile positions preserved.
+- The brain consumes each telemetry packet once for maze evidence. It distinguishes a stalled traversal from a physical wall, rescans reachable boundaries that could hide unread cells, rejects missing floor data and excludes red markers from tile counts. Maze approaches are speed-limited and clue results include the counted positions and exit status.
+- Both ESP32-S3 builds and offline regressions passed. The Section 2 Webots run used the hardware-style motion profile and a modeled floor reflectance fallback. It reached the exit in 393.7 s and matched the reference clues (3 blue, 2 green, 3 right, 3 left). In the same run the board inspection led to placement in cell 8 instead of the layout's winning cell 7. Physical validation remains pending. No firmware was uploaded.
+
 ## 11 Dec 2026 – Competition practice tools and USB images staged
 
 - Added a local Field Kit for range, colour and camera evidence, QTR, gyro, motion, servo checks, run comparisons and USB flashing. A read-only camera capture used the current ESP test bench. No physical motion or firmware upload was performed as part of this setup.

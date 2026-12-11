@@ -24,7 +24,7 @@ SIM = Lock()
 ACTIVE = {}
 STATIC = {"range", "colour", "camera", "line-sample"}
 ARTIFACTS = {"camera-grid.json", "measure.json", "result.json", "telemetry.json", "onboard.csv", "previous-onboard.csv",
-             "scenario.json", "true-path.csv", "judge.json", "odometry.csv", "brain.log", "brain-map.bin",
+             "scenario.json", "section2.json", "true-path.csv", "judge.json", "odometry.csv", "brain.log", "brain-map.bin",
              "webots.log", "usb.log", "request.json", "tof-offset.json", "before.json", "after.json"}
 
 
@@ -128,8 +128,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < size < 65536:
                     raise ValueError("Invalid request size.")
                 self.reply(self.action(name,json.loads(self.rfile.read(size))))
-            elif name in ("/","/arena","/app.js","/style.css"):
-                file = HERE / ("index.html" if name in ("/","/arena") else name[1:])
+            elif name in ("/","/calibration","/arena","/app.js","/style.css"):
+                file = HERE / ("index.html" if name in ("/","/calibration","/arena") else name[1:])
                 self.reply(file.read_bytes(),kind=mimetypes.guess_type(file)[0] or "application/octet-stream")
             elif name == "/api/state":
                 self.reply(bench.Robot(q["ip"]).state())
@@ -154,7 +154,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(job)
             elif name == "/api/arena-path":
                 folder = find(q["id"])
-                self.reply({"scenario":read_json(folder/"scenario.json"),"paths":arena.paths(folder)})
+                self.reply({"scenario":read_json(folder/"scenario.json"),"paths":arena.paths(folder),
+                            "section2":arena.section2(folder)})
             elif name == "/api/file":
                 file = q["name"]
                 if file not in ARTIFACTS:
@@ -224,7 +225,10 @@ class Handler(BaseHTTPRequestHandler):
             return fields
         if name == "/api/preview":
             ident, folder = new_folder("arena",form)
-            return {"id":ident,"scenario":arena.prepare(folder,form)}
+            scenario = arena.prepare(folder,form)
+            if form.get("save") is True:
+                update_job(folder,"ready")
+            return {"id":ident,"scenario":scenario}
         if name == "/api/simulate":
             folder = find(form["id"])
             if not (folder/"scenario.json").is_file():

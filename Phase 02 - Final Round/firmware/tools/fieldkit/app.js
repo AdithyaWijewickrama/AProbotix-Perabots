@@ -7,7 +7,7 @@ let connected = false, activeBench = false, activeArena = false, activeUsb = fal
 let benchId = null, grid = null, whiteLine = null, blackLine = null, lastTrajectory = null;
 let scene = null, paths = {}, selectedBox = -1;
 let loadedTargetInfo = {};
-const headers = {practice:["PRACTICE BENCH","Arena calibration"],arena:["SIMULATION","Arena lab"],
+const headers = {practice:["PRACTICE BENCH","Practice tests"],calibration:["CALIBRATION","Sensor calibration"],arena:["SIMULATION","Arena lab"],
   library:["TELEMETRY","Run library"],usb:["LOCAL FLASHING","USB firmware"]};
 const definition = {
   range:["Static","Place a flat target at a measured distance from the sensor face. Capture a near and a far result for each direction."],
@@ -43,7 +43,18 @@ function action(id, callback) {
   $(id).addEventListener("click", () => Promise.resolve().then(callback).catch(e => showNotice(e.message,true)));
 }
 function view(name) {
-  for (const key of Object.keys(headers)) $(key).hidden = name !== key;
+  const calibration = name === "calibration";
+  for (const key of Object.keys(headers)) {
+    if (key !== "calibration") $(key).hidden = key !== (calibration ? "practice" : name);
+  }
+  if (name === "practice" || calibration) {
+    const check = $("check");
+    const groups = [...check.querySelectorAll("optgroup")];
+    const visible = groups[calibration ? 0 : 1];
+    groups.forEach(group => {group.hidden = group !== visible; group.disabled = group !== visible;});
+    if (!visible.contains(check.selectedOptions[0])) check.value = visible.querySelector("option").value;
+    testFields();
+  }
   for (const button of document.querySelectorAll("[data-view]")) {
     if (button.dataset.view === name) button.setAttribute("aria-current","page");
     else button.removeAttribute("aria-current");
@@ -55,7 +66,6 @@ function view(name) {
   if (name === "usb") scan().catch(e => showNotice(e.message,true));
 }
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click",()=>view(b.dataset.view)));
-if (location.pathname === "/arena") view("arena");
 
 function currentIp() { return $("robot-ip").value.trim(); }
 function checkButtons() {
@@ -125,6 +135,7 @@ function testFields() {
 }
 $("check").onchange=testFields;
 testFields();
+view(location.pathname === "/arena" ? "arena" : location.pathname === "/calibration" ? "calibration" : "practice");
 
 async function job(id, status, max=390) {
   for (let count=0;count<max;count++) {
@@ -273,7 +284,8 @@ function drawFloorPath(path, actual) {
 
 function settings(includeLayout) {
   const form={seed:Number($("seed").value), start:$("start").value};
-  if (includeLayout && scene) form.layout={obstacles:scene.obstacles,tiles:scene.maze.tiles,board:scene.board};
+  if (includeLayout && scene) form.layout={obstacles:scene.obstacles,tiles:scene.maze.tiles,board:scene.board,
+    v_walls:scene.maze.v_walls,h_walls:scene.maze.h_walls};
   const clues=["blue","green","right","left"].map(k=>$("clue-"+k).value);
   if(form.start==="s3"&&clues.some(Boolean))form.restart_clues=clues.map(Number);
   return form;
@@ -286,10 +298,19 @@ async function generate() {
     ? "Generated restart clues overlap. Enter four distinct clues for a valid Section 3 restart."
     : "Scenario ready for edits or a Webots run.";
   $("arena-files").innerHTML="";
+  $("section2-report").hidden=true;
   $("simulate").disabled=false;
+  $("save-layout").disabled=false;
   drawArena();
 }
 action("generate",generate);
+action("save-layout",async()=>{
+  const result=await api("/api/preview",{...settings(true),save:true,label:"Saved arena layout"});
+  scene=result.scenario;
+  drawArena();
+  files(result.id,["scenario.json"],$("arena-files"));
+  $("arena-result").textContent="Saved to the run library.";
+});
 $("start").onchange=()=>{$("restart-clues").hidden=$("start").value!=="s3";};
 const m=$("map"), mc=m.getContext("2d"), scale=205, mapLeft=42,mapTop=30, mapHeight=3.66;
 const xMap=x=>mapLeft+x*scale, yMap=y=>mapTop+(mapHeight-y)*scale;
@@ -351,6 +372,15 @@ function position(event) {
   const py=(event.clientY-r.y-(r.height-s*m.height)/2)/s;
   return [(px-mapLeft)/scale,mapHeight-(py-mapTop)/scale];
 }
+function mazeEdgeAt(x,y) {
+  const c=(x-.095)/.25, r=(y-1.33)/.25;
+  if(c<0||c>9||r<0||r>4)return null;
+  const column=Math.round(c), row=Math.round(r);
+  const dx=column>0&&column<9 ? Math.abs(c-column):Infinity;
+  const dy=row>0&&row<4 ? Math.abs(r-row):Infinity;
+  if(Math.min(dx,dy)>.24)return null;
+  return dx<=dy ? ["v_walls",column,Math.min(3,Math.floor(r))] : ["h_walls",Math.min(8,Math.floor(c)),row];
+}
 let drag=null;
 m.onpointerdown=e=>{
   if(!scene||activeArena)return;
@@ -365,6 +395,16 @@ m.onpointerdown=e=>{
     const a=Math.floor((x-.095)/.25),b=Math.floor((y-1.33)/.25);
     if(a>=0&&a<9&&b>=0&&b<4)cycle(scene.maze.tiles,a+","+b);
   }
+  if(tool==="wall"){
+    const selected=mazeEdgeAt(x,y);
+    if(selected) {
+      const [key,a,b]=selected;
+      const walls=scene.maze[key], index=walls.findIndex(([i,j])=>i===a && j===b);
+      if(index<0) walls.push([a,b]); else walls.splice(index,1);
+      $("arena-result").textContent="Maze wall edited. Run Webots to recalculate the route and clues.";
+      $("section2-report").hidden=true;
+    }
+  }
   if(tool==="piece"){
     const match=Object.entries(scene.board_xy).find(([,p])=>Math.abs(x-p[0])<.19&&Math.abs(y-p[1])<.145);
     if(match)cycle(scene.board,match[0]);
@@ -377,16 +417,34 @@ m.onpointermove=e=>{
 };
 m.onpointerup=m.onpointercancel=()=>{drag=null;};
 $("board-keys").onclick=e=>{if(scene&&e.target.dataset.cell&&!activeArena){cycle(scene.board,e.target.dataset.cell);paths={};drawArena();}};
+$("tool").onchange=()=>{
+  if($("tool").value==="wall") $("arena-result").textContent="Click near an internal grid edge to add or remove its wall.";
+};
 $("timeline").oninput=drawArena;
 function arenaOutcome(data,id,info) {
   scene=data.scenario;paths=data.paths;
+  $("seed").value=scene.seed;
+  $("start").value=scene.start;
+  $("start").onchange();
+  $("save-layout").disabled=false;
+  $("simulate").disabled=activeArena;
   $("timeline").disabled=!paths.truth?.length;
   $("timeline").value=100;
   drawArena();
   const j=paths.judge;
   $("arena-result").textContent=j
     ? "Stop reason: "+j.reason+" · Section crossings "+Object.entries(j.marks).map(([k,v])=>k+" "+v+" s").join(", ")+" · Contacts "+j.collisions.length
-    : "Webots did not return a judge result.";
+    : info.state==="ready" ? "Saved layout. Run Webots to see the route and recorded clues." : "Webots did not return a judge result.";
+  const clues=data.section2;
+  const report=$("section2-report");
+  report.hidden=!clues?.expected;
+  if(clues?.expected) {
+    const cells=["blue","green","right","left"].map(k=>"<tr><td>"+k+"</td><td>"+esc(clues.expected[k])+"</td><td>"+
+      esc(clues.detected?.[k]??"—")+"</td></tr>").join("");
+    report.innerHTML="<h3>Section 2 clues</h3><table><thead><tr><th>Clue</th><th>Layout</th><th>Robot</th></tr></thead><tbody>"+cells+"</tbody></table>"+
+      "<p class='muted'>"+(clues.restart?"Section 3 restart uses supplied clues.":clues.reached_exit===true?"Maze exit reached.":
+      clues.reached_exit===false?"Maze exit was not reached.":"Clue capture is incomplete.")+"</p>";
+  }
   files(id,info.files,$("arena-files"));
 }
 action("save-map",()=>{
@@ -403,7 +461,7 @@ action("reference-run",async()=>{
 });
 action("simulate",async()=>{
   if(activeArena)return;
-  activeArena=true;$("simulate").disabled=true;$("generate").disabled=true;
+  activeArena=true;$("simulate").disabled=true;$("generate").disabled=true;$("save-layout").disabled=true;
   try {
     const prepared=await api("/api/preview",settings(true));
     if(!prepared.scenario.legal_20cm_route&&!window.confirm("The boxes block the 20 cm route check. Run this stress scenario anyway?")) return;
@@ -412,7 +470,7 @@ action("simulate",async()=>{
     const info=await job(prepared.id,$("arena-status"));
     arenaOutcome(await api("/api/arena-path?id="+enc(prepared.id)),prepared.id,info);
     if(info.state==="error")throw new Error(info.message);
-  }finally{activeArena=false;$("simulate").disabled=false;$("generate").disabled=false;}
+  }finally{activeArena=false;$("simulate").disabled=false;$("generate").disabled=false;$("save-layout").disabled=false;}
 });
 
 async function library() {

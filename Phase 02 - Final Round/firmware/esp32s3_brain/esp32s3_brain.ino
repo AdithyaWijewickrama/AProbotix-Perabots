@@ -461,7 +461,11 @@ void waitS(float sec) { for (int i = 0; i < (int)(sec / STEP_S); i++) { driveLR(
 // black floor reads ~15-20 and blue stays clearly blue. In the maze (the only user of floorColour) anything bright that is
 // not blue and not white is the green tile.
 int floorColour() {
-  uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c)); float r, g, b; tcsRGB(c, whiteF, r, g, b);
+  uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c));
+  if (!(c[0] || c[1] || c[2] || c[3])) return JUNK;
+  float r, g, b; tcsRGB(c, whiteF, r, g, b);
+  // Red course markers and bright neutral references never count as green tiles.
+  if (r > 65 && r > 1.6f * g && r > 1.6f * b) return FLOOR;
   int k = classifyTcs(r, g, b);
   float m = fmaxf(r, fmaxf(g, b));
   if (k == JUNK && m < 230 && b < 1.2f * fmaxf(r, g)) k = GREEN;
@@ -487,11 +491,15 @@ uint8_t camMean[COLS][ROWS][4];
 int8_t seen[COLS][ROWS];          // -1 = not decided, else FLOOR/BLUE/GREEN
 bool mapDirty = true, exploring = true;
 bool rechecking = false;
-uint8_t checkedWalls[COLS][ROWS];
-bool connectsToExit[COLS][ROWS];
+uint8_t checkedWalls[COLS][ROWS], stalledEdges[COLS][ROWS];
+bool connectsToExit[COLS][ROWS], unreadBeyond[COLS][ROWS];
+bool mazeHaveSample = false;
+uint32_t mazeSampleMs = 0;
 
 void mazeInit() {
   memset(checkedWalls, 0, sizeof(checkedWalls));
+  memset(stalledEdges, 0, sizeof(stalledEdges));
+  mazeHaveSample = false;
   rechecking = false;
   exploring = true;
   memset(hz, 0, sizeof(hz)); memset(vt, 0, sizeof(vt)); memset(evidence, 0, sizeof(evidence));
@@ -709,7 +717,9 @@ void sideAlign() {
 }
 
 void mazeSense() {
-  if (py < 1.2f) return;
+  if (py < 1.2f || (mazeHaveSample && mazeSampleMs == tele.ms)) return;
+  mazeHaveSample = true;
+  mazeSampleMs = tele.ms;
 #ifdef PRACTICE_S1
   bool fix = false;                              // no real walls: never correct the position from them
 #else
@@ -763,7 +773,7 @@ void endBonus() {
     int c = qc[qh], r = qr[qh++];
     for (int h = 0; h < 4; h++) {
       int nc = c + DC[h], nr = r + DR[h];
-      if (inGrid(nc, nr) && dist[nc][nr] < 0 && edge(c, r, h) != WALL) {
+      if (inGrid(nc, nr) && dist[nc][nr] < 0 && edge(c, r, h) != WALL && !(stalledEdges[c][r] & (1u << h))) {
         dist[nc][nr] = dist[c][r] + 1; qc[qt] = nc; qr[qt++] = nr;
       }
     }
@@ -801,7 +811,8 @@ bool plan(int c0, int r0, int h0, bool (*goal)(int, int, int), bool allowUnk, bo
     nx[nn] = sid(c, r, (h + 3) % 4); nk[nn++] = 0.7f;
     nx[nn] = sid(c, r, (h + 2) % 4); nk[nn++] = 1.0f;
     int e = edge(c, r, h);
-    if (e == OPEN || (allowUnk && (e == UNK || (e == WALL && !sureWall(c, r, h))))) {
+    if (!(stalledEdges[c][r] & (1u << h)) &&
+        (e == OPEN || (allowUnk && (e == UNK || (e == WALL && !sureWall(c, r, h)))))) {
       int nc = c + DC[h], nr = r + DR[h];
       if (inGrid(nc, nr)) { nx[nn] = sid(nc, nr, h); nk[nn++] = e == OPEN ? 1.0f : 3.0f; }
     }
@@ -851,9 +862,10 @@ int tofCentreN = 0;                               // v4.6x: maze leg steps that 
 void showMajority() {
   int nb, ng;
   tileTotals(nb, ng);
-  bool blue = nb >= ng;
-  out.out = (out.out & ~(OUT_LED_BLUE | OUT_LED_GREEN)) | (blue ? OUT_LED_BLUE : OUT_LED_GREEN);
-  logf_("explored. blue=%d green=%d -> %s (ToF-centred steps %d)", nb, ng, blue ? "BLUE" : "GREEN", tofCentreN);
+  const int led = nb > ng ? OUT_LED_BLUE : ng > nb ? OUT_LED_GREEN : 0;
+  out.out = (out.out & ~(OUT_LED_BLUE | OUT_LED_GREEN)) | led;
+  logf_("explored. blue=%d green=%d -> %s (ToF-centred steps %d)", nb, ng,
+        nb == ng ? "no majority" : nb > ng ? "BLUE" : "GREEN", tofCentreN);
   // v4.6x3: the maze map in the log, one line per row (top row first): per cell colour (B G . = floor ? = not decided)
   // + its walls N E S W (# wall, o open, - unknown), e.g. "B#o##"
   for (int r = ROWS - 1; r >= 0; r--) {
@@ -868,11 +880,51 @@ void showMajority() {
   }
 }
 
+// A false wall can hide unread dead ends even when the exit remains reachable.
+void findUnreadBeyond(int startC, int startR) {
+  bool reachable[COLS][ROWS] = {};
+  int queue[COLS * ROWS];
+  auto flood = [&](bool (&visited)[COLS][ROWS], int tail, const bool (*exclude)[ROWS]) {
+    for (int head = 0; head < tail; ++head) {
+      const int c = queue[head] / ROWS, r = queue[head] % ROWS;
+      for (int h = 0; h < 4; ++h) {
+        const int nc = c + DC[h], nr = r + DR[h];
+        if (!inGrid(nc, nr) || (exclude && exclude[nc][nr]) || visited[nc][nr] ||
+            sureWall(c, r, h) || (stalledEdges[c][r] & (1u << h))) continue;
+        visited[nc][nr] = true;
+        queue[tail++] = nc * ROWS + nr;
+      }
+    }
+  };
+  reachable[startC][startR] = true;
+  queue[0] = startC * ROWS + startR;
+  flood(reachable, 1, nullptr);
+  memset(unreadBeyond, 0, sizeof(unreadBeyond));
+  int tail = 0;
+  for (int c = 0; c < COLS; ++c) for (int r = 0; r < ROWS; ++r) {
+    if (!reachable[c][r] && needed(c, r)) {
+      unreadBeyond[c][r] = true;
+      queue[tail++] = c * ROWS + r;
+    }
+  }
+  flood(unreadBeyond, tail, reachable);
+}
+
+bool needsBoundaryScan(int c, int r, int h) {
+  return !(checkedWalls[c][r] & (1u << h)) &&
+         (edge(c, r, h) == WALL || (stalledEdges[c][r] & (1u << h)));
+}
+
+bool unreadBoundaryGoal(int c, int r, int h) {
+  const int nc = c + DC[h], nr = r + DR[h];
+  return inGrid(nc, nr) && unreadBeyond[nc][nr] && !unreadBeyond[c][r] && needsBoundaryScan(c, r, h);
+}
+
 // Approach the reachable side of a disputed boundary, never route through it.
 bool recheckGoal(int c, int r, int h) {
   int nc = c + DC[h], nr = r + DR[h];
   return inGrid(nc, nr) && connectsToExit[nc][nr] && !connectsToExit[c][r] &&
-         edge(c, r, h) == WALL && !(checkedWalls[c][r] & (1u << h));
+         needsBoundaryScan(c, r, h);
 }
 
 bool confirmOpening(int c, int r, int h, int clear, int blocked) {
@@ -881,6 +933,8 @@ bool confirmOpening(int c, int r, int h, int clear, int blocked) {
   int *e = edgeRef(c, r, h);
   e[0] = clear;
   e[1] = 0;
+  stalledEdges[c][r] &= ~(1u << h);
+  stalledEdges[c + DC[h]][r + DR[h]] &= ~(1u << ((h + 2) % 4));
   exploring = mapDirty = true;
   return true;
 }
@@ -907,12 +961,15 @@ void rescanBoundary(int c, int r, int h) {
 
 bool nextPlan(int c, int r, int h) {
   rechecking = false;
+  if (!inGrid(c, r)) { pathN = 0; return false; }
   if (exploring) {
     endBonus();
     if (plan(c, r, h, exploreGoal, false, true)) return true;
     // Fix 3 (test plan): a possible dead end can lie behind openings not mapped yet. "No route through known
     // openings" is not "explored": try through unknown edges too (walls get found on the way).
     if (plan(c, r, h, exploreGoal, true, true)) return true;
+    findUnreadBeyond(c, r);
+    if (plan(c, r, h, unreadBoundaryGoal, false, false)) { rechecking = true; return true; }
     exploring = false;
     showMajority();
   }
@@ -950,6 +1007,11 @@ bool tofLat(float hd, float &lat) {
   return true;
 }
 
+float mazeSpeed(float remaining) {
+  // Slow the final approach so the nose stays short of a cell wall when braking.
+  return fminf(fminf(V_MAX, 0.18f), sqrtf(2 * fminf(ACC, 0.55f) * remaining) + 0.01f);
+}
+
 void mazeSteer(float v, float hd, float lat, bool walls) {
   float tl;
   if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) { lat = tl; tofCentreN++; }
@@ -967,7 +1029,7 @@ bool enterMaze() {
     float rem = 1.455f - py;
     if (rem < 0.004f) break;
     float cx, cy; centre(0, 0, cx, cy);
-    mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HP_F, px - cx, false);   // heading +y: line to the left when cx < px
+    mazeSteer(mazeSpeed(rem), HP_F, px - cx, false);   // heading +y: line to the left when cx < px
   }
   fullStop();
   return true;
@@ -992,13 +1054,13 @@ bool runMaze() {
       float along = (px - cx) * ax + (py - cy) * ay;
       int dc, dr;
       if (py < MY0) { dc = 0; dr = 0; }
-      else if (along > 0.02f && edge(cc, cr, h) == OPEN) { dc = cc + ax; dr = cr + ay; }
+      else if (along > 0.02f && edge(cc, cr, h) == OPEN && !(stalledEdges[cc][cr] & (1u << h))) { dc = cc + ax; dr = cr + ay; }
       else { dc = cc; dr = cr; }
       bool ok = nextPlan(dc, dr, h);
       int k = ok ? fwdCount() : 0;
       float tx, ty; centre(dc + ax * k, dr + ay * k, tx, ty);
       float rem = (tx - px) * ax + (ty - py) * ay;
-      if (rem > 0.004f) mazeSteer(fminf(V_MAX, sqrtf(2 * ACC * rem) + 0.01f), HANG[h], -(tx - px) * ay + (ty - py) * ax, py > MY0 + 0.05f);
+      if (rem > 0.004f) mazeSteer(mazeSpeed(rem), HANG[h], -(tx - px) * ay + (ty - py) * ax, py > MY0 + 0.05f);
       if (rem <= 0.004f || D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) { fullStop(); running = false; wait = 0; }
     } else {
       setVW(0, 0);
@@ -1040,12 +1102,15 @@ bool runMaze() {
     }
     if (tSim - lastMove > 6.0f) {
       logf_("wiggle, no progress for 6s");
-      {                                      // v4.6x6: stuck twice in the same cell + heading -> wall ahead
+      {                                      // Two stalled attempts close the traversal, without claiming a physical wall.
         int cc, cr; cellOf(px, py, cc, cr);
         if (cc == sc && cr == sr && h == sh) sn++; else { sc = cc; sr = cr; sh = h; sn = 1; }
         if (sn >= 2 && inGrid(cc, cr)) {
-          int *e = edgeRef(cc, cr, h); e[1] = 2 * e[0] + 4; mapDirty = true; sn = 0;
-          logf_("stuck twice at c%d r%d heading %d: edge marked as wall", cc + 1, cr + 1, h);
+          const int nc = cc + DC[h], nr = cr + DR[h];
+          stalledEdges[cc][cr] |= 1u << h;
+          if (inGrid(nc, nr)) stalledEdges[nc][nr] |= 1u << ((h + 2) % 4);
+          sn = 0;
+          logf_("stuck twice at c%d r%d heading %d: traversal blocked, wall unverified", cc + 1, cr + 1, h);
         }
       }
       for (int i = 0; i < 20 && D[TOF_BACK] > 0.10f && D[TOF_BACK] < rngMax(TOF_BACK); i++) {
@@ -1831,7 +1896,7 @@ bool go(P2 t, float vMax = S3_V) {
 }
 
 // ---- clues
-bool mazeClues(int &nb, int &ng, int &R, int &L) {
+bool mazeClues(int &nb, int &ng, int &R, int &L, int *steps = nullptr) {
   tileTotals(nb, ng);
   // Dijkstra on (cells, turns) lexicographic, entering cell (0,0) heading +y
   static int bc[NST], bt[NST], bR[NST], bL[NST]; static bool done[NST];
@@ -1858,8 +1923,17 @@ bool mazeClues(int &nb, int &ng, int &R, int &L) {
     }
   }
   R = res >= 0 ? bR[res] : 0; L = res >= 0 ? bL[res] : 0;
-  logf_("[S3] clues: blue tiles=%d green tiles=%d right turns=%d left turns=%d (path %d cells)", nb, ng, R, L, res >= 0 ? bc[res] : -1);
+  if (steps) *steps = res >= 0 ? bc[res] : -1;
   return res >= 0;
+}
+
+void logSection2(bool reachedExit, float start) {
+  int nb, ng, right, left, steps;
+  mazeClues(nb, ng, right, left, &steps);
+  logf_("S2_RESULT blue=%d green=%d right=%d left=%d steps=%d exit=%d seconds=%.1f",
+        nb, ng, right, left, steps, reachedExit, tSim - start);
+  for (int c = 0; c < COLS; ++c) for (int r = 0; r < ROWS; ++r)
+    if (tileCounts(c, r)) logf_("S2_TILE c%d r%d %s", c+1, r+1, seen[c][r] == BLUE ? "BLUE" : "GREEN");
 }
 
 int board[10];   // 0 empty, BLUE, GREEN
@@ -2433,7 +2507,9 @@ void loop() {
       return;
 #endif
       show("SECTION 2 maze", "");
-      bool reachedExit = enterMaze() && runMaze();
+      const float mazeStart = tSim;
+      const bool reachedExit = enterMaze() && runMaze();
+      logSection2(reachedExit, mazeStart);
       senseHook = nullptr;
       out.out &= ~OUT_TCS_FLOOR;
       if (reachedExit) {

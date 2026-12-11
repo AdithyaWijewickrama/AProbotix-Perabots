@@ -5,7 +5,9 @@ The build files in this folder come from the local `chatgpt/offline-fixes` branc
 | File | Board | Use |
 |---|---|---|
 | `guardianbot-esp32s3-web.factory.bin` | ESP32-S3 N16R8 | Autonomous brain with the bench dashboard and live run snapshots |
-| `guardianbot-esp32s3-competition-897.factory.bin` | ESP32-S3 N16R8 | Venue candidate, autonomous with Wi-Fi off and 897 hardware default CPR |
+| `guardianbot-esp32s3-section2-897.factory.bin` | ESP32-S3 N16R8 | Updated autonomous candidate with 897 CPR, maze boundary recovery and clue logs |
+| `guardianbot-esp32s3-section2-web.factory.bin` | ESP32-S3 N16R8 | Same Section 2 changes with the practice web interface |
+| `guardianbot-esp32s3-competition-897.factory.bin` | ESP32-S3 N16R8 | Earlier autonomous comparison build |
 | `guardianbot-esp32s3.factory.bin` | ESP32-S3 N16R8 | Earlier autonomous brain with Wi-Fi disabled |
 | `guardianbot-mega-6v-897cpr.hex` | Arduino Mega 2560 | Body firmware for the regulated 6 V N20 pair, with 897 default CPR, PWM_MIN 54 and KFF 0.22 |
 | `guardianbot-mega-build51.hex` | Arduino Mega 2560 | Earlier body firmware with per-conversion range telemetry |

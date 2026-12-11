@@ -106,6 +106,39 @@ int main() {
   assert(sureOpen(0, 0, 1));
   puts("PASS invalid ranges and conversion freshness");
 
+  // The sensor pipeline can call mazeSense more than once per telemetry packet.
+  mazeInit();
+  px = 0.22f; py = 1.455f; yaw = 0;
+  tele = sample;
+  tele.ms = 20;
+  tele.flags = FLAG_TCS_NEW;
+  updateRanges(tele);
+  mazeSense();
+  const int openBefore = edgeRef(0, 0, 1)[0];
+  mazeSense();
+  assert(openBefore > 0 && edgeRef(0, 0, 1)[0] == openBefore);
+  assert(floorColour() == JUNK);
+  tele.tcsFloor[0] = 170; tele.tcsFloor[1] = 25; tele.tcsFloor[2] = 20;
+  assert(floorColour() == FLOOR);
+  puts("PASS per-packet maze evidence and missing/red floor handling");
+
+  mazeInit();
+  for (int c = 0; c < COLS; ++c) for (int r = 0; r < ROWS; ++r) {
+    evidence[c][r].floorConfirmed = c != 1 || r != 0;
+    for (int h = 0; h < 4; ++h) edgeRef(c, r, h)[1] = 5;
+  }
+  // Make a two-cell pocket. The reachable side has to scan before leaving the maze.
+  edgeRef(1, 0, 1)[0] = 8;
+  edgeRef(1, 0, 1)[1] = 0;
+  assert(nextPlan(0, 0, 1) && rechecking && pathN == 1);
+  assert(!confirmOpening(0, 0, 1, 3, 1));
+  assert(edge(0, 0, 1) == WALL);
+  stalledEdges[0][0] = 1u << 1;
+  stalledEdges[1][0] = 1u << 3;
+  assert(confirmOpening(0, 0, 1, 3, 0));
+  assert(edge(0, 0, 1) == OPEN && stalledEdges[0][0] == 0 && stalledEdges[1][0] == 0);
+  puts("PASS stranded floor search and conditional boundary reopening");
+
   int nb, ng, right, left;
   loadMap("docs/runs/2026-12-10_v46x11_full_run11.log");
   assert(mazeClues(nb, ng, right, left));

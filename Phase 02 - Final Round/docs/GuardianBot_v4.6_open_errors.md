@@ -23,7 +23,7 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 | Finding | Status in this copy |
 |---|---|
 | Permanent camera tile decision and missing camera fallback | Fixed in code. Offline tests cover false camera colour, camera-only empty readings, and direct sampling. |
-| Stale range votes and false walls | Fixed in code. Build 51 tags fresh conversions. Run 16 map replay covers rescan planning and reopening with corroborating ranges. Hardware still needs to establish the original false wall source. |
+| Stale range votes and false walls | Build 51 tags fresh conversions. The brain processes each packet once for maze evidence, records a stalled traversal separately and rescans boundaries that may hide unread cells. Host regression and the Section 2 reference simulation passed. Hardware validation remains pending. |
 | Maze failure advancing into the board | Fixed in code. Route failure or unusable maze clues stops the run. Previous saved clues survive. |
 | Section 3 sensing and placement | Fixed in code. Maze sensing is cleared and failed movement or unresolved board evidence aborts placement. Mocked successful placement and END checks pass. |
 | E3 control loop and watchdog evidence | HTTP servicing during motion runs in its own task with snapshots. RTC diagnostics run at boot before other logs. Physical Wi-Fi timing and the underlying watchdog cause remain to be verified. |

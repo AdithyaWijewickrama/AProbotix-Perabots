@@ -18,6 +18,7 @@
   <a class="brand" href="/"><span class="mark" aria-hidden="true">G</span><span>GuardianBot<small>FIELD KIT</small></span></a>
   <nav aria-label="Workspace">
     <button data-view="practice" aria-current="page"><span>◉</span> Practice bench</button>
+    <button data-view="calibration"><span>◎</span> Calibration</button>
     <button data-view="arena"><span>▧</span> Arena lab</button>
     <button data-view="library"><span>≡</span> Run library</button>
     <button data-view="usb"><span>⇣</span> USB firmware</button>
@@ -89,13 +90,15 @@
           <label>Right turns<input id="clue-right" type="number" min="1" max="9" placeholder="Auto"></label>
           <label>Left turns<input id="clue-left" type="number" min="1" max="9" placeholder="Auto"></label>
         </div>
-        <div class="row"><button id="generate">Generate layout</button><button class="primary" id="simulate" disabled>Run Webots</button><button id="reference-run">Open saved reference run</button></div>
+        <div class="row"><button id="generate">Generate layout</button><button id="save-layout" disabled>Save layout</button><button class="primary" id="simulate" disabled>Run Webots</button><button id="reference-run">Open saved reference run</button></div>
         <h3>Edit the map</h3>
         <label for="tool">Placement tool</label>
-        <select id="tool"><option value="select">Inspect / move box</option><option value="box">Add box</option><option value="remove">Remove box</option><option value="tile">Cycle maze tile</option><option value="piece">Cycle board piece</option></select>
+        <select id="tool"><option value="select">Inspect / move box</option><option value="box">Add box</option><option value="remove">Remove box</option><option value="tile">Cycle maze tile</option><option value="wall">Toggle maze wall</option><option value="piece">Cycle board piece</option></select>
         <p class="muted" id="layout-details">Seed 0 loads the rulebook example.</p>
+        <details><summary>Build Section 2</summary><p>Use a 9 × 4 grid at 250 mm wall-centre pitch. The grid spans 2250 × 1000 mm between outside wall centrelines. Walls are 12 mm thick and 100 mm high, leaving about 238 × 238 mm inside a cell.</p><p>The section occupies 2440 × 1220 mm. In this layout enter at the south edge of the first cell and leave at the north edge of the last cell. Place coloured tiles in selected dead ends.</p></details>
         <div id="board-keys" aria-label="Tic-tac-toe positions" class="board"></div>
         <p id="arena-result" class="muted">Generate a layout to preview the three sections.</p>
+        <div id="section2-report" hidden></div>
         <div id="arena-files" class="row exports"></div>
       </article>
       <article class="card map-card">

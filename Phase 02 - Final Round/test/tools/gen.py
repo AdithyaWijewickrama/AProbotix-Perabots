@@ -304,6 +304,10 @@ def build(name, seed, start="full", *, output=None, layout=None):
         obs = layout["obstacles"]
     if "tiles" in layout:
         tiles = {tuple(map(int, key.split(","))): colour for key, colour in layout["tiles"].items()}
+    for key, walls in (("v_walls", vw), ("h_walls", hw)):
+        if key in layout:
+            walls.clear()
+            walls.update(tuple(edge) for edge in layout[key])
 
     nb = sum(1 for v in tiles.values() if v == "BLUE")
     ng = len(tiles) - nb
@@ -321,7 +325,7 @@ def build(name, seed, start="full", *, output=None, layout=None):
 
     # ---- protos
     a2 = arena
-    if seed != 0 or "tiles" in layout:
+    if seed != 0 or any(key in layout for key in ("tiles", "v_walls", "h_walls")):
         a2 = re.sub(r'^      Solid \{ translation [^\n]*name "maze_(wall|tile)_[^\n]*\n', "", a2, flags=re.M)
         body = ""
         for (k, r) in sorted(vw):

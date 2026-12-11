@@ -26,6 +26,9 @@ and the participant instructions supplied by the organizers.
 
 ## Use the practice window
 
+Use **Calibration** for range, floor colour, camera, white balance and QTR
+reference captures. Use **Practice bench** for powered checks and recordings.
+
 | Time | Check | Evidence to keep |
 | --- | --- | --- |
 | First 4 min | Battery, regulated 6 V motor rail, Mega link, idle gyro | Save idle trace. Record battery and regulator readings, payload, tyre and surface condition. Confirm 897 CPR. |
@@ -90,12 +93,17 @@ OLED, Mega link and K4 calibration before handover.
 
 **Generate layout** from a seed (0 is the rulebook example). Drag or add Section
 1 boxes, cycle Section 2 tiles and edit the numbered Section 3 board cells.
+Use **Toggle maze wall** and click an internal grid edge to add or remove that
+segment. Tile positions stay fixed. **Save layout** keeps the edited wall and
+tile layout in the run library. Generate a new seed to start a different maze.
 Choose a full run or a Section 2/3 start, then click **Run Webots**. For an isolated Section 3 test, enter four distinct saved
 clues if the generated layout's clues overlap. The app runs
 the repository's headless Webots judge and software-in-the-loop brain. The map
 overlays true position, robot odometry and contacts. Move the replay slider to
 see where the two paths diverge. Export the scenario, full-rate judge path,
-odometry, controller log and result. A custom board can intentionally disagree
+odometry, controller log, result and `section2.json` with expected and detected
+blue/green tile counts, left/right turns, counted tile positions and exit status.
+The hardware web run logger also saves a `.section2.json` report beside its log. A custom board can intentionally disagree
 with the clues; it is useful for stress testing. Simulation results remain
 separate from real robot observations.
 
@@ -106,6 +114,29 @@ autonomous image as a candidate pending venue camera/colour validation. A separa
 Section 3 restart with valid saved clues found the winning position and picked
 up the blue piece, then timed out on the placement turn. Review both traces in
 the run library before treating a configuration as ready.
+
+### Build the physical maze
+
+The rulebook specifies a **2440 × 1220 mm** Section 2 footprint and a
+**9 × 4** maze with **250 mm** cell pitch measured between wall centrelines.
+Lay out a **2250 × 1000 mm** grid between the outer wall centrelines. Use
+walls **12 mm thick and 100 mm high**, leaving about **238 × 238 mm** clear
+inside a fully walled cell. In the Field Kit layout, the entry opens into
+column 1, row 1 from the south and the exit opens from column 9, row 4 to the
+north. Mark the grid from the centrelines, then fit wall pieces flush at the
+joints. Place blue and green tiles in selected dead ends. Use unequal totals
+and leave some dead ends bare.
+
+### Latest Section 2 offline result
+
+The updated reference run used the hardware-style turn controller, conservative
+motion settings and a floor reflectance fallback for all-zero rendered frames.
+It reached the maze exit in **393.7 s** and matched **3 blue, 2 green, 3 right,
+3 left**. The fallback supplies simulated sensor readings from the area under
+the sensor. The run verifies the planner and clue pipeline, with physical
+lighting and traction still to be checked on the robot. In the same run,
+Section 3 reached END but placed the piece in cell 8 while the reference
+winning cell was 7. That board-reading error is separate from the maze clues.
 
 ## Local files
 

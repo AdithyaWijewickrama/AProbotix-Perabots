@@ -30,7 +30,7 @@ def stage():
             shutil.copy2(boot if name == "boot_app0.bin" else build/name, folder/name)
         manifest[target] = {name:sha(folder/name) for name in ESP_FILES}
         if target == "esp-competition":
-            shutil.copy2(build/"firmware.factory.bin", ROOT/"offline-release"/"guardianbot-esp32s3-competition-897.factory.bin")
+            shutil.copy2(build/"firmware.factory.bin", ROOT/"offline-release"/"guardianbot-esp32s3-section2-897.factory.bin")
     folder = USB / "mega"
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT/"offline-release"/"guardianbot-mega-6v-897cpr.hex",folder/"firmware.hex")

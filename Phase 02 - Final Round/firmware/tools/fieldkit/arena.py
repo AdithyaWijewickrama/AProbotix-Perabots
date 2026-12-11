@@ -13,10 +13,12 @@ ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "offline-build" / "fieldkit"
 sys.path.insert(0, str(ROOT / "test" / "tools"))
 import gen
+sys.path.insert(0, str(ROOT / "firmware" / "tools"))
+from section2_clues import extract
 
 MAGIC = gen.MAGIC
 WEBOTS = Path(os.environ.get("WEBOTS_EXE", r"C:\Program Files\Webots\msys64\mingw64\bin\webots.exe"))
-BRAIN = DATA / "brain_sil.exe"
+BRAIN = DATA / "brain_sil_robot.exe"
 SOURCES = ROOT / "simulation"
 COLOURS = {"BLUE", "GREEN"}
 
@@ -44,6 +46,17 @@ def validate_layout(form):
             if not re.fullmatch(r"[0-8],[0-3]", k) or value not in COLOURS:
                 raise ValueError("Choose a valid blue or green maze cell.")
             layout["tiles"][k] = value
+    for key, bounds in (("v_walls", (1, gen.COLS - 1, 0, gen.ROWS - 1)),
+                        ("h_walls", (0, gen.COLS - 1, 1, gen.ROWS - 1))):
+        if key in custom:
+            first, last, lower, upper = bounds
+            walls = set()
+            for edge in custom[key]:
+                if (len(edge) != 2 or any(type(value) is not int for value in edge)
+                        or not first <= edge[0] <= last or not lower <= edge[1] <= upper):
+                    raise ValueError("Choose an internal grid edge for each maze wall.")
+                walls.add(tuple(edge))
+            layout[key] = sorted(walls)
     if "board" in custom:
         layout["board"] = {}
         for k, value in custom["board"].items():
@@ -67,6 +80,8 @@ def prepare(folder, form):
         truth["winning_cells"] = gen.winning_cells({int(k):v for k,v in truth["board"].items()},truth["clan"])
         truth["restart_source"] = "manual"
     truth["board_xy"] = gen.POS_CELL
+    truth["simulation_profile"] = {"acc":0.20,"brk":0.90,"turn_acc":1.5,"turn_cap":0.60,
+                                   "floor_sensor":"Rendered RGB when available, geometric RGBC fallback on a black frame"}
     (folder / "scenario.json").write_text(json.dumps(truth, indent=2), encoding="utf-8")
     return truth
 
@@ -103,7 +118,9 @@ else:
     text = world.read_text(encoding="utf-8").replace("../../simulation/protos/GuardianBot.proto", "../protos/GuardianBot.proto")
     text = text.replace("https://raw.githubusercontent.com/cyberbotics/webots/R2025a/", "webots://")
     truth = json.loads((folder / "scenario.json").read_text(encoding="utf-8"))
-    args = '"tag=fieldkit"'
+    # Run the hardware turning controller with the latest logged conservative motion settings.
+    floor_layout = (folder / "scenario.json").resolve().as_posix()
+    args = f'"tag=fieldkit" "acc=0.20" "brk=0.90" "tacc=1.5" "tw=0.60" "floor-layout={floor_layout}"'
     if truth["start"] == "s3":
         args += ' "section3"'
         text = re.sub(r'\n  controllerArgs \[ "section3" "clues=[0-9,]+" \]', '', text)
@@ -138,7 +155,17 @@ else:
                          (control / "sil_runs" / "fieldkit.map", "brain-map.bin")):
         if source.is_file():
             shutil.copy2(source, folder / dest)
+    clues = section2(folder)
+    (folder / "section2.json").write_text(json.dumps(clues, indent=2), encoding="utf-8")
     return {"webots_exit": exit_code, "judge_complete": (folder / "judge.json").is_file()}
+
+
+def section2(folder):
+    truth = json.loads((folder / "scenario.json").read_text(encoding="utf-8"))
+    log = folder / "brain.log"
+    if truth["start"] == "s3":
+        return {"restart":True, "expected":{k:truth["clues"][k] for k in ("blue","green","right","left")}, "detected":None}
+    return extract(log.read_text(encoding="utf-8",errors="replace") if log.is_file() else "", truth["clues"])
 
 
 def paths(folder):
