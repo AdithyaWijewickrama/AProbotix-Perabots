@@ -527,6 +527,14 @@ int visitedCells, repeatEntries, lastVisitC, lastVisitR;
 bool mazeHaveSample = false;
 uint32_t mazeSampleMs = 0;
 
+bool practiceWallLocked(const int *e) {
+#ifdef PRACTICE_C4R1_WALL
+  return e == vt[4][0];  // Known c4r1-c5r1 wall on the team's practice layout.
+#else
+  return false;
+#endif
+}
+
 void mazeInit() {
   memset(mazeVisited, 0, sizeof(mazeVisited));
   visitedCells = repeatEntries = 0;
@@ -543,6 +551,7 @@ void mazeInit() {
   memset(seen, -1, sizeof(seen));
   for (int c = 0; c < COLS; c++) { hz[c][0][1] = hz[c][ROWS][1] = 999; }
   for (int r = 0; r < ROWS; r++) { vt[0][r][1] = vt[COLS][r][1] = 999; }
+  if (practiceWallLocked(vt[4][0])) vt[4][0][1] = 3;
 }
 int st_(const int *e) { if (e[0] == 0 && e[1] == 0) return UNK; return e[1] > e[0] ? WALL : OPEN; }
 int *edgeRef(int c, int r, int h) {
@@ -555,7 +564,12 @@ int edge(int c, int r, int h) { return st_(edgeRef(c, r, h)); }
 bool inGrid(int c, int r) { return c >= 0 && c < COLS && r >= 0 && r < ROWS; }
 void cellOf(float x, float y, int &c, int &r) { c = (int)floorf((x - MX0) / CELL); r = (int)floorf((y - MY0) / CELL); }
 void centre(int c, int r, float &x, float &y) { x = MX0 + (c + 0.5f) * CELL; y = MY0 + (r + 0.5f) * CELL; }
-void vote(int *e, bool wall) { int b = st_(e); e[wall ? 1 : 0]++; if (st_(e) != b) mapDirty = true; }
+void vote(int *e, bool wall) {
+  if (practiceWallLocked(e)) return;
+  int b = st_(e);
+  e[wall ? 1 : 0]++;
+  if (st_(e) != b) mapDirty = true;
+}
 
 void mazeRay(int n, bool fix) {
   float ox, oy, a; ray(n, ox, oy, a);
@@ -1037,6 +1051,7 @@ bool confirmOpening(int c, int r, int h, int clear, int blocked) {
   checkedWalls[c][r] |= 1u << h;
   if (clear < 3 || blocked || !inGrid(c + DC[h], r + DR[h])) return false;
   int *e = edgeRef(c, r, h);
+  if (practiceWallLocked(e)) return false;
   e[0] = clear;
   e[1] = 0;
   stalledEdges[c][r] &= ~(1u << h);

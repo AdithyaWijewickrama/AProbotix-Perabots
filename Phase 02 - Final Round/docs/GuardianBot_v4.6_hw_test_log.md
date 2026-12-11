@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 - Section 2 replay on the team's practice map
+
+- The optional `esp32s3_brain_web_floor_team_maze` build treats the known c4r1-c5r1 boundary as a wall and prevents range votes or a rescan from reopening it. One Section 2-only Webots run on the supplied layout reached the exit in 184.2 s with no recorded body contacts. All five TCS tile positions and clues 3 blue, 2 green, 5 right, 4 left matched the layout. No board was flashed.
+
+## 12 Dec 2026 - Physical Section 2 run with gain 3.5
+
+- Dashboard recorded three power-on/RST boots before the successful K2 start. The maze reached its exit in 328.6 s and logged 4,250 ToF-centred steps. The TCS read three blue and two green tiles, but the maze discarded blue c4r1 as unconfirmed or not a dead end. The final result was blue 2, green 2, right 3, left 2. Section 3 stopped on invalid maze clues. Dashboard battery readings during the attempt were 11.54-11.72 V. Wall clearance was not measured.
+
 ## 12 Dec 2026 - Maze side-wall steering gain
 
 - Increased the lateral gain from 3.0 to 3.5 when Section 2 has valid side-wall ToF readings. The map-only gain stays at 3.0 and the heading correction remains capped at 0.21 rad. Uploaded the TCS3200-only maze image via Wi-Fi. The uploader warned about its final reply, then the dashboard returned with a software/upload restart, TCS floor sensor only, and a live Mega link. Physical steering verification is pending.

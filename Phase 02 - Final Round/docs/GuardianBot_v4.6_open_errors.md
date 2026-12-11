@@ -20,6 +20,8 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 
 | E11 | Reset reported after pressing K1 | Team saw WIFI joining after K1. Firmware shows it only in ESP32-S3 setup. | Unknown. Check S3 start reason and preceding K4 STOP or web STOP diagnostics | **OPEN** | team |
 
+| E12 | False opening between c4r1 and c5r1 | Physical run counted blue at c4r1 then excluded it from the clues because the map showed two openings | The optional team-maze profile keeps this known wall closed. The supplied-map Webots run counted the tile and matched all clues. | **FIXED-CODE** | team |
+
 ## ChatGPT offline candidate
 
 | Finding | Status in this copy |
