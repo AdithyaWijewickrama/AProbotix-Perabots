@@ -952,7 +952,9 @@ void rescanBoundary(int c, int r, int h) {
       if (!rangeFresh[n] || d <= 0 || d >= rngMax(n)) continue;
       float distance = d + SENS[n].x;
       if (distance <= boundary + 0.035f) blocked++;
-      else if (distance > boundary + 0.08f && d <= TOF_MAP_MAX) clear++;
+      // 11 Dec: no TOF_MAP_MAX cap here. Run 16's false wall c6r1|c7r1 opens onto a ~0.8 m corridor: capped
+      // readings could never count as clear. Any fresh echo well past the boundary means it is open.
+      else if (distance > boundary + 0.08f) clear++;
     }
   }
   bool opened = confirmOpening(c, r, h, clear, blocked);

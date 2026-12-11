@@ -228,7 +228,8 @@ static const float S1_W = 2.44f, S1_H = 1.22f;
 static const float START_X = S1_W - 0.125f, START_Y = 0.125f;
 static const float CELL = 0.25f, MX0 = 0.095f, MY0 = 1.33f;
 #ifndef CAM_TILES
-#define CAM_TILES 1   // camera assists the floor sensor while fresh frames are available
+#define CAM_TILES 0   // 11 Dec: floor sensor only (camera never counted tiles on the robot, runs 12-17; floor decides every
+                      // tile anyway). -DCAM_TILES=1 = camera viewpoints again (Webots team maze: 12 s faster, same result)
 #endif
 #define CAM_CELL_MIN_PX 6   // v4.6x13: a cell needs at least this many camera pixels (of the every-2nd-pixel table) to get a vote
 #define COLS 9

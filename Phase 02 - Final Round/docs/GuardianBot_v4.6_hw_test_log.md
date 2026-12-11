@@ -13,6 +13,29 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 2: run 16 false wall, rescan fix, floor sensor only (CAM_TILES 0)
+
+- **Run 16 checked against the team maze** (walls read from `docs/runs/2026-12-10_maze_layout_team.png`, now
+  `docs/webots/section2_team_maze_layout.json`; its clue path gives right 5 / left 4 = run 11). Of the four c6/c7 edges
+  closed in run 16, three are real walls. Only **c6r1 | c7r1 was false**, and it is the only way into c7–c9 and the exit.
+  The track shows the robot never stood in c6r1 or c7r1, so that wall came from far readings. ChatGPT's fix (packet used
+  once, stalls kept apart, rescan of walls that hide unread cells) sends the robot to c6r1 to rescan that edge.
+- **Gap found in that rescan:** a reading counted as "clear" only up to TOF_MAP_MAX 0.80 m. From c6r1 the far wall is about
+  0.80 m ahead, so the rescan of exactly this edge was marginal. **Fixed:** any fresh echo well past the boundary counts as
+  clear (`rescanBoundary`).
+- **P4 (floor sensor found no tile in run 16):** the run 16 map marks every c1–c7 cell '.', so the camera called them all
+  floor. The robot never drove into the dead ends, and the TCS never stood on a tile. In the current code a tile needs the floor sensor
+  (`floorConfirmed`) and the camera alone cannot rule a cell out.
+- **CAM_TILES default 1 → 0** (floor sensor only). The camera never counted tiles on the robot (runs 12–17); run 11
+  (floor sensor) is the only full physical mission with correct tiles. `-DCAM_TILES=1` still builds the camera version.
+- Webots (this PC, 897 CPR, `docs/webots/section2_2026-12-11.md`): team maze 350.9 s (CAM_TILES 1) / 362.6 s (0), both 6/6
+  tiles, clues 4/2/5/4, 0 wall errors. Reference maze with this commit, CAM_TILES 0: 296.7 s, 5/5 tiles, clues 3/2/3/3,
+  0 wall errors. The rest of W2 runs on the HP Victus.
+- 0-tile Webots full run explained: the sim floor TCS (4x4 camera) gives an all-zero frame when run headless. The fallback
+  (`ed14a5c`) fixed it in the sim. The sim does not test real TCS colours.
+- Note for Section 3: the team maze gives clues 4, 2, 5, 4 (blue = left). The brain says "clue 4 value 4 unusable".
+- Host check + offline regressions pass. PlatformIO build not run here (penv broken on this PC). Not flashed.
+
 ## 11 Dec 2026 – Web practice camera connection
 
 - The prior USB startup capture identified the OV7670 (PID 0x76) and the ESP's home address of 192.168.1.24. HTTP still timed out from the PC and phone. The router-side cause remains unverified.
