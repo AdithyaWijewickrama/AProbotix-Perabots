@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Brain web build: Wi-Fi power save off; images staged for the Field Kit on the team PC
+
+- `web_debug.h`: `WiFi.setSleep(false)` after the AP starts, so power save is off in both AP-only and home+AP modes (bench: 105 ms ping average with it on, 17 ms off). Link side only, no brain logic change. Not yet tested on the robot.
+- The Field Kit USB tab greyed out every target on this PC: nothing was staged (`offline-build/fieldkit/usb/manifest.json` missing). Built from `1f31f71` + this change and staged with checksums: `esp-exit-web` = `esp32s3_brain_web` with home Wi-Fi, app 1,354,304 bytes, SHA-256 `77523bd0…`; `esp-exit-autonomous` = competition `esp32s3_brain` (Wi-Fi off), app 692,352 bytes, `6691eae9…`; `mega` = build 51 hex `51b310ed…`. These are fresh builds, not ChatGPT's staged files. Nothing flashed.
+
 ## 11 Dec 2026 – ESP32-S3 Wi-Fi works on its own (off the robot)
 
 - On the robot (brain web image, S3 on USB only): signal −63 to −77 dBm, channel 11, max TX power, yet 25 % ping loss with 420 ms average, and page connects of 0.9–4.0 s.

@@ -424,6 +424,7 @@ void webBegin() {
 #endif
   if (!webHomeWifi) WiFi.mode(WIFI_AP);
   webDirectWifi = WiFi.softAP("GuardianBot-brain", "aprobotix26");
+  WiFi.setSleep(false);                         // 11 Dec: power save stays on with AP+STA (pings 105 ms vs 17 ms off)
   auto home = []() { bweb.send_P(200, "text/html", BRAIN_PAGE); };
   webRoute("/", home, home);
   // v4.6x4: camera live view for calibration. /cam = page; /api/cam.bmp = the 48x32 brain picture (white-balanced),
