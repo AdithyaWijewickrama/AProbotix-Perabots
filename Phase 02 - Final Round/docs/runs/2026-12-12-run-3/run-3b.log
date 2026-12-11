@@ -1,0 +1,82 @@
+# brain log over Wi-Fi (/api/s), esp32s3_brain_web with CAM_TILE_SHARE; 1 s polls, status lines dropped
+# run 3b: white-paper power-on; idle, K2 at the maze entrance; S3 WATCHDOG restart at ~97 s
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] internal RAM free 19436 B, largest block 10740 B; PSRAM free 7930140 B
+[   0.0] S3 start reason: power on / RST button (1)
+[   0.0] GuardianBot ready (maze colour: camera view, walls from the picture)
+[  19.6] link lost - waiting for the Mega
+--- K2 ---
+[   0.4] start heading: placed 2.0 deg off straight (side ToF pairs)
+[   0.9] turn -2 deg [1.5/0.60 new]: peak 12 deg/s, past 0.0 deg, end -1.1 deg, 0.48 s
+[   0.9]   data age max 0 ms, skipped 0, peak PWM L 64 R -66
+[   1.0] maze entrance x: left ToF 0.058 -> 0.221 (gap wall) or 0.126 (arena wall): using 0.221
+[   6.8] turn +179 deg [1.5/0.60 new]: peak 53 deg/s, past 0.0 deg, end -0.0 deg, 5.78 s
+[   6.8]   data age max 0 ms, skipped 0, peak PWM L -74 R 74
+[   6.8] starting at the maze entrance y~1.275
+[   6.8] S2 camera view: tilt 104 deg = 24.6 deg down, lens 67 mm ahead, 159 mm up, camera edges off
+[  12.4] tile floor at c1 r1 (camera)
+[  12.4] tile floor at c1 r2 (camera)
+[  12.7] turn +180 deg [1.5/0.60 new]: peak 54 deg/s, past 179.8 deg, end -0.2 deg, 5.62 s
+[  12.7]   data age max 0 ms, skipped 0, peak PWM L 74 R -70
+[  13.8] tile floor at c1 r3 (camera)
+[  14.7] turn -2 deg [1.5/0.60 new]: peak 13 deg/s, past 0.0 deg, end -0.8 deg, 0.36 s
+[  14.7]   data age max 0 ms, skipped 0, peak PWM L 58 R -62
+[  16.2] tile floor at c1 r4 (camera)
+[  22.1] tile floor at c2 r4 (camera)
+[  22.3] tile floor at c3 r4 (camera)
+[  22.5] turn -87 deg [1.5/0.60 new]: peak 49 deg/s, past 0.0 deg, end -0.1 deg, 3.08 s
+[  22.5]   data age max 0 ms, skipped 0, peak PWM L 72 R -74
+[  24.0] tile floor at c4 r4 (camera)
+[  27.2] tile BLUE at c2 r3 (camera)
+[  27.8] turn -87 deg [1.5/0.60 new]: peak 50 deg/s, past 0.0 deg, end -0.1 deg, 3.26 s
+[  27.8]   data age max 0 ms, skipped 0, peak PWM L 66 R -70
+[  31.8] turn -89 deg [1.5/0.60 new]: peak 51 deg/s, past 0.0 deg, end -0.3 deg, 3.42 s
+[  31.8]   data age max 0 ms, skipped 0, peak PWM L 68 R -68
+[  37.0] turn +91 deg [1.5/0.60 new]: peak 49 deg/s, past 0.2 deg, end -0.2 deg, 3.28 s
+[  37.0]   data age max 0 ms, skipped 0, peak PWM L -68 R 72
+[  42.9] tile BLUE at c2 r2 (camera)
+[  43.6] turn +92 deg [1.5/0.60 new]: peak 43 deg/s, past 0.0 deg, end -0.0 deg, 3.36 s
+[  43.6]   data age max 0 ms, skipped 0, peak PWM L -66 R 66
+[  51.1] turn +178 deg [1.5/0.60 new]: peak 48 deg/s, past 0.0 deg, end +0.1 deg, 5.68 s
+[  51.1]   data age max 0 ms, skipped 0, peak PWM L -70 R 66
+[  56.4] turn -94 deg [1.5/0.60 new]: peak 47 deg/s, past 0.0 deg, end -1.1 deg, 3.30 s
+[  56.4]   data age max 0 ms, skipped 0, peak PWM L 68 R -68
+[  62.8] turn -86 deg [1.5/0.60 new]: peak 46 deg/s, past 0.2 deg, end +0.3 deg, 3.12 s
+[  62.8]   data age max 0 ms, skipped 0, peak PWM L 66 R -70
+[  67.4] camera undecided at c5 r4 after 1.2 s: counted as floor (last class 0 x2)
+[  68.3] turn slipped: wheels moved the centre 15 mm (a pivot allows 14) - position put back
+[  68.3] turn +3 deg [1.5/0.60 new]: peak 24 deg/s, past 1.8 deg, end -0.9 deg, 0.86 s
+[  68.3]   data age max 0 ms, skipped 0, peak PWM L -76 R 70
+[  73.0] tile floor at c4 r3 (camera)
+[  73.1] tile floor at c4 r2 (camera)
+[  73.5] turn -87 deg [1.5/0.60 new]: peak 69 deg/s, past 0.0 deg, end -0.1 deg, 3.14 s
+[  73.5]   data age max 0 ms, skipped 0, peak PWM L 68 R -70
+[  77.1] tile floor at c6 r4 (camera)
+[  77.7] turn +93 deg [1.5/0.60 new]: peak 52 deg/s, past 0.3 deg, end -0.4 deg, 3.36 s
+[  77.7]   data age max 0 ms, skipped 0, peak PWM L -68 R 70
+[  80.9] camera undecided at c7 r4 after 1.2 s: counted as floor (last class 0 x2)
+[  80.9] camera undecided at c5 r3 after 1.2 s: counted as floor (last class 0 x1)
+[  81.9] tile BLUE at c7 r4 (camera)
+[  84.2] tile GREEN at c5 r2 (camera)
+[  84.2] tile GREEN at c5 r3 (camera)
+[  84.9] turn -78 deg [1.5/0.60 new]: peak 73 deg/s, past 0.0 deg, end -0.2 deg, 3.98 s
+[  84.9]   data age max 0 ms, skipped 0, peak PWM L 68 R -76
+[  88.2] turn -90 deg [1.5/0.60 new]: peak 52 deg/s, past 0.0 deg, end -0.0 deg, 3.26 s
+[  88.2]   data age max 0 ms, skipped 0, peak PWM L 68 R -68
+[  92.7] tile floor at c3 r3 (camera)
+[  93.4] turn +91 deg [1.5/0.60 new]: peak 54 deg/s, past 0.0 deg, end +0.8 deg, 3.26 s
+[  93.4]   data age max 0 ms, skipped 0, peak PWM L -68 R 68
+--- S3 restarted ---
+[   0.0] before the restart: lowest free stack 12752 B, heap 11188 B (largest block 8692 B); last log: [  93.4]   data 
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] internal RAM free 19492 B, largest block 10740 B; PSRAM free 7930084 B
+[   0.0] S3 start reason: WATCHDOG (5)
+[   0.0] GuardianBot ready (maze colour: camera view, walls from the picture)

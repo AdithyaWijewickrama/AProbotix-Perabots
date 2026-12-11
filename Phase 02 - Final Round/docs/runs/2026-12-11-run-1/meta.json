@@ -1,0 +1,76 @@
+{
+  "ip": "192.168.1.24",
+  "section": "s2",
+  "start_text": "GO",
+  "last_text": "READY 1:GO 3:S3 4:CAL",
+  "started": "2026-12-11T22:54:24",
+  "duration_s": 288.4,
+  "robot_t_end": 289.14,
+  "samples": 268,
+  "log_lines": 261,
+  "open": false,
+  "end_reason": "run ended",
+  "image": null,
+  "source": "Field Kit Live run (practice web image)",
+  "ended": "2026-12-11T22:59:14",
+  "section2": {
+    "expected": null,
+    "detected": {
+      "blue": 9,
+      "green": 0,
+      "right": 5,
+      "left": 4
+    },
+    "tiles_counted": [
+      {
+        "column": 2,
+        "row": 1,
+        "colour": "BLUE"
+      },
+      {
+        "column": 2,
+        "row": 2,
+        "colour": "BLUE"
+      },
+      {
+        "column": 2,
+        "row": 3,
+        "colour": "BLUE"
+      },
+      {
+        "column": 4,
+        "row": 1,
+        "colour": "BLUE"
+      },
+      {
+        "column": 5,
+        "row": 3,
+        "colour": "BLUE"
+      },
+      {
+        "column": 7,
+        "row": 4,
+        "colour": "BLUE"
+      },
+      {
+        "column": 8,
+        "row": 2,
+        "colour": "BLUE"
+      },
+      {
+        "column": 9,
+        "row": 1,
+        "colour": "BLUE"
+      },
+      {
+        "column": 9,
+        "row": 4,
+        "colour": "BLUE"
+      }
+    ],
+    "reached_exit": true,
+    "duration_s": 280.8,
+    "route_steps": 17,
+    "matches": null
+  }
+}

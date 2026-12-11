@@ -13,6 +13,26 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11–12 Dec 2026 (night) – Section 2 on the team's practice maze: camera colour, false neighbour tiles, wall hugging
+
+- **Setup:** brain `esp32s3_brain_web` on home Wi-Fi (192.168.1.24), camera at 104° (`S2_CAM_VIEW`, camera edges off), Mega `mega_body` 897 CPR. Battery 11.25 V at the start, 10.95 V after run 4. Logs: `docs/runs/2026-12-11-run-1`, `-run-2`, `2026-12-12-run-3/` (run-3a.log, run-3b.log), Field Kit `2026-12-12-run-4` and `-run-5` (= run 4 below).
+- **Truth** (maze drawing, cells 1-based, c = column 1–9 along x, r = row 1–4): BLUE c2 r3, c4 r1, c7 r4; GREEN c5 r3, c9 r1 (blue 3, green 2).
+- **Run 1** (normal power-on, image 4b1582b): exit in 280.8 s, 17 steps, `S2_RESULT blue=9 green=0 right=5 left=4`; Section 3 refused ("Invalid maze clues"). All 3 blues found; both greens read BLUE; false BLUE c2 r1, c2 r2, c8 r2, c9 r4. **Cause:** the camera colour balance is frozen 1.5 s after power-on (`CAM_LOCK`): wall read 111/194/209, floor 47/71/103 (10 Dec: wall 179/148/127, floor 26/19/17). Power-on with white paper in front of the camera: floor 52/50/51, paper 232/229/213.
+- **Run 2** (white-paper power-on): maze given up at 110.5 s at c4 r3 facing east, "no reliable camera reading" (the fallback only decided cells straight ahead; there was a wall ahead). blue=4 (c2 r3, c4 r1 right; c2 r1, c2 r2 false), green 0. Frames: BLUE pixels hue 248/273/287 (p10/50/90), sat 0.23/0.39/0.53; GREEN pixels hue 115/129/136, sat 0.39/0.57/0.66, but no cell decided GREEN (green c5 r3 cell mean 184/146/189: light wall pixels mixed in).
+- Both runs logged one "link lost - waiting for the Mega" at the K2 start, then recovered.
+- **Fix 1 (`look()`, S2_CAM_VIEW):** bright JUNK pixels (max ≥ `CAM_WALL_MIN` 90 = wall faces) are left out of the cell; a cell is BLUE / GREEN only if ≥ 40 % of its pixels have that colour on their own (`CAM_TILE_SHARE` 0.40), else JUNK (no vote) when part-coloured. **Fix 2 (`runMaze()` standing fallback):** decides this cell, up to 2 ahead and the cells beside / behind through open edges; when nothing can be decided it stops exploring and drives to the exit instead of giving the maze up.
+  - Webots (SIL, seeds 0 / 2 / 1): all pass, every clue right; 213.2 / 163.8 / 178.0 s (before: 142.8 / 157.7 / 178.2 s).
+- **Run 3a:** robot powered on, the paper put in front a few seconds later (too late). Stopped by the team at ~52 s: BLUE c2 r3 right, false BLUE c2 r2; c1 r3 / c1 r4 BLUE then floor.
+- **Run 3b** (correct white-paper power-on): to 97 s: BLUE c2 r3, BLUE c7 r4, **GREEN c5 r3 (first green read on the real maze)** right; false BLUE c2 r2, false GREEN c5 r2 (both next to a real tile); c4 r1, c9 r1 not reached. Then **S3 restart, start reason WATCHDOG** (web image; Field Kit Live and a 1 s log poller were both polling; page requests up to 11.4 s) – see open error E14.
+- **Fix 3 (`tileCounts()`):** two touching cells joined by an opening cannot both be dead ends: of two same-colour neighbours without a sure wall between them only one counts (more sure walls, then fewer open votes). Webots: 3/3 pass, every clue right; 192.2 / 163.8 / 178.0 s.
+- **Run 4** (fix 3 on the robot): first K2 stopped at once, `entrance not identified` (robot placed inside the first cell: right ToF 272 mm, no throat). Then K1: start x 0.263, y 1.456, false BLUE c1 r2 and GREEN c2 r1; the team reported it **hit walls**; switched off at ~25 s.
+- **Wall hits – cause:** in runs 1 and 2 the left side ToFs read 18–35 mm while the right read 60–85 mm (24 samples while square to a leg; mean offset −9 / −15 mm). A side ToF that close reads 30 mm minus its offset, which failed `tofLat()`'s `> TOF_MIN` test: the wall it was about to touch counted as no wall. And the maze centring gain (3 rad/m) gave only 4° for 25 mm off. **Fix 4:** near readings kept (> 1 mm), maze gain 5 (`MAZE_LAT_K`), the entrance drive centres on the throat walls too.
+  - Webots (seeds 0 / 2 / 1): all pass, every clue right, no collisions; 171.4 / 163.4 / 171.9 s.
+- **Run 5 (fix 4 on the robot): not run.** The robot was re-flashed with another image (Wi-Fi diagnostic, branch `competition` work) before a K2 run. Fixes 1–4 are in branch `competition`; check on the maze with the competition image: no wall touches, tiles vs the truth above.
+- **Procedure** (test guide §8): power on with white paper in front of the camera, robot in the entrance throat, K2; no power cycle in between.
+
+---
+
 ## 11 Dec 2026 (late night) – brain web image: Wi-Fi joined but answered nothing; fixed (Wi-Fi before camera, +12 KB internal RAM); live camera in Field Kit works
 
 - **Setup:** the robot's S3 on USB only (Mega not connected, no battery), OV7670 found (`camera PID 0x76`). Image `esp32s3_brain_web` from commit b031520.
