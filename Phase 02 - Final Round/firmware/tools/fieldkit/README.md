@@ -100,6 +100,9 @@ the Mega link, reported battery voltage and saved CPR when available.
 
 The browser page controls the USB uploader on this PC. Open **USB firmware**
 and choose one of the staged targets in **offline-build/fieldkit/usb**.
+If the Section 1 exit packages are disabled with an older-server message, use
+`/usb` on the current Field Kit server. Restart an older Field Kit process to
+load the updated uploader.
 
 1. Turn off the robot, disconnect the battery and close serial monitors.
 2. For the ESP, disconnect its external 5 V PWR lead and attach only its

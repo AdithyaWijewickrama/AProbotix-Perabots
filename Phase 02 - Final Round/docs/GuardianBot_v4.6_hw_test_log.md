@@ -17,6 +17,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 - Staged the verified 897 CPR Section 1 exit images for autonomous competition and web practice. The USB tab can select manual ESP download mode for the BOOT/RST sequence used successfully on this robot. Bluetooth COM entries are excluded from the USB board check.
 - The Mega package is the existing 6 V image. The browser controls the PC's USB uploader. No board was flashed during this setup.
+- An older Field Kit process showed the new competition package from the shared manifest but rejected it on COM12 before opening the port. The USB tab now disables the two Section 1 exit packages on older processes. The current `/usb` page on port 8771 detected the ESP on COM12.
 
 ## 11 Dec 2026 – Section 1 parking centred at the maze opening
 

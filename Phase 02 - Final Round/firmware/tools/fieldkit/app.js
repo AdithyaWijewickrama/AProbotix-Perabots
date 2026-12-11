@@ -637,10 +637,23 @@ action("read-installed",async()=>{
 });
 
 async function scan(){
-  const {ports,staged}=await api("/api/ports");
+  loadedTargetInfo={};
+  checkButtons();
+  const [{ports,staged},usbPage]=await Promise.all([api("/api/ports"),fetch("/usb",{cache:"no-store"})]);
   loadedTargetInfo=staged;
+  // Older server processes can see the shared manifest but only serve USB through the root page.
+  if(!usbPage.ok){
+    delete loadedTargetInfo["esp-exit-autonomous"];
+    delete loadedTargetInfo["esp-exit-web"];
+  }
+  const image=$("image");
+  const selectedTarget=image.value;
+  for(const option of image.options)option.disabled=!loadedTargetInfo[option.value];
+  if(!loadedTargetInfo[selectedTarget])image.selectedIndex=-1;
   $("port").innerHTML='<option value="">Select a port</option>'+ports.map(p=>'<option value="'+esc(p.port)+'">'+esc(p.port+" · "+p.description)+'</option>').join("");
-  $("usb-description").textContent=Object.keys(staged).length+" packages staged. The competition image runs with Wi-Fi off. The web practice image keeps the robot dashboard.";
+  $("usb-description").textContent=usbPage.ok
+    ? Object.keys(loadedTargetInfo).length+" packages staged. The competition image runs with Wi-Fi off. The web practice image keeps the robot dashboard."
+    : "This Field Kit server is too old for the Section 1 exit packages. Open the updated USB firmware page to select them.";
   checkButtons();
 }
 action("ports",scan);
