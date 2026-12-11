@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Brain Wi-Fi failure traced to the camera task; test bench flashed on the robot
+
+- Brain web image with the camera not started (test build), robot battery on, S3 on USB, 5 V lead off: pings 0 % loss (3–17 ms average per round); `/`, `/api/s`, `/api/maze` all 200 in 15–42 ms; `/api/s` every 2 s for 80 s: 40 OK, 0 failed.
+- Camera hardware started (XCLK + frames into PSRAM) but `cameraTask` not created: 30 of 30 `/api/s` OK over 90 s, pings 0 % loss, 3–11 ms average.
+- So the camera task (core 0, never rests between frames) stalls the Wi-Fi. A fix is written but NOT tested and NOT committed: in WEB_DEBUG builds the task rests `CAM_WEB_GAP_MS` 10 ms after each frame (competition build unchanged).
+- Wi-Fi (OTA) upload to the brain failed: the PC firewall blocks the robot's connection back to the PC. USB with BOOT/RST still needed.
+- On the team's request the S3 test bench (`esp32s3_testbench`, home Wi-Fi) was flashed by USB on the robot: all four regions verified (app 1,362,304 bytes, SHA-256 starts 7661adf394ed368f). Page at http://192.168.1.24 loads (69,587 bytes in 0.12 s). Serial says "no telemetry from the Mega" (Mega not powered or link down at that moment).
+
 ## 11 Dec 2026 – Brain web image: requests reach the brain only when the PC gives up; Wi-Fi then dies
 
 - Temporary test image (brain web + per-request USB log + `/api/big?n=` + camera pause; not committed). S3 on PC USB on the robot. The team reports the S3 5 V lead was also plugged in by mistake during part of this; now known.
