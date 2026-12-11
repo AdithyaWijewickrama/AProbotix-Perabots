@@ -2,3 +2,4 @@
 - 2026-12-12 02:05:46 [pc1-flash] FLASHED esp32s3_brain_web @ 7597f4f (brain only, Mega untouched = build 52)
 - 2026-12-12 02:11:48 [pc1-flash] FLASHED esp32s3_brain_web @ 7597f4f + local home Wi-Fi secrets (no code change)
 - 2026-12-12 02:25:32 [pc1-flash] RESULT full-1 @ 7597f4f web: STUCK in S1 at x0.5 y1.07, 'no path' + 90 deg look-around loop from ~145 s to 278 s, 37 legs, K4 stop. No S2/S3. vbat 11.49. Log docs/runs/2026-12-12-full-1 (PC1 local)
+- 2026-12-12 02:27:20 [pc1-flash] RESULT full-2 @ 7597f4f web: K2 maze start. 111 s in maze then S3 CRASH (panic) restart right after small +1 deg turns / 'turn slipped' at c5 r1. Tiles so far: GREEN c5r3 right, BLUE c4r1 right (first read GREEN, fixed at 107 s), c2r3 read GREEN (real BLUE). Log docs/runs/2026-12-12-full-2 (PC1 local). Need USB serial for the panic backtrace.
