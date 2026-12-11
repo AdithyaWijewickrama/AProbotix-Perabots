@@ -45,3 +45,6 @@
   .competition-summary, .competition-packages { grid-template-columns: 1fr; }
   .competition-head { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
+
+#usb-status{margin:12px 0 0}
+#usb-console{max-height:24rem;overflow:auto;font:13px/1.45 Consolas,monospace;background:#112d2d;color:#eefcf7}

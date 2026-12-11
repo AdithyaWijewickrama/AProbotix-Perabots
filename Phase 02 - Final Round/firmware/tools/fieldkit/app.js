@@ -74,6 +74,7 @@ function checkButtons() {
   $("run-test").disabled = !connected || activeBench || activeUsb || (!$("ready-row").hidden && !$("ready").checked);
   $("stop").disabled = !connected || activeUsb;
   $("usb-boot-row").hidden = $("image").value === "mega";
+  $("usb-latest").disabled = activeUsb;
   $("flash").disabled = activeBench || activeUsb || !$("usb-ready").checked || !$("port").value || !loadedTargetInfo[$("image").value];
 }
 $("ready").onchange = $("usb-ready").onchange = $("port").onchange = checkButtons;
@@ -139,10 +140,11 @@ function testFields() {
 $("check").onchange=testFields;
 testFields();
 
-async function job(id, status, max=390) {
+async function job(id, status, max=390, onUpdate) {
   for (let count=0;count<max;count++) {
     const response=await api("/api/job?id="+enc(id));
     status.textContent=response.state;
+    if(onUpdate)await onUpdate(response);
     if (response.state!=="running") return response;
     await wait(900);
   }
@@ -502,7 +504,9 @@ $("runs").onclick=async e=>{
       view("practice");showResult(info.result,id);files(id,info.files,$("result-files"));
       for(const [field,input] of Object.entries({distance:"actual-distance",left:"actual-left",load:"load",slip:"slip",braking_distance:"brake-distance",notes:"measurement-notes"}))$(input).value=info.measure?.[field]??"";
       if(lastTrajectory && info.measure?.distance && info.measure?.left)drawFloorPath(lastTrajectory,[Number(info.measure.distance),Number(info.measure.left)]);
-    }else if(e.target.dataset.mode==="usb"){view("usb");files(id,info.files,$("usb-result"));}
+    }else if(e.target.dataset.mode==="usb" && !activeUsb){
+      view("usb");await showUsbLog(id,info);
+    }
   }catch(error){showNotice(error.message,true);}
 };
 action("open-archive",async()=>{
@@ -658,15 +662,50 @@ async function scan(){
 }
 action("ports",scan);
 $("image").onchange=checkButtons;
+async function showUsbLog(id,info) {
+  const status=$("usb-status"), output=$("usb-console");
+  status.hidden=false;
+  status.textContent=info.result?.verified
+    ? "USB flash verified · "+info.result.port+" · "+info.result.target
+    : info.message || (info.state==="running" ? "USB uploader running…" : info.state);
+  if(!info.files.includes("usb.log")){
+    output.hidden=true;
+    output.textContent="";
+  }else{
+    try {
+      const response=await fetch("/api/file?id="+enc(id)+"&name=usb.log",{cache:"no-store"});
+      if(!response.ok)throw new Error("Uploader log unavailable. Use the download link to try again.");
+      const stdout=(await response.text()).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"")
+        .replace(/\r\n?/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+      const follow=output.hidden || output.scrollHeight-output.scrollTop-output.clientHeight<24;
+      output.hidden=false;
+      output.textContent=stdout || "Waiting for uploader output…";
+      if(follow)output.scrollTop=output.scrollHeight;
+    }catch(error){
+      output.hidden=false;
+      output.textContent=error.message;
+    }
+  }
+  if(info.state!=="running")files(id,info.files,$("usb-result"));
+}
+action("usb-latest",async()=>{
+  const {jobs}=await api("/api/history");
+  const latest=jobs.find(run=>run.mode==="usb");
+  if(!latest)throw new Error("No USB upload jobs have been recorded.");
+  const info=await api("/api/job?id="+enc(latest.id));
+  if(!activeUsb)await showUsbLog(latest.id,info);
+});
 action("flash",async()=>{
   if(!window.confirm("Write the selected firmware to the single attached USB board now?"))return;
   activeUsb=true;checkButtons();
   try {
     const {id}=await api("/api/usb",{target:$("image").value,port:$("port").value,confirmed:$("usb-ready").checked,
       manual_boot:!$("usb-boot-row").hidden && $("usb-manual-boot").checked});
-    const badge=document.createElement("p");$("usb-result").replaceChildren(badge);
-    const result=await job(id,badge,150);
-    files(id,result.files,$("usb-result"));
+    $("usb-result").replaceChildren();
+    $("usb-console").hidden=true;
+    const status=$("usb-status");
+    status.hidden=false;
+    const result=await job(id,status,150,info=>showUsbLog(id,info));
     if(result.state!=="done")throw new Error(result.message||"USB verification did not complete.");
     showNotice("USB flash verified on "+result.result.port+".");
   }finally{activeUsb=false;$("usb-ready").checked=false;checkButtons();}

@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Competition ESP upload and browser output
+
+- The 13:52 USB job on COM12 verified all four flash regions for the Section 1 exit competition ESP image. The 692,416-byte application write took 3.1 s. Manual download mode left the ESP in the bootloader until reset or power cycle.
+- Field Kit now displays the uploader output during a flash and can reopen recorded logs without writing the board again.
+
 ## 11 Dec 2026 – Section 1 exit packages in the Field Kit USB tab
 
 - Staged the verified 897 CPR Section 1 exit images for autonomous competition and web practice. The USB tab can select manual ESP download mode for the BOOT/RST sequence used successfully on this robot. Bluetooth COM entries are excluded from the USB board check.

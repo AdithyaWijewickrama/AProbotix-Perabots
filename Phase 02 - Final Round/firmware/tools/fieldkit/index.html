@@ -173,7 +173,10 @@
         <label class="checkrow" id="usb-boot-row"><input type="checkbox" id="usb-manual-boot" checked> ESP is in download mode. Hold BOOT, tap RST/EN, release BOOT, then scan ports again. Clear this option to try automatic reset.</label>
         <label class="checkrow"><input type="checkbox" id="usb-ready"> Robot battery disconnected, only this board on USB, and ESP external 5 V lead disconnected if flashing the ESP.</label>
         <button id="flash" class="danger" disabled>Verify and flash over USB</button>
-        <div id="usb-result" class="muted"></div>
+        <button id="usb-latest">Show latest upload log</button>
+        <p id="usb-status" class="muted" role="status" hidden></p>
+        <pre id="usb-console" aria-label="USB uploader output" tabindex="0" hidden></pre>
+        <div id="usb-result" class="exports"></div>
       </article>
       <article class="card">
         <h2>Before handover</h2>

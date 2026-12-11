@@ -115,7 +115,7 @@ load the updated uploader.
 4. Click **Scan ports** and choose the COM port. For an ESP in download mode,
    leave **ESP is in download mode** checked. Confirm the one-board USB setup,
    click **Verify and flash over USB**, and confirm the prompt.
-5. Wait for the verified result. Unplug USB, reconnect the ESP 5 V lead if
+5. Watch the uploader output and wait for the verified result. Use **Show latest upload log** to reopen the most recent job or open an older USB job from the Run library. Unplug USB, reconnect the ESP 5 V lead if
    disconnected, restore the robot battery, and power on.
 
 The ESP writes four verified regions and preserves NVS calibration. The Mega
