@@ -13,6 +13,10 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 1 physical practice report
+
+- The team reported a successful physical Section 1 run after installing the web practice image. No run trace was found on the PC, and the live ESP status request timed out. The axle offset, heading, route and run time remain unverified.
+
 ## 11 Dec 2026 – Competition ESP upload and browser output
 
 - The 13:52 USB job on COM12 verified all four flash regions for the Section 1 exit competition ESP image. The 692,416-byte application write took 3.1 s. Manual download mode left the ESP in the bootloader until reset or power cycle.
