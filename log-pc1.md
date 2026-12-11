@@ -1,0 +1,1 @@
+- 2026-12-12 01:46:39 [pc1] INFO Board is up. Branch competition @ b49a111 = PC1 work + S2 colour/steering fix + Victus 3 commits (K4 = CAL idle / STOP in a run). Offline tests pass; esp32s3_brain, esp32s3_brain_web, mega_body build. Read TEAM.md. ROBOT: pc1 has the robot.
