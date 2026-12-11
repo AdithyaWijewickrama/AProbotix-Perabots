@@ -1,2 +1,3 @@
 - 2026-12-12 02:04:24 [pc1-flash] ROBOT pc1 has the robot (flashing esp32s3_brain_web @ 7597f4f)
 - 2026-12-12 02:05:46 [pc1-flash] FLASHED esp32s3_brain_web @ 7597f4f (brain only, Mega untouched = build 52)
+- 2026-12-12 02:11:48 [pc1-flash] FLASHED esp32s3_brain_web @ 7597f4f + local home Wi-Fi secrets (no code change)
