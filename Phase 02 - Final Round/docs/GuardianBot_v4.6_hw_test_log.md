@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Web page timeouts traced to the ESP's radio link, not the HTTP code
+
+- Added the home Wi-Fi to the web image (local `wifi_secrets.h`, not in git), app SHA-256 `80c56201…b1168`. Flashed by USB. Boot trace: camera PID 0x76, home Wi-Fi 192.168.1.24, direct AP 192.168.4.1, start reason power on. Mega off (S3 on USB only).
+- Same symptom as before: ping answered at first (3–24 ms), port 80 accepted, but pages timed out. The team reported the direct AP page failing on a phone too.
+- Flashed a temporary probe build (not committed) that logs the web polling every 3 s. The page server ran 58–59 times per 3 s with no lock held, internal heap about 47 KB, Wi-Fi status "connected", IP 192.168.1.24. One request (`/`, 8,616 bytes, `/api/s` 3,666 bytes) did get answered; TCP connects took 1.1–7.3 s, matching the PC's SYN retries.
+- Then ping loss rose to 83 % (32-byte) and 96 % (1400-byte), and finally 100 %, while the brain still reported itself connected and polling. The PC to router ping at the same time: 0 % loss, 2 ms average.
+- Conclusion: the HTTP task and the router are not the cause; the ESP's Wi-Fi radio link drops packets. Not yet checked: signal strength at the robot (RSSI), robot distance to the router, USB-only power, camera clock interference near the antenna.
+
 ## 11 Dec 2026 – Web practice image flashed from the team PC; AP up, no home Wi-Fi
 
 - Flashed the fresh `esp32s3_brain_web` image (SHA-256 `2d1978d3…abc47`) by USB in manual download mode. The ESP showed as COM14 (ESP32-S3 rev v0.2, 8 MB PSRAM, MAC 68:9d:d2:c1:48:38). esptool verified all four regions; the 1,353,088-byte app took 6.3 s. The RTS reset left it in the bootloader; a watchdog reset started the app, which came back as COM15. Mega not flashed.
