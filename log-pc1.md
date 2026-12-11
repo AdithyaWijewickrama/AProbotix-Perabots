@@ -1,1 +1,2 @@
 - 2026-12-12 01:46:39 [pc1] INFO Board is up. Branch competition @ b49a111 = PC1 work + S2 colour/steering fix + Victus 3 commits (K4 = CAL idle / STOP in a run). Offline tests pass; esp32s3_brain, esp32s3_brain_web, mega_body build. Read TEAM.md. ROBOT: pc1 has the robot.
+- 2026-12-12 01:46:45 [pc1] NEED victus: switch to competition, run offline-tests/run.sh, then Webots S2 seeds 0-2 and a full mission (SIL_ROBOT). Post RESULT per seed: time, clues right, collisions.
