@@ -44,5 +44,15 @@ with a table per run, plus raw logs/paths next to it (small files only; link big
   result (the earlier one timed out), time.
 - One full run: must finish under 600 s; report section times.
 
+## UPDATE 11 Dec evening – run the jobs on the new section branches (all pushed)
+
+Run each job on its section's branch (not on `chatgpt/offline-fixes`):
+
+| Job | Branch @ commit | What changed | Runs |
+|---|---|---|---|
+| W3 | `claude/section3-dc4f22` @ `1b087ba` | Clue pieces are certain; the camera only fills missing pieces; a turn timed out within 2° is accepted | Seed 0 restart, clues 3,2,5,4 (was "Board unresolved"); seed 0 full run (cell chosen vs 7); restarts on layouts w08_s3, w24_s3, w25_s3; one full run < 600 s. Save the `board decision` log lines. |
+| W2 | `claude/section2-f8b7ad` @ `393b20c` | Rescan reopens long false walls; `CAM_TILES` default 0 | Team maze (`docs/webots/section2_team_maze_layout.json`) and reference with `-DCAM_TILES=1`; two random layouts with CAM_TILES 0 and 1. Score each with `test/tools/s2score.py`. Already done on this PC: team maze CAM 1/0 (old build), reference CAM 0 (new build) – all correct. |
+| W1 | `claude/section1-5d8e1e` @ `c26c561` | West-wall x fix, 3 entry tries, 2 cm shift threshold | S1-only SIL (`build_sil.sh -DSIL_ROBOT -DSIL_S1_ONLY`) on seeds 0, 1, 2, 3, 101, 202: time to `section 1 done`, contacts, end pose (x − 0.22 m, heading). Recovery on seed 1 with `-DSIL_S1_XERR=0.06f` and `-DSIL_S1_XERR=-0.07f`: look for `west wall puts x`, the shift or `try 2`, then `centred`, 0 contacts. |
+
 ## Order
 W3 first (two bugs are waiting on its logs), then W2, then W1. Commit after each job so the team can push results early.
