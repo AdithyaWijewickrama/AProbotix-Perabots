@@ -90,14 +90,14 @@ def prepare(folder, form):
     return truth
 
 
-def run(folder):
+def run(folder, *, brain_binary=BRAIN, section2_only=False):
     sim = folder / "simulation"
     world = sim / "worlds" / "fieldkit.wbt"
-    if not WEBOTS.is_file() or not BRAIN.is_file():
+    if not WEBOTS.is_file() or not brain_binary.is_file():
         raise RuntimeError("The local Webots executable or compiled SIL brain is unavailable.")
     brain = folder / "firmware" / "sil" / "brain_sil.exe"
     brain.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(BRAIN, brain)
+    shutil.copy2(brain_binary, brain)
     shutil.copy2(SOURCES / "protos" / "GuardianBot.proto", sim / "protos")
     judge = sim / "controllers" / "judge"
     control = sim / "controllers" / "mega_sil"
@@ -122,6 +122,8 @@ else:
     text = world.read_text(encoding="utf-8").replace("../../simulation/protos/GuardianBot.proto", "../protos/GuardianBot.proto")
     text = text.replace("https://raw.githubusercontent.com/cyberbotics/webots/R2025a/", "webots://")
     truth = json.loads((folder / "scenario.json").read_text(encoding="utf-8"))
+    if section2_only and truth["start"] != "maze":
+        raise ValueError("Section 2 verification requires a maze start.")
     # Run the hardware turning controller with the latest logged conservative motion settings.
     floor_layout = (folder / "scenario.json").resolve().as_posix()
     encoder_cpr = truth.get("simulation_profile", {}).get("encoder_cpr", FIELDKIT_ENCODER_CPR)
@@ -141,7 +143,8 @@ else:
                             "btn = 2 if 10 <= k < 16 else 0", 1)
     (control / "mega_sil.py").write_text(code, encoding="utf-8")
     text = text.replace('controller "test_runner"', f'controller "mega_sil"\n  controllerArgs [ {args} ]\n  supervisor TRUE')
-    text += '\nRobot {\n  name "judge"\n  controller "judge"\n  supervisor TRUE\n}\n'
+    judge_args = '\n  controllerArgs [ "section2-only" ]' if section2_only else ''
+    text += f'\nRobot {{\n  name "judge"\n  controller "judge"{judge_args}\n  supervisor TRUE\n}}\n'
     world.write_text(text, encoding="utf-8")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))

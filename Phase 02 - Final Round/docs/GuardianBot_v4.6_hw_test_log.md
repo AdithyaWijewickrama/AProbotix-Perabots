@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 2-only Webots
+
+- In the seed 16 control run, a +12° start was measured correctly by the side ToFs, then rejected by the ±4° startup guard. True heading was still 9.0° off at the first maze-cell boundary. With the K2 maze-start correction it was 0.2° off. In a separate Webots check, pressing K2 on the Section 1 START mark reported an entrance error and stayed within 2 cm of the placement.
+- The maze-only SIL runner starts on K2 and ends at the Section 2 result. The judge checks the true stop, body contacts above 55 mm, all four clues, shortest-route length and exact tile cells and colours. The first tuned suite passed all seven maze cases at 897 simulated CPR, including starts at ±12°.
+- Two runs in that suite recovered from brief link timeouts under concurrent Webots load. The SIL telemetry wait now accommodates host scheduling delays between lockstep frames. The hardware link still uses its normal timeout.
+- The final build passed all seven reruns, with correct exit pose, route length, clues and tile locations, zero recorded body contacts and zero link losses. Straight starts on seeds 0–3 took 378.9, 262.5, 197.8 and 253.5 simulated seconds. Tilted starts on seed 16 (+12°, −12°) and seed 30 (−12°) took 264.5, 264.1 and 265.6 seconds. Logs are in `offline-build/fieldkit/section2-final-*`. The physical robot was not tested.
+
 ## 11 Dec 2026 – Web practice camera connection
 
 - The prior USB startup capture identified the OV7670 (PID 0x76) and the ESP's home address of 192.168.1.24. HTTP still timed out from the PC and phone. The router-side cause remains unverified.

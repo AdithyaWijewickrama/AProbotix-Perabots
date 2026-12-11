@@ -47,3 +47,16 @@ None of this is needed to run the robot. It tests the robot code on many random 
 | `bash tools/camera_study/capture.sh <world> <tilt rad>` + `python tools/camera_study/detect.py <pitch>` | Fix 4 camera study: one board-look frame from a still robot, then the board detector on it (`results/fix4_camera_study.md`) |
 
 `tools/judge.py` is the supervisor that `run.sh` adds to its throwaway copy of the world. It is never in the test worlds themselves.
+
+## Section 2 only on Windows
+
+From the Final Round directory in Git Bash, build and run the maze-only brain:
+
+```bash
+SIL_OUT=brain_sil_section2 bash firmware/sil/build_sil.sh -DSIL_ROBOT -DSIL_S2_ONLY
+python -B test/tools/run_section2.py offline-build/section2-straight 0 1 2 3 --brain firmware/sil/brain_sil_section2.exe
+CROOK=12 python -B test/tools/run_section2.py offline-build/section2-plus12 16 --brain firmware/sil/brain_sil_section2.exe
+CROOK=-12 python -B test/tools/run_section2.py offline-build/section2-minus12 16 30 --brain firmware/sil/brain_sil_section2.exe
+```
+
+Each command takes a new output directory and writes a `summary.json` alongside the run logs and true pose traces. The judge checks the exit pose, body contacts above 55 mm, the shortest route length, all four clues, and the location and colour of every tile. The Field Kit uses rendered floor RGB when available and simulated floor-sensor readings otherwise.

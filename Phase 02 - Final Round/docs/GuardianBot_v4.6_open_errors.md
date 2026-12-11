@@ -22,6 +22,8 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 
 | Finding | Status in this copy |
 |---|---|
+| Section 2 entrance rejected a valid crooked start | K2 uses the measured side ToF angle at the entrance and stops if it cannot identify the maze. On seed 16, true entrance heading error fell from 9.0° to 0.2° at a +12° placement. Hardware verification pending. |
+| Section 2 SIL link timeouts during concurrent runs | The simulated link now allows host scheduling delays between lockstep frames. The hardware watchdog keeps its configured deadline. |
 | Section 1 rejected valid crooked starts | Fixed in code. The right pair and rear ToF must agree with the START corner before a larger correction is accepted. Updated Webots replays crossed the exit on seeds 0–3 without a recorded body contact. Physical alignment remains to be checked. |
 | Physical Section 1 exit alignment | Fixed in code and passed Webots seeds 1–3 at 897 simulated CPR. The brain turns to +Y before entering the opening and checks centring before reporting success. The physical K1 run with the earlier build had hit the wall left of the opening and stopped facing −X. Physical verification of the new exit routine remains pending. |
 | ESP web link during physical practice | The USB startup trace reported `192.168.1.24`. The PC could not reach the page, so the physical K1 run had no streamed telemetry. |

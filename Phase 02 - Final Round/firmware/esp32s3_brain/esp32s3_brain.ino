@@ -236,6 +236,11 @@ bool teleFresh = true;
 uint16_t teleStale = 0;        // fresh mode: old packets skipped in the last readTelemetry() call
 uint16_t teleWait = 0;         // packets still waiting after the last read = how old the data in use is (x 20 ms)
 bool readTelemetry(uint32_t timeoutMs) {
+#ifdef SIL
+  // Webots advances in lockstep with the brain. Host scheduling pauses can exceed
+  // the hardware watchdog without any elapsed simulation time or missing packets.
+  timeoutMs = max(timeoutMs, uint32_t(5000));
+#endif
   static uint8_t buf[128];
   static uint8_t st = 0, type = 0, len = 0, pos = 0;
   uint32_t t0 = millis();
@@ -1668,7 +1673,7 @@ bool s1StartYaw(float frontRight, float rearRight, float back, float &offset) {
 // Fix 1 (test plan): the robot may be placed a little crooked, and the gyro only knows how far it has turned.
 // While it stands still, the side ToF pairs give its angle to a straight wall beside it
 // (the east wall in the START area, the chamber / maze walls at the maze entrance). Same signs as sideAlign().
-void startHeading(int n = 15) {
+void startHeading(bool mazeStart, int n = 15) {
   float sum[2] = {0, 0}; int cnt[2] = {0, 0};
   float rightFrontSum = 0, rightRearSum = 0, rearSum = 0;
   int startSamples = 0;
@@ -1692,7 +1697,7 @@ void startHeading(int n = 15) {
     }
   }
   float th = 0;
-  const bool startWalls = startSamples > 0 && startSamples >= n / 2 &&
+  const bool startWalls = !mazeStart && startSamples > 0 && startSamples >= n / 2 &&
     s1StartYaw(rightFrontSum / startSamples, rightRearSum / startSamples, rearSum / startSamples, th);
   if (!startWalls) {
     int m = 0;
@@ -1700,7 +1705,8 @@ void startHeading(int n = 15) {
       if (cnt[k] > 0 && cnt[k] >= n / 2 && fabsf(sum[k] / cnt[k]) < 0.5f) { th += sum[k] / cnt[k]; m++; }
     if (!m) { logf_("start heading: no wall beside the robot - assuming it is straight"); return; }
     th /= m;
-    if (fabsf(th) > 0.07f) {
+    // K2 starts in the straight maze throat, where close side pairs measure the placement angle.
+    if (!mazeStart && fabsf(th) > 0.07f) {
       logf_("start heading: side ToF say %.1f deg off - too much to trust, assuming straight", th * 180.0f / PI_F);
       return;
     }
@@ -1713,13 +1719,13 @@ void startHeading(int n = 15) {
         startWalls ? "east and south START walls" : "side ToF pairs");
 }
 
-int whereAmI() {
+int whereAmI(bool mazeStart = false) {
 #ifdef PRACTICE_S1
   px = START_X; py = START_Y;                    // no walls to measure from: the robot is placed on the START mark
   logf_("PRACTICE S1: carpet %.2f x %.2f m, start pose %.3f %.3f facing +y", S1_W, S1_H, px, py);
   return 1;
 #endif
-  startHeading();
+  startHeading(mazeStart);
   float k = roundf(yaw / HP_F);
   turnTo(k * HP_F); stopNow(3);
   float wd[4] = {9, 9, 9, 9}, wox[4] = {0}, woy[4] = {0};
@@ -2561,7 +2567,20 @@ void loop() {
       runPhase3(true);
     } else {
       mazeInit(); gridInit(); exploring = true;
-      int sec = whereAmI();
+      const bool mazeRequested = rise & KEY_MAZE;
+      int sec = whereAmI(mazeRequested);
+      if (mazeRequested && sec != 2) {
+        fullStop();
+        logSection2(false, tSim);
+        logf_("maze incomplete, saved clues retained: entrance not identified");
+        show("MAZE INCOMPLETE", "Check start pose");
+        senseHook = nullptr;
+        out.out &= ~OUT_TCS_FLOOR;
+#ifdef WEB_DEBUG
+        webRunning = false;
+#endif
+        return;
+      }
       show(sec == 1 ? "SECTION 1" : "MAZE ENTRANCE START", "");
       if (sec == 1) {
         if (!runS1()) {
@@ -2614,7 +2633,11 @@ void loop() {
       out.out &= ~OUT_TCS_FLOOR;
       if (reachedExit) {
         logf_("section 2 maze done t=%.1fs", tSim);
+#if defined(SIL) && defined(SIL_S2_ONLY)
+        fullStop();
+#else
         runPhase3(false);
+#endif
       } else {
         fullStop();
         logf_("maze incomplete, saved clues retained");
