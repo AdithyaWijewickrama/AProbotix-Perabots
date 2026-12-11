@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Brain web image on the robot: Wi-Fi clean, but page requests hang
+
+- Team flashed `esp-exit-web` (power save off, app 1,354,304 bytes) to the robot's S3 (MAC 68:9d:d2:c1:48:38) by USB; all four regions verified.
+- Robot on battery, Live run disconnected, power-cycled: 5 pings 0 % loss, 10 ms average. `GET /zz` answered 404 in 36 ms. The next request, `GET /api/s`, got no bytes in 15 s; after it, `/api/maze` and `/` also got nothing, and a later `/api/s` got nothing in 90 s. TCP connects still opened in under 0.1 s.
+- So the radio link is fine and the brain's web server is stuck. The first routed page asked for (`/api/s`) never answered and everything after it queued. Not yet known: whether `/` alone works after a fresh power cycle, or whether the `/api/s` handler (`webStatusJson`) blocks with the Mega link up (on the bench without a Mega, `/api/s` answered once in 1.3 s).
+
 ## 11 Dec 2026 – Wi-Fi test sketch on the robot: link clean with the battery on
 
 - The Field Kit flashed the `esp-exit-web` package at 18:30 to an ESP on COM19 (all four regions verified). The S3 on the robot was still running `esp32s3_wifi_test`, so every Live run request failed (the sketch has no `/api/s`). COM19 looks like a different S3 board; not yet confirmed with the team.
