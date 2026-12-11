@@ -13,6 +13,27 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Field Kit USB flash: ESP did not start after a manual-boot flash
+
+- Found by the robot runs session on the robot S3 (native USB, 0x303A:0x1001): with "ESP is in download mode" the Field Kit used `--after no-reset`, so after a verified flash the ESP printed "Staying in bootloader" and did not start until RST was tapped. Automatic reset (`--before default-reset`) could not put the running app into download mode on this S3.
+- Fix (`flash.py`): manual download mode now ends with `--after watchdog-reset` (the app starts by itself; the COM port number can change, e.g. COM14 -> COM15). Manual mode stays the default and is now also the server default; the flash prompt repeats "hold BOOT, tap RST/EN, release BOOT".
+- The result now shows the chip MAC from the esptool log and whether it is the robot S3 (68:9d:d2:c1:48:38). The 18:30 Field Kit flash log shows MAC 94:a9:90:30:aa:d8: another board, not the robot.
+- Checked on the PC only: esptool v5.6.0 lists `watchdog-reset`; a dry run with the staged esp-exit-web package (esptool stubbed, no board written) built the new command and read the MAC from the 18:55 log. Not yet flashed to a board with the new command.
+
+## 11 Dec 2026 – Field Kit coordinate overlay and sensor check (PC only)
+
+- Arena lab and Live run: **Coordinates** toggle (grid every 0.25 m, origin and +X/+Y arrows, maze cells c0r0..c8r3, board positions, compass 0° = +X, 90° = +Y), pointer readout, click-to-pin distance and heading.
+- Live run: **Sensor check** panel. Enter measured values (true pose, 8 ToF, sonar, battery, floor/camera colour, line array, hand turn, hand push); 10 samples over 2 s, median, pass/fail; saved in `docs/runs/sensor-checks/`. Saved runs get a measured end pose check (`end-pose-check.json`).
+- Tested only with the fake brain, not the robot. No real sensor numbers yet.
+- The brain reports every reading asked for, with two limits: the colour classes only tell blue and green apart (white/red/black come out as floor or junk), and the line array, floor and camera colours only answer while idle (`/api/col`).
+
+## 11 Dec 2026 – Field Kit Live run tab (PC only)
+
+- New **Live run** tab in the Field Kit watches a brain run on the practice web image and draws it on the Arena lab drawing. PC only: no ESP or Mega change, nothing flashed.
+- Tested only with the new fake brain (`fieldkit/fake_brain.py`), not the robot: a scripted Section 1 run played, was saved and replayed; during the run only `/api/s` and `/api/maze` were asked; the stream toggles stopped `/api/maze` and `/api/map`; a simulated S3 restart and 30 % packet loss were handled (polling backs off to 3 s).
+- Still to check on the real robot: robot on the START mark -> the dot sits on the START dot (2.315, 0.125), heading 90°.
+- `flash.py` now uses `PLATFORMIO_CORE_DIR` (team PC: `D:\Programs\PlatformIO`), else `~/.platformio`.
+
 ## 11 Dec 2026 – Brain web build now set up like the test bench; new Field Kit image (not yet tested on the robot)
 
 - The team confirmed the test bench page works perfectly on the robot (same board, camera, power), so the hardware is fine.

@@ -20,6 +20,7 @@
     <button data-view="practice" aria-current="page"><span>◉</span> Practice bench</button>
     <button data-view="calibration"><span>◎</span> Calibration</button>
     <button data-view="arena"><span>▧</span> Arena lab</button>
+    <button data-view="live"><span>◌</span> Live run</button>
     <button data-view="library"><span>≡</span> Run library</button>
     <button data-view="competition"><span>◆</span> Competition firmware</button>
     <button data-view="usb"><span>⇣</span> USB firmware</button>
@@ -106,8 +107,83 @@
         <div class="section-head"><h2>Three-section arena</h2><span class="status">2.44 × 3.66 m</span></div>
         <canvas id="map" width="620" height="830" aria-label="Editable arena map and robot path"></canvas>
         <label class="row timeline">Replay <input type="range" id="timeline" min="0" max="100" value="100" disabled><span id="time-readout">Complete</span></label>
-        <div class="row legend"><span class="cyan">True path</span><span class="orange">Robot estimate</span><span class="red">Contact</span><button id="save-map" disabled>Save map image</button></div>
+        <div class="row legend"><span class="cyan">True path</span><span class="orange">Robot estimate</span><span class="red">Contact</span><label class="checkrow coords"><input type="checkbox" id="coords-arena"><span>Coordinates</span></label><button id="save-map" disabled>Save map image</button></div>
       </article>
+    </div>
+  </section>
+  <section id="live" class="view" hidden>
+    <p class="live-note"><b>Practice web images only</b> (esp32s3_brain_web / _s1practice). The competition image has Wi-Fi off (rule 4.2): there is nothing to watch there. The PC only listens; the physical stop on the robot is the primary stop.</p>
+    <div class="arena-grid">
+      <div>
+        <article class="card">
+          <div class="section-head"><h2>Brain link</h2><span class="status" id="live-link">Not connected</span></div>
+          <div class="row"><label for="live-ip">Robot IP</label><input id="live-ip" value="192.168.1.24" size="16" spellcheck="false"><button id="live-connect" class="primary">Connect</button><button id="live-disconnect" disabled>Disconnect</button></div>
+          <p class="muted small">Home Wi-Fi 192.168.1.24, or join GuardianBot-brain and use 192.168.4.1. Fake brain: 127.0.0.1:8770.</p>
+          <div class="row live-actions"><button id="live-start" disabled>Start Section 1</button><button id="live-stop" class="danger live-stop">STOP</button></div>
+          <canvas id="live-quality" width="420" height="80" aria-label="Request latency over the last 30 seconds"></canvas>
+          <p id="live-quality-text" class="muted small">No requests yet.</p>
+        </article>
+        <article class="card">
+          <div class="section-head"><h2>Robot</h2><span class="status" id="live-rec">Not recording</span></div>
+          <div id="live-kv" class="live-kv"></div>
+        </article>
+        <article class="card">
+          <h2>Streams</h2>
+          <p class="muted small">Status + pose + log (/api/s) every 1 s is always on. Off = the PC stops asking. During a run only /api/s and /api/maze are asked.</p>
+          <label class="checkrow"><input type="checkbox" id="live-on-maze" checked><span>S2 maze · /api/maze every 2 s</span></label>
+          <label class="checkrow"><input type="checkbox" id="live-on-map" checked><span>S1 box map · /api/map every 5 s (idle only)</span></label>
+          <label class="checkrow"><input type="checkbox" id="live-draw-rays" checked><span>Draw range rays (from /api/s, idle only)</span></label>
+          <label class="checkrow"><input type="checkbox" id="live-draw-path" checked><span>Draw planned path (from /api/s, idle only)</span></label>
+          <h3>Idle checks</h3>
+          <div class="row"><button id="live-col" disabled>Read floor / camera colour</button><button id="live-cam" disabled>Camera picture</button></div>
+          <p class="muted small">Button only, never during a run (camera pictures during runs caused watchdog restarts on 10 Dec).</p>
+          <div id="live-col-out" class="muted small"></div>
+          <canvas id="live-camera" width="288" height="192" hidden aria-label="Camera picture 48 by 32"></canvas>
+        </article>
+        <article class="card" id="sensor-check">
+          <div class="section-head"><h2>Sensor check</h2><span class="status" id="sc-status">Idle only</span></div>
+          <p class="muted small">Robot still and idle. Enter what you measured (tape, protractor, meter); leave a field empty to skip it. Capture takes 10 samples over 2 s and compares the medians.</p>
+          <h3>True pose (arena frame)</h3>
+          <div class="row sc-pose"><label>x m<input id="sc-x" type="number" step="0.005"></label><label>y m<input id="sc-y" type="number" step="0.005"></label><label>heading °<input id="sc-h" type="number" step="1"></label><button id="sc-pick">Click on map</button><button id="sc-start">= START mark</button></div>
+          <table class="sc-table"><thead><tr><th>Reading</th><th>Measured</th><th>Robot now</th></tr></thead><tbody id="sc-rows"></tbody></table>
+          <h3>Tolerances</h3>
+          <div class="row sc-tol"><label>ToF ± mm<input id="sc-tol-tof" type="number" value="20"></label><label>sonar ± mm<input id="sc-tol-sonar" type="number" value="20"></label><label>heading ± °<input id="sc-tol-heading" type="number" value="3"></label><label>pose ± mm<input id="sc-tol-pose" type="number" value="30"></label><label>battery ± V<input id="sc-tol-battery" type="number" value="0.2" step="0.05"></label></div>
+          <label>Label<input id="sc-label" placeholder="e.g. DO2 bench, robot on START"></label>
+          <div class="row"><button id="sc-mark">Mark before hand turn / push</button><button id="sc-capture" class="primary">Capture and compare (2 s)</button></div>
+          <p id="sc-mark-out" class="muted small"></p>
+          <div id="sc-result"></div>
+        </article>
+        <article class="card">
+          <div class="section-head"><h2>Request log</h2><span class="status" id="live-interval">1 s</span></div>
+          <pre id="live-requests" class="live-pre"></pre>
+        </article>
+        <article class="card">
+          <div class="section-head"><h2>Saved runs</h2><button id="live-refresh">Refresh</button></div>
+          <p class="muted small">Saved to docs/runs/&lt;date&gt;-&lt;section&gt;-&lt;n&gt;/ (.log, .track.csv, .map, .maze.json, meta.json, raw.jsonl).</p>
+          <div class="row"><select id="live-runs"></select><button id="live-load">Replay</button><button id="live-back" disabled>Back to live</button></div>
+          <div id="endpose" hidden>
+            <h3>Measured end pose</h3>
+            <p class="muted small">Where the robot really stopped (tape), in the arena frame. Compared with the brain's last estimate; saved in the run folder.</p>
+            <div class="row sc-pose"><label>x m<input id="ep-x" type="number" step="0.005"></label><label>y m<input id="ep-y" type="number" step="0.005"></label><label>heading °<input id="ep-h" type="number" step="1"></label></div>
+            <label>Note<input id="ep-note" placeholder="e.g. 12 mm left of the opening centre"></label>
+            <button id="ep-save">Compare and save</button>
+            <p id="ep-out" class="muted small"></p>
+          </div>
+        </article>
+      </div>
+      <div>
+        <article class="card map-card">
+          <div class="section-head"><h2 id="live-map-title">Live arena</h2><span class="status" id="live-pose">No pose</span></div>
+          <canvas id="live-map" width="620" height="830" aria-label="Live arena map with the robot pose"></canvas>
+          <label class="row timeline">Replay <input type="range" id="live-timeline" min="0" max="1000" value="1000" disabled><span id="live-time">Live</span></label>
+          <div class="row legend"><span class="cyan">Robot track</span><span class="orange">Boxes seen</span><span class="purple">Planned path</span><span class="red">Range hit</span><span class="coord-pose">True pose</span><label class="checkrow coords"><input type="checkbox" id="coords-live"><span>Coordinates</span></label></div>
+          <p class="muted small">The brain reports its pose in the arena frame: origin = south-west corner of Section 1, x east along the 2.44 m side, y north toward the maze, heading 0° = east, 90° = north. START = (2.315, 0.125) m facing north (the small green dot).</p>
+        </article>
+        <article class="card">
+          <div class="section-head"><h2>Brain log</h2><span class="status" id="live-lines">0 lines</span></div>
+          <pre id="live-log" class="live-pre live-log"></pre>
+        </article>
+      </div>
     </div>
   </section>
   <section id="library" class="view" hidden>
@@ -170,7 +246,7 @@
         <select id="image"><option value="esp-exit-autonomous">ESP32-S3 · Section 1 exit, competition</option><option value="esp-exit-web">ESP32-S3 · Section 1 exit, web practice with camera</option><option value="mega">Mega 2560 · calibrated 6 V body</option><option value="esp-practice">ESP32-S3 · diagnostic test bench</option><option value="esp-competition">ESP32-S3 · Section 2 recovery, 897 CPR</option><option value="esp-competition-baseline">ESP32-S3 · earlier autonomous, 897 CPR</option></select>
         <p id="usb-description">The competition image runs with Wi-Fi off. The web practice image keeps the robot dashboard.</p>
         <div class="row"><label for="port">USB port</label><select id="port"></select><button id="ports">Scan ports</button></div>
-        <label class="checkrow" id="usb-boot-row"><input type="checkbox" id="usb-manual-boot" checked> ESP is in download mode. Hold BOOT, tap RST/EN, release BOOT, then scan ports again. Clear this option to try automatic reset.</label>
+        <label class="checkrow" id="usb-boot-row"><input type="checkbox" id="usb-manual-boot" checked> ESP is in download mode (recommended, works on the robot S3). Hold BOOT, tap RST/EN, release BOOT, then scan ports again. After the flash the ESP restarts by itself; the COM port number can change. Clear this option to try automatic reset (did not work on the robot S3, 11 Dec).</label>
         <label class="checkrow"><input type="checkbox" id="usb-ready"> Robot battery disconnected, only this board on USB, and ESP external 5 V lead disconnected if flashing the ESP.</label>
         <button id="flash" class="danger" disabled>Verify and flash over USB</button>
         <button id="usb-latest">Show latest upload log</button>
