@@ -4,6 +4,7 @@ The build files in this folder come from the local `chatgpt/offline-fixes` branc
 
 | File | Board | Use |
 |---|---|---|
+| `guardianbot-esp32s3-camera-remote-897.factory.bin` | ESP32-S3 N16R8 | Autonomous 897 CPR build. Reads maze tiles with the camera and skips confirmed coloured dead ends. Webots tested. Physical validation pending. |
 | `guardianbot-esp32s3-section1-exit-897.factory.bin` | ESP32-S3 N16R8 | Autonomous candidate with the centred +Y Section 1 handoff, maze recovery and 897 CPR |
 | `guardianbot-esp32s3-section1-exit-camera.factory.bin` | ESP32-S3 N16R8 | Current web practice target with direct Wi-Fi and live camera/floor readings |
 | `guardianbot-esp32s3-section1-exit-web.factory.bin` | ESP32-S3 N16R8 | Same exit alignment with the practice web interface |
@@ -48,3 +49,5 @@ Use the normal upload target to preserve ESP calibration in NVS and Mega calibra
 ## Offline verification
 
 Run `bash offline-tests/run.sh` from the copied Phase 02 directory with the Webots MinGW compiler on PATH. See the saved build and test results in `offline-build`. The mission tests use saved maps and mocked movement. Actual sensor behaviour, Wi-Fi timing and claw placement require a robot test later.
+
+Camera-only remote tile build SHA-256 `ef7113c04ed65e1fb757a01fe33f1200c1ae016ae1672ef67104c931c93a1de6`.
