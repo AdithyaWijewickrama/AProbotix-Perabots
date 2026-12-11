@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – ESP32-S3 Wi-Fi works on its own (off the robot)
+
+- On the robot (brain web image, S3 on USB only): signal −63 to −77 dBm, channel 11, max TX power, yet 25 % ping loss with 420 ms average, and page connects of 0.9–4.0 s.
+- New bench sketch `firmware/selftest/esp32s3_wifi_test` (home Wi-Fi + AP `GuardianBot-wifitest`, tiny page, log every 2 s). Flashed with the S3 unplugged from the robot, on PC USB.
+- Power save ON (MIN, the default with AP+STA): RSSI −60 to −66 dBm, 15 pings 0 % loss, 105 ms average (max 512 ms); 5 page requests all 200 in 12–66 ms.
+- Power save forced OFF at 60 s: 15 pings 0 % loss, 17 ms average; 20 × 1400-byte pings 0 % loss, 10 ms average; 5 page requests all 200 in 12–21 ms.
+- The S3 board and its radio are fine. Power save adds delay but no loss. The heavy loss happens only with the S3 on the robot running the brain: next, run this same sketch with the S3 back on the robot (camera and wiring connected) to split robot hardware from brain firmware.
+
 ## 11 Dec 2026 – Web page timeouts traced to the ESP's radio link, not the HTTP code
 
 - Added the home Wi-Fi to the web image (local `wifi_secrets.h`, not in git), app SHA-256 `80c56201…b1168`. Flashed by USB. Boot trace: camera PID 0x76, home Wi-Fi 192.168.1.24, direct AP 192.168.4.1, start reason power on. Mega off (S3 on USB only).
