@@ -4,7 +4,8 @@
 // competition env esp32s3_brain does not include this file.
 //
 // Wi-Fi: the home network from wifi_secrets.h (page http://guardianbot-brain.local) and its own network
-// "GuardianBot-brain", page http://192.168.4.1. The access point also stays available on home Wi-Fi.
+// "GuardianBot-brain", page http://192.168.4.1, only when the home network is not found (11 Dec: AP+STA with the
+// camera running stalled the Wi-Fi on the robot; the test bench uses STA only and works).
 #pragma once
 #ifdef WEB_DEBUG
 #include <atomic>
@@ -406,7 +407,7 @@ void webTask(void *) {
 
 void webBegin() {
 #ifdef HOME_WIFI_SSID
-  WiFi.mode(WIFI_AP_STA);
+  WiFi.mode(WIFI_STA);                          // 11 Dec: STA only, like the test bench (AP+STA + camera stalled the Wi-Fi)
   WiFi.setHostname("guardianbot-brain");
   WiFi.begin(HOME_WIFI_SSID, HOME_WIFI_PASS);
   show("WIFI joining", HOME_WIFI_SSID);
@@ -422,8 +423,11 @@ void webBegin() {
     logf_("home Wi-Fi %s not found in 10 s - using its own network GuardianBot-brain", HOME_WIFI_SSID);
   }
 #endif
-  if (!webHomeWifi) WiFi.mode(WIFI_AP);
-  webDirectWifi = WiFi.softAP("GuardianBot-brain", "aprobotix26");
+  if (!webHomeWifi) {                           // own network only when the home Wi-Fi is not there
+    WiFi.mode(WIFI_AP);
+    webDirectWifi = WiFi.softAP("GuardianBot-brain", "aprobotix26");
+  }
+  WiFi.setSleep(false);                         // 11 Dec: power save adds ~100 ms per packet (pings 105 ms vs 17 ms off)
   auto home = []() { bweb.send_P(200, "text/html", BRAIN_PAGE); };
   webRoute("/", home, home);
   // v4.6x4: camera live view for calibration. /cam = page; /api/cam.bmp = the 48x32 brain picture (white-balanced),
@@ -674,7 +678,7 @@ void webBegin() {
   if (webDirectWifi)
     logf_("TEST BUILD: direct Wi-Fi GuardianBot-brain, camera http://%s/cam", WiFi.softAPIP().toString().c_str());
   else
-    logf_("TEST BUILD: direct Wi-Fi did not start");
+    logf_("TEST BUILD: direct Wi-Fi off (on home Wi-Fi)");
 }
 
 // called every 20 ms control step and in the idle loop

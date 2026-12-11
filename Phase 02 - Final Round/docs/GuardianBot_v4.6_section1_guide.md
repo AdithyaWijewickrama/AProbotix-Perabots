@@ -16,6 +16,7 @@ How Section 1 works on the brain, how to run and watch it from the web page, and
 - Copy `firmware/esp32s3_brain/wifi_secrets.example.h` to `wifi_secrets.h` (same folder) and type the home Wi-Fi name and password. Git ignores this file: never commit it.
 - At boot the robot joins the home Wi-Fi. The OLED shows `WIFI home` and the IP for a moment, and the log shows `page http://<IP>`. On 9 Dec it was **http://192.168.1.24**. `guardianbot-brain.local` did not work on the team PC: use the IP.
 - No home Wi-Fi within 10 s (or no `wifi_secrets.h`) → its own network `GuardianBot-brain`, http://192.168.4.1, as below.
+- 11 Dec: on home Wi-Fi the robot no longer runs `GuardianBot-brain` at the same time (STA only, like the test bench), and the camera task rests 10 ms after each frame in web builds. Both together stalled the Wi-Fi on the robot (pings fine, page requests hung). See the hw test log.
 - Why: the PC has one Wi-Fi card, so joining `GuardianBot-brain` takes the PC off the internet.
 
 **Wi-Fi upload:**

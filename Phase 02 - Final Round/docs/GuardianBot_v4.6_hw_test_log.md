@@ -13,6 +13,79 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Brain web build now set up like the test bench; new Field Kit image (not yet tested on the robot)
+
+- The team confirmed the test bench page works perfectly on the robot (same board, camera, power), so the hardware is fine.
+- Compared with the brain: same camera code (`cam_ov7670.h` identical), same build settings, and the test bench camera task also runs non-stop on core 0. The difference: on home Wi-Fi the test bench is STA only; the brain also ran its own `GuardianBot-brain` network (AP+STA).
+- Brain web build changes: STA only when the home Wi-Fi is joined (own network only when it is not found); camera task rests `CAM_WEB_GAP_MS` 10 ms after each frame (web builds only); power save off as before. Competition build unchanged. Host check passes.
+- Staged for the Field Kit as `esp-exit-web` (app 1,354,320 bytes, SHA-256 1c32cbba923eca77…; bootloader / partitions / boot_app0 as before). NOT yet flashed or tested on the robot.
+- Field Kit check: in manual-boot mode it flashes with `--after no-reset`, so the ESP stays in the bootloader until RST is pressed ("Staying in bootloader"). Auto mode uses an RTS reset, which does not work on this S3. `--after watchdog-reset` starts the app (used all day here). Reported to the Field Kit session; not changed here.
+
+## 11 Dec 2026 – Brain Wi-Fi failure traced to the camera task; test bench flashed on the robot
+
+- Brain web image with the camera not started (test build), robot battery on, S3 on USB, 5 V lead off: pings 0 % loss (3–17 ms average per round); `/`, `/api/s`, `/api/maze` all 200 in 15–42 ms; `/api/s` every 2 s for 80 s: 40 OK, 0 failed.
+- Camera hardware started (XCLK + frames into PSRAM) but `cameraTask` not created: 30 of 30 `/api/s` OK over 90 s, pings 0 % loss, 3–11 ms average.
+- So the camera task (core 0, never rests between frames) stalls the Wi-Fi. A fix is written but NOT tested and NOT committed: in WEB_DEBUG builds the task rests `CAM_WEB_GAP_MS` 10 ms after each frame (competition build unchanged).
+- Wi-Fi (OTA) upload to the brain failed: the PC firewall blocks the robot's connection back to the PC. USB with BOOT/RST still needed.
+- On the team's request the S3 test bench (`esp32s3_testbench`, home Wi-Fi) was flashed by USB on the robot: all four regions verified (app 1,362,304 bytes, SHA-256 starts 7661adf394ed368f). Page at http://192.168.1.24 loads (69,587 bytes in 0.12 s). Serial says "no telemetry from the Mega" (Mega not powered or link down at that moment).
+
+## 11 Dec 2026 – Brain web image: requests reach the brain only when the PC gives up; Wi-Fi then dies
+
+- Temporary test image (brain web + per-request USB log + `/api/big?n=` + camera pause; not committed). S3 on PC USB on the robot. The team reports the S3 5 V lead was also plugged in by mistake during part of this; now known.
+- Robot battery off (S3 on USB only): 100 % ping loss.
+- Battery on, after an RST: ping 6/6, 21 ms average. Each request reached the brain's handler exactly when curl closed the connection after its 12 s timeout (log at 24.38, 36.60, 48.80 s). The handler then sent 100 B in 2 ms and 4,000 B in 6 ms; 12,000 B took 10,034 ms (the client was gone). Within about a minute pings dropped to 100 % loss and the log went silent.
+- The plain Wi-Fi test sketch ran 30 min on the same robot without loss, so something the brain runs breaks the Wi-Fi over time. First suspect: the camera (continuous frames into PSRAM). Next: the same image with the camera not started.
+
+## 11 Dec 2026 – Brain web image on the robot: Wi-Fi clean, but page requests hang
+
+- Team flashed `esp-exit-web` (power save off, app 1,354,304 bytes) to the robot's S3 (MAC 68:9d:d2:c1:48:38) by USB; all four regions verified.
+- Robot on battery, Live run disconnected, power-cycled: 5 pings 0 % loss, 10 ms average. `GET /zz` answered 404 in 36 ms. The next request, `GET /api/s`, got no bytes in 15 s; after it, `/api/maze` and `/` also got nothing, and a later `/api/s` got nothing in 90 s. TCP connects still opened in under 0.1 s.
+- So the radio link is fine and the brain's web server is stuck. The first routed page asked for (`/api/s`) never answered and everything after it queued. Not yet known: whether `/` alone works after a fresh power cycle, or whether the `/api/s` handler (`webStatusJson`) blocks with the Mega link up (on the bench without a Mega, `/api/s` answered once in 1.3 s).
+
+## 11 Dec 2026 – Wi-Fi test sketch on the robot: link clean with the battery on
+
+- The Field Kit flashed the `esp-exit-web` package at 18:30 to an ESP on COM19 (all four regions verified). The S3 on the robot was still running `esp32s3_wifi_test`, so every Live run request failed (the sketch has no `/api/s`). COM19 looks like a different S3 board; not yet confirmed with the team.
+- The Mega OLED "OLED off (build 51)" is the normal build 50+ screen: the start-up result is drawn once and the brain's state is never shown.
+- Test sketch with the S3 mounted on the robot, camera and Mega cables connected, robot battery on, S3 5 V lead off, S3 on PC USB: home Wi-Fi joined, RSSI −51 to −66 dBm. With power save off (after 60 s): 20 pings 0 % loss, 6 ms average; 20 × 1400-byte pings 0 % loss, 8 ms average; 5 page requests all 200 in 13–15 ms.
+- The robot's power and the S3's place on the robot do not break the Wi-Fi. The earlier loss happened with the brain web image (power save on). Next: the brain web image with power save off (`a2e253e`) on this board, same setup.
+
+## 11 Dec 2026 – Brain web build: Wi-Fi power save off; images staged for the Field Kit on the team PC
+
+- `web_debug.h`: `WiFi.setSleep(false)` after the AP starts, so power save is off in both AP-only and home+AP modes (bench: 105 ms ping average with it on, 17 ms off). Link side only, no brain logic change. Not yet tested on the robot.
+- The Field Kit USB tab greyed out every target on this PC: nothing was staged (`offline-build/fieldkit/usb/manifest.json` missing). Built from `1f31f71` + this change and staged with checksums: `esp-exit-web` = `esp32s3_brain_web` with home Wi-Fi, app 1,354,304 bytes, SHA-256 `77523bd0…`; `esp-exit-autonomous` = competition `esp32s3_brain` (Wi-Fi off), app 692,352 bytes, `6691eae9…`; `mega` = build 51 hex `51b310ed…`. These are fresh builds, not ChatGPT's staged files. Nothing flashed.
+
+## 11 Dec 2026 – ESP32-S3 Wi-Fi works on its own (off the robot)
+
+- On the robot (brain web image, S3 on USB only): signal −63 to −77 dBm, channel 11, max TX power, yet 25 % ping loss with 420 ms average, and page connects of 0.9–4.0 s.
+- New bench sketch `firmware/selftest/esp32s3_wifi_test` (home Wi-Fi + AP `GuardianBot-wifitest`, tiny page, log every 2 s). Flashed with the S3 unplugged from the robot, on PC USB.
+- Power save ON (MIN, the default with AP+STA): RSSI −60 to −66 dBm, 15 pings 0 % loss, 105 ms average (max 512 ms); 5 page requests all 200 in 12–66 ms.
+- Power save forced OFF at 60 s: 15 pings 0 % loss, 17 ms average; 20 × 1400-byte pings 0 % loss, 10 ms average; 5 page requests all 200 in 12–21 ms.
+- The S3 board and its radio are fine. Power save adds delay but no loss. The heavy loss happens only with the S3 on the robot running the brain: next, run this same sketch with the S3 back on the robot (camera and wiring connected) to split robot hardware from brain firmware.
+
+## 11 Dec 2026 – Web page timeouts traced to the ESP's radio link, not the HTTP code
+
+- Added the home Wi-Fi to the web image (local `wifi_secrets.h`, not in git), app SHA-256 `80c56201…b1168`. Flashed by USB. Boot trace: camera PID 0x76, home Wi-Fi 192.168.1.24, direct AP 192.168.4.1, start reason power on. Mega off (S3 on USB only).
+- Same symptom as before: ping answered at first (3–24 ms), port 80 accepted, but pages timed out. The team reported the direct AP page failing on a phone too.
+- Flashed a temporary probe build (not committed) that logs the web polling every 3 s. The page server ran 58–59 times per 3 s with no lock held, internal heap about 47 KB, Wi-Fi status "connected", IP 192.168.1.24. One request (`/`, 8,616 bytes, `/api/s` 3,666 bytes) did get answered; TCP connects took 1.1–7.3 s, matching the PC's SYN retries.
+- Then ping loss rose to 83 % (32-byte) and 96 % (1400-byte), and finally 100 %, while the brain still reported itself connected and polling. The PC to router ping at the same time: 0 % loss, 2 ms average.
+- Conclusion: the HTTP task and the router are not the cause; the ESP's Wi-Fi radio link drops packets. Not yet checked: signal strength at the robot (RSSI), robot distance to the router, USB-only power, camera clock interference near the antenna.
+
+## 11 Dec 2026 – Web practice image flashed from the team PC; AP up, no home Wi-Fi
+
+- Flashed the fresh `esp32s3_brain_web` image (SHA-256 `2d1978d3…abc47`) by USB in manual download mode. The ESP showed as COM14 (ESP32-S3 rev v0.2, 8 MB PSRAM, MAC 68:9d:d2:c1:48:38). esptool verified all four regions; the 1,353,088-byte app took 6.3 s. The RTS reset left it in the bootloader; a watchdog reset started the app, which came back as COM15. Mega not flashed.
+- No boot trace was captured: the app had already booted when the port opened, and a USB-line reset did not restart it. The app logs only on events, so the port stays quiet when idle.
+- The PC scan saw the robot's AP `GuardianBot-brain`, so the image runs.
+- The robot is not on the home network: a ping sweep of 192.168.1.x found no device with its MAC. Cause: this PC has no `wifi_secrets.h` (kept out of git), so this build has no home Wi-Fi at all and runs its AP only. The earlier home-Wi-Fi HTTP timeouts at 192.168.1.24 are still not explained.
+- The PC cannot join the AP for tests without losing its internet link (no second Wi-Fi adapter), so the AP page check needs a phone.
+
+## 11 Dec 2026 – Fresh images built on the team PC (DESKTOP-ADITHYA)
+
+- The staged Field Kit images are not on this PC, so both images were rebuilt from `chatgpt/offline-fixes` (`1f31f71`) with PlatformIO in `D:\Programs\PlatformIO`. The host check passed first (warnings only).
+- Mega `mega_body` build 51 (897 CPR, KFF 0.22, PWM_MIN 54): 26,344 bytes of flash, the same size AVRDUDE verified earlier. `firmware.hex` SHA-256 `51b310ed…e786f`.
+- ESP `esp32s3_brain_web` (web practice, AP `GuardianBot-brain` kept): `firmware.bin` 1,353,088 bytes, SHA-256 `2d1978d3…abc47`; `bootloader.bin` `57be7946…31e84`; `partitions.bin` `ace02503…16da9`; `boot_app0.bin` `f94c5d78…a17f0`.
+- These are fresh builds. Their checksums differ from ChatGPT's staged images, which were built on another PC and are not available here to compare. Full hashes and copies: `offline-build/robot-runs-desktop-adithya-20261211/SHA256SUMS` (not in git).
+- Build setup on this PC: the pioarduino platform lacked `littlefs-python` and `esp-coredump`, and its auto-update could not replace the running `pio.exe`. Installed the two packages into the PlatformIO env, then built with `PLATFORMIO_OFFLINE=1`. Nothing was flashed.
+
 ## 11 Dec 2026 – Reading dead-end tiles without entering
 
 - A coloured dead end is complete once the camera has confirmed its colour and range evidence confirms three walls and one opening. The entrance and exit still require a visit. If the geometry or colour is uncertain the planner keeps investigating.
