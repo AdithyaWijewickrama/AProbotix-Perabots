@@ -1,0 +1,1 @@
+- 2026-12-12 03:06:59 [pc1-s2] FLASHED esp32s3_brain_web_tcs @ df37e53 (team request: S1 as before, S2 floor TCS only, camera off for tiles, wall centring gain 5; S3 unchanged). Not run in Webots or on the maze yet.
