@@ -792,6 +792,10 @@ void look() {
     // a real tile keeps its colour. The 2 left-edge columns (purple stripe) are skipped.
     static float sR[COLS][ROWS], sG[COLS][ROWS], sB[COLS][ROWS]; static int sN[COLS][ROWS];
     memset(sR, 0, sizeof(sR)); memset(sG, 0, sizeof(sG)); memset(sB, 0, sizeof(sB)); memset(sN, 0, sizeof(sN));
+#if S2_CAM_VIEW
+    static int sBl[COLS][ROWS], sGr[COLS][ROWS];   // pixels of the cell that are BLUE / GREEN on their own
+    memset(sBl, 0, sizeof(sBl)); memset(sGr, 0, sizeof(sGr));
+#endif
     for (int i = 0; i < nPix; i++) {
       if (pixIdx[i] % CAM_W < 2) continue;
       float wx = px + c_ * pixGx[i] - s_ * pixGy[i], wy = py + s_ * pixGx[i] + c_ * pixGy[i];
@@ -802,6 +806,13 @@ void look() {
       if (!ok[c][rr]) continue;
       float r, g, b;
       camRGB(camImg[pixIdx[i]], camGain, r, g, b);
+#if S2_CAM_VIEW
+      {                                          // 11 Dec night (real maze): a light wall face in the cell washed a
+        int pk = classify(r, g, b);              // green tile's mean out to 184/146/189 (junk): bright junk pixels
+        if (pk == JUNK && fmaxf(r, fmaxf(g, b)) >= CAM_WALL_MIN) continue;   // (walls) are not part of the floor
+        if (pk == BLUE) sBl[c][rr]++; else if (pk == GREEN) sGr[c][rr]++;
+      }
+#endif
       sR[c][rr] += r; sG[c][rr] += g; sB[c][rr] += b; sN[c][rr]++;
     }
     // Grey-world per frame: the black floor has a colour cast that changes with the light (run 12: the whole floor
@@ -831,7 +842,17 @@ void look() {
         if (fmaxf(r, fmaxf(g, b)) < 8 || hypotf(tx - camx, ty - camy) > (S2_CAM_VIEW ? CAM_TILE_RANGE : 0.47f) ||
             fabsf(gyroZ()) > 0.45f) continue;
       }
-      recordTile(c, rr, classify(r, g, b), false);
+      int k = classify(r, g, b);
+#if S2_CAM_VIEW
+      {                                          // 11 Dec night (real maze): the mean alone made false tiles next to a
+        int nb = sBl[c][rr], ng = sGr[c][rr];    // real one (a slice of it in the cell). A tile needs its colour on
+        const float share = CAM_TILE_SHARE * n;  // >= CAM_TILE_SHARE of the cell's pixels; a part-coloured cell
+        if (nb >= share && nb >= ng) k = BLUE;   // is no vote (JUNK) rather than floor, so it cannot clear a tile.
+        else if (ng >= share) k = GREEN;
+        else if (k == BLUE || k == GREEN || nb + ng >= 0.15f * n) k = JUNK;
+      }
+#endif
+      recordTile(c, rr, k, false);
     }
   }
   if (!MAZE_CAMERA_ONLY && (tele.flags & FLAG_TCS_NEW)) {
@@ -905,10 +926,31 @@ bool sureWall(int c, int r, int h) { const int *e = edgeRef(c, r, h); return e[1
 int nSureOpen(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += sureOpen(c, r, h); return k; }
 // Tiles are only in dead ends: a tile seen in a cell with 2+ sure openings is the camera spilling a neighbouring
 // tile into it - don't count it twice.
-bool tileCounts(int c, int r) {
+bool tileCountsAlone(int c, int r) {
   const bool confirmed = MAZE_CAMERA_ONLY ? evidence[c][r].cameraConfirmed : evidence[c][r].floorConfirmed;
   return confirmed && (seen[c][r] == BLUE || seen[c][r] == GREEN) && nSureOpen(c, r) <= 1;
 }
+#if S2_CAM_VIEW
+// 12 Dec (real maze run 3b): the camera put a second, false tile of the same colour in the cell next to a real one
+// (BLUE c2 r2 beside c2 r3, GREEN c5 r2 beside c5 r3). Two touching cells joined by an opening cannot both be dead
+// ends, so only one of them counts: the one with more sure walls, then fewer 'open' votes, then the lower index.
+int nSureWall(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += sureWall(c, r, h); return k; }
+int openVotes(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += edgeRef(c, r, h)[0]; return k; }
+bool tileCounts(int c, int r) {
+  if (!tileCountsAlone(c, r)) return false;
+  if (!MAZE_CAMERA_ONLY) return true;
+  for (int h = 0; h < 4; h++) {
+    int nc = c + DC[h], nr = r + DR[h];
+    if (!inGrid(nc, nr) || sureWall(c, r, h) || seen[nc][nr] != seen[c][r] || !tileCountsAlone(nc, nr)) continue;
+    int w = nSureWall(c, r), nw = nSureWall(nc, nr), o = openVotes(c, r), no = openVotes(nc, nr);
+    bool other = nw > w || (nw == w && (no < o || (no == o && nc * ROWS + nr < c * ROWS + r)));
+    if (other) return false;
+  }
+  return true;
+}
+#else
+bool tileCounts(int c, int r) { return tileCountsAlone(c, r); }
+#endif
 
 bool cameraSurveyedDeadEnd(int c, int r) {
   if (!MAZE_CAMERA_ONLY || !tileCounts(c, r) || (c == 0 && r == 0) ||
@@ -1223,7 +1265,10 @@ bool tofLat(float hd, float &lat) {
   float dist[2]; bool ok[2];
   for (int k = 0; k < 2; k++) {
     float df = D[pr[k][0]], dr = D[pr[k][1]];
-    ok[k] = df > TOF_MIN && df < 0.15f && dr > TOF_MIN && dr < 0.15f && fabsf(df - dr) < 0.03f;
+    // 12 Dec (real maze runs 1, 2, 5): the robot hugged the left wall (left pair 18-35 mm, right 60-85 mm) and hit
+    // walls. A ToF that close reads 30 mm (minus its offset), which failed "> TOF_MIN" - the wall it was about to
+    // touch counted as no wall. A reading under TOF_MIN is a wall at <= ~3.5 cm: keep it (D = 1.20 is "no wall").
+    ok[k] = df > 0.001f && df < 0.15f && dr > 0.001f && dr < 0.15f && fabsf(df - dr) < 0.03f;
     dist[k] = (fabsf(SENS[pr[k][0]].y) + 0.5f * (df + dr)) * cs;
   }
   if (ok[0] && ok[1]) lat = 0.5f * (dist[0] - dist[1]);
@@ -1241,7 +1286,8 @@ float mazeSpeed(float remaining) {
 void mazeSteer(float v, float hd, float lat, bool walls) {
   float tl;
   if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) { lat = tl; tofCentreN++; }
-  float want = hd + clampf(3.0f * lat, -0.21f, 0.21f);
+  // 12 Dec: on maze walls gain 3 -> 5 (25 mm off the centre gave only 4 deg, real maze runs hugged the left wall)
+  float want = hd + clampf((walls ? MAZE_LAT_K : 3.0f) * lat, -0.21f, 0.21f);
   driveLR(v, clampf(4.0f * wrapA(want - yaw), -1.0f, 1.0f));
 }
 
@@ -1266,7 +1312,8 @@ bool enterMaze() {
     float rem = 1.455f - py;
     if (rem < 0.004f) break;
     float cx, cy; centre(0, 0, cx, cy);
-    mazeSteer(mazeSpeed(rem), HP_F, px - cx, false);   // heading +y: line to the left when cx < px
+    mazeSteer(mazeSpeed(rem), HP_F, px - cx, true);    // heading +y: line to the left when cx < px; 12 Dec: centre on
+                                                       // the entrance walls (0.101-0.339 m, same width as a cell)
   }
   fullStop();
   return true;
@@ -1388,11 +1435,18 @@ bool runMaze() {
         wait++;
         if (MAZE_CAMERA_ONLY && S2_CAM_VIEW) {
           if (wait > CAM_WAIT_STEPS) {
-            int cc = c, cr = r, decided = 0;
-            for (int k = 0; k < 2; k++) {
-              if (edge(cc, cr, h) == WALL) break;
-              cc += DC[h]; cr += DR[h];
-              if (!inGrid(cc, cr) || !needed(cc, cr)) continue;
+            int decided = 0;
+            // 11 Dec night (real maze run 2): only the cells straight ahead were decided; with a wall ahead nothing
+            // was, and the maze was given up at c4 r3. Now: this cell, then up to 2 cells ahead, then the cells
+            // beside / behind through open edges.
+            for (int q = 0; q < 6; q++) {
+              int dh = q < 3 ? h : (h + (q == 3 ? 1 : q == 4 ? 3 : 2)) % 4, steps = q == 0 ? 0 : q == 1 ? 1 : q == 2 ? 2 : 1;
+              int cc = c, cr = r; bool blocked = false;
+              for (int s = 0; s < steps; s++) {
+                if (edge(cc, cr, dh) == WALL) { blocked = true; break; }
+                cc += DC[dh]; cr += DR[dh];
+              }
+              if (blocked || !inGrid(cc, cr) || !needed(cc, cr)) continue;
               TileEvidence &e = evidence[cc][cr];
               int k2 = e.cameraStreak >= 2 && (e.cameraClass == BLUE || e.cameraClass == GREEN) ? e.cameraClass : FLOOR;
               seen[cc][cr] = k2; e.cameraConfirmed = true; mapDirty = true; decided++;
@@ -1400,8 +1454,10 @@ bool runMaze() {
                     wait * STEP_S, k2 == BLUE ? "BLUE" : k2 == GREEN ? "GREEN" : "floor", e.cameraClass, e.cameraStreak);
             }
             if (!decided && wait > 3 * CAM_WAIT_STEPS) {
-              logf_("no reliable camera reading from c%d r%d heading %d", c + 1, r + 1, h);
-              return false;
+              logf_("no reliable camera reading from c%d r%d heading %d: exploring stops, driving to the exit", c + 1, r + 1, h);
+              exploring = false;
+              showMajority();
+              decided = 1;
             }
             if (decided) wait = 0;
           }
