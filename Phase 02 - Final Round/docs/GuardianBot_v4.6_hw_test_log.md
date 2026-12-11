@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Fresh images built on the team PC (DESKTOP-ADITHYA)
+
+- The staged Field Kit images are not on this PC, so both images were rebuilt from `chatgpt/offline-fixes` (`1f31f71`) with PlatformIO in `D:\Programs\PlatformIO`. The host check passed first (warnings only).
+- Mega `mega_body` build 51 (897 CPR, KFF 0.22, PWM_MIN 54): 26,344 bytes of flash, the same size AVRDUDE verified earlier. `firmware.hex` SHA-256 `51b310ed…e786f`.
+- ESP `esp32s3_brain_web` (web practice, AP `GuardianBot-brain` kept): `firmware.bin` 1,353,088 bytes, SHA-256 `2d1978d3…abc47`; `bootloader.bin` `57be7946…31e84`; `partitions.bin` `ace02503…16da9`; `boot_app0.bin` `f94c5d78…a17f0`.
+- These are fresh builds. Their checksums differ from ChatGPT's staged images, which were built on another PC and are not available here to compare. Full hashes and copies: `offline-build/robot-runs-desktop-adithya-20261211/SHA256SUMS` (not in git).
+- Build setup on this PC: the pioarduino platform lacked `littlefs-python` and `esp-coredump`, and its auto-update could not replace the running `pio.exe`. Installed the two packages into the PlatformIO env, then built with `PLATFORMIO_OFFLINE=1`. Nothing was flashed.
+
 ## 11 Dec 2026 – Web practice camera connection
 
 - The prior USB startup capture identified the OV7670 (PID 0x76) and the ESP's home address of 192.168.1.24. HTTP still timed out from the PC and phone. The router-side cause remains unverified.
