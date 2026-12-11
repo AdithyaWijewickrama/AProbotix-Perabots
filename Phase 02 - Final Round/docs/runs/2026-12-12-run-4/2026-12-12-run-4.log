@@ -1,0 +1,10 @@
+[ 123.2] link lost - waiting for the Mega
+[   0.6] start heading: no wall beside the robot - assuming it is straight
+[   0.6] turn -0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end -0.0 deg, 0.02 s
+[   0.6]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   0.7] start walls: right 272 mm, back 191 mm, front 182 mm, left 98 mm (sonar 369) -> x 2.100 y 0.269
+[   0.7] start walls disagree with the START mark by > 6 cm - using the mark
+[   0.7] start pose 2.315 0.125
+[   0.7] S2_RESULT blue=0 green=0 right=0 left=0 steps=-1 exit=0 seconds=0.0
+[   0.7] S2_VISITS unique=0 repeat_entries=0
+[   0.7] maze incomplete, saved clues retained: entrance not identified

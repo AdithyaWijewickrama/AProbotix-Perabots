@@ -1,0 +1,60 @@
+{
+  "expected": null,
+  "detected": {
+    "blue": 9,
+    "green": 0,
+    "right": 5,
+    "left": 4
+  },
+  "tiles_counted": [
+    {
+      "column": 2,
+      "row": 1,
+      "colour": "BLUE"
+    },
+    {
+      "column": 2,
+      "row": 2,
+      "colour": "BLUE"
+    },
+    {
+      "column": 2,
+      "row": 3,
+      "colour": "BLUE"
+    },
+    {
+      "column": 4,
+      "row": 1,
+      "colour": "BLUE"
+    },
+    {
+      "column": 5,
+      "row": 3,
+      "colour": "BLUE"
+    },
+    {
+      "column": 7,
+      "row": 4,
+      "colour": "BLUE"
+    },
+    {
+      "column": 8,
+      "row": 2,
+      "colour": "BLUE"
+    },
+    {
+      "column": 9,
+      "row": 1,
+      "colour": "BLUE"
+    },
+    {
+      "column": 9,
+      "row": 4,
+      "colour": "BLUE"
+    }
+  ],
+  "reached_exit": true,
+  "duration_s": 280.8,
+  "route_steps": 17,
+  "matches": null
+}

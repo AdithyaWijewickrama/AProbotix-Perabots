@@ -1,0 +1,42 @@
+# brain log over Wi-Fi (/api/s), esp32s3_brain_web with CAM_TILE_SHARE; 1 s polls, status lines dropped
+# run 3a: camera booted WITHOUT white paper (paper placed a few seconds after power-on); stopped by the team ~52 s
+[1043.4] link lost - waiting for the Mega
+[   0.6] start heading: placed -2.6 deg off straight (side ToF pairs)
+[   1.0] turn +3 deg [1.5/0.60 new]: peak 18 deg/s, past 0.0 deg, end +0.2 deg, 0.38 s
+[   1.0]   data age max 0 ms, skipped 0, peak PWM L -66 R 60
+[   1.1] maze entrance x: left ToF 0.044 -> 0.206 (gap wall) or 0.111 (arena wall): using 0.206
+[   6.9] turn -180 deg [1.5/0.60 new]: peak 51 deg/s, past 0.0 deg, end -0.3 deg, 5.82 s
+[   6.9]   data age max 0 ms, skipped 0, peak PWM L 74 R -70
+[   6.9] starting at the maze entrance y~1.275
+[   6.9] S2 camera view: tilt 104 deg = 24.6 deg down, lens 67 mm ahead, 159 mm up, camera edges off
+[  13.1] turn +180 deg [1.5/0.60 new]: peak 54 deg/s, past 179.9 deg, end +0.5 deg, 5.88 s
+[  13.1]   data age max 0 ms, skipped 0, peak PWM L 68 R -72
+[  14.2] tile floor at c1 r2 (camera)
+[  14.4] tile BLUE at c1 r3 (camera)
+[  14.8] turn +2 deg [1.5/0.60 new]: peak 7 deg/s, past 0.0 deg, end +0.9 deg, 0.16 s
+[  14.8]   data age max 0 ms, skipped 0, peak PWM L -56 R 56
+[  16.2] tile floor at c1 r4 (camera)
+[  16.8] tile BLUE at c1 r4 (camera)
+[  22.5] turn -177 deg [1.5/0.60 new]: peak 50 deg/s, past 0.0 deg, end -0.1 deg, 5.76 s
+[  22.5]   data age max 0 ms, skipped 0, peak PWM L 68 R -74
+[  22.6] tile floor at c1 r1 (camera)
+[  29.7] tile floor at c1 r3 (camera)
+[  30.2] tile floor at c2 r3 (camera)
+[  30.2] turn +179 deg [1.5/0.60 new]: peak 59 deg/s, past 0.0 deg, end +0.8 deg, 5.76 s
+[  30.2]   data age max 0 ms, skipped 0, peak PWM L -72 R 76
+[  31.8] tile floor at c1 r4 (camera)
+[  34.2] tile floor at c2 r2 (camera)
+[  35.6] turn -87 deg [1.5/0.60 new]: peak 52 deg/s, past 0.0 deg, end -0.8 deg, 3.20 s
+[  35.6]   data age max 0 ms, skipped 0, peak PWM L 68 R -72
+[  36.5] tile BLUE at c2 r2 (camera)
+[  41.1] turn -93 deg [1.5/0.60 new]: peak 53 deg/s, past 0.1 deg, end +0.1 deg, 3.38 s
+[  41.1]   data age max 0 ms, skipped 0, peak PWM L 68 R -72
+[  46.4] tile BLUE at c2 r3 (camera)
+[  46.9] turn -180 deg [1.5/0.60 new]: peak 55 deg/s, past 0.0 deg, end -0.3 deg, 5.78 s
+[  46.9]   data age max 0 ms, skipped 0, peak PWM L 68 R -72
+[  47.9] turn +2 deg [1.5/0.60 new]: peak 17 deg/s, past 0.0 deg, end +0.8 deg, 0.26 s
+[  47.9]   data age max 0 ms, skipped 0, peak PWM L -62 R 56
+[  48.4] turn +1 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +1.1 deg, 0.02 s
+[  48.4]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[  49.4] turn +1 deg [1.5/0.60 new]: peak 5 deg/s, past 0.0 deg, end +0.9 deg, 0.24 s
+[  49.4]   data age max 0 ms, skipped 0, peak PWM L -68 R 66
