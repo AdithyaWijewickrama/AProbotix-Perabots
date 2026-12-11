@@ -2092,6 +2092,16 @@ bool carrying = false;
 // Only on while lineFollowS3 is set (Section 3 sets it after the line calibration), so Section 1/2 drive as before.
 bool lineFollowS3 = false;
 uint32_t lfSteps = 0, lfAll = 0;                    // log: steps steered on the tape / all Section 3 drive steps
+// v4.6 S3 (11 Dec 2026): a Section 3 restart in Webots found cell 7, picked the piece, then stopped because the
+// placement turn timed out. With a piece in the claw the slow finish can circle the 0.7 deg window. A turn that
+// times out within 2 deg of its target is good enough here: the reverse drive into the cell steers on the map line.
+static bool turnS3(float target, float tol) {
+  if (turnTo(target, tol)) return true;
+  float e = fabsf(wrapA(target - yaw));
+  if (e < 0.035f) { logf_("[S3] turn timed out %.1f deg from the target - accepted", e * 57.2958f); return true; }
+  logf_("[S3] turn timed out %.1f deg from the target", e * 57.2958f);
+  return false;
+}
 bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool follow = true, float stopTol = 0.004f) {
   crossDone = 0;
   float x0 = px, y0 = py, L = hypotf(tx - x0, ty - y0);
@@ -2099,7 +2109,7 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
   float ux = (tx - x0) / L, uy = (ty - y0) / L;
   int sg = follow ? segOf({x0, y0}, {tx, ty}) : -1;
   float hd = atan2f(uy, ux) + (reverse ? PI_F : 0);
-  if (fabsf(wrapA(hd - yaw)) > 0.06f && !turnTo(wrapA(hd), 0.012f)) return false;
+  if (fabsf(wrapA(hd - yaw)) > 0.06f && !turnS3(wrapA(hd), 0.012f)) return false;
   float lfI = 0;
   bool arrived = false;
   for (int n = 0; n < 3000; n++) {
@@ -2269,19 +2279,122 @@ void logSection2(bool reachedExit, float start) {
 }
 
 int board[10];   // 0 empty, BLUE, GREEN
-int winningCell(int clan, int line[3]) {
-  int lines[8][3];
-  int n = 0;
-  for (int j = 0; j < 3; j++) { lines[n][0] = MAGIC[0][j]; lines[n][1] = MAGIC[1][j]; lines[n++][2] = MAGIC[2][j]; }  // along the entry
+static void boardLines(int lines[8][3]) {
+  int n = 0;   // v4.6 S3: rows first (rulebook: "we recommend choosing a winning move along a horizontal row")
   for (int i = 0; i < 3; i++) { for (int j = 0; j < 3; j++) lines[n][j] = MAGIC[i][j]; n++; }
+  for (int j = 0; j < 3; j++) { lines[n][0] = MAGIC[0][j]; lines[n][1] = MAGIC[1][j]; lines[n++][2] = MAGIC[2][j]; }  // along the entry
   lines[n][0] = 6; lines[n][1] = 5; lines[n++][2] = 4;
-  lines[n][0] = 8; lines[n][1] = 5; lines[n++][2] = 2;
-  for (int k = 0; k < n; k++) {
+  lines[n][0] = 8; lines[n][1] = 5; lines[n][2] = 2;
+}
+// all winning cells of one board as a bit mask (bit p = position p); first = the first one in line order
+static int winMask(const int b[10], int clan, int *first = nullptr, int line[3] = nullptr) {
+  int lines[8][3], mask = 0;
+  boardLines(lines);
+  if (first) *first = 0;
+  for (int k = 0; k < 8; k++) {
     int mine = 0, empty = 0, e = 0;
-    for (int j = 0; j < 3; j++) { if (board[lines[k][j]] == clan) mine++; else if (!board[lines[k][j]]) { empty++; e = lines[k][j]; } }
-    if (mine == 2 && empty == 1) { memcpy(line, lines[k], sizeof(int) * 3); return e; }
+    for (int j = 0; j < 3; j++) { if (b[lines[k][j]] == clan) mine++; else if (!b[lines[k][j]]) { empty++; e = lines[k][j]; } }
+    if (mine == 2 && empty == 1) {
+      if (first && !*first) { *first = e; if (line) memcpy(line, lines[k], sizeof(int) * 3); }
+      mask |= 1 << e;
+    }
   }
-  return 0;
+  return mask;
+}
+int winningCell(int clan, int line[3]) {
+  int e;
+  winMask(board, clan, &e, line);
+  return e;
+}
+
+// ---- v4.6 S3 board decision (11 Dec 2026). Webots seed 0 picked cell 8 (winning 7) and a restart stopped with
+// "Board unresolved": the camera board look (3:B 4:B 9:B) replaced the clue colour of cell 4 (GREEN). Rule now:
+// pieces placed by the clues are certain. The camera and the ToF only place the pieces the clues cannot.
+// Every way to put the missing pieces on the free cells is a candidate board. ToF occupancy with exactly 4 cells
+// must match it (if no candidate matches, the ToF is ignored); camera colours and other ToF hits vote. The move is
+// the cell that wins on the most best-scoring candidates. clue[] = board from the clues; result in board[].
+struct BoardDecision { int cell, line[3], nCand, nBest, nAgree, score, missing; bool tofUsed, camUsed; };
+// fills cand[] for one code (base 3 over the free cells); false if the colour counts do not fit
+static bool boardCandidate(int code, const int clue[10], const int fr[9], int nf, int mb, int mg, int cand[10]) {
+  memcpy(cand, clue, 10 * sizeof(int));
+  int nb = 0, ng = 0;
+  for (int i = 0; i < nf; i++) { int v = code % 3; code /= 3; cand[fr[i]] = v == 1 ? BLUE : v == 2 ? GREEN : 0; nb += v == 1; ng += v == 2; }
+  return nb == mb && ng == mg;
+}
+// the first line (rows, then along the entry, then diagonals) through cell that wins for clan on board b; its index
+static int winLine(const int b[10], int clan, int cell, int line[3]) {
+  int lines[8][3]; boardLines(lines);
+  for (int k = 0; k < 8; k++) {
+    int mine = 0, has = 0;
+    for (int j = 0; j < 3; j++) { mine += b[lines[k][j]] == clan; has += lines[k][j] == cell; }
+    if (has && mine == 2 && !b[cell]) { memcpy(line, lines[k], sizeof(int) * 3); return k; }
+  }
+  return 99;
+}
+BoardDecision decideBoard(int clan, const int clue[10], const int cam[10], const int occ[], int occN) {
+  BoardDecision r = {0, {0, 0, 0}, 0, 0, 0, -1000, 0, false, false};
+  int mb = 2, mg = 2, fr[9], nf = 0;
+  for (int p = 1; p <= 9; p++) {
+    if (clue[p] == BLUE) mb--; else if (clue[p] == GREEN) mg--; else fr[nf++] = p;
+  }
+  r.missing = mb + mg;
+  if (mb < 0 || mg < 0) return r;
+  bool occAt[10] = {};
+  for (int i = 0; i < occN; i++) if (occ[i] >= 1 && occ[i] <= 9) occAt[occ[i]] = true;
+  // the camera only counts if it agrees with every known fact: the clue pieces it saw, and no piece on a cell
+  // the ToF passes found empty (Webots restart: camera 3:B 4:B 9:B with a GREEN clue piece in 4 and 9 empty)
+  r.camUsed = true;
+  for (int p = 1; p <= 9; p++)
+    if (cam[p] && ((clue[p] && cam[p] != clue[p]) || (occN == 4 && !occAt[p]))) r.camUsed = false;
+  int camOk[10] = {};
+  for (int p = 1; p <= 9; p++) if (r.camUsed) camOk[p] = cam[p];
+  int total = 1;
+  for (int i = 0; i < nf; i++) total *= 3;
+  static int keep[10][10];                         // per winning cell: the first best candidate where it wins
+  int votes[10] = {};
+  for (int pass = 0; pass < 2 && !r.nBest; pass++) {
+    bool hard = occN == 4 && pass == 0;            // exact ToF occupancy first; without it only if nothing fits
+    if (pass == 1 && occN != 4) break;
+    r.tofUsed = hard;
+    for (int code = 0; code < total; code++) {
+      int cand[10];
+      if (!boardCandidate(code, clue, fr, nf, mb, mg, cand)) continue;
+      bool ok = true;
+      if (hard) for (int p = 1; p <= 9; p++) if ((cand[p] != 0) != occAt[p]) ok = false;
+      if (!ok) continue;
+      r.nCand++;
+      int sc = 0;
+      for (int i = 0; i < nf; i++) {
+        int p = fr[i];
+        if (camOk[p]) sc += cand[p] == camOk[p] ? 2 : cand[p] ? 0 : -1;
+        if (!hard && occAt[p] && cand[p]) sc += 1;
+      }
+      if (sc > r.score) { r.score = sc; r.nBest = 0; memset(votes, 0, sizeof(votes)); }
+      if (sc < r.score) continue;
+      r.nBest++;
+      int m = winMask(cand, clan);
+      for (int p = 1; p <= 9; p++) if (m & (1 << p)) { if (!votes[p]) memcpy(keep[p], cand, sizeof(cand)); votes[p]++; }
+    }
+  }
+  // most votes; a tie goes to the cell whose win is a row (then along the entry, then a diagonal)
+  int bestK = 99;
+  for (int p = 1; p <= 9; p++) {
+    if (!votes[p]) continue;
+    int ln[3], k = winLine(keep[p], clan, p, ln);
+    if (votes[p] > r.nAgree || (votes[p] == r.nAgree && k < bestK)) { r.nAgree = votes[p]; r.cell = p; bestK = k; }
+  }
+  if (r.cell) { memcpy(board, keep[r.cell], sizeof(board)); winLine(board, clan, r.cell, r.line); }
+  return r;
+}
+// camera alone is enough only if it saw exactly the missing pieces, on free cells, in the right colours, agreed
+// with every clue piece it saw, and all best candidates give the same move
+bool cameraDecides(const int clue[10], const int cam[10], const BoardDecision &d) {
+  return d.cell && d.camUsed && d.missing > 0 && d.score == 2 * d.missing && d.nAgree == d.nBest;
+}
+void logDecision(const char *what, const BoardDecision &d) {
+  logf_("[S3] board decision (%s): %d candidates, %d best (score %d, ToF %s, camera %s), cell %d wins on %d of them",
+        what, d.nCand, d.nBest, d.score, d.tofUsed ? "exact" : "vote", d.camUsed ? "used" : "IGNORED (contradicts clues/ToF)",
+        d.cell, d.nAgree);
 }
 
 // ---- v4.3 claw: servoL = grip, servoR = lift
@@ -2297,7 +2410,7 @@ bool pickPiece(int clan) {
   P2 cp = clan == BLUE ? COLLECT_B : COLLECT_G;
   float sgn = cp.y > COLLECT_JUNC.y ? 1 : -1;
   if (!go(COLLECT_JUNC) || !driveLine(cp.x, cp.y - sgn * 0.135f, 0.10f) ||
-      !turnTo(wrapA(atan2f(-sgn, 0)), 0.01f)) return false;
+      !turnS3(wrapA(atan2f(-sgn, 0)), 0.01f)) return false;
   liftSet(false, 0.3f);
   gripSet(false);
   if (!driveLine(cp.x, cp.y - sgn * POCKET_OFF, 0.05f, true, false)) return false;
@@ -2311,7 +2424,7 @@ bool placePiece(int pos) {
   if (pos < 1 || pos > 9 || board[pos]) return false;
   P2 c = POS_CELL[pos];
   float ax = c.x + 0.20f;
-  if (!go({ax, c.y}) || !turnTo(0.0f, 0.008f) ||
+  if (!go({ax, c.y}) || !turnS3(0.0f, 0.008f) ||
       !driveLine(c.x + POCKET_OFF, c.y, 0.05f, true, false)) return false;
   liftSet(false, 0.6f);                          // set it down, then let go
   gripSet(false, 0.5f);
@@ -2327,7 +2440,7 @@ int inspectBoard(int occOut[10]) {
   int hits[10] = {0};
   for (int k = 0; k < 2; k++) {
     float y = k == 0 ? 2.90f : 3.20f;
-    if (!go({1.70f, y}) || !turnTo(PI_F, 0.01f)) return -1;
+    if (!go({1.70f, y}) || !turnS3(PI_F, 0.01f)) return -1;
     const float tx = 0.52f;
     Seg sg = {{0.50f, y}, {1.70f, y}};
     int nStep = 0, nNear[4] = {0, 0, 0, 0}; float dMin[4] = {9, 9, 9, 9};   // v4.6x14: run 10 found 0 with pieces there
@@ -2529,36 +2642,6 @@ bool saveClues(int nb, int ng, int R, int L) {
   return savedAll;
 }
 
-// Complete clues corroborated by ToF occupancy can resolve an incomplete
-// camera scan. Otherwise fill from the camera and any remaining usable clues.
-bool resolveBoard(const int camera[10], const int occupied[10], int count) {
-  if (count != 4) return false;
-  int clueBlue = 0, clueGreen = 0;
-  for (int i = 0; i < count; ++i) {
-    clueBlue += board[occupied[i]] == BLUE;
-    clueGreen += board[occupied[i]] == GREEN;
-  }
-  if (clueBlue == 2 && clueGreen == 2) {
-    logf_("[S3] ToF corroborated all four clue positions");
-    return true;
-  }
-  int candidate[10] = {}, blue = 0, green = 0, unknown = 0;
-  for (int i = 0; i < count; ++i) {
-    int p = occupied[i];
-    candidate[p] = camera[p] ? camera[p] : board[p];
-    blue += candidate[p] == BLUE;
-    green += candidate[p] == GREEN;
-    unknown += candidate[p] == 0;
-  }
-  if (blue > 2 || green > 2 || (unknown && blue < 2 && green < 2)) return false;
-  for (int i = 0; i < count; ++i) {
-    int p = occupied[i];
-    if (!candidate[p]) candidate[p] = blue == 2 ? GREEN : BLUE;
-  }
-  memcpy(board, candidate, sizeof(candidate));
-  return true;
-}
-
 void stopSection3(const char *reason) {
   lineFollowS3 = false;
   stopDrive();
@@ -2592,11 +2675,10 @@ void runPhase3(bool restart) {
 
   memset(board, 0, sizeof(board));
   int clueCol[4] = {BLUE, GREEN, BLUE, GREEN}, clueVal[4] = {nb, ng, R, L};
-  bool incomplete = false;
   for (int i = 0; i < 4; i++) {
     int v = clueVal[i];
     if (v >= 1 && v <= 9 && !board[v]) { board[v] = clueCol[i]; logf_("[S3] clue %d -> position %d", i + 1, v); }
-    else { incomplete = true; logf_("[S3] clue %d value %d unusable", i + 1, v); }
+    else logf_("[S3] clue %d value %d unusable", i + 1, v);
   }
 
   out.out &= ~OUT_TCS_FLOOR;
@@ -2604,24 +2686,33 @@ void runPhase3(bool restart) {
       !calibrateLine()) return stopSection3("Board approach failed");
   lineFollowS3 = true; lfSteps = lfAll = 0;      // v4.6x8: steer on the tape from here to the END
   if (!driveLine(EXIT_JUNC.x, EXIT_JUNC.y)) return stopSection3("Board approach failed");
-  int seenB[10];
-  int lookResult = boardLook(seenB);
-  if (lookResult < 0) return stopSection3("Board turn failed");
-  if (lookResult == 1) {
-    memcpy(board, seenB, sizeof(board));
-  } else {
-    for (int p = 1; p <= 9; ++p)
-      if (seenB[p] && seenB[p] != board[p]) incomplete = true;
-    int lines[3];
-    if (incomplete || !winningCell(clan, lines)) {
+  // v4.6 S3 decision: complete clues place all 4 pieces -> no board look, no inspection (rulebook: no unnecessary
+  // inspection). Otherwise the camera, then (if the camera is not enough) the ToF inspection place the missing ones.
+  int clueB[10], seenB[10] = {}, none[1] = {0};
+  memcpy(clueB, board, sizeof(clueB));
+  BoardDecision dec = decideBoard(clan, clueB, seenB, none, 0);
+  if (dec.missing < 0 || (dec.missing == 0 && !dec.cell) || dec.nCand == 0) return stopSection3("Clues do not fit the board");
+  if (dec.missing > 0) {
+    logf_("[S3] clues place %d of 4 pieces -> looking at the board", 4 - dec.missing);
+    int lookResult = boardLook(seenB);
+    if (lookResult < 0) return stopSection3("Board turn failed");
+    dec = decideBoard(clan, clueB, seenB, none, 0);
+    logDecision("clues + camera", dec);
+    if (!cameraDecides(clueB, seenB, dec)) {
+      logf_("[S3] camera not enough -> ToF inspection");
       int occupied[10];
       int count = inspectBoard(occupied);
-      if (!resolveBoard(seenB, occupied, count)) return stopSection3("Board unresolved");
+      if (count < 0) return stopSection3("Inspection route failed");
+      dec = decideBoard(clan, clueB, seenB, occupied, count);
+      logDecision("clues + camera + ToF", dec);
     }
+    if (dec.cell && dec.nAgree < dec.nBest) logf_("[S3] evidence leaves %d boards open - best guess", dec.nBest);
   }
-  int line[3] = {0, 0, 0};
-  int win = winningCell(clan, line);
-  if (!win) return stopSection3("No winning move");
+  if (!dec.cell) return stopSection3("No winning move");
+  for (int r = 0; r < 3; r++) logf_("[S3] board %c %c %c", " BG"[board[MAGIC[r][0]] == BLUE ? 1 : board[MAGIC[r][0]] == GREEN ? 2 : 0],
+                                    " BG"[board[MAGIC[r][1]] == BLUE ? 1 : board[MAGIC[r][1]] == GREEN ? 2 : 0],
+                                    " BG"[board[MAGIC[r][2]] == BLUE ? 1 : board[MAGIC[r][2]] == GREEN ? 2 : 0]);
+  int win = dec.cell, *line = dec.line;
   logf_("[S3] winning move: position %d completes %d-%d-%d", win, line[0], line[1], line[2]);
   if (!pickPiece(clan)) return stopSection3("Pickup route failed");
   if (!placePiece(win)) return stopSection3("Placement failed");

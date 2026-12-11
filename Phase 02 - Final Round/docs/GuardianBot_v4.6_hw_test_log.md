@@ -13,6 +13,15 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 3 board decision: clues first, camera only fills gaps (code only, not on the robot)
+
+- Webots Section 3 restart, seed 0, clues 3, 2, 5, 4 (all four pieces placed by the clues, winning cell 7). The camera board look read `3:B 4:B 9:B`, but the clue puts a GREEN piece in 4. The camera colour replaced the clue, the board then held 3 blue pieces, and the brain stopped with "Board unresolved" at 61.7 s. The ToF inspection had found the right cells: hits 2/3/4/5 = 11/10/10/20.
+- The same camera reading on the seed 0 full run (clues 3, 2, 3, 3 place only 3 B and 2 G) explains cell 8 instead of 7: a blue piece in 4 makes 8-3-4 a win. The full-run board-look log is not saved yet: it is a Webots job for the HP Victus (W3).
+- Fix in `esp32s3_brain.ino` (Section 3 only): pieces placed by the clues are certain. Complete clues mean no board look and no inspection. Otherwise every way to place the missing pieces is a candidate board. ToF occupancy with exactly 4 cells must match. The camera counts only if it agrees with every clue piece and puts no piece on a cell the ToF found empty. The move is the cell that wins on the most remaining candidates; a tie goes to a row win, as the rulebook recommends. The camera alone skips the ToF inspection only if it saw exactly the missing pieces in the right colours. New log lines: `board decision (...)`, `board B G .` rows.
+- Placement turn timeout (a Webots restart found cell 7, picked the piece, then the placement turn timed out): a Section 3 turn that times out within 2° of its target is now accepted for the pick, place, inspection and line-drive turns. The reverse drive into the cell steers on the map line. A turn more than 2° off still stops the run.
+- Offline regression: the two Webots cases, a camera that contradicts a clue or the ToF, a camera that saw only one piece, a ToF set that cannot fit the clues, the turn rule, and a sweep of all 720 legal boards with a winning move. Complete clues, or clues + correct camera, always give a winning cell. With 2 clue pieces and the ToF only (no usable colours) the brain guesses wrong on 224 of the 720 boards: a colour source is still needed when the clues overlap.
+- Host check, offline regressions and the SIL (`-DSIL_ROBOT`) build passed. The ESP images were not compiled here (no PlatformIO on this PC). No Webots run of the new code yet, and nothing was flashed.
+
 ## 11 Dec 2026 – Section 1 exit retries and west-wall x fix (v4.6t, simulation only)
 
 - Review of the S1 exit: any single problem at the opening ended the whole run (`SECTION 1 STOPPED`): a timed-out turn to +Y, a blocked approach, or an offset over 2 cm. Before entering there was no absolute x check, and the old-build K1 run hit the divider beside the opening.
