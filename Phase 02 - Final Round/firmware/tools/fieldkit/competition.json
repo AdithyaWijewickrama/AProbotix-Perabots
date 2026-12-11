@@ -1,5 +1,13 @@
 {
   "builds": {
+    "section1-exit-897": {
+      "name": "Section 1 exit alignment · 897 CPR",
+      "commit": "f11ef302e0522d40c8ca5c11e020b2e0f46ede00",
+      "target": "esp-exit-autonomous",
+      "image": "guardianbot-esp32s3-section1-exit-897.factory.bin",
+      "sha256": "2eae9722e44c33321bd5cd23e3764a227d7795819ffced463dab5382872f66f0",
+      "notes": "Latest autonomous candidate. All three 897 CPR Section 1 replays parked centred and facing +Y. Section 3 placement still needs verification."
+    },
     "section2-897": {
       "name": "Section 2 recovery · 897 CPR",
       "commit": "ed14a5c6da036b6edd967f28cf52b8b14c026651",
@@ -60,6 +68,18 @@
     }
   },
   "runs": [
+    {
+      "id": "exit-full-897",
+      "build": "section1-exit-897",
+      "setting": "webots",
+      "label": "Reference layout · 897 CPR",
+      "scope": "Full attempt",
+      "result": "Cleared Sections 1 and 2, timed out in Section 3",
+      "elapsed_s": 600.0,
+      "clock": "Simulation limit",
+      "notes": "The maze clues matched. The board controller selected cell 8 while the layout's winning cell was 7.",
+      "replay": "arena-exit-fullcpr897-seed0"
+    },
     {
       "id": "recovery-maze",
       "build": "section2-897",

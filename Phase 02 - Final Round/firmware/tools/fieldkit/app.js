@@ -73,6 +73,7 @@ function currentIp() { return $("robot-ip").value.trim(); }
 function checkButtons() {
   $("run-test").disabled = !connected || activeBench || activeUsb || (!$("ready-row").hidden && !$("ready").checked);
   $("stop").disabled = !connected || activeUsb;
+  $("usb-boot-row").hidden = $("image").value === "mega";
   $("flash").disabled = activeBench || activeUsb || !$("usb-ready").checked || !$("port").value || !loadedTargetInfo[$("image").value];
 }
 $("ready").onchange = $("usb-ready").onchange = $("port").onchange = checkButtons;
@@ -639,7 +640,7 @@ async function scan(){
   const {ports,staged}=await api("/api/ports");
   loadedTargetInfo=staged;
   $("port").innerHTML='<option value="">Select a port</option>'+ports.map(p=>'<option value="'+esc(p.port)+'">'+esc(p.port+" · "+p.description)+'</option>').join("");
-  $("usb-description").textContent=Object.keys(staged).length+" verified packages staged. Use the autonomous ESP image after a successful practice run.";
+  $("usb-description").textContent=Object.keys(staged).length+" packages staged. The competition image runs with Wi-Fi off. The web practice image keeps the robot dashboard.";
   checkButtons();
 }
 action("ports",scan);
@@ -648,7 +649,8 @@ action("flash",async()=>{
   if(!window.confirm("Write the selected firmware to the single attached USB board now?"))return;
   activeUsb=true;checkButtons();
   try {
-    const {id}=await api("/api/usb",{target:$("image").value,port:$("port").value,confirmed:$("usb-ready").checked});
+    const {id}=await api("/api/usb",{target:$("image").value,port:$("port").value,confirmed:$("usb-ready").checked,
+      manual_boot:!$("usb-boot-row").hidden && $("usb-manual-boot").checked});
     const badge=document.createElement("p");$("usb-result").replaceChildren(badge);
     const result=await job(id,badge,150);
     files(id,result.files,$("usb-result"));
@@ -657,7 +659,7 @@ action("flash",async()=>{
   }finally{activeUsb=false;$("usb-ready").checked=false;checkButtons();}
 });
 
-const entry = {"/arena":"arena","/calibration":"calibration","/competition":"competition"}[location.pathname];
+const entry = {"/arena":"arena","/calibration":"calibration","/competition":"competition","/usb":"usb"}[location.pathname];
 const replayId = new URLSearchParams(location.search).get("run");
 if (entry === "arena" && replayId) {
   openArenaRun(replayId).catch(error=>{view("arena");showNotice(error.message,true);});

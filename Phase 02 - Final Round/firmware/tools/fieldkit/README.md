@@ -72,14 +72,14 @@ reference captures. Use **Practice bench** for powered checks and recordings.
 
 ## Compare competition firmware
 
-Open **Competition firmware** to compare two Wi-Fi-disabled ESP32-S3
+Open **Competition firmware** to compare the Wi-Fi-disabled ESP32-S3
 images built for the 897 CPR setup. Each USB package carries the exact
 source commit and SHA-256 checksums. **Open USB firmware** selects that
 package for the normal USB confirmation and verification.
 
-Start the practice comparison with **Section 2 recovery**. Its Webots
-maze attempt matched all four clues. The same attempt placed in the wrong
-board cell, so check the piece and winning cell on the physical arena.
+The latest **Section 1 exit alignment** candidate parked centred in three
+Webots replays. Its full replay matched all four maze clues, then selected
+the wrong board cell. Check the piece and winning cell on the physical arena.
 Review **Test evidence** for the archived physical trials and the Webots
 replays. The quickest archived physical finish shown, v4.6x10 at 421 s,
 used incorrect maze counts. The floor-sensor v4.6x11 run reached END in
@@ -96,25 +96,28 @@ those figures. Observations are saved in
 **Read installed ESP** requests the practice bench's web status and shows
 the Mega link, reported battery voltage and saved CPR when available.
 
-## Flashing without Wi-Fi
+## Upload through Field Kit
 
-Four packages are staged in **offline-build/fieldkit/usb**.
+The browser page controls the USB uploader on this PC. Open **USB firmware**
+and choose one of the staged targets in **offline-build/fieldkit/usb**.
 
-- **ESP32-S3 Section 2 recovery** and **earlier autonomous:** the two
-  checksummed images listed on the Competition firmware tab. Both default to
-  897 CPR and load the robot's saved calibration if present.
-- **ESP32-S3 practice:** the currently tested forward-ramp bench build, for
-  venue testing if you need to restore it.
-- **Mega 2560:** the already verified 6 V body build with 897 CPR, KFF 0.22
-  and PWM_MIN 54. Keep the installed build when it is working.
+1. Turn off the robot, disconnect the battery and close serial monitors.
+2. For the ESP, disconnect its external 5 V PWR lead and attach only its
+   native USB to the PC. Hold **BOOT**, tap and release **RST/EN**, then
+   release **BOOT**. For the Mega, attach only the Mega by USB.
+3. Select **ESP32-S3 · Section 1 exit, competition** for Wi-Fi-off autonomous
+   use or **ESP32-S3 · Section 1 exit, web practice** for robot web controls.
+   Select **Mega 2560 · calibrated 6 V body** only when installing the Mega
+   image. The existing verified Mega remains usable with either ESP build.
+4. Click **Scan ports** and choose the COM port. For an ESP in download mode,
+   leave **ESP is in download mode** checked. Confirm the one-board USB setup,
+   click **Verify and flash over USB**, and confirm the prompt.
+5. Wait for the verified result. Unplug USB, reconnect the ESP 5 V lead if
+   disconnected, restore the robot battery, and power on.
 
-Choose **USB firmware**. Switch the robot off, disconnect the battery, unplug
-the ESP external 5 V lead when flashing the ESP, and attach only the intended
-board over USB. Scan ports, select the board, confirm the setup and verify.
-The ESP uploader writes the bootloader, partition table, boot selection and app
-separately to preserve NVS. The Mega uploader writes the flash image and
-preserves EEPROM. Disconnect USB before restoring normal power. Confirm the
-OLED, Mega link and K4 calibration before handover.
+The ESP writes four verified regions and preserves NVS calibration. The Mega
+programmer verifies the flash while preserving EEPROM. The competition image
+boots with Wi-Fi off. The robot dashboard has no browser upload page.
 
 ## Arena lab
 

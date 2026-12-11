@@ -131,7 +131,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < size < 65536:
                     raise ValueError("Invalid request size.")
                 self.reply(self.action(name,json.loads(self.rfile.read(size))))
-            elif name in ("/","/calibration","/arena","/competition","/app.js","/style.css"):
+            elif name in ("/","/calibration","/arena","/competition","/usb","/app.js","/style.css"):
                 file = HERE / (name[1:] if name in ("/app.js","/style.css") else "index.html")
                 self.reply(file.read_bytes(),kind=mimetypes.guess_type(file)[0] or "application/octet-stream")
             elif name == "/api/state":
@@ -256,7 +256,10 @@ class Handler(BaseHTTPRequestHandler):
             if form.get("confirmed") is not True:
                 raise ValueError("Confirm the one-board USB setup.")
             ident, folder = new_folder("usb",form)
-            start_worker(folder,lambda _stop:bench.write_json(folder/"result.json",flash.flash(form["target"],form["port"],folder)),DEVICE)
+            def worker(_stop):
+                result = flash.flash(form["target"], form["port"], folder, manual_boot=form.get("manual_boot") is True)
+                bench.write_json(folder/"result.json",result)
+            start_worker(folder,worker,DEVICE)
             return {"id":ident}
         raise ValueError("Unknown action.")
 

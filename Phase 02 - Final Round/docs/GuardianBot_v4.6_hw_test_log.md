@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 1 exit packages in the Field Kit USB tab
+
+- Staged the verified 897 CPR Section 1 exit images for autonomous competition and web practice. The USB tab can select manual ESP download mode for the BOOT/RST sequence used successfully on this robot. Bluetooth COM entries are excluded from the USB board check.
+- The Mega package is the existing 6 V image. The browser controls the PC's USB uploader. No board was flashed during this setup.
+
 ## 11 Dec 2026 – Section 1 parking centred at the maze opening
 
 - Section 1 now plans to an approach point inside the divider, turns to +Y, then enters the transition chamber at up to 0.10 m/s. Front and diagonal ranges can stop the approach. Before reporting success it confirms the chamber width and lateral offset from both side ToFs. Failed alignment stops the routine before the maze.

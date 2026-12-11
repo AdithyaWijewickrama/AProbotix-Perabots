@@ -10,7 +10,12 @@ from arena import ROOT
 from competition import ESP_REGIONS, USB, package_parts, read_catalog
 
 PIO = Path.home() / ".platformio"
-TARGETS = ("esp-competition", "esp-competition-baseline", "esp-practice", "mega")
+EXIT_WEB = {
+    "target": "esp-exit-web",
+    "image": "guardianbot-esp32s3-section1-exit-web.factory.bin",
+    "sha256": "44be3f30fdb0033c040772fa9e195872731a9d3753cc345dde4ffd9401664122",
+}
+TARGETS = ("esp-exit-autonomous", "esp-exit-web", "esp-competition", "esp-competition-baseline", "esp-practice", "mega")
 
 
 def sha(path):
@@ -19,7 +24,7 @@ def sha(path):
 
 def stage():
     manifest = {}
-    for build in read_catalog()["builds"].values():
+    for build in (*read_catalog()["builds"].values(), EXIT_WEB):
         if not build.get("target"):
             continue
         try:
@@ -51,10 +56,11 @@ def stage():
 
 def ports():
     from serial.tools.list_ports import comports
-    return [{"port":p.device,"description":p.description,"vid":p.vid,"pid":p.pid} for p in comports()]
+    return [{"port":p.device,"description":p.description,"vid":p.vid,"pid":p.pid}
+            for p in comports() if p.vid is not None]
 
 
-def flash(target, port, folder):
+def flash(target, port, folder, manual_boot=False):
     if target not in TARGETS:
         raise ValueError("Select one of the staged firmware targets.")
     connected = ports()
@@ -72,8 +78,10 @@ def flash(target, port, folder):
         command = [str(tool/"avrdude.exe"),"-C",str(tool/"avrdude.conf"),"-p","atmega2560","-c","wiring","-P",port,
                    "-b","115200","-D","-U","flash:w:firmware.hex:i"]
     else:
-        command = [str(PIO/"penv"/"Scripts"/"esptool.exe"),"--chip","esp32s3","--port",port,"--baud","921600",
-                   "--before","default-reset","--after","hard-reset","write-flash","-z","--flash-mode","dio",
+        reset = ["--before","no-reset","--after","no-reset","--baud","460800"] if manual_boot else [
+            "--before","default-reset","--after","hard-reset","--baud","921600"]
+        command = [str(PIO/"penv"/"Scripts"/"esptool.exe"),"--chip","esp32s3","--port",port,*reset,
+                   "write-flash","-z","--flash-mode","dio",
                    "--flash-freq","80m","--flash-size","detect"]
         for file, (address, _size) in ESP_REGIONS.items():
             command.extend([hex(address),str(package/file)])
