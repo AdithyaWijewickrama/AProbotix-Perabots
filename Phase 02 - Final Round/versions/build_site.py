@@ -177,6 +177,7 @@ footer { margin-top: 40px; color: var(--text-muted); font-size: 12.5px; }
   <p class="sub">PeraBots 2026 University Final, team AProbotix. Speeds are from the same Webots arena with a neutral
   judge supervisor (Section 1 = robot enters the maze, Section 2 = robot leaves the maze, END = reaches the END point).
   Latest version: <b id="latestname"></b>.
+  <a class="viewlink" href="progress.html">Section progress: real runs, Webots, open problems &rarr;</a><br>
   <a class="viewlink" href="viewer.html">Open the PCBs, printed parts and decks in 3-D &rarr;</a>
   <a class="viewlink" href="ground_truth.html" style="margin-left:18px">Ground truth: firmware vs the real robot &rarr;</a></p>
 
@@ -414,6 +415,109 @@ def build_viewer(vs):
     print("viewer: %d versions, %d models" % (len(models), n))
 
 
+REPO_URL = "https://github.com/AdithyaWijewickrama/AProbotix-Perabots/blob/HEAD/Phase%2002%20-%20Final%20Round/"
+RUN_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_(v46[a-z0-9]*)_([a-z0-9]+)_run(\d+)")
+SITE_EXT = (".html", ".svg", ".png", ".jpg")      # copied into _site/runs/, the rest link to GitHub
+
+
+def repo_link(rel):
+    from urllib.parse import quote
+    return REPO_URL + quote(rel.replace(os.sep, "/"))
+
+
+def md_inline(text, base="docs/"):
+    """Tiny markdown -> HTML for log lines: escape, **bold**, `code`, [text](link)."""
+    t = html.escape(text, quote=False)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
+
+    def lk(m):
+        href = m.group(2)
+        if not re.match(r"https?:", href):
+            href = repo_link(os.path.normpath(os.path.join(base, href)))
+        return '<a href="%s" target="_blank" rel="noopener">%s</a>' % (href, m.group(1))
+    return re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lk, t)
+
+
+def read_log():
+    """docs/GuardianBot_v4.6_hw_test_log.md -> [{title, html}], newest first (as written)."""
+    src = os.path.join(ROOT, "docs", "GuardianBot_v4.6_hw_test_log.md")
+    if not os.path.exists(src):
+        return []
+    out, cur = [], None
+    for line in open(src, encoding="utf-8").read().splitlines():
+        if line.startswith("## "):
+            cur = {"title": line[3:].strip(), "lines": []}
+            out.append(cur)
+        elif cur is not None and line.strip() and not line.startswith("---"):
+            cur["lines"].append(line.strip())
+    for e in out:
+        items = [md_inline(re.sub(r"^[-*]\s+", "", x)) for x in e.pop("lines")]
+        e["html"] = "<ul>" + "".join("<li>%s</li>" % x for x in items) + "</ul>"
+        e["title_html"] = md_inline(e["title"])
+    return out
+
+
+def read_runs(log):
+    """docs/runs/* grouped by run (date_version_kind_runN); html/svg/png copied to _site/runs/."""
+    rdir = os.path.join(ROOT, "docs", "runs")
+    groups, other = {}, []
+    os.makedirs(os.path.join(OUT, "runs"), exist_ok=True)
+    for p in sorted(glob.glob(os.path.join(rdir, "*"))):
+        name = os.path.basename(p)
+        if name.lower().endswith(SITE_EXT):
+            shutil.copy(p, os.path.join(OUT, "runs", name))
+            href = "runs/" + name
+        else:
+            href = repo_link("docs/runs/" + name)
+        m = RUN_RE.match(name)
+        f = {"name": name, "href": href}
+        if not m:
+            other.append(f)
+            continue
+        key = m.group(0)
+        g = groups.setdefault(key, {"key": key, "date": m.group(1), "kind": m.group(3), "run": int(m.group(4)),
+                                    "version": "v4.6" + m.group(2)[3:], "files": []})
+        g["files"].append(f)
+    runs = sorted(groups.values(), key=lambda g: (g["date"], g["run"]), reverse=True)
+    for g in runs:     # the hw-log heading that names this version and run number
+        pat = re.compile(r"(?=.*%s\b)(?=.*\brun %d\b)" % (re.escape(g["version"]), g["run"]), re.I)
+        hit = next((e for e in log if pat.search(e["title"])), None)
+        g["summary"] = hit["title_html"] if hit else ""
+    return runs, other
+
+
+def build_progress():
+    """progress.html: robot + one panel per section, from progress/*.yaml + docs/runs/ + the hw test log."""
+    import datetime
+    pdir = os.path.join(HERE, "progress")
+    robot = yaml.safe_load(open(os.path.join(pdir, "robot.yaml"), encoding="utf-8"))
+    log = read_log()
+    runs, other = read_runs(log)
+    sections = []
+    for f in sorted(glob.glob(os.path.join(pdir, "section*.yaml"))):
+        s = yaml.safe_load(open(f, encoding="utf-8"))
+        rm = re.compile(s.get("runs_match") or "^$", re.I)
+        lm = re.compile(s.get("log_match") or "^$", re.I)
+        s["runs"] = [r for r in runs if rm.search(r["key"])]
+        s["extra_files"] = [x for x in other if rm.search(x["name"])]
+        s["log"] = [e for e in log if lm.search(e["title"])][:10]
+        sections.append(s)
+    for blk in [robot] + sections:            # repo-relative links -> page or GitHub links
+        for item in (blk.get("real") or []) + (blk.get("webots") or []) + (blk.get("tests") or []) + (blk.get("news") or []):
+            ln = item.get("link")
+            if ln:
+                item["href"] = ln.replace("docs/runs/", "runs/") if ln.startswith("docs/runs/") and \
+                    ln.lower().endswith(SITE_EXT) else repo_link(ln)
+    data = {"robot": robot, "sections": sections, "log": log[:15], "runs": runs, "logLink": repo_link(
+        "docs/GuardianBot_v4.6_hw_test_log.md"), "runsLink": REPO_URL.replace("/blob/", "/tree/") + "docs/runs"}
+    page = open(os.path.join(HERE, "progress.html"), encoding="utf-8").read()
+    data_js = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<" + chr(92) + "/")
+    page = page.replace("__DATA__", data_js).replace("__BUILT__", datetime.date.today().isoformat())
+    open(os.path.join(OUT, "progress.html"), "w", encoding="utf-8").write(page)
+    print("progress: %d sections, %d runs, %d log entries" % (len(sections), len(runs), len(log)))
+
+
 def build_ground_truth():
     """ground_truth.html from docs/ground_truth/results.json (firmware vs measured, written by firmware/tools/truth_test.py)."""
     import datetime
@@ -438,4 +542,5 @@ if __name__ == "__main__":
     open(os.path.join(OUT, ".nojekyll"), "w").write("")
     build_viewer(vs)
     build_ground_truth()
+    build_progress()
     print("built %d versions -> %s" % (len(vs), os.path.join(OUT, "index.html")))

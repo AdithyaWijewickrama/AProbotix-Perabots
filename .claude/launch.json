@@ -4,8 +4,22 @@
     {
       "name": "sim-lab",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["Phase 01 - Online Round/test/tools/lab/lab.py"],
+      "runtimeArgs": [
+        "Phase 01 - Online Round/test/tools/lab/lab.py"
+      ],
       "port": 8765
+    },
+    {
+      "name": "versions-site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8781",
+        "-d",
+        "Phase 02 - Final Round/versions/_site"
+      ],
+      "port": 8781
     }
   ]
 }

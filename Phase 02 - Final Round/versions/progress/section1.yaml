@@ -1,0 +1,34 @@
+# Section 1 (box field) progress for progress.html. Real numbers only (hw test log, docs/runs/).
+# Run files in docs/runs/ whose name matches runs_match are listed by themselves.
+# Log entries in the hw test log whose heading matches log_match are listed by themselves.
+id: s1
+name: Section 1 - box field
+status: partial
+summary: "Reaches the end of Section 1 on the real robot with the new 6 V motors. Parking at the maze opening is new and not yet checked on the robot."
+runs_match: "_s1_"
+log_match: "Section 1|S1 run|\\bs1\\b"
+real:
+  - date: 2026-12-11
+    result: "Team: successful Section 1 run with the web practice image. No trace saved; axle offset, heading and time not verified."
+    status: info
+  - date: 2026-12-11
+    result: "6 V motors, build 51, K1 button: reached the end of Section 1, hit the wall left of the Section 2 opening, stopped facing -X; left wheel ~10 mm on the Section 1 side. No time recorded."
+    status: partial
+  - date: 2026-12-10
+    result: "Run 8 (v4.6s2, 17 boxes, seed17, old motors): DONE in 136.8 s, map on the real boxes (median 0-1.7 cm)."
+    status: pass
+    link: docs/runs/2026-12-10_v46s2_s1_run8_map.svg
+webots:
+  - date: 2026-12-11
+    result: "Parking at the maze opening, 897 CPR, seeds 1/2/3: 7 mm left 89.40 deg 104.06 s; 6 mm right 90.94 deg 61.63 s; 2 mm right 90.32 deg 67.12 s; 0 contacts."
+    status: pass
+  - date: 2026-12-11
+    result: "START alignment fix, seeds 1/2/3: crossed at 120.51 / 41.62 / 70.83 s, 0 no-path events, 0 contacts (old brain: seed 1 118.66 s, seeds 2 and 3 never crossed). Seed 0: 66.74 s."
+    status: pass
+  - date: 2026-12-11
+    result: "Full replay seed 0 at 897 CPR: Section 1 crossed at 97.87 s."
+    status: pass
+problems:
+  - "Parking at the maze opening not yet checked on the real robot."
+  - "No run trace from the 11 Dec runs (PC could not reach the ESP)."
+  - "Seed 1 time varies between replays (85.62 s and 120.51 s)."

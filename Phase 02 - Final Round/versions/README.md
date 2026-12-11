@@ -31,9 +31,11 @@ So far: v3.2, v4.0, v4.1 and v4.2. The other versions still need a re-run with t
 
 **Website:** the GitHub Pages site that `.github/workflows/versions-site.yml` rebuilds on every push
 (or run `python build_site.py` and open `_site/index.html` through a local server, e.g. `python -m http.server`
-inside `_site`). It has two pages:
+inside `_site`). It has these pages (how to add a result: `UPDATE_SITE.md`):
 
 - `index.html`: version cards (with the tests done on each version), charts and a side-by-side comparison.
+- `progress.html`: **progress per section** (robot, Section 1, 2, 3): status, real runs, Webots results, open
+  problems, the run files in `docs/runs/` and the matching hardware-log entries. Data: `progress/*.yaml`.
 - `viewer.html`: **hardware in 3-D** for v2.0, v3.3, v4.0, v4.1 and v4.2 (v4.2 adds the tilting camera mast and bracket). You can turn and zoom the PCB with every part (and
   the Arduino Mega / ESP32 board where it sits), every 3-D printed part, and every laser-cut deck in 3-D or as its
   cut drawing. It also has the downloads: Gerbers, schematic, BOM, DXF, STL and the build guide.

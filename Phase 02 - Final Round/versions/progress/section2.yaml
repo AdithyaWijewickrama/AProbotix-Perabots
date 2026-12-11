@@ -1,0 +1,35 @@
+# Section 2 (maze, blue/green tile clues) progress for progress.html. Real numbers only.
+id: s2
+name: Section 2 - maze
+status: partial
+summary: "Maze run and tile clues worked on the old motors (floor sensor). Not yet run on the 6 V motors. Camera tiles are not reliable yet."
+runs_match: "_(maze|full|cam)_|tiles"
+log_match: "Section 2|maze|camera|tiles"
+real:
+  - date: 2026-12-10
+    result: "Run 11 (v4.6x11, floor sensor, old motors): END at 436.6 s, 5 of 6 tiles, no false tiles."
+    status: pass
+    link: docs/runs/2026-12-10_v46x11_full_run11.html
+  - date: 2026-12-10
+    result: "Run 10 (v4.6x10, camera tiles): END at 421 s, tile counts wrong."
+    status: fail
+    link: docs/runs/2026-12-10_v46x10_full_run10.html
+  - date: 2026-12-10
+    result: "Run 8 (v4.6x6): team 'Section 2 perfect', maze explored in 321 s, blue=3 green=2 -> BLUE, no false tiles."
+    status: pass
+    link: docs/runs/2026-12-10_v46x6_maze_run8.html
+webots:
+  - date: 2026-12-11
+    result: "Section 2 run (hardware-style motion): exit at 393.7 s, clues match (3 blue, 2 green, 3 right, 3 left)."
+    status: pass
+  - date: 2026-12-11
+    result: "Full replay seed 0, 897 CPR: Section 2 crossed at 491.26 s, all four clues match."
+    status: pass
+  - date: 2026-12-11
+    result: "Rulebook layout: brain counted 0 blue and 0 green tiles after exploring the maze."
+    status: fail
+problems:
+  - "No Section 2 run on the 6 V motors yet."
+  - "Camera tiles: the black floor is not black to the camera; run 16 saw 0 tiles."
+  - "Rulebook layout in Webots: 0 tiles counted."
+  - "Real venue colour and camera check still needed."
