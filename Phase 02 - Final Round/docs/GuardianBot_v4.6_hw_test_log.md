@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Brain web build now set up like the test bench; new Field Kit image (not yet tested on the robot)
+
+- The team confirmed the test bench page works perfectly on the robot (same board, camera, power), so the hardware is fine.
+- Compared with the brain: same camera code (`cam_ov7670.h` identical), same build settings, and the test bench camera task also runs non-stop on core 0. The difference: on home Wi-Fi the test bench is STA only; the brain also ran its own `GuardianBot-brain` network (AP+STA).
+- Brain web build changes: STA only when the home Wi-Fi is joined (own network only when it is not found); camera task rests `CAM_WEB_GAP_MS` 10 ms after each frame (web builds only); power save off as before. Competition build unchanged. Host check passes.
+- Staged for the Field Kit as `esp-exit-web` (app 1,354,320 bytes, SHA-256 1c32cbba923eca77…; bootloader / partitions / boot_app0 as before). NOT yet flashed or tested on the robot.
+- Field Kit check: in manual-boot mode it flashes with `--after no-reset`, so the ESP stays in the bootloader until RST is pressed ("Staying in bootloader"). Auto mode uses an RTS reset, which does not work on this S3. `--after watchdog-reset` starts the app (used all day here). Reported to the Field Kit session; not changed here.
+
 ## 11 Dec 2026 – Brain Wi-Fi failure traced to the camera task; test bench flashed on the robot
 
 - Brain web image with the camera not started (test build), robot battery on, S3 on USB, 5 V lead off: pings 0 % loss (3–17 ms average per round); `/`, `/api/s`, `/api/maze` all 200 in 15–42 ms; `/api/s` every 2 s for 80 s: 40 OK, 0 failed.

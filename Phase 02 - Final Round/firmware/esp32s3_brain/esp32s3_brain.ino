@@ -163,6 +163,9 @@ static portMUX_TYPE camMux = portMUX_INITIALIZER_UNLOCKED;
 // v4.6x4: full 160 x 120 picture for the /cam page (ported from the test bench), only while the page asks (not in runs)
 uint16_t *camFullBuf = nullptr; int camFW = 0, camFH = 0; volatile uint32_t camFullAskMs = 0;
 #endif
+#ifndef CAM_WEB_GAP_MS
+#define CAM_WEB_GAP_MS 10   // web builds: rest (ms = ticks at 1 kHz) after each camera frame so Wi-Fi keeps working (11 Dec)
+#endif
 void cameraTask(void *) {
   static uint16_t grid[CAM_W * CAM_H];
   uint16_t *fo = nullptr; int fw = 0, fh = 0;
@@ -181,6 +184,9 @@ void cameraTask(void *) {
       memcpy(camHiGrid, hi, sizeof(hi));
       camHiGridNew = true;
       portEXIT_CRITICAL(&camMux);
+#ifdef WEB_DEBUG
+      vTaskDelay(CAM_WEB_GAP_MS);
+#endif
       continue;
     }
     if (!camGrab(grid, CAM_W, CAM_H, CAM_FOV, LENS_HFOV, fo, &fw, &fh)) { vTaskDelay(5); continue; }
@@ -191,6 +197,9 @@ void cameraTask(void *) {
     if (fo && camFullBuf && fw * fh <= 160 * 120) { memcpy(camFullBuf, fo, fw * fh * 2); camFW = fw; camFH = fh; }
 #endif
     portEXIT_CRITICAL(&camMux);
+#ifdef WEB_DEBUG
+    vTaskDelay(CAM_WEB_GAP_MS);   // 11 Dec: a camera task that never rests stalls the Wi-Fi on core 0
+#endif
   }
 }
 void camPoll() {
