@@ -13,6 +13,24 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 - Maze side-wall steering gain
+
+- Increased the lateral gain from 3.0 to 3.5 when Section 2 has valid side-wall ToF readings. The map-only gain stays at 3.0 and the heading correction remains capped at 0.21 rad. Uploaded the TCS3200-only maze image via Wi-Fi. The uploader warned about its final reply, then the dashboard returned with a software/upload restart, TCS floor sensor only, and a live Mega link. Physical steering verification is pending.
+
+## 12 Dec 2026 - TCS3200-only maze firmware flashed with dashboard fix
+
+- Ported Wi-Fi station mode and AP fallback from 9d3faa3 and Wi-Fi-before-camera startup, camera buffer in PSRAM and idle camera polling from 4b1582b. Kept the TCS3200 as the sole Section 2 tile colour source. USB flash on COM12 wrote and verified 1,353,712 bytes at 0x10000. The home IP and mDNS hostname both returned HTTP 200 for the dashboard and live colour endpoint. No physical course run was started.
+
+## 12 Dec 2026 - TCS3200-only maze practice firmware
+
+- Added the PlatformIO environment `esp32s3_brain_web_floor_maze`. Section 2 uses the downward TCS3200 for tile colours. The dashboard and Section 3 camera support remain enabled. The ESP32-S3 startup log identifies the active maze colour source.
+
+- One rendered Webots run (seed 8, 897 CPR) counted all five tiles with TCS, matched all four maze clues, placed the blue cylinder 2 mm from winning cell 7 and reached END at 274.3 simulated seconds. One contact was recorded at pickup. The ESP32-S3 application and four-region USB package were built under `offline-build/2026-12-12-floor-maze-r1`. Physical verification is pending.
+
+## 12 Dec 2026 - Reset reported after pressing K1
+
+- Team reported a reset after pressing K1. Source review found K1 starts the run; K4 and dashboard STOP intentionally restart the ESP32-S3. The latest verified dashboard application contains both STOP paths. The archived startup log shows only the post-flash RST. The team then reported WIFI joining on the OLED after K1. The firmware shows that message only during ESP32-S3 setup, confirming a restart. A post-incident boot log is still needed to identify its cause.
+
 ## 11 Dec 2026 – K4 stop and earlier wall braking
 
 - K4 now sends zero wheel commands before restarting the ESP32-S3, so the previous mission does not resume. K4 calibration is no longer available from the run keypad. The Mega source also updates the static display legend for its next upload.

@@ -18,6 +18,8 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 | E9 | Host check failed on Windows (MinGW `strnlen_s` clash); test bench WiFi stub | `check.sh` | Stub redefined a MinGW function | **OPEN again** – MinGW clash fixed, but `check.sh` fails when a local `wifi_secrets.h` exists: the test bench home-Wi-Fi code needs WiFi.mode/begin/status/setHostname/setSleep/disconnect, WIFI_STA, WL_CONNECTED in `hostcheck/Arduino.h` | errors |
 | E10 | After a USB flash the S3 stays silent until RST; Wi-Fi uploads sometimes time out | robot-truth-test, 10 Dec | Not known (USB auto-reset / Wi-Fi with low 5 V, see E1) | **OPEN** – OTA worked twice on 10 Dec at 11.79 V | — |
 
+| E11 | Reset reported after pressing K1 | Team saw WIFI joining after K1. Firmware shows it only in ESP32-S3 setup. | Unknown. Check S3 start reason and preceding K4 STOP or web STOP diagnostics | **OPEN** | team |
+
 ## ChatGPT offline candidate
 
 | Finding | Status in this copy |

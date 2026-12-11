@@ -175,10 +175,15 @@ void cameraTask(void *) {
     fo = (full && millis() - camFullAskMs < 2000) ? full : nullptr;
 #endif
     if (camHiReq && camHiGrid) {                 // board look: one 96 x 64 grid per frame while requested
+#ifdef WEB_DEBUG
+      static uint16_t *hi = static_cast<uint16_t *>(heap_caps_malloc(CAM_HI_W * CAM_HI_H * sizeof(uint16_t), MALLOC_CAP_SPIRAM));
+      if (!hi) { vTaskDelay(5); continue; }
+#else
       static uint16_t hi[CAM_HI_W * CAM_HI_H];
+#endif
       if (!camGrab(hi, CAM_HI_W, CAM_HI_H, CAM_FOV, LENS_HFOV)) { vTaskDelay(5); continue; }
       portENTER_CRITICAL(&camMux);
-      memcpy(camHiGrid, hi, sizeof(hi));
+      memcpy(camHiGrid, hi, CAM_HI_W * CAM_HI_H * sizeof(uint16_t));
       camHiGridNew = true;
       portEXIT_CRITICAL(&camMux);
       continue;
@@ -303,7 +308,7 @@ void step() {
     logf_("link lost - waiting for the Mega");
     out.vL = out.vR = 0;
 #ifdef WEB_DEBUG
-    while (!readTelemetry(50)) { sendCommand(); webPoll(); }
+    while (!readTelemetry(50)) { sendCommand(); camPoll(); webPoll(); }
 #else
     while (!readTelemetry(1000)) sendCommand();
 #endif
@@ -1128,13 +1133,15 @@ bool frontBrakeNeeded() {
 }
 
 void mazeSteer(float v, float hd, float lat, bool walls) {
+  float lateralGain = 3.0f;
   float tl;
   if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) {
     lat = tl;
+    lateralGain = 3.5f;
     if (fabsf(tl) > 0.025f && v > 0.10f) v = 0.10f;
     tofCentreN++;
   }
-  float want = hd + clampf(3.0f * lat, -0.21f, 0.21f);
+  float want = hd + clampf(lateralGain * lat, -0.21f, 0.21f);
   driveLR(v, clampf(4.0f * wrapA(want - yaw), -1.0f, 1.0f));
 }
 
@@ -2706,6 +2713,10 @@ void setup() {
   loadCalibration();
 #else
   loadCalibration();
+#ifdef WEB_DEBUG
+  // Reserve internal Wi-Fi buffers before starting the camera DMA driver.
+  webBegin();
+#endif
   camHiGrid = (uint16_t *)bigAlloc(CAM_HI_W * CAM_HI_H * 2);
   ledcAttach(TILT_PIN, 50, 14);                  // Fix 4: camera tilt servo
   if (camBegin()) { xTaskCreatePinnedToCore(cameraTask, "cam", 4096, nullptr, 1, nullptr, 0); logf_("camera PID 0x%02X", camPID); }
@@ -2722,7 +2733,7 @@ void setup() {
   mazeInit(); gridInit(); s3Init();
   tiltSet(0);
   delay(500);
-#ifdef WEB_DEBUG
+#if defined(WEB_DEBUG) && defined(SIL)
   webBegin();
 #endif
   {                                              // v4.6f (9 Dec): why the S3 started - an S3 restart ended a Section 1 run
@@ -2732,7 +2743,7 @@ void setup() {
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
   logf_("GuardianBot ready (maze colour: %s)", MAZE_TCS_ON_DEMAND ? "camera, TCS on demand" :
-        (MAZE_CAMERA_ONLY ? "camera only" : "camera and TCS"));
+        (MAZE_CAMERA_ONLY ? "camera only" : (CAM_TILES ? "camera and TCS" : "TCS floor sensor only")));
 }
 
 void loop() {

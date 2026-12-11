@@ -4,7 +4,7 @@
 // competition env esp32s3_brain does not include this file.
 //
 // Wi-Fi: the home network from wifi_secrets.h (page http://guardianbot-brain.local) and its own network
-// "GuardianBot-brain", page http://192.168.4.1. The access point also stays available on home Wi-Fi.
+// "GuardianBot-brain", page http://192.168.4.1. The access point is available when home Wi-Fi is unavailable.
 #pragma once
 #ifdef WEB_DEBUG
 #include <atomic>
@@ -406,7 +406,7 @@ void webTask(void *) {
 
 void webBegin() {
 #ifdef HOME_WIFI_SSID
-  WiFi.mode(WIFI_AP_STA);
+  WiFi.mode(WIFI_STA);
   WiFi.setHostname("guardianbot-brain");
   WiFi.begin(HOME_WIFI_SSID, HOME_WIFI_PASS);
   show("WIFI joining", HOME_WIFI_SSID);
@@ -422,8 +422,11 @@ void webBegin() {
     logf_("home Wi-Fi %s not found in 10 s - using its own network GuardianBot-brain", HOME_WIFI_SSID);
   }
 #endif
-  if (!webHomeWifi) WiFi.mode(WIFI_AP);
-  webDirectWifi = WiFi.softAP("GuardianBot-brain", "aprobotix26");
+  if (!webHomeWifi) {
+    WiFi.mode(WIFI_AP);
+    webDirectWifi = WiFi.softAP("GuardianBot-brain", "aprobotix26");
+    WiFi.setSleep(false);
+  }
   auto home = []() { bweb.send_P(200, "text/html", BRAIN_PAGE); };
   webRoute("/", home, home);
   // v4.6x4: camera live view for calibration. /cam = page; /api/cam.bmp = the 48x32 brain picture (white-balanced),
@@ -674,7 +677,7 @@ void webBegin() {
   if (webDirectWifi)
     logf_("TEST BUILD: direct Wi-Fi GuardianBot-brain, camera http://%s/cam", WiFi.softAPIP().toString().c_str());
   else
-    logf_("TEST BUILD: direct Wi-Fi did not start");
+    logf_("TEST BUILD: direct Wi-Fi %s", webHomeWifi ? "off (on home Wi-Fi)" : "did not start");
 }
 
 // called every 20 ms control step and in the idle loop
