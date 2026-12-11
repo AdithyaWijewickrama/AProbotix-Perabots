@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Web practice image flashed from the team PC; AP up, no home Wi-Fi
+
+- Flashed the fresh `esp32s3_brain_web` image (SHA-256 `2d1978d3…abc47`) by USB in manual download mode. The ESP showed as COM14 (ESP32-S3 rev v0.2, 8 MB PSRAM, MAC 68:9d:d2:c1:48:38). esptool verified all four regions; the 1,353,088-byte app took 6.3 s. The RTS reset left it in the bootloader; a watchdog reset started the app, which came back as COM15. Mega not flashed.
+- No boot trace was captured: the app had already booted when the port opened, and a USB-line reset did not restart it. The app logs only on events, so the port stays quiet when idle.
+- The PC scan saw the robot's AP `GuardianBot-brain`, so the image runs.
+- The robot is not on the home network: a ping sweep of 192.168.1.x found no device with its MAC. Cause: this PC has no `wifi_secrets.h` (kept out of git), so this build has no home Wi-Fi at all and runs its AP only. The earlier home-Wi-Fi HTTP timeouts at 192.168.1.24 are still not explained.
+- The PC cannot join the AP for tests without losing its internet link (no second Wi-Fi adapter), so the AP page check needs a phone.
+
 ## 11 Dec 2026 – Fresh images built on the team PC (DESKTOP-ADITHYA)
 
 - The staged Field Kit images are not on this PC, so both images were rebuilt from `chatgpt/offline-fixes` (`1f31f71`) with PlatformIO in `D:\Programs\PlatformIO`. The host check passed first (warnings only).
