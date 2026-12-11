@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Verified USB updates for the physical Section 1 test
+
+- Flashed the calibrated 6 V Mega image to COM6. AVRDUDE identified the ATmega2560 and verified all 26,344 programmed bytes. The team then reported build 51 with ToF and gyro OK on the Mega OLED.
+- Flashed the Section 1 ESP32-S3 web logging build in manual download mode on COM12. The first write stopped on a Windows progress-output encoding error. The UTF-8 retry verified the bootloader, partition table, boot selection and application. The boot trace showed camera PID 0x76 and the home Wi-Fi address `192.168.1.24`. The PC could not reach its dashboard.
+- The team confirmed a regulated 6 V motor supply and ran Section 1 using the onboard K1 button. The robot reached the end of Section 1, hit the wall to the left of the Section 2 opening and stopped facing −X. The axle stayed in Section 1. The team measured the left wheel about 10 mm on the Section 1 side of the opening. The PC could not record run telemetry over Wi-Fi, and no stopwatch time was reported.
+- USB logs, image hashes, startup trace and the exact repeat upload commands are in `offline-build/physical-section1-20261211-125046`.
+
 ## 11 Dec 2026 – Section 1 START alignment and Webots seeds 1–3
 
 - Team baseline runs used the same 41-box layouts later replayed for this check. The old brain ignored corrections over 4° and started these layouts with actual angles of −5.30°, +6.69° and −10.56° from straight. Seed 1 crossed the Section 1 exit in 118.66 simulated seconds. Seeds 2 and 3 never crossed in the saved paths and logged 82 and 57 no-path events.

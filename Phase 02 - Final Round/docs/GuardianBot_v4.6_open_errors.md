@@ -23,6 +23,7 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 | Finding | Status in this copy |
 |---|---|
 | Section 1 rejected valid crooked starts | Fixed in code. The right pair and rear ToF must agree with the START corner before a larger correction is accepted. Updated Webots replays crossed the exit on seeds 0–3 without a recorded body contact. Physical alignment remains to be checked. |
+| Physical Section 1 exit alignment | Open. The first K1 run with the updated brain hit the wall left of the maze opening and stopped facing −X. The stop-after-Section-1 mode can finish from its estimated position without turning to face the opening. The ESP booted and reported its home Wi-Fi address, but the PC could not capture the run telemetry. |
 | Permanent camera tile decision and missing camera fallback | Fixed in code. Offline tests cover false camera colour, camera-only empty readings, and direct sampling. |
 | Stale range votes and false walls | Build 51 tags fresh conversions. The brain processes each packet once for maze evidence, records a stalled traversal separately and rescans boundaries that may hide unread cells. Host regression and the Section 2 reference simulation passed. Hardware validation remains pending. |
 | Maze failure advancing into the board | Fixed in code. Route failure or unusable maze clues stops the run. Previous saved clues survive. |
