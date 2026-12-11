@@ -1,0 +1,14 @@
+{
+  "run_id": "2026-12-11-W2-reference-cam1",
+  "commit": "1f31f71",
+  "layout_sha256": "d548893f87ed38e79d61741d6ae0b126b93bb320460a42ede1b8e3c0cf33b07d",
+  "form": {
+    "seed": 0,
+    "start": "maze"
+  },
+  "variant": "cam1",
+  "webots_exit": 0,
+  "judge_complete": true,
+  "encoder_cpr": 897,
+  "brain_sha256": "c8fe6d3be774e48ec4497c731687ef8028b4f1374a545fd0db0d7db36a36e519"
+}
