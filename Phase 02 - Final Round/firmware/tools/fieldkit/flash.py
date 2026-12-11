@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,6 +17,8 @@ EXIT_WEB = {
     "image": "guardianbot-esp32s3-section1-exit-camera.factory.bin",
     "sha256": "a302c965a7559e67434dfc21a50f6b9cabe43e47daeb722140bb868c0783aefe",
 }
+# Known boards by chip MAC (esptool prints it). 11 Dec 2026: a flash went to another S3 on COM19 unnoticed.
+KNOWN_ESP = {"68:9d:d2:c1:48:38": "robot S3"}
 TARGETS = ("esp-exit-autonomous", "esp-exit-web", "esp-competition", "esp-competition-baseline", "esp-practice", "mega")
 
 
@@ -79,7 +82,10 @@ def flash(target, port, folder, manual_boot=False):
         command = [str(tool/"avrdude.exe"),"-C",str(tool/"avrdude.conf"),"-p","atmega2560","-c","wiring","-P",port,
                    "-b","115200","-D","-U","flash:w:firmware.hex:i"]
     else:
-        reset = ["--before","no-reset","--after","no-reset","--baud","460800"] if manual_boot else [
+        # Manual download mode (BOOT + RST by hand) is the one that works on the robot's S3 native USB (11 Dec).
+        # watchdog-reset starts the new app by itself afterwards (no-reset left it "Staying in bootloader" until
+        # RST was tapped). The USB port number can change when the app starts.
+        reset = ["--before","no-reset","--after","watchdog-reset","--baud","460800"] if manual_boot else [
             "--before","default-reset","--after","hard-reset","--baud","921600"]
         command = [str(PIO/"penv"/"Scripts"/"esptool.exe"),"--chip","esp32s3","--port",port,*reset,
                    "write-flash","-z","--flash-mode","dio",
@@ -96,4 +102,15 @@ def flash(target, port, folder, manual_boot=False):
     verified = "bytes of flash verified" in text if target == "mega" else text.count("Hash of data verified") >= 4
     if not verified:
         raise RuntimeError("The uploader did not confirm flash verification.")
-    return {"verified":True,"target":target,"port":port}
+    result = {"verified":True,"target":target,"port":port}
+    if target != "mega":
+        result.update(esp_board(text))
+        result["restart"] = "watchdog reset: the app starts by itself" if manual_boot else "hard reset"
+    return result
+
+
+def esp_board(text):
+    """Chip MAC from the esptool output and whether it is a known board."""
+    found = re.search(r"MAC:\s*([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})", text)
+    mac = found.group(1).lower() if found else None
+    return {"mac":mac, "board":KNOWN_ESP.get(mac, "unknown board, not the robot S3" if mac else "MAC not found in the log")}

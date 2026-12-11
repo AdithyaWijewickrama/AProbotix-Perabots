@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Field Kit USB flash: ESP did not start after a manual-boot flash
+
+- Found by the robot runs session on the robot S3 (native USB, 0x303A:0x1001): with "ESP is in download mode" the Field Kit used `--after no-reset`, so after a verified flash the ESP printed "Staying in bootloader" and did not start until RST was tapped. Automatic reset (`--before default-reset`) could not put the running app into download mode on this S3.
+- Fix (`flash.py`): manual download mode now ends with `--after watchdog-reset` (the app starts by itself; the COM port number can change, e.g. COM14 -> COM15). Manual mode stays the default and is now also the server default; the flash prompt repeats "hold BOOT, tap RST/EN, release BOOT".
+- The result now shows the chip MAC from the esptool log and whether it is the robot S3 (68:9d:d2:c1:48:38). The 18:30 Field Kit flash log shows MAC 94:a9:90:30:aa:d8: another board, not the robot.
+- Checked on the PC only: esptool v5.6.0 lists `watchdog-reset`; a dry run with the staged esp-exit-web package (esptool stubbed, no board written) built the new command and read the MAC from the 18:55 log. Not yet flashed to a board with the new command.
+
 ## 11 Dec 2026 – Field Kit coordinate overlay and sensor check (PC only)
 
 - Arena lab and Live run: **Coordinates** toggle (grid every 0.25 m, origin and +X/+Y arrows, maze cells c0r0..c8r3, board positions, compass 0° = +X, 90° = +Y), pointer readout, click-to-pin distance and heading.

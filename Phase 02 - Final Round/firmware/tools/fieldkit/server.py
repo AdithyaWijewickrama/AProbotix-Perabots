@@ -292,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Confirm the one-board USB setup.")
             ident, folder = new_folder("usb",form)
             def worker(_stop):
-                result = flash.flash(form["target"], form["port"], folder, manual_boot=form.get("manual_boot") is True)
+                result = flash.flash(form["target"], form["port"], folder, manual_boot=form.get("manual_boot") is not False)
                 bench.write_json(folder/"result.json",result)
             start_worker(folder,worker,DEVICE)
             return {"id":ident}

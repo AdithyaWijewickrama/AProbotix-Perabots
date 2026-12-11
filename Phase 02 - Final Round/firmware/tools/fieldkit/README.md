@@ -115,6 +115,11 @@ load the updated uploader.
 4. Click **Scan ports** and choose the COM port. For an ESP in download mode,
    leave **ESP is in download mode** checked. Confirm the one-board USB setup,
    click **Verify and flash over USB**, and confirm the prompt.
+   Keep **ESP is in download mode** checked for the robot S3: automatic reset
+   did not work on it (11 Dec). After the flash the ESP restarts by itself
+   (watchdog reset) and its COM port number can change. The result shows the
+   chip MAC: the robot S3 is **68:9d:d2:c1:48:38**; any other MAC means another
+   board was flashed.
 5. Watch the uploader output and wait for the verified result. Use **Show latest upload log** to reopen the most recent job or open an older USB job from the Run library. Unplug USB, reconnect the ESP 5 V lead if
    disconnected, restore the robot battery, and power on.
 

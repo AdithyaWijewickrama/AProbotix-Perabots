@@ -783,7 +783,8 @@ async function showUsbLog(id,info) {
   const status=$("usb-status"), output=$("usb-console");
   status.hidden=false;
   status.textContent=info.result?.verified
-    ? "USB flash verified · "+info.result.port+" · "+info.result.target
+    ? "USB flash verified · "+info.result.port+" · "+info.result.target+(info.result.mac?" · chip "+info.result.mac+" ("+info.result.board+")":"")+
+      (info.result.restart?" · "+info.result.restart:"")
     : info.message || (info.state==="running" ? "USB uploader running…" : info.state);
   if(!info.files.includes("usb.log")){
     output.hidden=true;
@@ -813,7 +814,9 @@ action("usb-latest",async()=>{
   if(!activeUsb)await showUsbLog(latest.id,info);
 });
 action("flash",async()=>{
-  if(!window.confirm("Write the selected firmware to the single attached USB board now?"))return;
+  const esp=$("image").value!=="mega", manual=esp&&$("usb-manual-boot").checked;
+  if(!window.confirm("Write the selected firmware to the single attached USB board now?"+
+    (manual?"\n\nESP download mode first: hold BOOT, tap RST/EN, release BOOT. After the flash it restarts by itself (the COM port number can change).":"")))return;
   activeUsb=true;checkButtons();
   try {
     const {id}=await api("/api/usb",{target:$("image").value,port:$("port").value,confirmed:$("usb-ready").checked,
@@ -824,7 +827,9 @@ action("flash",async()=>{
     status.hidden=false;
     const result=await job(id,status,150,info=>showUsbLog(id,info));
     if(result.state!=="done")throw new Error(result.message||"USB verification did not complete.");
-    showNotice("USB flash verified on "+result.result.port+".");
+    const r=result.result, other=r.mac&&r.board!=="robot S3";
+    showNotice("USB flash verified on "+r.port+(r.mac?" · chip MAC "+r.mac+" ("+r.board+")":"")+"."+
+      (other?" This is NOT the robot S3 (68:9d:d2:c1:48:38): check which board is plugged in.":""),other);
   }finally{activeUsb=false;$("usb-ready").checked=false;checkButtons();}
 });
 
