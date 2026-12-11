@@ -637,6 +637,16 @@ void webBegin() {
       }
     }
     if (k == "vmax") V_MAX = constrain(bweb.arg("v").toFloat(), 0.10f, 0.45f);
+    if (k == "s2edges") {                     // 11 Dec 2026: Section 2 walls / openings from the camera on (1) / off (0)
+      camEdgesOn = bweb.arg("v").toInt() != 0;
+      prefs.begin("gb", false); prefs.putFloat("s2edges", camEdgesOn ? 1.0f : 0.0f); prefs.end();
+      logf_("Section 2 camera edges saved: %s", camEdgesOn ? "ON" : "off");
+    }
+    if (k == "s2tilt") {                      // 11 Dec 2026: Section 2 camera tilt (servo deg), saved ("s2tilt")
+      TILT_DEG_S2 = constrain(bweb.arg("v").toFloat(), TILT_MIN_DEG, TILT_DEG_MAZE);
+      prefs.begin("gb", false); prefs.putFloat("s2tilt", TILT_DEG_S2); prefs.end();
+      logf_("Section 2 camera tilt saved: %.0f deg", TILT_DEG_S2);
+    }
     float v = bweb.arg("v").toFloat();
     bool mot = true;
     if (k == "acc") setAccel(constrain(v, ACC_MIN, ACC_MAX));

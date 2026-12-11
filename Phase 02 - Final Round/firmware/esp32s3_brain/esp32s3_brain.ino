@@ -622,16 +622,33 @@ void recordTile(int c, int r, int colour, bool fromFloor) {
 // pixel -> floor point table (every 2nd pixel), same as the Webots controller
 #define MAX_PIX (CAM_W * CAM_H / 4)
 int16_t pixIdx[MAX_PIX]; float pixGx[MAX_PIX], pixGy[MAX_PIX]; int nPix = 0;
+// 11 Dec 2026: the table follows the tilt servo. up = rad above the maze view (tiltSet); the lens turns about the
+// servo shaft (TILT_PX, TILT_PZ), the same geometry as the Section 3 board look (LOOK_X / LOOK_Z).
+float pixTilt = -1, pixPitch = CAM_PITCH, pixCamX = CAM_X, pixCamZ = CAM_Z;
+void camGeom(float up, float &x, float &z, float &pitch) {
+  pitch = CAM_PITCH - up;
+  x = TILT_PX + (CAM_X - TILT_PX) * cosf(up) - (CAM_Z - TILT_PZ) * sinf(up);
+  z = TILT_PZ + (CAM_X - TILT_PX) * sinf(up) + (CAM_Z - TILT_PZ) * cosf(up);
+}
+// floor point (robot frame) of picture position (u, v) in pixels (centre of pixel u = u + 0.5); false above the horizon
+bool camFloor(float u, float v, float &gx, float &gy) {
+  const float f = (CAM_W / 2.0f) / tanf(CAM_FOV / 2), cp = cosf(pixPitch), sp = sinf(pixPitch);
+  float x = f, y = -(u - CAM_W / 2.0f), z = -(v - CAM_H / 2.0f);
+  float x2 = x * cp + z * sp, z2 = -x * sp + z * cp;
+  if (z2 >= -0.05f * sqrtf(x * x + y * y + z * z)) return false;
+  float t = -pixCamZ / z2;
+  gx = pixCamX + t * x2; gy = CAM_Y + t * y;          // CAM_Y: camera off the centre line (as built -8 mm)
+  return true;
+}
 void buildPix() {
-  float f = (CAM_W / 2.0f) / tanf(CAM_FOV / 2);
+  pixTilt = tiltNow;
+  camGeom(tiltNow, pixCamX, pixCamZ, pixPitch);
   nPix = 0;
   for (int v = 1; v < CAM_H; v += 2)
     for (int u = 1; u < CAM_W; u += 2) {
-      float x = f, y = -(u + 0.5f - CAM_W / 2.0f), z = -(v + 0.5f - CAM_H / 2.0f);
-      float x2 = x * cosf(CAM_PITCH) + z * sinf(CAM_PITCH), z2 = -x * sinf(CAM_PITCH) + z * cosf(CAM_PITCH);
-      if (z2 >= -0.05f * sqrtf(x * x + y * y + z * z)) continue;
-      float t = -CAM_Z / z2, gx = CAM_X + t * x2, gy = CAM_Y + t * y;   // CAM_Y: camera off the centre line (as built -8 mm)
-      if (gx < 0.75f && nPix < MAX_PIX) { pixIdx[nPix] = v * CAM_W + u; pixGx[nPix] = gx; pixGy[nPix] = gy; nPix++; }
+      float gx, gy;
+      if (!camFloor(u + 0.5f, v + 0.5f, gx, gy)) continue;
+      if (gx < CAM_VIEW_MAX && nPix < MAX_PIX) { pixIdx[nPix] = v * CAM_W + u; pixGx[nPix] = gx; pixGy[nPix] = gy; nPix++; }
     }
 }
 
@@ -656,7 +673,102 @@ bool canSee(float cx, float cy, int tc, int tr) {
   return true;
 }
 
+#if S2_CAM_VIEW
+// 11 Dec 2026 (team): walls, paths and tiles from the picture. The maze floor is black and the walls are light
+// (beige 179/148/127 on the team maze, white in Webots). Each picture column is read from the bottom (nearest floor)
+// up: dark floor and coloured tiles are floor; the first 2 light, unsaturated pixels are the foot of a wall.
+//  - a grid line the floor crosses, with floor seen at least 4 cm past it, gets an 'open' vote;
+//  - the grid line under the wall foot (within 4 cm, not at a corner) gets a 'wall' vote.
+// One vote per edge per picture, only when 2 columns agree and none disagrees (the ToFs vote every packet).
+// Only grid lines ACROSS the view (robot within 6 deg of a maze axis): a thin wall seen end-on is 1-2 pixels wide
+// with a shaded side face, and columns passed through it (Webots seed 2: false openings and walls along the view).
+// The side walls are the side ToF pairs' job.
+uint32_t camWallVotes = 0, camOpenVotes = 0;
+static uint8_t cwVw[COLS + 1][ROWS], cwVo[COLS + 1][ROWS], cwHw[COLS][ROWS + 1], cwHo[COLS][ROWS + 1];
+static bool camWallPix(float r, float g, float b) {
+  float m = fmaxf(r, fmaxf(g, b)), d = m - fminf(r, fminf(g, b));
+  return m >= CAM_WALL_MIN && d < 0.40f * m && classify(r, g, b) == JUNK;
+}
+// the maze edge on grid line (vertical: x = MX0 + k*CELL) at world point (wx, wy); false near corners / outside
+static bool camEdgeAt(float wx, float wy, bool vertical, int &a, int &b) {
+  float fx = (wx - MX0) / CELL, fy = (wy - MY0) / CELL;
+  if (vertical) {
+    a = (int)lroundf(fx); b = (int)floorf(fy);
+    return a >= 0 && a <= COLS && b >= 0 && b < ROWS && fabsf(fy - b - 0.5f) * CELL < 0.085f;
+  }
+  a = (int)floorf(fx); b = (int)lroundf(fy);
+  return a >= 0 && a < COLS && b >= 0 && b <= ROWS && fabsf(fx - a - 0.5f) * CELL < 0.085f;
+}
+void camEdges(float c_, float s_) {
+  if (!nearCardinal(0.10f)) return;
+  const bool across = fabsf(c_) > fabsf(s_);        // facing +-x: the lines across the view are x = const (vertical)
+  memset(cwVw, 0, sizeof(cwVw)); memset(cwVo, 0, sizeof(cwVo)); memset(cwHw, 0, sizeof(cwHw)); memset(cwHo, 0, sizeof(cwHo));
+  const float camx = px + c_ * pixCamX - s_ * CAM_Y, camy = py + s_ * pixCamX + c_ * CAM_Y;
+  for (int u = 2; u < CAM_W; u++) {                 // the 2 left-edge columns are a purple stripe
+    // pending 'open' crossings: grid line value, vertical?, edge a/b, direction sign along the line's normal
+    struct Cross { float line; bool vert; int a, b; float sgn; } pend[6]; int np = 0;
+    float lx = NAN, ly = NAN;
+    int wallRun = 0;
+    for (int v = CAM_H - 1; v >= 0; v--) {
+      float gx, gy;
+      if (!camFloor(u + 0.5f, v + 0.5f, gx, gy) || gx > CAM_VIEW_MAX) break;
+      float wx = px + c_ * gx - s_ * gy, wy = py + s_ * gx + c_ * gy;
+      float r, g, b; camRGB(camImg[v * CAM_W + u], camGain, r, g, b);
+      if (camWallPix(r, g, b)) {
+        if (++wallRun < 2) continue;
+        // wall foot: the floor edge just below the first wall pixel (row v + 2 -> its lower boundary v + 2)
+        float fgx, fgy;
+        if (!camFloor(u + 0.5f, v + 2.0f, fgx, fgy)) break;
+        float fx = px + c_ * fgx - s_ * fgy, fy = py + s_ * fgx + c_ * fgy;
+        if (hypotf(fx - camx, fy - camy) > CAM_WALL_RANGE) break;
+        float ex = fabsf((fx - MX0) / CELL - roundf((fx - MX0) / CELL)) * CELL;
+        float ey = fabsf((fy - MY0) / CELL - roundf((fy - MY0) / CELL)) * CELL;
+        int a, bb;
+        if (fminf(ex, ey) < 0.04f && (ex <= ey) == across && camEdgeAt(fx, fy, ex <= ey, a, bb)) {
+          if (ex <= ey) { if (cwVw[a][bb] < 255) cwVw[a][bb]++; }
+          else if (cwHw[a][bb] < 255) cwHw[a][bb]++;
+        }
+        break;
+      }
+      wallRun = 0;
+      // floor point: confirm pending crossings seen 4 cm past, then add the lines crossed since the last point
+      for (int i = 0; i < np; i++) {
+        float past = ((pend[i].vert ? wx : wy) - pend[i].line) * pend[i].sgn;
+        if (past >= 0.04f) {
+          if (pend[i].vert) { if (cwVo[pend[i].a][pend[i].b] < 255) cwVo[pend[i].a][pend[i].b]++; }
+          else if (cwHo[pend[i].a][pend[i].b] < 255) cwHo[pend[i].a][pend[i].b]++;
+          pend[i--] = pend[--np];
+        }
+      }
+      if (!isnan(lx)) {
+        for (int vert = 0; vert < 2; vert++) {
+          if ((vert == 1) != across) continue;
+          float p0 = vert ? lx : ly, p1 = vert ? wx : wy, base = vert ? MX0 : MY0;
+          float k0 = (p0 - base) / CELL, k1 = (p1 - base) / CELL;
+          int k = (int)floorf(fmaxf(k0, k1));
+          if (k <= fminf(k0, k1) || fabsf(k1 - k0) < 1e-6f) continue;   // no line between the two points
+          float line = base + k * CELL, f = (line - p0) / (p1 - p0);
+          float cx = lx + (wx - lx) * f, cy = ly + (wy - ly) * f;
+          int a, bb;
+          if (np < 6 && camEdgeAt(cx, cy, vert, a, bb)) pend[np++] = {line, (bool)vert, a, bb, p1 > p0 ? 1.0f : -1.0f};
+        }
+      }
+      lx = wx; ly = wy;
+    }
+  }
+  for (int k = 0; k <= COLS; k++) for (int r = 0; r < ROWS; r++) {
+    if (cwVw[k][r] >= 2 && !cwVo[k][r]) { vote(vt[k][r], true); camWallVotes++; }
+    else if (cwVo[k][r] >= 2 && !cwVw[k][r]) { vote(vt[k][r], false); camOpenVotes++; }
+  }
+  for (int c = 0; c < COLS; c++) for (int k = 0; k <= ROWS; k++) {
+    if (cwHw[c][k] >= 2 && !cwHo[c][k]) { vote(hz[c][k], true); camWallVotes++; }
+    else if (cwHo[c][k] >= 2 && !cwHw[c][k]) { vote(hz[c][k], false); camOpenVotes++; }
+  }
+}
+#endif
+
 void look() {
+  if (pixTilt != tiltNow) buildPix();             // the tilt servo moved (Section 2 view / Section 3 board look)
   if (CAM_TILES && camNew) lastMazeFrame = tSim;
   cameraExploration = CAM_TILES && tSim - lastMazeFrame < 0.6f;
   if (fabsf(gyroZ()) > 1.0f || !cameraExploration) camNew = false;
@@ -664,7 +776,10 @@ void look() {
   float c_ = cosf(yaw), s_ = sinf(yaw);
   if (camNew) {
     camNew = false;
-    float camx = px + c_ * CAM_X - s_ * CAM_Y, camy = py + s_ * CAM_X + c_ * CAM_Y;
+    float camx = px + c_ * pixCamX - s_ * CAM_Y, camy = py + s_ * pixCamX + c_ * CAM_Y;
+#if S2_CAM_VIEW
+    if (camEdgesOn && fabsf(gyroZ()) < 0.35f) camEdges(c_, s_);  // walls and openings first: canSee() below uses them
+#endif
     int8_t ok[COLS][ROWS]; memset(ok, -1, sizeof(ok));
     // v4.6x13 (run 12: per-pixel votes = random blue / green on the black floor): add up every pixel of a cell's
     // middle, then judge the MEAN colour once per frame. Pixel noise (random hue in the dark) averages to grey;
@@ -707,7 +822,7 @@ void look() {
       if (MAZE_CAMERA_ONLY) {
         float tx, ty;
         centre(c, rr, tx, ty);
-        if (fmaxf(r, fmaxf(g, b)) < 8 || hypotf(tx - camx, ty - camy) > 0.47f ||
+        if (fmaxf(r, fmaxf(g, b)) < 8 || hypotf(tx - camx, ty - camy) > (S2_CAM_VIEW ? CAM_TILE_RANGE : 0.47f) ||
             fabsf(gyroZ()) > 0.45f) continue;
       }
       recordTile(c, rr, classify(r, g, b), false);
@@ -805,6 +920,16 @@ void tileTotals(int &nb, int &ng) {
   }
 }
 bool needed(int c, int r) {
+#if S2_CAM_VIEW
+  // main_controller needed(): could this cell still be a dead end with an unseen tile? The camera decided it (floor or
+  // tile) -> no; 2 sure openings -> not a dead end -> no; walled in on all sides -> unreachable -> no.
+  if (MAZE_CAMERA_ONLY) {
+    if (evidence[c][r].cameraConfirmed && seen[c][r] >= 0) return false;
+    if (nSureOpen(c, r) >= 2) return false;
+    for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
+    return false;
+  }
+#endif
   if (MAZE_CAMERA_ONLY) {
     return (!mazeVisited[c][r] && !cameraSurveyedDeadEnd(c, r)) ||
            (!evidence[c][r].cameraConfirmed && nSureOpen(c, r) < 2);
@@ -891,6 +1016,16 @@ bool needsView(int c, int r) {
   return needed(c, r) && !evidence[c][r].visit;
 }
 bool exploreGoal(int c, int r, int h) {
+#if S2_CAM_VIEW
+  // main_controller explore_goal(): stand where the camera sees an undecided possible dead end 1 or 2 cells ahead
+  if (MAZE_CAMERA_ONLY) {
+    const int nc = c + DC[h], nr = r + DR[h];
+    if (!inGrid(nc, nr) || sureWall(c, r, h)) return false;
+    if (needed(nc, nr)) return true;
+    const int fc = nc + DC[h], fr = nr + DR[h];
+    return edge(c, r, h) == OPEN && inGrid(fc, fr) && edge(nc, nr, h) == OPEN && needed(fc, fr);
+  }
+#endif
   if (MAZE_CAMERA_ONLY) {
     if (!mazeVisited[c][r]) return needed(c, r);
     const int nc = c + DC[h], nr = r + DR[h];
@@ -921,6 +1056,7 @@ void requestFloorVisit(int c, int r, int h) {
 bool endGoal(int c, int r, int h) { return c == END_C && r == END_R; }
 
 int tofCentreN = 0;                               // v4.6x: maze leg steps that steered on the side ToF walls (log)
+void logMazeMap();
 void showMajority() {
   int nb, ng;
   tileTotals(nb, ng);
@@ -928,6 +1064,9 @@ void showMajority() {
   out.out = (out.out & ~(OUT_LED_BLUE | OUT_LED_GREEN)) | led;
   logf_("explored. blue=%d green=%d -> %s (ToF-centred steps %d)", nb, ng,
         nb == ng ? "no majority" : nb > ng ? "BLUE" : "GREEN", tofCentreN);
+  logMazeMap();
+}
+void logMazeMap() {
   // v4.6x3: the maze map in the log, one line per row (top row first): per cell colour (B G . = floor ? = not decided)
   // + its walls N E S W (# wall, o open, - unknown), e.g. "B#o##"
   for (int r = ROWS - 1; r >= 0; r--) {
@@ -1036,6 +1175,17 @@ bool nextPlan(int c, int r, int h) {
       for (int col = 0; col < COLS; col++) for (int row = 0; row < ROWS; row++) {
         if (needed(col, row)) {
           logf_("unresolved camera or route at c%d r%d", col + 1, row + 1);
+          for (int hh = 0; hh < 4; hh++) {
+            const int *e = edgeRef(col, row, hh);
+            logf_("  edge %c: open %d wall %d", "NESW"[hh], e[0], e[1]);
+          }
+          logMazeMap();
+#if S2_CAM_VIEW
+          // main_controller: nothing left that the robot can reach -> explored; drive to the exit with what it has
+          exploring = false;
+          showMajority();
+          if (plan(c, r, h, endGoal, false, false) || plan(c, r, h, endGoal, true, false)) return true;
+#endif
           return false;
         }
       }
@@ -1091,6 +1241,17 @@ void mazeSteer(float v, float hd, float lat, bool walls) {
 
 bool enterMaze() {
   senseHook = mazeSense;
+#if S2_CAM_VIEW
+  {
+    tiltSet((TILT_DEG_S2 - TILT_DEG_MAZE) * TILT_DIR / 57.2958f);   // team: tiles are read at ~104 deg
+    float x, z, p;
+    camGeom(tiltNow, x, z, p);
+    camWallVotes = camOpenVotes = 0;
+    logf_("S2 camera view: tilt %.0f deg = %.1f deg down, lens %.0f mm ahead, %.0f mm up, camera edges %s", TILT_DEG_S2,
+          p * 57.2958f, x * 1000, z * 1000, camEdgesOn ? "ON" : "off");
+    waitS(0.3f);                                    // let the servo arrive before the pictures are used
+  }
+#endif
   if (!turnTo(HP_F, 0.008f)) return false;
   float deadline = tSim + 12.0f;
   while (true) {
@@ -1219,7 +1380,26 @@ bool runMaze() {
           return atExit;
         }
         wait++;
-        if (MAZE_CAMERA_ONLY) {
+        if (MAZE_CAMERA_ONLY && S2_CAM_VIEW) {
+          if (wait > CAM_WAIT_STEPS) {
+            int cc = c, cr = r, decided = 0;
+            for (int k = 0; k < 2; k++) {
+              if (edge(cc, cr, h) == WALL) break;
+              cc += DC[h]; cr += DR[h];
+              if (!inGrid(cc, cr) || !needed(cc, cr)) continue;
+              TileEvidence &e = evidence[cc][cr];
+              int k2 = e.cameraStreak >= 2 && (e.cameraClass == BLUE || e.cameraClass == GREEN) ? e.cameraClass : FLOOR;
+              seen[cc][cr] = k2; e.cameraConfirmed = true; mapDirty = true; decided++;
+              logf_("camera undecided at c%d r%d after %.1f s: counted as %s (last class %d x%d)", cc + 1, cr + 1,
+                    wait * STEP_S, k2 == BLUE ? "BLUE" : k2 == GREEN ? "GREEN" : "floor", e.cameraClass, e.cameraStreak);
+            }
+            if (!decided && wait > 3 * CAM_WAIT_STEPS) {
+              logf_("no reliable camera reading from c%d r%d heading %d", c + 1, r + 1, h);
+              return false;
+            }
+            if (decided) wait = 0;
+          }
+        } else if (MAZE_CAMERA_ONLY) {
           if (wait > 150) {
             logf_("no reliable camera reading from c%d r%d heading %d", c + 1, r + 1, h);
             return false;
@@ -2313,7 +2493,7 @@ int winningCell(int clan, int line[3]) {
 // Every way to put the missing pieces on the free cells is a candidate board. ToF occupancy with exactly 4 cells
 // must match it (if no candidate matches, the ToF is ignored); camera colours and other ToF hits vote. The move is
 // the cell that wins on the most best-scoring candidates. clue[] = board from the clues; result in board[].
-struct BoardDecision { int cell, line[3], nCand, nBest, nAgree, score, missing; bool tofUsed, camUsed; };
+// struct BoardDecision is in geometry_types.h (Arduino's .ino prototypes need it before the first function)
 // fills cand[] for one code (base 3 over the free cells); false if the colour counts do not fit
 static bool boardCandidate(int code, const int clue[10], const int fr[9], int nf, int mb, int mg, int cand[10]) {
   memcpy(cand, clue, 10 * sizeof(int));
@@ -2795,8 +2975,11 @@ void loadCalibration() {
   }
   prefs.getBytes("tofo", TOF_OFF_MM, sizeof(TOF_OFF_MM));
   float acc = prefs.getFloat("acc", 0), brk = prefs.getFloat("brk", 0), tacc = prefs.getFloat("tacc", 0),
-        tw = prefs.getFloat("tw", 0);
+        tw = prefs.getFloat("tw", 0), s2tilt = prefs.getFloat("s2tilt", 0);
+  float s2edges = prefs.getFloat("s2edges", -1);
   prefs.end();
+  if (s2edges >= 0) camEdgesOn = s2edges > 0.5f;
+  if (s2tilt >= TILT_MIN_DEG && s2tilt <= TILT_MAX_DEG) TILT_DEG_S2 = s2tilt;   // 11 Dec 2026: Section 2 camera tilt
   if (acc >= ACC_MIN && acc <= ACC_MAX) setAccel(acc);
   if (brk >= BRK_MIN && brk <= BRK_MAX) setBrake(brk);
   if (tacc >= TACC_MIN && tacc <= TACC_MAX) TURN_ACC = tacc;
@@ -2848,7 +3031,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot ready (maze colour: %s)", MAZE_CAMERA_ONLY ? "camera only" : "camera and TCS");
+  logf_("GuardianBot ready (maze colour: %s)", MAZE_CAMERA_ONLY ? (S2_CAM_VIEW ? "camera view, walls from the picture" : "camera only") : "camera and TCS");
 }
 
 void loop() {
@@ -2974,6 +3157,10 @@ void loop() {
       const float mazeStart = tSim;
       const bool reachedExit = enterMaze() && runMaze();
       logSection2(reachedExit, mazeStart);
+#if S2_CAM_VIEW
+      logf_("S2 camera edges: %lu wall votes, %lu open votes", (unsigned long)camWallVotes, (unsigned long)camOpenVotes);
+      tiltSet(0);
+#endif
       senseHook = nullptr;
       out.out &= ~OUT_TCS_FLOOR;
       if (reachedExit) {

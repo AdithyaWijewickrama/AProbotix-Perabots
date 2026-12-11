@@ -234,6 +234,26 @@ static const float CELL = 0.25f, MX0 = 0.095f, MY0 = 1.33f;
 #define MAZE_CAMERA_ONLY 1   // confirm maze tiles from the camera; 0 restores the legacy TCS fallback
 #endif
 #define CAM_CELL_MIN_PX 6   // v4.6x13: a cell needs at least this many camera pixels (of the every-2nd-pixel table) to get a vote
+// 11 Dec 2026 (team): "the camera identifies the tiles around 104 tilt, not when the angle is lower". Section 2 now works
+// like the fastest Webots controller (simulation/controllers/main_controller look() / needed() / explore_goal()):
+// the camera, tilted to TILT_DEG_S2, decides tile AND floor cells from the next cells, and the brain reads walls and
+// openings from the edges in the picture (light wall foot over the black floor). A cell the camera decided, or with 2
+// sure openings, is never driven into. 0 = the v4.6 camera-only maze (visit every cell).
+#ifndef S2_CAM_VIEW
+#define S2_CAM_VIEW 1
+#endif
+// Walls / openings from the picture: default OFF (11 Dec 2026, Webots seeds 0-2: no faster than the ToF walls, and the
+// first version made false walls). Switch on for a test on the real maze: web /api/set?k=s2edges&v=1 (prefs "s2edges").
+#ifndef S2_CAM_EDGES
+#define S2_CAM_EDGES 0
+#endif
+static bool camEdgesOn = S2_CAM_EDGES;
+static float TILT_DEG_S2 = 104.0f;          // servo angle for Section 2 (prefs "s2tilt"; 108 = TILT_DEG_MAZE, 79 = level)
+#define CAM_VIEW_MAX 0.80f                  // m ahead of the robot centre: floor pixels used at all
+#define CAM_TILE_RANGE 0.55f                // m from the camera: cells judged for a tile (v4.6 camera-only: 0.47)
+#define CAM_WALL_RANGE 0.60f                // m from the camera: wall feet used for wall votes
+#define CAM_WALL_MIN 90                     // a wall pixel: classify() JUNK, brightest channel >= this, saturation < 40 %
+#define CAM_WAIT_STEPS 60                   // brain steps standing at a view point before the undecided cells take their votes
 #define COLS 9
 #define ROWS 4
 static const int END_C = 8, END_R = 3;

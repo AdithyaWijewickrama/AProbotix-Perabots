@@ -129,16 +129,18 @@
         </article>
         <article class="card">
           <h2>Streams</h2>
-          <p class="muted small">Status + pose + log (/api/s) every 1 s is always on. Off = the PC stops asking. During a run only /api/s and /api/maze are asked.</p>
+          <p class="muted small">Status + pose + log (/api/s) every 1 s is always on. Off = the PC stops asking. During a run only /api/s, /api/camraw and /api/maze are asked (one request at a time).</p>
+          <label class="checkrow"><input type="checkbox" id="live-on-cam" checked><span>Camera · /api/camraw every 1 s, also during runs (the brain's 1 s snapshot)</span></label>
+          <canvas id="live-camera" width="288" height="192" aria-label="Camera picture 48 by 32, the robot's own view"></canvas>
+          <p id="live-cam-text" class="muted small">No camera picture yet.</p>
           <label class="checkrow"><input type="checkbox" id="live-on-maze" checked><span>S2 maze · /api/maze every 2 s</span></label>
           <label class="checkrow"><input type="checkbox" id="live-on-map" checked><span>S1 box map · /api/map every 5 s (idle only)</span></label>
           <label class="checkrow"><input type="checkbox" id="live-draw-rays" checked><span>Draw range rays (from /api/s, idle only)</span></label>
           <label class="checkrow"><input type="checkbox" id="live-draw-path" checked><span>Draw planned path (from /api/s, idle only)</span></label>
           <h3>Idle checks</h3>
           <div class="row"><button id="live-col" disabled>Read floor / camera colour</button><button id="live-cam" disabled>Camera picture</button></div>
-          <p class="muted small">Button only, never during a run (camera pictures during runs caused watchdog restarts on 10 Dec).</p>
+          <p class="muted small">Colour: button only, never during a run (the brain answers 409). Camera picture: any time.</p>
           <div id="live-col-out" class="muted small"></div>
-          <canvas id="live-camera" width="288" height="192" hidden aria-label="Camera picture 48 by 32"></canvas>
         </article>
         <article class="card" id="sensor-check">
           <div class="section-head"><h2>Sensor check</h2><span class="status" id="sc-status">Idle only</span></div>

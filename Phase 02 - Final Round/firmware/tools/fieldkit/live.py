@@ -8,8 +8,9 @@ Streams (brain endpoints, esp32s3_brain/web_debug.h):
   status  /api/s?since=<seq>  every 1 s, always on (pose, OLED state, running, log lines, rays + path when idle)
   maze    /api/maze           every 2 s (toggle)  - answers during a run (snapshot)
   map     /api/map            every 5 s (toggle)  - idle only here: during a run only /api/s and /api/maze are asked
+  cam     /api/camraw         every 1 s (toggle), also during a run - 11 Dec: the brain sends the picture of its 1 s run
+                              snapshot (a 3 KB copy, like /api/maze); the 10 Dec watchdog restarts were before snapshots
   col     /api/col            button, idle only   - the brain answers 409 during a run
-  camraw  /api/camraw         button, idle only   - camera pictures during runs caused watchdog restarts (10 Dec)
 While requests fail the intervals stretch (status 1 s -> 3 s).
 
 Recording: running false -> true starts a run, labelled by the OLED text (SECTION 1 / MAZE ... / SECTION 3 ...).
@@ -39,9 +40,9 @@ sys.path.insert(0, str(HERE.parent))
 from section2_clues import extract           # noqa: E402
 
 HTTP = build_opener(ProxyHandler({}))
-STREAMS = {"status": 1.0, "maze": 2.0, "map": 5.0}       # seconds between requests when the link is good
+STREAMS = {"status": 1.0, "cam": 1.0, "maze": 2.0, "map": 5.0}   # seconds between requests when the link is good
 TIMEOUT = {"status": 2.5, "maze": 3.0, "map": 4.0, "col": 4.0, "camraw": 4.0, "start": 4.0, "stop": 3.0}
-RUN_STREAMS = {"status", "maze"}                           # the only streams requested during a run
+RUN_STREAMS = {"status", "cam", "maze"}                    # the only streams requested during a run
 TRACK_HEAD = "t,x,y,h,stack_free,heap_free_min,heap_block,web_max_us\n"   # s1_run_logger.py format
 WINDOW = 30.0                                              # link quality window, s
 
@@ -100,6 +101,20 @@ class Run:
         return self.folder.name if self.folder else None
 
 
+def decode_cam(body, xcam):
+    """/api/camraw: 48 x 32 RGB565 little endian; X-Cam 'r,g,b,snapshot' (gains, 1 = from the run snapshot)."""
+    parts = (xcam or "1,1,1,0").split(",")
+    gains = [float(v) for v in parts[:3]]
+    px = struct.unpack("<%dH" % (48 * 32), body)
+    rgb = []
+    for v in px:
+        rgb += [min(255, round(((v >> 11) & 31) * 255 / 31 * gains[0])),
+                min(255, round(((v >> 5) & 63) * 255 / 63 * gains[1])),
+                min(255, round((v & 31) * 255 / 31 * gains[2]))]
+    return {"w": 48, "h": 32, "rgb": rgb, "gains": gains, "running": len(parts) > 3 and parts[3].strip() == "1",
+            "t": time()}
+
+
 class Live:
     def __init__(self, runs=RUNS, data=DATA):
         self.runs_dir, self.data = Path(runs), Path(data)
@@ -108,7 +123,7 @@ class Live:
         self.wake = Event()
         self.ip = None
         self.session = None
-        self.on = {"maze": True, "map": True}
+        self.on = {"cam": True, "maze": True, "map": True}
         self.due = {k: 0.0 for k in STREAMS}
         self.seq = 0
         self.status = None
@@ -232,7 +247,7 @@ class Live:
             now = monotonic()
             running = bool(self.status and self.status.get("running"))
             picked = None
-            for name in ("status", "maze", "map"):
+            for name in ("status", "cam", "maze", "map"):
                 if name != "status" and not self.on[name]:
                     continue
                 if running and name not in RUN_STREAMS:
@@ -279,6 +294,13 @@ class Live:
                 self.maze = maze
                 if self.run:
                     self.run.maze = maze
+
+    def _poll_cam(self):
+        entry, body, headers = self._request("/api/camraw", "camraw", binary=True)
+        if entry["ok"] and body and len(body) == 48 * 32 * 2:
+            cam = decode_cam(body, headers.get("X-Cam"))
+            with self.mux:
+                self.cam = cam
 
     def _poll_map(self):
         entry, body, _ = self._request("/api/map", "map")
@@ -452,19 +474,15 @@ class Live:
         return self.col
 
     def camera(self):
-        self._idle("camera pictures during runs caused watchdog restarts on 10 Dec")
+        if not self.ip:
+            raise RuntimeError("Connect to the robot first.")
         entry, body, headers = self._request("/api/camraw", "camraw", binary=True)
         if not entry["ok"] or len(body) != 48 * 32 * 2:
             raise RuntimeError("The robot did not send a camera picture (" + str(entry["err"] or len(body)) + ").")
-        gains = [float(v) for v in (headers.get("X-Cam") or "1,1,1,0").split(",")[:3]]
-        px = struct.unpack("<%dH" % (48 * 32), body)
-        rgb = []
-        for v in px:
-            rgb += [min(255, round(((v >> 11) & 31) * 255 / 31 * gains[0])),
-                    min(255, round(((v >> 5) & 63) * 255 / 63 * gains[1])),
-                    min(255, round((v & 31) * 255 / 31 * gains[2]))]
-        self.cam = {"w": 48, "h": 32, "rgb": rgb, "gains": gains, "t": time()}
-        return self.cam
+        cam = decode_cam(body, headers.get("X-Cam"))
+        with self.mux:
+            self.cam = cam
+        return dict(cam, age=0.0)
 
     def set_stream(self, name, on):
         if name not in self.on:
@@ -490,6 +508,7 @@ class Live:
                 "status_age": round(now - self.status_at, 1) if self.status_at else None,
                 "interval": self.backoff(), "streams": dict(self.on),
                 "status": self.status, "map": self.map, "maze": self.maze,
+                "cam": dict(self.cam, age=round(now - self.cam["t"], 1)) if self.cam else None,
                 "lines": self.lines[since:], "line_count": len(self.lines),
                 "quality": {"window_s": WINDOW, "requests": len(recent), "failed": len(recent) - len(ok),
                             "avg_ms": round(sum(lat) / len(lat), 1) if lat else None, "max_ms": max(lat) if lat else None,

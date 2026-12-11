@@ -215,11 +215,25 @@ at a time.
 | --- | --- | --- |
 | status, pose, log | `/api/s?since=<seq>` | every 1 s, always on (3 s while requests fail) |
 | range rays, planned path | same reply | draw toggles; the brain sends them only when idle |
+| camera (the robot's own 48 × 32 view) | `/api/camraw` | every 1 s, toggle, **also during runs** |
 | S2 maze | `/api/maze` | every 2 s, toggle |
 | S1 box map | `/api/map` | every 5 s, toggle, idle only (plus once after a run) |
-| colour, camera | `/api/col`, `/api/camraw` | button only, idle only (camera during runs caused watchdog restarts, 10 Dec) |
+| colour | `/api/col` | button only, idle only (the brain answers 409 during a run) |
 
-During a run only `/api/s` and `/api/maze` are asked. The request log in the
+During a run only `/api/s`, `/api/camraw` and `/api/maze` are asked. The camera
+picture during a run comes from the brain's run snapshot (copied once a second
+by the control loop, a 3 KB copy, same cost as `/api/maze`); the 10 Dec watchdog
+restarts with camera requests were before the snapshots. The picture is drawn
+under **Streams** with its age, and every picture is kept in the run's
+`raw.jsonl`.
+
+**Test bench vs brain image (11 Dec 2026).** Practice bench and Calibration read
+the test bench (`/api/state`, `/api/grid`). The brain web image (practice,
+S1 exit web) has neither: before 11 Dec Field Kit got a bare 404 / timeout. Now
+it says the robot runs the brain image and points to Live run; the camera grid
+falls back to the brain's `/api/camraw`. Mock tests:
+`python -B offline-tests/fieldkit_link_test.py` (test bench, brain image,
+camera during a run, stalled Wi-Fi). The request log in the
 tab shows each request with its result and time; the link widget shows the
 latency and failures of the last 30 s.
 

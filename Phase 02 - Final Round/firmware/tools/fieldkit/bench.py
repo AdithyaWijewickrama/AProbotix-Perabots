@@ -4,9 +4,11 @@ import csv
 import io
 import ipaddress
 import json
-from math import cos, pi, radians, sin
+from math import cos, fmod, pi, radians, sin
 from statistics import median, pstdev
+import struct
 from time import monotonic, sleep
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, build_opener
 
@@ -34,7 +36,19 @@ class Robot:
             return response.read()
 
     def state(self):
-        return json.loads(self.get("state"))
+        try:
+            return json.loads(self.get("state"))
+        except HTTPError as error:
+            if error.code == 404 and self.is_brain():
+                raise RuntimeError(BRAIN_IMAGE) from None
+            raise
+
+    def is_brain(self):
+        """The brain web image (esp32s3_brain_web / S1 exit web practice) answers /api/s, the test bench does not."""
+        try:
+            return "running" in json.loads(self.get("s", timeout=3))
+        except (OSError, ValueError):
+            return False
 
     def check(self, state, idle=False):
         if not state.get("fw", "").startswith("test bench") or not state.get("link", {}).get("ok"):
@@ -44,7 +58,48 @@ class Robot:
         return state
 
     def camera(self):
-        return json.loads(self.get("grid"))
+        try:
+            return json.loads(self.get("grid"))
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+        # the brain web image: the same 48 x 32 picture (gains in the X-Cam header), in the test bench grid format
+        with HTTP.open(self.base + "/api/camraw", timeout=4) as response:
+            raw, xcam = response.read(), response.headers.get("X-Cam") or "1,1,1"
+        return brain_grid(raw, tuple(float(v) for v in xcam.split(",")[:3]))
+
+
+BRAIN_IMAGE = ("This robot runs the brain web image (Section 1/2/3 practice), not the test bench: it has no /api/state. "
+               "Watch it in the Live run tab (pose, log, maze and camera, also during runs). Calibration and Practice "
+               "need the esp32s3_testbench image.")
+
+
+def classify(r, g, b):
+    """esp32s3_brain/colour.h classify(): F floor, B blue, G green, . junk."""
+    m, d = max(r, g, b), max(r, g, b) - min(r, g, b)
+    if m < 60:
+        return "F"
+    if d >= 0.15 * m:
+        h = fmod((g - b) / d + 6, 6) if m == r else (b - r) / d + 2 if m == g else (r - g) / d + 4
+        h *= 60
+        if 195 <= h <= 290:
+            return "B"
+        if 95 <= h <= 170 and d >= 0.25 * m:
+            return "G"
+        if (h < 20 or h > 340) and r > 100:
+            return "F"
+    return "."
+
+
+def brain_grid(raw, gains=(1.0, 1.0, 1.0)):
+    """/api/camraw (48 x 32 RGB565, little endian) -> the test bench /api/grid JSON."""
+    w, h = 48, 32
+    if len(raw) != w * h * 2:
+        raise RuntimeError("The brain sent %d camera bytes, expected %d." % (len(raw), w * h * 2))
+    px = list(struct.unpack("<%dH" % (w * h), raw))
+    cls = "".join(classify(min(255, (v >> 11 & 31) * 255 / 31 * gains[0]), min(255, (v >> 5 & 63) * 255 / 63 * gains[1]),
+                           min(255, (v & 31) * 255 / 31 * gains[2])) for v in px)
+    return {"w": w, "h": h, "px": px, "cls": cls, "gain": list(gains), "source": "brain /api/camraw"}
 
 
 def write_json(path, value):

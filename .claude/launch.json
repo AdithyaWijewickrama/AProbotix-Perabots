@@ -20,6 +20,30 @@
         "Phase 02 - Final Round/versions/_site"
       ],
       "port": 8781
+    },
+    {
+      "name": "fieldkit",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-B",
+        "Phase 02 - Final Round/firmware/tools/fieldkit/server.py",
+        "--port",
+        "8767"
+      ],
+      "port": 8767
+    },
+    {
+      "name": "fake-brain",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-B",
+        "Phase 02 - Final Round/firmware/tools/fieldkit/fake_brain.py",
+        "--port",
+        "8770",
+        "--speed",
+        "2"
+      ],
+      "port": 8770
     }
   ]
 }

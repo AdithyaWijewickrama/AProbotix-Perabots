@@ -866,8 +866,10 @@ function liveRender(){
   link.className="status "+(!d.connected?"":d.link_ok?"live":"bad");
   $("live-connect").disabled=false;$("live-disconnect").disabled=!d.connected;
   $("live-start").disabled=!d.connected||!d.link_ok||running||!!d.recording;
-  $("live-col").disabled=$("live-cam").disabled=!d.connected||!d.link_ok||running||!!d.recording;
-  for(const k of ["maze","map"])if(document.activeElement!==$("live-on-"+k))$("live-on-"+k).checked=d.streams[k];
+  $("live-col").disabled=!d.connected||!d.link_ok||running||!!d.recording;
+  $("live-cam").disabled=!d.connected||!d.link_ok;
+  liveCamera(d.cam);
+  for(const k of ["cam","maze","map"])if(document.activeElement!==$("live-on-"+k))$("live-on-"+k).checked=d.streams[k];
   $("live-interval").textContent="status every "+d.interval+" s"+(d.interval>1?" (backing off)":"");
   const rec=$("live-rec");
   rec.textContent=d.recording?"Recording "+(d.recording.name||"("+(d.recording.section||"waiting for section")+")")+" · "+d.recording.samples:
@@ -1005,7 +1007,7 @@ action("live-start",async()=>{
   const r=await api("/api/live/start",{confirmed:true});
   showNotice(r.sent?"Start sent. Recording begins when the robot reports running.":"Start not confirmed ("+(r.err||r.code)+").",!r.sent);
 });
-for(const k of ["maze","map"])$("live-on-"+k).onchange=e=>api("/api/live/stream",{name:k,on:e.target.checked}).then(liveTick).catch(err=>showNotice(err.message,true));
+for(const k of ["cam","maze","map"])$("live-on-"+k).onchange=e=>api("/api/live/stream",{name:k,on:e.target.checked}).then(liveTick).catch(err=>showNotice(err.message,true));
 $("live-draw-rays").onchange=$("live-draw-path").onchange=()=>drawLive();
 action("live-col",async()=>{
   const c=await api("/api/live/col",{});
@@ -1013,11 +1015,15 @@ action("live-col",async()=>{
     "<br>Camera (lower middle): <b>"+esc(c.cam)+"</b> RGB "+esc(c.camRGB.join(" / "))+" · pixels floor "+c.camPix.floor+
     ", blue "+c.camPix.blue+", green "+c.camPix.green+", junk "+c.camPix.junk;
 });
-action("live-cam",async()=>{
-  const c=await api("/api/live/cam",{}),cv=$("live-camera"),g=cv.getContext("2d"),k=cv.width/c.w;
-  cv.hidden=false;
+// The robot's own 48 x 32 view (11 Dec 2026): polled by live.py every 1 s, also during runs (brain run snapshot).
+function liveCamera(c){
+  if(!c||c.t===LV.camT)return;
+  LV.camT=c.t;
+  const cv=$("live-camera"),g=cv.getContext("2d"),k=cv.width/c.w;
   for(let v=0;v<c.h;v++)for(let u=0;u<c.w;u++){const i=(v*c.w+u)*3;g.fillStyle=`rgb(${c.rgb[i]},${c.rgb[i+1]},${c.rgb[i+2]})`;g.fillRect(u*k,v*k,k,k);}
-});
+  $("live-cam-text").textContent=(c.running?"Run snapshot":"Live picture")+" · "+c.age+" s old · gains "+c.gains.map(x=>x.toFixed(2)).join(" / ");
+}
+action("live-cam",async()=>{liveCamera(await api("/api/live/cam",{}));});
 async function liveRuns(){
   const {runs}=await api("/api/live/runs");
   $("live-runs").innerHTML=runs.length?runs.map(r=>'<option value="'+esc(r.name)+'">'+esc(r.name+" · "+(r.duration_s??0)+" s · "+(r.end_reason||"open"))+"</option>").join(""):"<option value=''>No saved runs yet</option>";

@@ -13,6 +13,29 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 (night) – Section 2 camera view at 104°, live camera in Field Kit, merged branch (simulation + PC only, not on the robot yet)
+
+- **Why the test bench worked in Field Kit and the S1 exit web practice image did not:** Field Kit's Practice / Calibration tabs read the test bench endpoints `/api/state` and `/api/grid`. The brain web image (`web_debug.h`) has neither (`/api/s`, `/api/maze`, `/api/camraw`), so Field Kit got a bare 404 or a timeout. On the robot there is a second problem (robot-runs log, 11 Dec): the brain web image's Wi-Fi stops answering once its camera task runs. Fix from that session merged (home Wi-Fi STA only, AP only as a fallback, Wi-Fi sleep off, 10 ms camera rest in web builds); **not tested on the robot yet**. The test bench has ~84 KB more free internal RAM than the brain web image (static RAM 117 KB vs 202 KB, ELF sizes): a likely reason the same camera load hurts the brain's Wi-Fi more. Not proven.
+- **Field Kit mock tests** (`offline-tests/fieldkit_link_test.py`, mock test bench, fake brain, a stalled Wi-Fi that accepts TCP and never answers). Before the fix: 3 of 5 failed (brain image: bare 404 for state and camera; Live run: no camera during a run). After: 5 of 5 pass. Outputs: `offline-build/fieldkit_link_before.txt` / `_after.txt` (not in git).
+- **Field Kit changes:** Live run polls the camera (`/api/camraw`) every 1 s, also during runs (the brain answers from its 1 s run snapshot, a 3 KB copy like `/api/maze`; the 10 Dec watchdog restarts were before snapshots). The picture shows under Streams with its age and is kept in each run's `raw.jsonl`. Calibration / Practice now say "this robot runs the brain web image, use Live run"; their camera grid falls back to `/api/camraw`. Checked in the browser against the fake brain: picture and pose update during the scripted run, no console errors.
+- **Section 2 (team, 11 Dec): "the camera identifies the tiles around 104 tilt, not when the angle is lower; the floor sensor alone takes too long".** Brain changes (`S2_CAM_VIEW`, default on, competition image too):
+  - the camera tilts to `TILT_DEG_S2` = 104° (24.6° down) at the maze entrance and back to the maze view (108°) after the maze. The floor projection now follows the tilt (lens turns about the servo shaft, same geometry as the board look). Saved setting: `/api/set?k=s2tilt&v=<deg>` (prefs `s2tilt`).
+  - planner = the fastest Webots controller (`simulation/controllers/main_controller` `needed()` / `explore_goal()`): a cell the camera decided (floor or tile), or with 2 sure openings, is never driven into; the robot stands where the camera sees an undecided possible dead end 1 or 2 cells ahead. After 1 s standing (`CAM_WAIT_STEPS` 60) an undecided cell takes its last camera class (tile only if seen twice, else floor), logged as "camera undecided ... counted as". Tiles judged up to 0.55 m from the lens (was 0.47).
+  - if a needed cell cannot be reached, the brain logs the cell, its 4 edge votes and the maze map, then drives to the exit (was: stop in the maze).
+  - **camera edges** (walls / openings from the picture: light wall foot over the black floor, one vote per edge per picture, only lines across the view): in the code, **off by default**. Webots: no faster than the ToF walls, and the first version (all lines) made false walls and missed a tile on seed 2. Switch on for a real-maze test: `/api/set?k=s2edges&v=1` (prefs `s2edges`).
+- **Webots Section 2** (Field Kit arena, SIL_ROBOT, real-robot motion 0.20 / 0.90 / 1.5 / 0.60, 897 CPR); exit reached and all four clues right in every run:
+
+  | Seed | Before (camera-only, every cell visited) | New, edges off | New, edges on |
+  | --- | --- | --- | --- |
+  | 0 | 276.1 s | 142.8 s | 179.2 s |
+  | 2 | 169.4 s | 157.7 s | 166.8 s |
+  | 1 | not run | 178.2 s | 171.7 s |
+
+  Most of the Section 2 time is still turning: 90° turns take 3.7 s at the saved turn speed 0.60 rad/s (180° = 6.7 s).
+- **Fixed:** the merged Section 3 code did not compile with PlatformIO (`BoardDecision` used in Arduino's auto prototypes before the struct): moved to `geometry_types.h`. Host check, offline regression (all PASS) and PlatformIO `esp32s3_brain_web` build pass.
+- **Merged into `claude/s1-camera-fieldkit`:** chatgpt/offline-fixes, chatgpt/webots-results, handoff/webots-2026-12-11, website, robot-runs (Wi-Fi fix), fieldkit-live, section1, section3. **Not merged:** `claude/section2-f8b7ad` (floor sensor only, `CAM_TILES 0`): the team chose the camera plan above.
+- To do on the robot: flash `esp32s3_brain_web`, watch Field Kit Live for 2 min idle with the camera running (Wi-Fi stall?), then a Section 2 run on the practice maze at 104° (tiles found? time?), then one with camera edges on.
+
 ## 11 Dec 2026 – Section 3 board decision: clues first, camera only fills gaps (code only, not on the robot)
 
 - Webots Section 3 restart, seed 0, clues 3, 2, 5, 4 (all four pieces placed by the clues, winning cell 7). The camera board look read `3:B 4:B 9:B`, but the clue puts a GREEN piece in 4. The camera colour replaced the clue, the board then held 3 blue pieces, and the brain stopped with "Board unresolved" at 61.7 s. The ToF inspection had found the right cells: hits 2/3/4/5 = 11/10/10/20.
