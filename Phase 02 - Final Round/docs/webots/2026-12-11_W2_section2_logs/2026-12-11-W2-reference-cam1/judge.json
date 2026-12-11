@@ -1,0 +1,81 @@
+{
+ "marks": {
+  "s1": 15.49,
+  "s2": 408.72
+ },
+ "collisions": [],
+ "stopped_at": [
+  0.511,
+  3.204
+ ],
+ "t": 523.18,
+ "reason": "no movement for 60 s",
+ "pieces": {
+  "board_green_cube_pos2": {
+   "start": [
+    0.7,
+    2.75
+   ],
+   "end": [
+    0.7,
+    2.75,
+    0.025
+   ]
+  },
+  "board_blue_cyl_pos3": {
+   "start": [
+    1.1,
+    3.35
+   ],
+   "end": [
+    1.1,
+    3.35,
+    0.025
+   ]
+  },
+  "board_green_cube_pos4": {
+   "start": [
+    0.7,
+    3.35
+   ],
+   "end": [
+    0.7,
+    3.35,
+    0.025
+   ]
+  },
+  "board_blue_cyl_pos5": {
+   "start": [
+    1.1,
+    3.05
+   ],
+   "end": [
+    1.1,
+    3.05,
+    0.025
+   ]
+  },
+  "collect_green_cube": {
+   "start": [
+    2.006,
+    2.7
+   ],
+   "end": [
+    2.006,
+    2.7,
+    0.025
+   ]
+  },
+  "collect_blue_cyl": {
+   "start": [
+    2.006,
+    3.4
+   ],
+   "end": [
+    2.006,
+    3.4,
+    0.025
+   ]
+  }
+ }
+}

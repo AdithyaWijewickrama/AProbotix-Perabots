@@ -1,0 +1,275 @@
+[   0.00] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.00] calibration: ENC_CPR 897  lens 0.90 rad  grip 30/0  lift 0/20
+[   0.00] S3 start reason: power on / RST button (1)
+[   0.00] GuardianBot offline candidate 1 (camera assist 1, direct TCS fallback) ready
+[   0.26] start heading: placed -5.5 deg off straight (east and south START walls)
+[   0.82] turn +5 deg [1.5/0.60 new]: peak 11 deg/s, past 0.0 deg, end +0.4 deg, 0.56 s
+[   0.82]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[   0.86] start walls: right 55 mm, back 52 mm, front 341 mm, left 147 mm (sonar 337) -> x 2.317 y 0.124
+[   0.86] start pose 2.317 0.124
+[   0.86] S1 leg 1: at 2.32 0.12, turn to 135 deg, drive 80 mm (path 105 cells)
+[   3.17] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.4 deg, end +0.2 deg, 2.30 s
+[   3.17]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[   4.19] S1 leg 2: at 2.26 0.18, turn to 135 deg, drive 194 mm (path 105 cells)
+[   5.76] S1 leg 3: at 2.12 0.32, turn to -180 deg, drive 67 mm (path 96 cells)
+[   8.05] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.2 deg, 2.29 s
+[   8.05]   data age max 20 ms, skipped 0, peak PWM L -256 R -256
+[   9.01] S1 leg 4: at 2.04 0.32, turn to -180 deg, drive 54 mm (path 92 cells)
+[   9.89] S1 leg 5: at 1.99 0.32, turn to -135 deg, drive 92 mm (path 90 cells)
+[  12.14] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.1 deg, end +0.3 deg, 2.26 s
+[  12.14]   data age max 20 ms, skipped 0, peak PWM L -256 R -256
+[  13.26] S1 leg 6: at 1.92 0.25, turn to 45 deg, drive 62 mm (path 121 cells)
+[  20.06] turn -180 deg [1.5/0.60 new]: peak 30 deg/s, past 180.0 deg, end -0.2 deg, 6.80 s
+[  20.06]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  20.96] S1 leg 7: at 1.97 0.30, turn to 0 deg, drive 204 mm (path 118 cells)
+[  23.25] turn -45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.0 deg, 2.29 s
+[  23.25]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  24.85] S1 leg 8: at 2.16 0.30, turn to 45 deg, drive 70 mm (path 109 cells)
+[  27.10] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.3 deg, 2.26 s
+[  27.10]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  28.05] S1 leg 9: at 2.21 0.35, turn to 90 deg, drive 81 mm (path 122 cells)
+[  30.34] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.1 deg, 2.29 s
+[  30.34]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  31.36] S1 leg 10: at 2.21 0.43, turn to 135 deg, drive 44 mm (path 108 cells)
+[  33.63] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.1 deg, 2.27 s
+[  33.63]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  34.40] S1 leg 11: at 2.18 0.46, turn to 90 deg, drive 65 mm (path 106 cells)
+[  36.67] turn -45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.0 deg, 2.27 s
+[  36.67]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  37.62] S1 leg 12: at 2.18 0.53, turn to 90 deg, drive 80 mm (path 103 cells)
+[  38.62] S1 leg 13: at 2.18 0.61, turn to 135 deg, drive 92 mm (path 99 cells)
+[  40.88] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.1 deg, end +0.5 deg, 2.26 s
+[  40.88]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  41.97] S1 leg 14: at 2.12 0.68, turn to 180 deg, drive 506 mm (path 95 cells)
+[  44.22] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.0 deg, 2.26 s
+[  44.22]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  47.06] S1 leg 15: at 1.61 0.68, turn to 135 deg, drive 78 mm (path 70 cells)
+[  49.33] turn -45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.2 deg, end +0.2 deg, 2.27 s
+[  49.33]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  50.34] S1 leg 16: at 1.55 0.74, turn to 180 deg, drive 164 mm (path 67 cells)
+[  52.62] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.4 deg, end -0.1 deg, 2.29 s
+[  52.62]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  54.06] S1 leg 17: at 1.39 0.74, turn to 135 deg, drive 247 mm (path 59 cells)
+[  56.32] turn -45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.4 deg, 2.26 s
+[  56.32]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  58.09] S1 leg 18: at 1.21 0.91, turn to -180 deg, drive 323 mm (path 50 cells)
+[  60.37] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.3 deg, end +0.1 deg, 2.27 s
+[  60.37]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  62.46] S1 leg 19: at 0.89 0.91, turn to 135 deg, drive 40 mm (path 34 cells)
+[  64.72] turn -45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.3 deg, 2.26 s
+[  64.72]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  65.44] S1 leg 20: at 0.86 0.94, turn to 180 deg, drive 90 mm (path 33 cells)
+[  67.68] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.4 deg, 2.24 s
+[  67.68]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  68.75] S1 leg 21: at 0.77 0.94, turn to -180 deg, drive 199 mm (path 42 cells)
+[  70.33] S1 leg 22: at 0.57 0.94, turn to -135 deg, drive 35 mm (path 33 cells)
+[  72.61] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.2 deg, end +0.1 deg, 2.27 s
+[  72.61]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  73.29] S1 leg 23: at 0.54 0.92, turn to -90 deg, drive 46 mm (path 31 cells)
+[  75.57] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.2 deg, 2.27 s
+[  75.57]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  76.35] S1 leg 24: at 0.54 0.87, turn to -135 deg, drive 178 mm (path 30 cells)
+[  78.62] turn -45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.2 deg, end +0.3 deg, 2.27 s
+[  78.62]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  80.13] S1 leg 25: at 0.42 0.74, turn to 180 deg, drive 127 mm (path 25 cells)
+[  82.41] turn -46 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.0 deg, 2.29 s
+[  82.41]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  83.68] S1 leg 26: at 0.28 0.74, turn to 135 deg, drive 167 mm (path 20 cells)
+[  85.93] turn -45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.6 deg, 2.26 s
+[  85.93]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  87.39] S1 leg 27: at 0.16 0.86, turn to 90 deg, drive 187 mm (path 12 cells)
+[  89.66] turn -45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.2 deg, 2.27 s
+[  89.66]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  91.20] S1 leg 28: at 0.16 1.05, turn to 45 deg, drive 91 mm (path 4 cells)
+[  93.45] turn -45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.2 deg, 2.26 s
+[  93.45]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  96.73] turn +45 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.2 deg, 2.24 s
+[  96.73]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  98.94] turn +1 deg [1.5/0.60 new]: peak 7 deg/s, past 0.0 deg, end +0.7 deg, 0.13 s
+[  98.94]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  98.94] S1 opening centred: lateral -5 mm, heading 89.3 deg, y 1.272
+[  98.94] section 1 done t=98.9s
+[  98.97] turn +1 deg [1.5/0.60 new]: peak 1 deg/s, past 0.0 deg, end +0.6 deg, 0.03 s
+[  98.97]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  99.90] tile floor at c1 r1 (TCS)
+[ 102.35] tile floor at c1 r2 (TCS)
+[ 103.69] tile floor at c1 r3 (TCS)
+[ 108.04] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.8 deg, 3.71 s
+[ 108.04]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 109.83] tile floor at c2 r3 (TCS)
+[ 114.19] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.7 deg, 3.73 s
+[ 114.19]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 115.55] tile floor at c2 r4 (TCS)
+[ 119.90] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.5 deg, 3.73 s
+[ 119.90]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 127.03] turn +180 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +1.0 deg, 6.70 s
+[ 127.03]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 128.89] tile floor at c1 r4 (TCS)
+[ 136.35] turn +180 deg [1.5/0.60 new]: peak 30 deg/s, past 180.0 deg, end +0.6 deg, 6.85 s
+[ 136.35]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 139.12] tile floor at c3 r4 (TCS)
+[ 143.42] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -1.0 deg, 3.71 s
+[ 143.42]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 145.22] tile floor at c3 r3 (TCS)
+[ 146.61] tile floor at c3 r2 (TCS)
+[ 150.99] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.2 deg, 3.75 s
+[ 150.99]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 152.80] tile floor at c4 r2 (TCS)
+[ 157.13] turn +89 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.5 deg, 3.73 s
+[ 157.13]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 158.52] tile floor at c4 r3 (TCS)
+[ 162.84] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.8 deg, 3.71 s
+[ 162.84]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 164.66] tile floor at c5 r3 (TCS)
+[ 168.99] turn +91 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.9 deg, 3.73 s
+[ 168.99]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 170.33] tile floor at c5 r4 (TCS)
+[ 174.70] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.5 deg, 3.73 s
+[ 174.70]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 181.86] turn +179 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.5 deg, 6.72 s
+[ 181.86]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 183.68] tile floor at c4 r4 (TCS)
+[ 191.14] turn -180 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.5 deg, 6.77 s
+[ 191.14]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 193.91] tile floor at c6 r4 (TCS)
+[ 195.30] tile floor at c7 r4 (TCS)
+[ 199.64] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.6 deg, 3.71 s
+[ 199.64]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 201.45] tile floor at c7 r3 (TCS)
+[ 205.82] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.2 deg, 3.75 s
+[ 205.82]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 207.64] tile floor at c6 r3 (TCS)
+[ 212.01] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.3 deg, 3.75 s
+[ 212.01]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 213.79] tile floor at c6 r2 (TCS)
+[ 218.16] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.6 deg, 3.71 s
+[ 218.16]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 219.55] tile floor at c7 r2 (TCS)
+[ 226.91] turn +180 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.5 deg, 6.74 s
+[ 226.91]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 232.68] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.7 deg, 3.76 s
+[ 232.68]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 234.05] tile floor at c6 r1 (TCS)
+[ 238.37] turn +91 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.9 deg, 3.73 s
+[ 238.37]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 245.51] turn -180 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.9 deg, 6.71 s
+[ 245.51]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 247.40] tile floor at c5 r1 (TCS)
+[ 248.79] tile floor at c4 r1 (TCS)
+[ 251.20] tile floor at c3 r1 (TCS)
+[ 252.59] tile floor at c2 r1 (TCS)
+[ 255.15] tile GREEN at c2 r2 (camera)
+[ 256.89] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -1.1 deg, 3.70 s
+[ 256.89]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 265.82] turn -180 deg [1.5/0.60 new]: peak 30 deg/s, past 180.0 deg, end -0.5 deg, 6.94 s
+[ 265.82]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 271.51] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.9 deg, 3.71 s
+[ 271.51]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 280.05] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.7 deg, 3.73 s
+[ 280.05]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 281.86] tile floor at c5 r2 (TCS)
+[ 289.20] turn +179 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.2 deg, 6.73 s
+[ 289.20]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 294.92] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.7 deg, 3.73 s
+[ 294.92]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 297.64] tile floor at c7 r1 (TCS)
+[ 299.03] tile floor at c8 r1 (TCS)
+[ 303.38] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.5 deg, 3.71 s
+[ 303.38]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 305.22] tile floor at c8 r2 (TCS)
+[ 306.61] tile floor at c8 r3 (TCS)
+[ 310.98] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.7 deg, 3.74 s
+[ 310.98]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 312.32] tile floor at c9 r3 (TCS)
+[ 316.70] turn +91 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.4 deg, 3.77 s
+[ 316.70]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 322.50] tile BLUE at c9 r1 (camera)
+[ 323.85] turn -180 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.6 deg, 6.72 s
+[ 323.85]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 325.66] tile floor at c9 r2 (TCS)
+[ 334.39] turn +180 deg [1.5/0.60 new]: peak 30 deg/s, past 180.0 deg, end +1.0 deg, 6.75 s
+[ 334.39]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 338.56] tile floor at c9 r4 (TCS)
+[ 341.18] tile BLUE at c8 r4 (camera)
+[ 342.96] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.5 deg, 3.74 s
+[ 342.96]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 344.32] explored. blue=2 green=1 -> BLUE (ToF-centred steps 4138)
+[ 344.32] r4 .#o## .#ooo .##oo .#o## .#ooo .#o#o .##oo B#o## .##oo
+[ 344.32] r3 .#oo# .o##o .ooo# .#ooo .o##o .#oo# .o#oo .#oo# .o#oo
+[ 344.32] r2 .o#o# G##o# .oo## .o##o .##o# .ooo# .o##o .o#o# .o#o#
+[ 344.32] r1 .o### .oo## .#o#o .#o#o .oo#o .oo#o .#o#o .o##o Bo###
+[ 351.64] turn +178 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.2 deg, 6.68 s
+[ 351.64]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 353.67] S2_RESULT blue=2 green=1 right=7 left=7 steps=21 exit=1 seconds=254.7
+[ 353.67] S2_TILE c2 r2 GREEN
+[ 353.67] S2_TILE c8 r4 BLUE
+[ 353.67] S2_TILE c9 r1 BLUE
+[ 353.67] section 2 maze done t=353.7s
+[ 353.67] ========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========
+[ 353.67] [S3] overlapping clues, inspecting board and retaining previous restart clues
+[ 353.67] [S3] robot plays for the Blue Sentinels (cylinder)
+[ 353.67] [S3] clue 1 -> position 2
+[ 353.67] [S3] clue 2 -> position 1
+[ 353.67] [S3] clue 3 -> position 7
+[ 353.67] [S3] clue 4 value 7 unusable
+[ 357.45] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.2 deg, end +0.0 deg, 3.77 s
+[ 357.45]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 360.61] turn +20 deg [1.5/0.60 new]: peak 27 deg/s, past 0.0 deg, end +1.1 deg, 1.30 s
+[ 360.61]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 362.61] turn -39 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -1.1 deg, 1.95 s
+[ 362.61]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 363.95] turn +19 deg [1.5/0.60 new]: peak 26 deg/s, past 0.0 deg, end +1.1 deg, 1.30 s
+[ 363.95]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 364.00] [S3] line sensors calibrated: white=1353 black=652
+[ 370.99] turn +88 deg [1.5/0.60 new]: peak 30 deg/s, past 0.3 deg, end +0.2 deg, 3.73 s
+[ 370.99]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 371.63] [S3] camera board look (3 frames, fitted pitch 14.2 deg): nothing
+[ 371.63] [S3] camera board look incomplete -> the ToF inspection decides
+[ 378.43] turn +93 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.4 deg, 3.90 s
+[ 378.43]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 383.77] turn -94 deg [1.5/0.60 new]: peak 30 deg/s, past 0.1 deg, end +0.2 deg, 3.90 s
+[ 383.77]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 390.39] [S3] inspection pass y=2.90 (pose y 2.900): 403 steps; side ToF < 20 cm: 11/10/10/10, min 58/58/67/66 mm (sensors 5..8)
+[ 397.18] turn +180 deg [1.5/0.60 new]: peak 30 deg/s, past 179.9 deg, end +0.0 deg, 6.80 s
+[ 397.18]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 406.60] turn +92 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.3 deg, 3.84 s
+[ 406.60]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 412.39] turn +89 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.4 deg, 3.73 s
+[ 412.39]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 418.95] [S3] inspection pass y=3.20 (pose y 3.200): 399 steps; side ToF < 20 cm: 10/11/0/0, min 65/65/370/357 mm (sensors 5..8)
+[ 418.95] [S3] inspection hits per position 1-9: 20 10 0 0 21 0 11 0 0
+[ 418.95] [S3] inspection: 4 occupied positions
+[ 418.95] [S3] winning move: position 6 completes 6-7-2
+[ 425.73] turn +180 deg [1.5/0.60 new]: peak 30 deg/s, past 179.9 deg, end +0.4 deg, 6.78 s
+[ 425.73]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 428.94] link lost - waiting for the Mega
+[ 435.24] turn -95 deg [1.5/0.60 new]: peak 30 deg/s, past 0.1 deg, end +0.0 deg, 3.95 s
+[ 435.24]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 440.68] turn +96 deg [1.5/0.60 new]: peak 30 deg/s, past 0.2 deg, end -0.2 deg, 3.98 s
+[ 440.68]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 446.55] turn +89 deg [1.5/0.60 new]: peak 30 deg/s, past 0.3 deg, end -0.2 deg, 3.76 s
+[ 446.55]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 455.76] turn +179 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.5 deg, 6.72 s
+[ 455.76]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 457.05] turn -5 deg [1.5/0.60 new]: peak 11 deg/s, past 0.2 deg, end -0.2 deg, 0.51 s
+[ 457.05]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 460.11] [S3] picked BLUE piece
+[ 460.65] turn +5 deg [1.5/0.60 new]: peak 11 deg/s, past 0.0 deg, end -0.2 deg, 0.54 s
+[ 460.65]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 466.78] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.2 deg, 3.76 s
+[ 466.78]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 472.97] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.2 deg, end +0.0 deg, 3.77 s
+[ 472.97]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 479.20] turn +92 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.1 deg, 3.84 s
+[ 479.20]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 481.76] [S3] piece released in position 6 at (1.50, 2.75)
+[ 488.13] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.2 deg, 3.77 s
+[ 488.13]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 493.35] turn +91 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.5 deg, 3.79 s
+[ 493.35]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 502.93] turn -95 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.2 deg, 3.93 s
+[ 502.93]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 508.35] turn +96 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.0 deg, 3.97 s
+[ 508.35]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[ 510.72] [S3] reached the END zone  t=510.7s (line following: 2431 of 2600 drive steps on the tape)
+[ 510.72] ==================== MISSION COMPLETE ====================

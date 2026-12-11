@@ -1,0 +1,14 @@
+{
+  "run_id": "2026-12-11-W3-restart-1",
+  "commit": "1f31f71",
+  "layout_sha256": "46ac02b53788c87c41eb489f2231f6c42f84f22c5348f86c6b977674b5975ed2",
+  "form": {
+    "seed": 1,
+    "start": "s3"
+  },
+  "variant": "cam1",
+  "webots_exit": 0,
+  "judge_complete": true,
+  "encoder_cpr": 897,
+  "brain_sha256": "d9d641cee1350a1974cf44cad41960ea6bfae20f20b5d7bcb05248e701a9dce1"
+}
