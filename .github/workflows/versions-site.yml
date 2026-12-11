@@ -9,6 +9,7 @@ on:
       - "Phase 02 - Final Round/hardware/**"
       - "Phase 02 - Final Round/docs/*.md"
       - "Phase 02 - Final Round/docs/ground_truth/**"
+      - "Phase 02 - Final Round/docs/runs/**"
       - ".github/workflows/versions-site.yml"
   workflow_dispatch:
 permissions:

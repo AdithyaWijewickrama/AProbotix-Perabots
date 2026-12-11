@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GuardianBot progress - PeraBots 2026 AProbotix</title>
+<style>
+:root { color-scheme: light;
+  --s0: #f4f3f0; --s1: #fcfcfb; --border: #dcdad4; --t1: #0b0b0b; --t2: #52514e; --t3: #77756f; --grid: #e7e5df;
+  --a: #2a78d6; --bad: #c43c3b; --mid: #b8860b; --good: #008300; --info: #6a6a6a; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark;
+  --s0: #121211; --s1: #1a1a19; --border: #33322f; --t1: #f0efec; --t2: #c3c2b7; --t3: #9a998f; --grid: #2a2a28;
+  --a: #3987e5; --bad: #e66767; --mid: #e0b340; --good: #0ca30c; --info: #9a998f; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--s0); color: var(--t1); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 0 0 6px; } h3 { font-size: 15px; margin: 16px 0 6px; }
+a { color: var(--a); } .sub { color: var(--t2); margin: 0 0 14px; } .muted { color: var(--t3); font-size: 13px; }
+nav { position: sticky; top: 0; background: var(--s0); padding: 8px 0; z-index: 2; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+nav a { display: inline-block; margin-right: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px;
+  text-decoration: none; color: var(--t1); background: var(--s1); font-size: 14px; }
+nav a:hover { border-color: var(--a); }
+.panel { background: var(--s1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin: 0 0 18px; scroll-margin-top: 60px; }
+.badge { display: inline-block; min-width: 58px; text-align: center; font-size: 11px; font-weight: 700; border-radius: 4px;
+  padding: 1px 6px; color: #fff; text-transform: uppercase; vertical-align: middle; }
+.b-pass { background: var(--good); } .b-partial { background: var(--mid); } .b-fail { background: var(--bad); }
+.b-pending, .b-info { background: var(--info); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top; }
+th { color: var(--t2); font-weight: 600; } td.d { white-space: nowrap; color: var(--t2); width: 100px; } td.s { width: 80px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; font-size: 14px; }
+.kv b { color: var(--t2); font-weight: 600; }
+ul.p { margin: 4px 0; padding-left: 20px; } ul.p li { margin: 2px 0; }
+.files a { display: inline-block; margin: 0 8px 0 0; font: 12px ui-monospace, monospace; }
+details { border-top: 1px solid var(--grid); padding: 5px 0; font-size: 13.5px; } summary { cursor: pointer; }
+details ul { margin: 4px 0 6px; padding-left: 22px; color: var(--t2); } code { font-size: 12px; }
+.news { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.news div { border: 1px solid var(--grid); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>GuardianBot v4.6 - progress per section</h1>
+  <p class="sub">PeraBots 2026 University Final, team AProbotix. Real numbers only, from the
+  <a id="loglink" target="_blank" rel="noopener">hardware test log</a> and the <a id="runslink" target="_blank" rel="noopener">run files</a>.
+  Built __BUILT__. <a href="index.html">&larr; all versions</a> &middot; <a href="ground_truth.html">ground truth</a></p>
+  <nav id="nav"></nav>
+  <div id="root"></div>
+</main>
+<script>
+const D = __DATA__;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+const badge = s => `<span class="badge b-${esc(s || "info")}">${esc(s || "info")}</span>`;
+const lnk = (x, text) => x.href ? `<a href="${esc(x.href)}" ${x.href.startsWith("runs/") ? "" : 'target="_blank" rel="noopener"'}>${text}</a>` : text;
+document.getElementById("loglink").href = D.logLink;
+document.getElementById("runslink").href = D.runsLink;
+
+function table(rows, cols) {
+  if (!rows || !rows.length) return `<p class="muted">None yet.</p>`;
+  return `<table><tr><th>Date</th><th>Status</th><th>${cols}</th></tr>` + rows.map(r =>
+    `<tr><td class="d">${esc(r.date)}</td><td class="s">${badge(r.status)}</td><td>${r.name ? "<b>" + esc(r.name) + "</b><br>" : ""}${esc(r.result)}${r.href ? " " + lnk(r, "[open]") : ""}</td></tr>`).join("") + `</table>`;
+}
+function runFiles(runs) {
+  if (!runs.length) return `<p class="muted">No run files in docs/runs/ for this section yet.</p>`;
+  return `<table><tr><th>Date</th><th>Run</th><th>Log heading</th><th>Files</th></tr>` + runs.map(r =>
+    `<tr><td class="d">${esc(r.date)}</td><td>${esc(r.version)} ${esc(r.kind)} run ${r.run}</td><td>${r.summary || '<span class="muted">-</span>'}</td>` +
+    `<td class="files">${r.files.map(f => lnk(f, esc(f.name.slice(r.key.length) || f.name))).join("")}</td></tr>`).join("") + `</table>`;
+}
+function logList(entries) {
+  if (!entries.length) return `<p class="muted">No log entries.</p>`;
+  return entries.map(e => `<details><summary>${e.title_html}</summary>${e.html}</details>`).join("");
+}
+const R = D.robot, S = D.sections;
+let nav = `<a href="#robot">Robot</a>` + S.map(s => `<a href="#${esc(s.id)}">${esc(s.name.split(" - ")[0])} ${badge(s.status)}</a>`).join("") + `<a href="#log">Latest log</a>`;
+document.getElementById("nav").innerHTML = nav;
+
+let h = `<section class="panel" id="robot"><h2>Robot</h2><p class="muted">Updated ${esc(R.updated)}</p>
+  <div class="grid2"><div><h3>State now</h3><div class="kv">${(R.state || []).map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join("")}</div></div>
+  <div><h3>Open problems</h3><ul class="p">${(R.problems || []).map(p => `<li>${esc(p)}</li>`).join("")}</ul></div></div>
+  <h3>Latest news</h3><div class="news">${(R.news || []).map(n => `<div><b>${esc(n.title)}</b> <span class="muted">${esc(n.date)}</span><br>${esc(n.text)}${n.href ? " " + lnk(n, "[more]") : ""}</div>`).join("")}</div>
+  <h3>Drive tests on the real robot</h3>${table(R.tests, "Test and result")}</section>`;
+for (const s of S) {
+  h += `<section class="panel" id="${esc(s.id)}"><h2>${esc(s.name)} ${badge(s.status)}</h2><p>${esc(s.summary)}</p>
+  <div class="grid2"><div><h3>Real robot</h3>${table(s.real, "Result")}</div><div><h3>Webots</h3>${table(s.webots, "Result")}</div></div>
+  <h3>Open problems</h3><ul class="p">${(s.problems || []).map(p => `<li>${esc(p)}</li>`).join("") || "<li>None listed.</li>"}</ul>
+  <h3>Run files (docs/runs/)</h3>${runFiles(s.runs)}
+  ${s.extra_files.length ? `<p class="files">${s.extra_files.map(f => lnk(f, esc(f.name))).join("")}</p>` : ""}
+  <h3>Hardware log entries</h3>${logList(s.log)}</section>`;
+}
+h += `<section class="panel" id="log"><h2>Latest hardware log entries</h2>${logList(D.log)}</section>`;
+document.getElementById("root").innerHTML = h;
+</script>
+</body>
+</html>

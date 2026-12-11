@@ -1,0 +1,53 @@
+id: v4.6
+name: GuardianBot v4.6 - as built, 6 V N20 motors (897 CPR), Mega build 51
+tag: none yet (branch chatgpt/offline-fixes)
+date: 2026-12-11
+status: "latest - on the real robot; section progress on progress.html"
+summary: "The robot as built and measured on 9 Dec (hand-drawn acrylic chassis), with the drive motors replaced on 11 Dec by a 6 V N20 pair on a regulated 6 V rail. Calibrated to 897 CPR, PWM_MIN 54, KFF 0.22 (Mega build 51). Brain firmware with the ChatGPT offline fixes; Field Kit PC tool for checks and USB flashing."
+body:
+  shape: team's hand-drawn acrylic chassis (Latest Cut 2) with the new mid deck, rear pocket with the lift claw, camera on the SG90 tilt servo
+  decks: acrylic + perfboard
+  gripper: geared two-jaw claw (grip 0-50 deg) + rod lift (0-34 deg)
+weight_g: 917
+weight_note: weighed as built on 9 Dec 2026 (hardware/as_built/README.md)
+controllers: [Arduino Mega 2560 (mega_body build 51), ESP32-S3 N16R8 brain + OV7670 camera on a tilt servo]
+drive: 2 x 6 V N20 encoder motors (897 CPR) on 2 x Pololu VNH5019, regulated 6 V motor rail, PWM_MIN 54, KFF 0.22
+battery: 3S LiPo; regulated 6 V rail for the motors
+sensors:
+  - OV7670 on the ESP32-S3 on an SG90 tilt servo
+  - 8 x VL53L0X ToF
+  - 1 x HC-SR04 (front)
+  - 1 x TCS3200 (floor)
+  - Pololu QTR-8RC line array
+  - L3G4200D gyro
+pcb:
+  type: v4.6 perfboard mid deck + ESP32-S3 carrier
+  files: hardware/electronics_v4.6
+simulation:
+  result: "no new neutral-judge full run; 897 CPR Webots replays are on progress.html"
+files:
+  - hardware/as_built (measured robot geometry)
+  - firmware/mega_body, firmware/esp32s3_brain
+  - firmware/tools/fieldkit (Field Kit)
+  - docs/GuardianBot_v4.6_hw_test_log.md
+tests:
+  - name: 90 deg turn and return (11 Dec, 897 CPR)
+    result: "gyro 89.641 deg, encoder 88.963 deg; return -0.439 deg"
+    status: pass
+    link: docs/GuardianBot_v4.6_hw_test_log.md
+  - name: 1 m drive (11 Dec, 897 CPR)
+    result: "bench 1000 mm; bumper on the 1 m mark and centred (team)"
+    status: pass
+    link: docs/GuardianBot_v4.6_hw_test_log.md
+  - name: 1 m drive on the floor, both directions
+    result: "5-30 mm left of the line at the stop; B->A runs pending"
+    status: partial
+    link: docs/GuardianBot_v4.6_hw_test_log.md
+  - name: Section 1 on the real robot (11 Dec, 6 V motors)
+    result: "reached the end of Section 1; parking at the maze opening not yet checked"
+    status: partial
+    link: docs/GuardianBot_v4.6_hw_test_log.md
+  - name: Full mission on the real robot (10 Dec, old motors)
+    result: "run 11 END at 436.6 s, 5 of 6 tiles; run 9 END 481 s; run 8 END 448.6 s"
+    status: pass
+    link: docs/runs/2026-12-10_v46x11_full_run11.html

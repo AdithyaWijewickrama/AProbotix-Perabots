@@ -1,0 +1,66 @@
+# Robot-wide progress for progress.html. Only real measured numbers (from docs/GuardianBot_v4.6_hw_test_log.md).
+# status: pass / partial / fail / pending / info
+updated: 2026-12-11
+state:
+  - [Motors, "6 V N20 pair on 2 x VNH5019, regulated 6 V motor rail (since 11 Dec)"]
+  - [ENC_CPR, "897 (hand-turn: 894 left, 900 right)"]
+  - [PWM_MIN, "54 (breakaway 54 left, 47 right)"]
+  - [KFF, "0.22 (fit 0.228 left, 0.215 right)"]
+  - [Mega, "mega_body build 51 (6 V image, 26,344 bytes verified on COM6)"]
+  - [ESP32-S3, "Section 1 exit images staged in the Field Kit; competition image flashed 11 Dec 13:52 (COM12, verified)"]
+  - [Weight, "917 g (as built, 9 Dec)"]
+tests:
+  - date: 2026-12-11
+    name: Encoder calibration (hand turn, one revolution)
+    result: "894 left, 900 right -> 897 CPR saved"
+    status: pass
+  - date: 2026-12-11
+    name: 90 deg left turn and return
+    result: "gyro 89.641 deg, encoder 88.963 deg (ratio 0.9924); return -0.439 deg gyro / -0.401 deg encoder. At 613 CPR the encoder had read 129.2 deg"
+    status: pass
+  - date: 2026-12-11
+    name: 1 m drive, no load
+    result: "bench 1000 mm (L 1010, R 990), 0.2 deg drift; team: bumper centre on the 1 m mark, centred"
+    status: pass
+  - date: 2026-12-11
+    name: PWM_MIN and KFF sweep (wheels lifted)
+    result: "breakaway 54 L / 47 R; KFF 0.228 L / 0.215 R; ~12 % speed mismatch at PWM 120"
+    status: info
+  - date: 2026-12-11
+    name: 250 mm/s speed step (wheels lifted, build 51)
+    result: "90 % in 112 ms both wheels; peak 351 / 372 mm/s (40.4 % / 48.8 % overshoot); last 0.5 s 253.36 / 250.36 mm/s"
+    status: pass
+  - date: 2026-12-11
+    name: 1 m drive on the floor, build 51
+    result: "bench 1001 mm; team measured 1010 mm forward, 20 mm left"
+    status: partial
+  - date: 2026-12-11
+    name: 1 m drive with startup ramps
+    result: "first ramp: 1 m, ~20 mm left (peak heading 10.2 deg); forward-only ramp: 1 m, 15 mm left, then 1 m, ~30 mm left"
+    status: partial
+  - date: 2026-12-11
+    name: 1 m both directions (forward-only ramp)
+    result: "A->B: 5 mm left, 20 mm left, then on the mark and centred. B->A run 1: ~20 mm left drift, stopped at 1000 mm; 2 more B->A runs pending"
+    status: partial
+  - date: 2026-12-11
+    name: Web motor test with the old motors (build 50)
+    result: "0 encoder counts on both wheels up to PWM 156 -> motors replaced"
+    status: fail
+news:
+  - date: 2026-12-11
+    title: New 6 V N20 motors
+    text: "Calibrated to 897 CPR, PWM_MIN 54, KFF 0.22, Mega build 51 flashed and verified. 90 deg turn and 1 m drive pass."
+  - date: 2026-12-11
+    title: Field Kit
+    text: "Local PC tool for range / colour / camera checks, QTR, gyro, motion, servo checks, run comparisons and USB flashing of staged ESP and Mega images (shows the live uploader output)."
+    link: firmware/tools/fieldkit/README.md
+  - date: 2026-12-10
+    title: ChatGPT offline fixes (branch chatgpt/offline-fixes)
+    text: "Floor readings can correct camera tiles; Mega build 51 flags fresh range readings; failed maze navigation stops and keeps clues; Section 3 checks board evidence and arrival; web snapshots on their own task. Offline regression tests in offline-tests/."
+    link: offline-tests
+  - date: 2026-12-11
+    title: Web practice image keeps the direct Wi-Fi AP
+    text: "GuardianBot-brain AP stays on next to home Wi-Fi; live camera and floor RGB. Staged in the Field Kit, not on a board yet."
+problems:
+  - "PC could not reach the ESP over home Wi-Fi (192.168.1.24): no run telemetry for the 11 Dec runs."
+  - "1 m drive drifts 5-30 mm left at the start; B->A runs not finished."

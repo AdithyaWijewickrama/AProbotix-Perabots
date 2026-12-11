@@ -1,0 +1,38 @@
+# Section 3 (line + board placement) progress for progress.html. Real numbers only.
+id: s3
+name: Section 3 - line and board
+status: partial
+summary: "Line following and placement worked on the old motors (runs 8, 9, 11). In Webots the placement cell is wrong (8, not 7). Not yet run on the 6 V motors."
+runs_match: "_full_"
+log_match: "Section 3|board|placement|line following"
+real:
+  - date: 2026-12-10
+    result: "Line following confirmed on the tape centre (team). Steps on the tape: run 9 90 %, run 10 62 %, run 11 89 %."
+    status: pass
+  - date: 2026-12-10
+    result: "Run 10: ToF inspection counted 0 pieces with 4 on the board; camera saw nothing."
+    status: fail
+    link: docs/runs/2026-12-10_v46x10_full_run10.html
+  - date: 2026-12-10
+    result: "Run 9 (v4.6x8): picked BLUE, winning move 7, END 481 s; team 'this run went perfectly'."
+    status: pass
+    link: docs/runs/2026-12-10_v46x8_full_run9.html
+  - date: 2026-12-10
+    result: "Run 8 (v4.6x6): picked BLUE, winning move 7 (7-5-3), END 448.6 s."
+    status: pass
+    link: docs/runs/2026-12-10_v46x6_maze_run8.html
+webots:
+  - date: 2026-12-11
+    result: "Section 2 run then board inspection: placed in cell 8, layout's winning cell is 7."
+    status: fail
+  - date: 2026-12-11
+    result: "Full replay seed 0, 897 CPR: picked cell 8 (winning 7); judge hit its 600 s limit before END."
+    status: fail
+  - date: 2026-12-11
+    result: "Restart from valid clues: found winning position 7, picked up the blue piece, then stopped on a placement turn timeout."
+    status: partial
+problems:
+  - "Webots places in cell 8 instead of 7."
+  - "Placement turn timeout in the Section 3 restart."
+  - "ToF board inspection found 0 of 4 pieces in run 10 (cause unknown)."
+  - "No Section 3 run on the 6 V motors yet."
