@@ -137,7 +137,7 @@ uint16_t vbat = 8000;
 uint8_t keys = 0, seq = 0;
 uint32_t lowBatSince = 0, teleT = 0;
 char oledText[2][22];
-bool oledDirty = true;
+bool oledPresent = false;
 
 // ================================================================ interrupts
 void isrEncL() {
@@ -276,18 +276,29 @@ void tcsSetFilter(uint8_t ph) {
   digitalWrite(PIN_TCS_S3, S3[ph]);
 }
 
-// Build 50 (9 Dec 2026, team: "for the test no need the OLED screen"): build 47 with the OLED redraw switched off.
-// One redraw is about 55 ms of I2C; it ran every 500 ms (battery line) and stalled the speed loop and the gyro.
-// The OLED shows the start-up result once and then stays as it is. 1 = OLED on again (exactly build 47).
-#define OLED_ON 0
-void oledShow() {
-  if (!oledDirty) return;
-  oledDirty = false;
-  if (!OLED_ON) return;
-  oled.setCursor(0, 0); oled.print(oledText[0]); oled.clearToEOL();
-  oled.setCursor(0, 1); oled.print(oledText[1]); oled.clearToEOL();
-  oled.setCursor(0, 2); oled.print(F("bat ")); oled.print(vbat / 1000.0f, 2); oled.print(F(" V ")); oled.clearToEOL();
-  oled.setCursor(0, 3); oled.print(F("1:GO 2:MAZE 3:S3 4:CAL")); oled.clearToEOL();
+// A full OLED redraw blocked the gyro and wheel loop. Update at most one
+// changed glyph per telemetry tick, after sending motor and sensor telemetry.
+void oledShow(uint32_t now) {
+  if (!oledPresent) return;
+  static char drawn[3][21], battery[22];
+  static uint32_t lastBattery = 0;
+  if (!battery[0] || now - lastBattery >= 500) {
+    const unsigned centivolts = (vbat + 5u) / 10u;
+    snprintf(battery, sizeof(battery), "BAT %u.%02u V", centivolts / 100, centivolts % 100);
+    lastBattery = now;
+  }
+  for (uint8_t row = 0; row < 3; ++row) {
+    const char *wanted = row < 2 ? oledText[row] : battery;
+    const size_t length = strlen(wanted);
+    for (uint8_t col = 0; col < 21; ++col) {
+      const char glyph = col < length ? wanted[col] : ' ';
+      if (drawn[row][col] == glyph) continue;
+      oled.setCursor(6 * col, row);  // System5x7 is six columns including spacing.
+      oled.print(glyph);
+      drawn[row][col] = glyph;
+      return;
+    }
+  }
 }
 
 // ================================================================ link
@@ -334,7 +345,6 @@ void linkPoll() {
           }
         } else if (s == b && rxType == PKT_TEXT && rxLen == sizeof(TextMsg)) {
           for (uint8_t l = 0; l < 2; l++) { memcpy(oledText[l], rxBuf + 21 * l, 21); oledText[l][21] = 0; }
-          oledDirty = true;
         }
         rxState = RX_H1;
       } break;
@@ -425,11 +435,21 @@ void setup() {
   Wire.begin();
   Wire.setClock(400000);
   Wire.setWireTimeout(3000, true);
-  oled.begin(&Adafruit128x32, 0x3C);
-  oled.setFont(System5x7);
-  oled.clear();
-  oled.println(F("GuardianBot v4.6"));
-  oled.println(F("starting - keep still"));
+  uint8_t oledAddress = 0x3C;
+  Wire.beginTransmission(oledAddress);
+  oledPresent = Wire.endTransmission() == 0;
+  if (!oledPresent) {
+    oledAddress = 0x3D;
+    Wire.beginTransmission(oledAddress);
+    oledPresent = Wire.endTransmission() == 0;
+  }
+  if (oledPresent) {
+    oled.begin(&Adafruit128x32, oledAddress);
+    oled.setFont(System5x7);
+    oled.clear();
+    oled.println(F("GuardianBot v4.6"));
+    oled.println(F("starting - keep still"));
+  }
   digitalWrite(PIN_LED_BLUE, HIGH); digitalWrite(PIN_LED_GREEN, HIGH);
   tofInit();
   gyroInit();                                   // robot still for ~1.5 s after power-on
@@ -439,12 +459,17 @@ void setup() {
   for (uint8_t i = 0; i < 8; i++) nt += tofOk[i];
   snprintf(oledText[0], 22, "ToF %u/8 gyro %s", nt, gyroOk ? "ok" : "MISSING");
   snprintf(oledText[1], 22, "waiting for brain...");
-  if (!OLED_ON) {                               // build 50: draw the start-up result once, then the OLED is left alone
+  if (oledPresent) {
     oled.clear();
-    oled.println(oledText[0]);
-    oled.print(F("OLED off (build ")); oled.print(BODY_FW_VERSION); oled.println(F(")"));
+    oled.setCursor(0, 3);
+    oled.print(F("1:GO 2:MAZE 3:S3 4:CAL"));
   }
-  oledDirty = true;
+  if (oledPresent) {
+    Serial.print(F("OLED connected at 0x"));
+    Serial.println(oledAddress, HEX);
+  } else {
+    Serial.println(F("OLED not detected at 0x3C or 0x3D"));
+  }
   Serial.println(oledText[0]);
   Serial.print(F("wheel direction bits 0x")); Serial.print(dirBits, HEX);
   Serial.println(dirFromEeprom ? F(" (EEPROM, from the test bench)") : F(" (pins.h default)"));
@@ -584,8 +609,7 @@ void loop() {
     servoWrite(PIN_SERVO_L, gripDeg(cmd.servoL));
     servoWrite(PIN_SERVO_R, liftDeg(cmd.servoR));
     sendTelemetry();
-    if (nowMs % 500 < 20) oledDirty = true;        // refresh the battery line twice a second
-    oledShow();
+    oledShow(nowMs);
     if (!alive && nowMs % 1000 < 20) {             // 1 Hz USB status when no brain
       Serial.print(F("no brain | us ")); Serial.print(usMm[0]); Serial.print(' '); Serial.print(usMm[1]);
       Serial.print(F(" tof ")); for (uint8_t i = 0; i < 8; i++) { Serial.print(tofMm[i]); Serial.print(' '); }

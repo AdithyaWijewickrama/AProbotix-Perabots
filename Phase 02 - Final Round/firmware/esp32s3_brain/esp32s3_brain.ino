@@ -758,6 +758,9 @@ void mazeSense() {
       else { mazeVisited[c][r] = true; visitedCells++; }
       lastVisitC = c;
       lastVisitR = r;
+      char cellStatus[22];
+      snprintf(cellStatus, sizeof(cellStatus), "Cell C%d R%d", c + 1, r + 1);
+      show("SECTION 2  MAZE", cellStatus);
 #if defined(SIL) && (defined(SIL_S2_ONLY) || defined(SIL_REVERSE_DEAD_ENDS))
       logf_("S2_CELL column=%d row=%d", c + 1, r + 1);
 #endif
@@ -2530,13 +2533,18 @@ void runPhase3(bool restart) {
   int win = winningCell(clan, line);
   if (!win) return stopSection3("No winning move");
   logf_("[S3] winning move: position %d completes %d-%d-%d", win, line[0], line[1], line[2]);
+  char target[22];
+  snprintf(target, sizeof(target), "Winning cell %d", win);
+  show(clan == BLUE ? "S3 PICK BLUE" : "S3 PICK GREEN", target);
   if (!pickPiece(clan)) return stopSection3("Pickup route failed");
+  show("S3 PLACE PIECE", target);
   if (!placePiece(win)) return stopSection3("Placement failed");
+  show("S3 GO TO END", target);
   if (!go(BOARD_OUT) || !driveLine(END_PT.x, END_PT.y)) return stopSection3("END route failed");
   lineFollowS3 = false;
   logf_("[S3] reached the END zone  t=%.1fs (line following: %lu of %lu drive steps on the tape)", tSim,
         (unsigned long)lfSteps, (unsigned long)lfAll);
-  { char l2[24]; snprintf(l2, sizeof(l2), "END  t=%.1f s", tSim); show("MISSION COMPLETE", l2); }
+  { char l2[24]; snprintf(l2, sizeof(l2), "END C%d  %.1f s", win, tSim); show("MISSION COMPLETE", l2); }
   logf_("==================== MISSION COMPLETE ====================");
   out.out |= OUT_BUZZER; waitS(0.5f); out.out &= ~OUT_BUZZER;
 }
@@ -2671,6 +2679,7 @@ void loop() {
   // idle: keep the Mega alive, wait for a key
   setVW(0, 0); step();
   static uint8_t lastKeys = 0;
+  static bool keepRunDisplay = false;
   uint8_t k = tele.keys, rise = k & ~lastKeys;
   lastKeys = k;
   char l2[24];
@@ -2678,7 +2687,7 @@ void loop() {
   static bool camAlive = false;
   if (millis() - lastCheck > 1000) { camAlive = camFrames != lastFrames; lastFrames = camFrames; lastCheck = millis(); }
   snprintf(l2, sizeof(l2), "cam %s ToF %s", camAlive ? "ok" : "--", (tele.flags & FLAG_TOF_OK) ? "ok" : "CHECK");
-  show("READY 1:GO 3:S3 4:CAL", l2);
+  if (!keepRunDisplay) show("READY 1:GO 2:MAZE", l2);
 #ifdef WEB_DEBUG
   if (webStartReq) { webStartReq = false; rise |= KEY_START; }    // "Start Section 1" on the web page = K1
   if (webTurnReq) {                             // v4.6g: turn on the spot from where it stands; the report goes to the log
@@ -2712,6 +2721,7 @@ void loop() {
   }
 #endif
   if (rise & (KEY_START | KEY_MAZE | KEY_S3)) {
+    keepRunDisplay = true;
     bool s3 = rise & KEY_S3;
 #ifdef WEB_DEBUG
     webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs.store(0);
@@ -2811,5 +2821,9 @@ void loop() {
     webRunning = false;
 #endif
   }
-  if (rise & KEY_CAL) { show("CAL: white paper", "under + in front"); whiteBalance(); }
+  if (rise & KEY_CAL) {
+    keepRunDisplay = false;
+    show("CAL: white paper", "under + in front");
+    whiteBalance();
+  }
 }

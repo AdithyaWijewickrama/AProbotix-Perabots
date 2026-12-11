@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – OLED update and USB upload
+
+- Mega build 52 restores the OLED and writes at most one changed character per telemetry tick to avoid the previous full-screen I²C stall. The brain displays the current maze cell, Section 3 pickup and winning cell, and keeps the mission's final status visible on the OLED.
+- The Arduino Mega on COM6 verified 26,840 bytes of flash. Its USB-power startup found eight ToF sensors and the gyro. The OLED did not respond at either 0x3C or 0x3D. The Mega still reported 897 encoder counts per revolution from EEPROM.
+- The ESP32-S3 on COM12 verified all four USB flash regions. The upload wrote only the bootloader, partition table, boot app and application, leaving the calibration partition outside the write regions. OLED rendering on the powered robot and an on-robot mission remain unverified.
+- Firmware copies, checksums and USB logs are indexed in `offline-build/2026-12-11-oled-upload/FILE-LOCATIONS.txt`.
+
 ## 11 Dec 2026 – Reading dead-end tiles without entering
 
 - A coloured dead end is complete once the camera has confirmed its colour and range evidence confirms three walls and one opening. The entrance and exit still require a visit. If the geometry or colour is uncertain the planner keeps investigating.
