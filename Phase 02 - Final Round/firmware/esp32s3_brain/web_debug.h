@@ -693,6 +693,18 @@ void webBegin() {
 
 // called every 20 ms control step and in the idle loop
 void webPoll() {
+#ifndef SIL
+  {                                              // 11 Dec night: Wi-Fi joined but answered nothing - watch RAM + Wi-Fi
+    static uint32_t hT = 0;                      // (here, not in loop(): with no Mega, step() waits in webPoll())
+    if (millis() - hT > 10000) {
+      hT = millis();
+      Serial.printf("[health] internal free %u B (min %u, block %u), PSRAM free %u B, Wi-Fi %d RSSI %d IP %s\n",
+                    (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                    (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                    (int)WiFi.status(), (int)WiFi.RSSI(), WiFi.localIP().toString().c_str());
+    }
+  }
+#endif
   rtcCrumbStk = uxTaskGetStackHighWaterMark(NULL);                 // lowest free stack so far (bytes on the ESP32)
   rtcCrumbHeap = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
   rtcCrumbBlk = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);

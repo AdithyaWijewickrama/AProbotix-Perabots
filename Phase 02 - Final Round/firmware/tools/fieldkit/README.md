@@ -237,6 +237,14 @@ camera during a run, stalled Wi-Fi). The request log in the
 tab shows each request with its result and time; the link widget shows the
 latency and failures of the last 30 s.
 
+**Brain web image joins the Wi-Fi but the page never answers (11 Dec 2026, late
+night).** Seen on the S3 with the camera: the log says "on home Wi-Fi, page
+http://192.168.1.24", then no ping, no page. Cause: the brain started the camera
+before the Wi-Fi (the test bench does Wi-Fi first) and the web build has very
+little internal RAM left. Fixed in the brain web image: Wi-Fi starts first. The
+USB serial log prints the free internal RAM at boot and a `[health]` line every
+10 s (free RAM, Wi-Fi state, signal, IP); check it when the page does not answer.
+
 **Coordinates.** The brain already reports its pose in the arena frame that the
 Arena lab draws (`config.h` arena section, `test/tools/gen.py`): origin = the
 south-west inside corner of Section 1, x east along the 2.44 m side, y north

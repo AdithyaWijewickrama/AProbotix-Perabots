@@ -178,10 +178,16 @@ void cameraTask(void *) {
     fo = (full && millis() - camFullAskMs < 2000) ? full : nullptr;
 #endif
     if (camHiReq && camHiGrid) {                 // board look: one 96 x 64 grid per frame while requested
+#ifdef WEB_DEBUG
+      // 11 Dec night: web build had 7.4 KB internal RAM left (Wi-Fi needs it per packet): this scratch copy -> PSRAM
+      static uint16_t *hi = (uint16_t *)heap_caps_malloc(CAM_HI_W * CAM_HI_H * 2, MALLOC_CAP_SPIRAM);
+      if (!hi) { vTaskDelay(5); continue; }
+#else
       static uint16_t hi[CAM_HI_W * CAM_HI_H];
+#endif
       if (!camGrab(hi, CAM_HI_W, CAM_HI_H, CAM_FOV, LENS_HFOV)) { vTaskDelay(5); continue; }
       portENTER_CRITICAL(&camMux);
-      memcpy(camHiGrid, hi, sizeof(hi));
+      memcpy(camHiGrid, hi, CAM_HI_W * CAM_HI_H * 2);
       camHiGridNew = true;
       portEXIT_CRITICAL(&camMux);
 #ifdef WEB_DEBUG
@@ -312,7 +318,7 @@ void step() {
     logf_("link lost - waiting for the Mega");
     out.vL = out.vR = 0;
 #ifdef WEB_DEBUG
-    while (!readTelemetry(50)) { sendCommand(); webPoll(); }
+    while (!readTelemetry(50)) { sendCommand(); camPoll(); webPoll(); }   // 11 Dec: camPoll so the web picture is live with no Mega
 #else
     while (!readTelemetry(1000)) sendCommand();
 #endif
@@ -3006,6 +3012,12 @@ void setup() {
   loadCalibration();
 #else
   loadCalibration();
+#ifdef WEB_DEBUG
+  // 11 Dec 2026 (night, bare S3 + camera): with the camera started first the brain joined the home Wi-Fi and then
+  // answered nothing, not even ping. The test bench (works) starts Wi-Fi BEFORE its camera: Wi-Fi takes its internal
+  // RAM buffers first, the camera driver's internal DMA buffers come after (measured: 7.4 KB internal left).
+  webBegin();
+#endif
   camHiGrid = (uint16_t *)bigAlloc(CAM_HI_W * CAM_HI_H * 2);
   ledcAttach(TILT_PIN, 50, 14);                  // Fix 4: camera tilt servo
   if (camBegin()) { xTaskCreatePinnedToCore(cameraTask, "cam", 4096, nullptr, 1, nullptr, 0); logf_("camera PID 0x%02X", camPID); }
@@ -3022,8 +3034,12 @@ void setup() {
   mazeInit(); gridInit(); s3Init();
   tiltSet(0);
   delay(500);
-#ifdef WEB_DEBUG
+#if defined(WEB_DEBUG) && defined(SIL)
   webBegin();
+#endif
+#ifndef SIL
+  logf_("internal RAM free %u B, largest block %u B; PSRAM free %u B", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
   {                                              // v4.6f (9 Dec): why the S3 started - an S3 restart ended a Section 1 run
     esp_reset_reason_t r = esp_reset_reason();

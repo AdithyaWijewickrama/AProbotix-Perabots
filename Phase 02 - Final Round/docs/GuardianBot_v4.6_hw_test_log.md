@@ -13,6 +13,23 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 (late night) – brain web image: Wi-Fi joined but answered nothing; fixed (Wi-Fi before camera, +12 KB internal RAM); live camera in Field Kit works
+
+- **Setup:** the robot's S3 on USB only (Mega not connected, no battery), OV7670 found (`camera PID 0x76`). Image `esp32s3_brain_web` from commit b031520.
+- **Error:** the log said `on home Wi-Fi, page http://192.168.1.24`, then the S3 answered nothing: no ping (Windows: destination unreachable, no ARP entry), TCP to port 80 timed out after 12 s. Same symptom as the Wi-Fi stall seen on the robot before.
+- **Cause (most likely):** the brain started the camera before the Wi-Fi; the test bench (works with the same S3 and camera) starts the Wi-Fi first. The web build also had very little internal RAM left (measured after the first fix: **7444 B free, largest block 3444 B**); Wi-Fi needs internal RAM for every packet.
+- **Fix 1:** web builds call `webBegin()` right after `loadCalibration()`, before the camera. The boot log prints free internal RAM / PSRAM, and a `[health]` line goes to USB serial every 10 s (free RAM, Wi-Fi state, RSSI, IP), from `webPoll()` so it also prints while waiting for the Mega.
+  - Result: page answers, `/api/s` ~55 ms, `/api/camraw` (3072 B) ~59 ms. 2 min polling like Field Kit Live (status 2/s, camera 1/s): run 1 status 146/146, camera 73/73 (2 status replies > 1 s); run 2 status 101/102 (1 timeout at 3 s), camera 51/51.
+- **Fix 2:** the 12 KB Section 3 board-look grab buffer (`cameraTask::hi`) is in PSRAM in web builds (competition image unchanged). Static RAM 72.1% -> 68.4%.
+  - Result (boot log): **internal RAM free 20004 B, largest block 11252 B**; `[health] internal free 20352 B (min 19556, block 11252), Wi-Fi 3 (connected) RSSI -59`.
+- **Field Kit Live against the real brain** (after fix 2, ~2.5 min, camera + S2 maze + S1 map streams on): 383 requests (143 status, 139 camera, 71 maze, 30 map), **0 failed**, 4 over 1 s; link widget "76 requests, 0 failed, avg 100 ms". `[health]` during it: internal free 19.7–20.0 KB, lowest 11.7 KB, no drain.
+- **Black camera picture with no Mega:** all 1536 pixels 0. `/api/camraw` sends `camImg`, which `camPoll()` fills inside `step()` only after a Mega packet; with no Mega the brain waits in the link-lost loop. Fix 3 (web builds): that loop also calls `camPoll()`. Result: Field Kit shows the real camera view ("Live picture · 0.9 s old").
+- **Watch:** with no PC connected, PSRAM free fell ~770 B per 10 s (7935668 -> 7932052 B in 50 s); in the Field Kit run it levelled off at ~7931.5 KB. 8 MB lasts hours at that rate; check `[health]` on a long run.
+- **Uploading:** the USB auto-reset failed once (`No serial data received`); hold BOOT, tap RST, release BOOT works. The S3 is COM14 in boot mode and COM15 when the brain runs; a serial monitor left open on COM14 blocks the upload. Wi-Fi upload (espota, 192.168.1.24 port 3232) works and needs no button.
+- **Not tested yet:** with the Mega and the battery, during a run (Section 1/2/3).
+
+---
+
 ## 11 Dec 2026 (night) – Section 2 camera view at 104°, live camera in Field Kit, merged branch (simulation + PC only, not on the robot yet)
 
 - **Why the test bench worked in Field Kit and the S1 exit web practice image did not:** Field Kit's Practice / Calibration tabs read the test bench endpoints `/api/state` and `/api/grid`. The brain web image (`web_debug.h`) has neither (`/api/s`, `/api/maze`, `/api/camraw`), so Field Kit got a bare 404 or a timeout. On the robot there is a second problem (robot-runs log, 11 Dec): the brain web image's Wi-Fi stops answering once its camera task runs. Fix from that session merged (home Wi-Fi STA only, AP only as a fallback, Wi-Fi sleep off, 10 ms camera rest in web builds); **not tested on the robot yet**. The test bench has ~84 KB more free internal RAM than the brain web image (static RAM 117 KB vs 202 KB, ELF sizes): a likely reason the same camera load hurts the brain's Wi-Fi more. Not proven.
