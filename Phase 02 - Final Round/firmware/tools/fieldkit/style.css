@@ -48,3 +48,17 @@
 
 #usb-status{margin:12px 0 0}
 #usb-console{max-height:24rem;overflow:auto;font:13px/1.45 Consolas,monospace;background:#112d2d;color:#eefcf7}
+
+/* Live run */
+.live-note{border:1px solid #e2c48a;background:#fff6e2;padding:10px 14px;border-radius:9px;color:#5d4510}
+.small{font-size:13px}
+.live-actions{margin:12px 0}
+.live-stop{font-size:20px;padding:12px 30px;letter-spacing:.08em}
+.live-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}
+.live-kv span:nth-child(odd){color:var(--muted)}
+.live-pre{max-height:16rem;overflow:auto;font:12px/1.4 Consolas,monospace;margin:0}
+.live-log{max-height:22rem}
+#live-camera{image-rendering:pixelated;width:288px;margin-top:10px}
+#live-quality{background:#f5faf7;margin-top:6px}
+.status.bad{background:#fbe1dc;color:#872d2c}
+#live-map{max-height:78vh;object-fit:contain}

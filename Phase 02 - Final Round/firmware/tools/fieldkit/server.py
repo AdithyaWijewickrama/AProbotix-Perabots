@@ -15,6 +15,7 @@ import arena
 import bench
 import competition
 import flash
+from live import LIVE
 
 HERE = Path(__file__).resolve().parent
 DATA = arena.DATA
@@ -97,6 +98,25 @@ def archived():
     return {f.name if f.parent.name == "offline-build" else f"{f.parent.name}/{f.name}":f for f in logs}
 
 
+def live_action(name, form):
+    """Live run tab: the server is the only thing that talks to the brain (live.py)."""
+    if name == "connect":
+        return LIVE.connect(form["ip"])
+    if name == "disconnect":
+        return LIVE.disconnect()
+    if name == "stream":
+        return LIVE.set_stream(form["name"], form["on"] is True)
+    if name == "start":
+        return LIVE.start_s1(form.get("confirmed"))
+    if name == "stop":
+        return LIVE.stop(form.get("ip"))
+    if name == "col":
+        return LIVE.colour()
+    if name == "cam":
+        return LIVE.camera()
+    raise ValueError("Unknown live action.")
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, value, status=200, kind="application/json; charset=utf-8", filename=None):
         payload = value if isinstance(value,bytes) else json.dumps(value,default=str).encode()
@@ -131,13 +151,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < size < 65536:
                     raise ValueError("Invalid request size.")
                 self.reply(self.action(name,json.loads(self.rfile.read(size))))
-            elif name in ("/","/calibration","/arena","/competition","/usb","/app.js","/style.css"):
+            elif name in ("/","/calibration","/arena","/live","/competition","/usb","/app.js","/style.css"):
                 file = HERE / (name[1:] if name in ("/app.js","/style.css") else "index.html")
                 self.reply(file.read_bytes(),kind=mimetypes.guess_type(file)[0] or "application/octet-stream")
             elif name == "/api/state":
                 self.reply(bench.Robot(q["ip"]).state())
             elif name == "/api/grid":
                 self.reply(bench.Robot(q["ip"]).camera())
+            elif name == "/api/live/state":
+                self.reply(LIVE.view(int(q.get("since",0))))
+            elif name == "/api/live/runs":
+                self.reply({"runs":LIVE.saved()})
+            elif name == "/api/live/run":
+                self.reply(LIVE.load(q.get("name")))
             elif name == "/api/ports":
                 self.reply({"ports":flash.ports(),"staged":read_json(flash.USB/"manifest.json",{})})
             elif name == "/api/competition":
@@ -186,6 +212,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error":str(error)},503)
 
     def action(self, name, form):
+        if name.startswith("/api/live/"):
+            return live_action(name[10:], form)
         if name == "/api/competition-run":
             return competition.record(form)
         if name == "/api/practice":

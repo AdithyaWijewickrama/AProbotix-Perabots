@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Field Kit Live run tab (PC only)
+
+- New **Live run** tab in the Field Kit watches a brain run on the practice web image and draws it on the Arena lab drawing. PC only: no ESP or Mega change, nothing flashed.
+- Tested only with the new fake brain (`fieldkit/fake_brain.py`), not the robot: a scripted Section 1 run played, was saved and replayed; during the run only `/api/s` and `/api/maze` were asked; the stream toggles stopped `/api/maze` and `/api/map`; a simulated S3 restart and 30 % packet loss were handled (polling backs off to 3 s).
+- Still to check on the real robot: robot on the START mark -> the dot sits on the START dot (2.315, 0.125), heading 90°.
+- `flash.py` now uses `PLATFORMIO_CORE_DIR` (team PC: `D:\Programs\PlatformIO`), else `~/.platformio`.
+
 ## 11 Dec 2026 – Web practice camera connection
 
 - The prior USB startup capture identified the OV7670 (PID 0x76) and the ESP's home address of 192.168.1.24. HTTP still timed out from the PC and phone. The router-side cause remains unverified.

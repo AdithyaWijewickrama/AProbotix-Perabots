@@ -181,6 +181,58 @@ lighting and traction still to be checked on the robot. In the same run,
 Section 3 reached END but placed the piece in cell 8 while the reference
 winning cell was 7. That board-reading error is separate from the maze clues.
 
+## Live run (practice web image only)
+
+Watch a real brain run on the PC. Practice web images only (`esp32s3_brain_web`,
+`_s1practice`): the competition image has Wi-Fi off (rule 4.2). Nothing changes
+on the robot. The PC only listens; the physical stop is the primary stop.
+
+1. Start the Field Kit, open **Live run**, enter the robot IP (home Wi-Fi
+   `192.168.1.24`, or join **GuardianBot-brain** and use `192.168.4.1`) and click
+   **Connect**. The header shows *Robot connected* while the brain answers.
+2. **Start Section 1** sends `/api/start?s1only=1` after a confirm (wheels in the
+   air for the first run of a new build). **STOP** (or Space) is always sent,
+   even when not connected.
+3. Recording starts by itself when the brain reports `running`, and stops when
+   the run ends or the robot clock goes back (S3 restart). Runs are saved in
+   `docs/runs/<date>-<section>-<n>/`: `.log`, `.track.csv` (same format as
+   `s1_run_logger.py`), `.map`, `.maze.json`, `.section2.json`, `meta.json`
+   (IP, start text, duration, end reason, last ESP image flashed from this PC)
+   and `raw.jsonl` (every reply). Every reply while connected also goes to
+   `offline-build/fieldkit/live/<time>-<ip>.jsonl`. **Saved runs → Replay**
+   plays a run back with the slider.
+
+How it talks to the robot: the browser only asks the local server
+(`/api/live/*`); `live.py` is the only thing that asks the robot, one request
+at a time.
+
+| Stream | Brain endpoint | When |
+| --- | --- | --- |
+| status, pose, log | `/api/s?since=<seq>` | every 1 s, always on (3 s while requests fail) |
+| range rays, planned path | same reply | draw toggles; the brain sends them only when idle |
+| S2 maze | `/api/maze` | every 2 s, toggle |
+| S1 box map | `/api/map` | every 5 s, toggle, idle only (plus once after a run) |
+| colour, camera | `/api/col`, `/api/camraw` | button only, idle only (camera during runs caused watchdog restarts, 10 Dec) |
+
+During a run only `/api/s` and `/api/maze` are asked. The request log in the
+tab shows each request with its result and time; the link widget shows the
+latency and failures of the last 30 s.
+
+**Coordinates.** The brain already reports its pose in the arena frame that the
+Arena lab draws (`config.h` arena section, `test/tools/gen.py`): origin = the
+south-west inside corner of Section 1, x east along the 2.44 m side, y north
+toward the maze, heading 0° = east, 90° = north. START = (2.315, 0.125) facing
+90°; maze grid x0 0.095, y0 1.33, 0.25 m cells; S1 map 122 × 68 cells of 20 mm
+from the origin. So the tab draws the pose as it comes (no transform).
+Physical check: robot on the START mark → its dot sits on the green START dot,
+heading line pointing up (north).
+
+**Without the robot:** `python fake_brain.py --port 8770 --speed 2` serves the
+same endpoints with a scripted Section 1 run (`--loss 0.3` drops 30 % of
+requests, `--restart-at 8` fakes an S3 restart). Connect the tab to
+`127.0.0.1:8770`. Set `FIELDKIT_LIVE_RUNS` to a scratch folder so test runs do
+not go into `docs/runs`.
+
 ## Local files
 
 All new trials, simulated worlds, traces and USB logs are kept in

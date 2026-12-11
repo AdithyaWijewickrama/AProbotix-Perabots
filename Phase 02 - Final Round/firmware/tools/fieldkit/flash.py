@@ -9,7 +9,8 @@ import subprocess
 from arena import ROOT
 from competition import ESP_REGIONS, USB, package_parts, read_catalog
 
-PIO = Path.home() / ".platformio"
+# PlatformIO core: PLATFORMIO_CORE_DIR (team PC: D:\Programs\PlatformIO), else the default ~/.platformio
+PIO = Path(os.environ.get("PLATFORMIO_CORE_DIR") or Path.home() / ".platformio")
 EXIT_WEB = {
     "target": "esp-exit-web",
     "image": "guardianbot-esp32s3-section1-exit-camera.factory.bin",
