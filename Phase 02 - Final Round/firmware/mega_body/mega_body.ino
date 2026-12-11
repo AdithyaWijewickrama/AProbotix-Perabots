@@ -462,7 +462,7 @@ void setup() {
   if (oledPresent) {
     oled.clear();
     oled.setCursor(0, 3);
-    oled.print(F("1:GO 2:MAZE 3:S3 4:CAL"));
+    oled.print(F("1:GO 2:MAZE 4:STOP"));
   }
   if (oledPresent) {
     Serial.print(F("OLED connected at 0x"));

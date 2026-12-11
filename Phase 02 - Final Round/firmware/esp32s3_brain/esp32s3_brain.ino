@@ -326,6 +326,23 @@ void step() {
   firstStep = false;
   lastEncL = tele.encL; lastEncR = tele.encR; yaw = y2;
   updateRanges(tele);
+#ifndef SIL
+  // Require release once after boot so holding STOP cannot cause a reboot loop.
+  static bool stopArmed = false;
+  if (!(tele.keys & KEY_CAL)) {
+    stopArmed = true;
+  } else if (stopArmed) {
+    lastL = lastR = 0;
+    out.vL = out.vR = 0;
+    out.ctl = 0;
+    out.out &= ~(OUT_BUZZER | OUT_TCS_FLOOR | OUT_TCS_FRONT);
+    sendCommand();
+    show("STOPPED BY K4", "Restarting safely");
+    logf_("K4 STOP: wheel commands zeroed");
+    for (int i = 0; i < 4; ++i) { delay(20); sendCommand(); }
+    ESP.restart();
+  }
+#endif
   for (int i = 0; i < N_GS; i++) GSV[i] = QTR_TIMEOUT_US - tele.line[i];      // white high, black low
   camPoll();
 #ifdef WEB_DEBUG
@@ -1104,9 +1121,19 @@ float mazeSpeed(float remaining) {
   return fminf(fminf(V_MAX, 0.18f), sqrtf(2 * fminf(ACC, 0.55f) * remaining) + 0.01f);
 }
 
+bool frontBrakeNeeded() {
+  const float v = fmaxf(0.0f, (lastL + lastR) * 0.5f);
+  const float braking = v * 0.055f + v * v / (2.0f * fmaxf(0.20f, WHEEL_BRK));
+  return D[US_FRONT] < US_STOP + braking || D[TOF_FRONT] < TOF_STOP + braking;
+}
+
 void mazeSteer(float v, float hd, float lat, bool walls) {
   float tl;
-  if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) { lat = tl; tofCentreN++; }
+  if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) {
+    lat = tl;
+    if (fabsf(tl) > 0.025f && v > 0.10f) v = 0.10f;
+    tofCentreN++;
+  }
   float want = hd + clampf(3.0f * lat, -0.21f, 0.21f);
   driveLR(v, clampf(4.0f * wrapA(want - yaw), -1.0f, 1.0f));
 }
@@ -1221,7 +1248,7 @@ bool runMaze() {
       float tx, ty; centre(dc + ax * k, dr + ay * k, tx, ty);
       float rem = (tx - px) * ax + (ty - py) * ay;
       if (rem > 0.004f) mazeSteer(mazeSpeed(rem), HANG[h], -(tx - px) * ay + (ty - py) * ax, py > MY0 + 0.05f);
-      if (rem <= 0.004f || D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) { fullStop(); running = false; wait = 0; }
+      if (rem <= 0.004f || frontBrakeNeeded()) { fullStop(); running = false; wait = 0; }
     } else {
       setVW(0, 0);
       int c, r; cellOf(px, py, c, r);
@@ -1765,7 +1792,7 @@ bool runS1() {
       // v4.6d: stop only if the rest of the leg is really blocked (R_HARD) - the R_INF test stopped the short
       // fallback legs on their first step (legs 12-14: three replans in 0.3 s without moving)
       if (newObs) { newObs = false; if (clearDirty) rebuildClear(); if (!lineOk(px, py, x0 + dist * cosf(hd), y0 + dist * sinf(hd), R_HARD)) break; }
-      if (D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) break;
+      if (frontBrakeNeeded()) break;
       if (chkW < 0) { chkR = s1FrontRange(chkW); chkB = D[TOF_BACK]; chkM = moved; chkX = px; chkY = py; stuckWin = 0; }
       else if (moved - chkM >= (chkW >= S1_FAR ? 0.10f : 0.05f)) {   // v4.6j: 5 cm windows; v4.6l: 10 cm when far
         // v4.6o: the same sensor as at the window start (switching sensors counted as "moving")
@@ -2720,7 +2747,8 @@ void loop() {
   static bool camAlive = false;
   if (millis() - lastCheck > 1000) { camAlive = camFrames != lastFrames; lastFrames = camFrames; lastCheck = millis(); }
   snprintf(l2, sizeof(l2), "cam %s ToF %s", camAlive ? "ok" : "--", (tele.flags & FLAG_TOF_OK) ? "ok" : "CHECK");
-  if (!keepRunDisplay) show("READY 1:GO 2:MAZE", l2);
+  if (!keepRunDisplay) show("1:GO 2:MAZE 4:STOP", l2);
+  if (k & KEY_CAL) return;       // Ignore START or dashboard motion while K4 is held.
 #ifdef WEB_DEBUG
   if (webStartReq) { webStartReq = false; rise |= KEY_START; }    // "Start Section 1" on the web page = K1
   if (webTurnReq) {                             // v4.6g: turn on the spot from where it stands; the report goes to the log
@@ -2853,10 +2881,5 @@ void loop() {
 #ifdef WEB_DEBUG
     webRunning = false;
 #endif
-  }
-  if (rise & KEY_CAL) {
-    keepRunDisplay = false;
-    show("CAL: white paper", "under + in front");
-    whiteBalance();
   }
 }

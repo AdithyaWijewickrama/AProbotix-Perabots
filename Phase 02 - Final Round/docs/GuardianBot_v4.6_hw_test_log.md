@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – K4 stop and earlier wall braking
+
+- K4 now sends zero wheel commands before restarting the ESP32-S3, so the previous mission does not resume. K4 calibration is no longer available from the run keypad. The Mega source also updates the static display legend for its next upload.
+- Sections 1 and 2 add a speed-dependent front braking margin. Maze legs also slow when wall-based centring reports a large lateral offset. A rendered Seed 8 run with on-demand TCS enabled completed all three sections, matched all five tile locations and four clues, and placed the blue cylinder 2.6 mm from winning cell 7. Physical wall clearance and K4 timing still require a bench run.
+- The web-practice image verified all four USB flash regions on COM12 after manual download mode. On 12 Dec, the dashboard returned HTTP 200 at both the home IP and mDNS hostname, and the camera page and status API also responded. Local firmware and logs are indexed in `offline-build/2026-12-11-web-k4-wall/FILE-LOCATIONS.txt`.
+
 ## 11 Dec 2026 – Web practice with camera-first maze sensing
 
 - The web-practice build retains the OLED and uses the camera first for maze colour. If a visited candidate cell cannot be read from a confirmed neighbouring opening, the planner requests a direct sample. The TCS illuminator turns on at the cell, allows the reading to settle, and turns off once colour is confirmed. Ambiguous readings do not count as tiles.
