@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Wi-Fi test sketch on the robot: link clean with the battery on
+
+- The Field Kit flashed the `esp-exit-web` package at 18:30 to an ESP on COM19 (all four regions verified). The S3 on the robot was still running `esp32s3_wifi_test`, so every Live run request failed (the sketch has no `/api/s`). COM19 looks like a different S3 board; not yet confirmed with the team.
+- The Mega OLED "OLED off (build 51)" is the normal build 50+ screen: the start-up result is drawn once and the brain's state is never shown.
+- Test sketch with the S3 mounted on the robot, camera and Mega cables connected, robot battery on, S3 5 V lead off, S3 on PC USB: home Wi-Fi joined, RSSI −51 to −66 dBm. With power save off (after 60 s): 20 pings 0 % loss, 6 ms average; 20 × 1400-byte pings 0 % loss, 8 ms average; 5 page requests all 200 in 13–15 ms.
+- The robot's power and the S3's place on the robot do not break the Wi-Fi. The earlier loss happened with the brain web image (power save on). Next: the brain web image with power save off (`a2e253e`) on this board, same setup.
+
 ## 11 Dec 2026 – Brain web build: Wi-Fi power save off; images staged for the Field Kit on the team PC
 
 - `web_debug.h`: `WiFi.setSleep(false)` after the AP starts, so power save is off in both AP-only and home+AP modes (bench: 105 ms ping average with it on, 17 ms off). Link side only, no brain logic change. Not yet tested on the robot.
