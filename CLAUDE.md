@@ -1,5 +1,7 @@
 # Context for Claude – AProbotix / PeraBots 2026
 
+**12 Dec 2026 (competition day): read [`TEAM.md`](TEAM.md) first.** Two computers (this PC1 = Claude, HP Victus = Codex) share branch `competition` and the message board `python tools/coord.py read|send` (board name `pc1`, side sessions `pc1-<task>`).
+
 **Start every session by reading [`HANDOFF.md`](HANDOFF.md)** (current state, open questions, git rules) and `Phase 02 - Final Round/graphify-out/GRAPH_REPORT.md` (the knowledge graph). This file below is older background.
 
 

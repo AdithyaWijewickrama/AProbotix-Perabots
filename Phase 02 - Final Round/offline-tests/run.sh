@@ -10,3 +10,7 @@ g++ -std=gnu++17 -O2 -DGUARDIAN_OFFLINE_TEST -DWEB_DEBUG \
     -Ifirmware/hostcheck -Ifirmware/esp32s3_brain \
     offline-tests/regression.cpp firmware/hostcheck/stubs.cpp -static -o offline-build/regression.exe
 ./offline-build/regression.exe
+g++ -std=gnu++17 -O2 -DGUARDIAN_OFFLINE_TEST -DWEB_DEBUG -DMAZE_TCS_ON_DEMAND=1 \
+    -Ifirmware/hostcheck -Ifirmware/esp32s3_brain \
+    offline-tests/regression.cpp firmware/hostcheck/stubs.cpp -static -o offline-build/maze-fallback-check.exe
+./offline-build/maze-fallback-check.exe

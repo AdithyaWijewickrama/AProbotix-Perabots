@@ -4,7 +4,9 @@
 #include <sstream>
 #include <string>
 // These recorded fixtures include direct TCS samples from the legacy maze mode.
+#ifndef MAZE_TCS_ON_DEMAND
 #define MAZE_CAMERA_ONLY 0
+#endif
 #include "esp32s3_brain.ino"
 
 uint32_t hostMillis = 0;
@@ -68,6 +70,32 @@ void loadMap(const char *filename) {
   assert(rows == ROWS);
 }
 int main() {
+#if MAZE_TCS_ON_DEMAND
+  mazeInit();
+  centre(1, 0, px, py);
+  yaw = 0;
+  mazeVisited[1][0] = true;
+  edgeRef(0, 0, 1)[0] = 5;
+  whiteF[0] = whiteF[1] = whiteF[2] = 100;
+  tele.tcsFloor[0] = 10; tele.tcsFloor[1] = 15; tele.tcsFloor[2] = 65;
+  tele.flags = FLAG_TCS_NEW;
+  look();
+  assert(!(out.out & OUT_TCS_FLOOR) && seen[1][0] == JUNK);
+  assert(requestMazeFloorSample(0, 0, 1) && exploreGoal(1, 0, 1));
+  look();
+  assert((out.out & OUT_TCS_FLOOR) && !evidence[1][0].floorConfirmed);
+  tSim += 0.2f;
+  for (int i = 0; i < 3; ++i) look();
+  look();
+  assert(!(out.out & OUT_TCS_FLOOR) && tileCounts(1, 0) && seen[1][0] == BLUE);
+  assert(!needed(1, 0));
+  mazeVisited[2][0] = true;
+  edgeRef(1, 0, 1)[0] = 5;
+  for (int i = 0; i < 4; ++i) recordTile(2, 0, GREEN, false);
+  assert(!requestMazeFloorSample(1, 0, 1) && tileCounts(2, 0));
+  puts("PASS camera-first maze and on-demand TCS settling, confirmation and shutoff");
+  return 0;
+#endif
   auto startRange = [](int sensor, float heading, float x, float y) {
     const auto &s = SENS[sensor];
     float c = cosf(heading), sn = sinf(heading);

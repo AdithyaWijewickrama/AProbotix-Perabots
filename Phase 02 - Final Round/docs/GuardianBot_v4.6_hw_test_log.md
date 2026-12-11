@@ -13,6 +13,38 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 (01:45) – two computers merged on branch `competition` (code only, not on the robot yet)
+
+- **Branch `competition`** = `claude/s1-camera-fieldkit` (computer 1, robot bench) + the S2 colour / steering fix still being tried on the robot (computer 1, uncommitted there) + `chatgpt/offline-fixes` (computer 2, HP Victus: K4 stop, earlier front braking, OLED, TCS on demand in the web build). The robot is flashed only from `competition` from now on.
+- **K4 changed back (merge decision):** `a3bc09e` made K4 = STOP and removed K4 CAL. The rulebook allows only the battery and the calibration button in the 2-minute final calibration (§5.3), and our plan calibrates with K4. Now K4 **while idle = CAL** (white paper under + in front, as before) and K4 **during a run = STOP** (wheels zeroed, brain restarts). Idle OLED: `1:GO 2:MAZE 4:CAL` (brain and Mega).
+- **Watch:** a K4 STOP restarts the S3, and the camera locks its white balance again ~1.5 s after that restart. After a K4 STOP, do the white-paper routine again before a maze run.
+- **Maze steering:** both fixes kept: wall-centring gain 5 (`MAZE_LAT_K`, computer 1) and slow to 0.10 m/s while more than 25 mm off the centre line (computer 2); front stop uses the speed-dependent braking margin (computer 2).
+- **TCS on demand** (`MAZE_TCS_ON_DEMAND`, web build only) works only on the camera-only path without `S2_CAM_VIEW`; with the 104° camera view it does nothing yet.
+- **Mega:** computer 2 flashed build 52 (OLED back, one character per tick). The `competition` Mega text differs only in the idle OLED row (`4:CAL`); no need to reflash the Mega for that.
+- **Not tested yet:** host check / PlatformIO builds below, Webots on computer 2, robot run on the real maze.
+
+---
+
+## 11 Dec 2026 – K4 stop and earlier wall braking
+
+- K4 now sends zero wheel commands before restarting the ESP32-S3, so the previous mission does not resume. K4 calibration is no longer available from the run keypad. The Mega source also updates the static display legend for its next upload.
+- Sections 1 and 2 add a speed-dependent front braking margin. Maze legs also slow when wall-based centring reports a large lateral offset. A rendered Seed 8 run with on-demand TCS enabled completed all three sections, matched all five tile locations and four clues, and placed the blue cylinder 2.6 mm from winning cell 7. Physical wall clearance and K4 timing still require a bench run.
+- The web-practice image verified all four USB flash regions on COM12 after manual download mode. On 12 Dec, the dashboard returned HTTP 200 at both the home IP and mDNS hostname, and the camera page and status API also responded. Local firmware and logs are indexed in `offline-build/2026-12-11-web-k4-wall/FILE-LOCATIONS.txt`.
+
+## 11 Dec 2026 – Web practice with camera-first maze sensing
+
+- The web-practice build retains the OLED and uses the camera first for maze colour. If a visited candidate cell cannot be read from a confirmed neighbouring opening, the planner requests a direct sample. The TCS illuminator turns on at the cell, allows the reading to settle, and turns off once colour is confirmed. Ambiguous readings do not count as tiles.
+- The offline regression passed both camera confirmation and the on-demand sensor's settling and shutoff. The web ESP32-S3 build and its four USB regions verified. The file index is in `offline-build/2026-12-11-web-camera-fallback/FILE-LOCATIONS.txt`. The locally configured Wi-Fi image stays off Git.
+
+## 11 Dec 2026 – OLED update and USB upload
+
+- Mega build 52 restores the OLED and writes at most one changed character per telemetry tick to avoid the previous full-screen I²C stall. The brain displays the current maze cell, Section 3 pickup and winning cell, and keeps the mission's final status visible on the OLED.
+- The Arduino Mega on COM6 verified 26,840 bytes of flash. Its USB-power startup found eight ToF sensors and the gyro. The OLED did not respond at either 0x3C or 0x3D. The Mega still reported 897 encoder counts per revolution from EEPROM.
+- The ESP32-S3 on COM12 verified all four USB flash regions. The upload wrote only the bootloader, partition table, boot app and application, leaving the calibration partition outside the write regions. OLED rendering on the powered robot and an on-robot mission remain unverified.
+- Firmware copies, checksums and USB logs are indexed in `offline-build/2026-12-11-oled-upload/FILE-LOCATIONS.txt`.
+
+---
+
 ## 11 Dec 2026 (late night) – brain web image: Wi-Fi joined but answered nothing; fixed (Wi-Fi before camera, +12 KB internal RAM); live camera in Field Kit works
 
 - **Setup:** the robot's S3 on USB only (Mega not connected, no battery), OV7670 found (`camera PID 0x76`). Image `esp32s3_brain_web` from commit b031520.

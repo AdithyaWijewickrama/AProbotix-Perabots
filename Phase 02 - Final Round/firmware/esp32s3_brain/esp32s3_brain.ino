@@ -308,6 +308,10 @@ void sendCommand() {
 }
 
 // ============================================================ step: one 20 ms control cycle
+// 12 Dec merge: K4 = CAL while idle (rulebook 5.3: the calibration button in the 2-minute window),
+// K4 = STOP (zero the wheels, restart the brain) only while a run is going. Practice only: no touching in an attempt.
+bool runActive = false;
+
 void step() {
   out.vL = (int16_t)lroundf(lastL * 1000.0f);
   out.vR = (int16_t)lroundf(lastR * 1000.0f);
@@ -341,6 +345,23 @@ void step() {
   firstStep = false;
   lastEncL = tele.encL; lastEncR = tele.encR; yaw = y2;
   updateRanges(tele);
+#ifndef SIL
+  // Require release once after boot so holding STOP cannot cause a reboot loop.
+  static bool stopArmed = false;
+  if (!(tele.keys & KEY_CAL)) {
+    stopArmed = true;
+  } else if (stopArmed && runActive) {
+    lastL = lastR = 0;
+    out.vL = out.vR = 0;
+    out.ctl = 0;
+    out.out &= ~(OUT_BUZZER | OUT_TCS_FLOOR | OUT_TCS_FRONT);
+    sendCommand();
+    show("STOPPED BY K4", "Restarting safely");
+    logf_("K4 STOP: wheel commands zeroed");
+    for (int i = 0; i < 4; ++i) { delay(20); sendCommand(); }
+    ESP.restart();
+  }
+#endif
   for (int i = 0; i < N_GS; i++) GSV[i] = QTR_TIMEOUT_US - tele.line[i];      // white high, black low
   camPoll();
 #ifdef WEB_DEBUG
@@ -487,6 +508,7 @@ int floorColour() {
   // Red course markers and bright neutral references never count as green tiles.
   if (r > 65 && r > 1.6f * g && r > 1.6f * b) return FLOOR;
   int k = classifyTcs(r, g, b);
+  if (MAZE_TCS_ON_DEMAND) return k;
   float m = fmaxf(r, fmaxf(g, b));
   if (k == JUNK && m < 230 && b < 1.2f * fmaxf(r, g)) k = GREEN;
   return k;
@@ -507,6 +529,7 @@ struct TileEvidence {
 TileEvidence evidence[COLS][ROWS];
 float lastMazeFrame = -100;
 bool cameraExploration = false;
+float mazeFloorOnSince = 0;
 uint8_t camMean[COLS][ROWS][4];
 int8_t seen[COLS][ROWS];          // -1 = not decided, else FLOOR/BLUE/GREEN
 bool mapDirty = true, exploring = true;
@@ -595,7 +618,7 @@ void mazeRay(int n, bool fix) {
 
 void recordTile(int c, int r, int colour, bool fromFloor) {
   TileEvidence &e = evidence[c][r];
-  if (MAZE_CAMERA_ONLY && fromFloor) return;
+  if (MAZE_CAMERA_ONLY && fromFloor && !(MAZE_TCS_ON_DEMAND && e.visit)) return;
   if (!fromFloor && e.floorConfirmed) return;
   int8_t &last = fromFloor ? e.floorClass : e.cameraClass;
   uint8_t &count = fromFloor ? e.floorStreak : e.cameraStreak;
@@ -778,7 +801,10 @@ void look() {
   if (CAM_TILES && camNew) lastMazeFrame = tSim;
   cameraExploration = CAM_TILES && tSim - lastMazeFrame < 0.6f;
   if (fabsf(gyroZ()) > 1.0f || !cameraExploration) camNew = false;
-  if (fabsf(gyroZ()) > 1.0f) return;
+  if (fabsf(gyroZ()) > 1.0f) {
+    if (MAZE_TCS_ON_DEMAND) out.out &= ~OUT_TCS_FLOOR;
+    return;
+  }
   float c_ = cosf(yaw), s_ = sinf(yaw);
   if (camNew) {
     camNew = false;
@@ -855,13 +881,25 @@ void look() {
       recordTile(c, rr, k, false);
     }
   }
-  if (!MAZE_CAMERA_ONLY && (tele.flags & FLAG_TCS_NEW)) {
-    int k = floorColour();
-    {
-      float fx = (px + c_ * TCS_FLOOR_X - s_ * TCS_FLOOR_Y - MX0) / CELL, fy = (py + s_ * TCS_FLOOR_X + c_ * TCS_FLOOR_Y - MY0) / CELL;
-      int c = (int)floorf(fx), r = (int)floorf(fy);
-      if (inGrid(c, r) && fabsf(fx - c - 0.5f) <= 0.35f && fabsf(fy - r - 0.5f) <= 0.35f) recordTile(c, r, k, true);
+  if (!MAZE_CAMERA_ONLY || MAZE_TCS_ON_DEMAND) {
+    float fx = (px + c_ * TCS_FLOOR_X - s_ * TCS_FLOOR_Y - MX0) / CELL;
+    float fy = (py + s_ * TCS_FLOOR_X + c_ * TCS_FLOOR_Y - MY0) / CELL;
+    const int c = (int)floorf(fx), r = (int)floorf(fy);
+    const bool centred = inGrid(c, r) && fabsf(fx - c - 0.5f) <= 0.35f && fabsf(fy - r - 0.5f) <= 0.35f;
+    bool sample = centred;
+    if (MAZE_TCS_ON_DEMAND) {
+      sample = centred && evidence[c][r].visit && !evidence[c][r].cameraConfirmed && !evidence[c][r].floorConfirmed;
+      if (sample && !(out.out & OUT_TCS_FLOOR)) {
+        mazeFloorOnSince = tSim;
+        evidence[c][r].floorStreak = 0;
+        out.out |= OUT_TCS_FLOOR;
+        logf_("S2_TCS on at c%d r%d", c + 1, r + 1);
+      } else if (!sample) {
+        out.out &= ~OUT_TCS_FLOOR;
+      }
+      sample = sample && tSim - mazeFloorOnSince >= 0.12f;
     }
+    if (sample && (tele.flags & FLAG_TCS_NEW)) recordTile(c, r, floorColour(), true);
   }
 
 }
@@ -909,6 +947,9 @@ void mazeSense() {
       else { mazeVisited[c][r] = true; visitedCells++; }
       lastVisitC = c;
       lastVisitR = r;
+      char cellStatus[22];
+      snprintf(cellStatus, sizeof(cellStatus), "Cell C%d R%d", c + 1, r + 1);
+      show("SECTION 2  MAZE", cellStatus);
 #if defined(SIL) && (defined(SIL_S2_ONLY) || defined(SIL_REVERSE_DEAD_ENDS))
       logf_("S2_CELL column=%d row=%d", c + 1, r + 1);
 #endif
@@ -927,7 +968,7 @@ int nSureOpen(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += sureOp
 // Tiles are only in dead ends: a tile seen in a cell with 2+ sure openings is the camera spilling a neighbouring
 // tile into it - don't count it twice.
 bool tileCountsAlone(int c, int r) {
-  const bool confirmed = MAZE_CAMERA_ONLY ? evidence[c][r].cameraConfirmed : evidence[c][r].floorConfirmed;
+  const bool confirmed = evidence[c][r].cameraConfirmed || evidence[c][r].floorConfirmed;   // floor: TCS on demand (web build)
   return confirmed && (seen[c][r] == BLUE || seen[c][r] == GREEN) && nSureOpen(c, r) <= 1;
 }
 #if S2_CAM_VIEW
@@ -953,7 +994,7 @@ bool tileCounts(int c, int r) { return tileCountsAlone(c, r); }
 #endif
 
 bool cameraSurveyedDeadEnd(int c, int r) {
-  if (!MAZE_CAMERA_ONLY || !tileCounts(c, r) || (c == 0 && r == 0) ||
+  if (!MAZE_CAMERA_ONLY || !evidence[c][r].cameraConfirmed || !tileCounts(c, r) || (c == 0 && r == 0) ||
       (c == END_C && r == END_R) || nSureOpen(c, r) != 1) return false;
   for (int h = 0; h < 4; ++h) {
     if (!sureOpen(c, r, h) && !sureWall(c, r, h)) return false;
@@ -972,7 +1013,7 @@ bool needed(int c, int r) {
   // main_controller needed(): could this cell still be a dead end with an unseen tile? The camera decided it (floor or
   // tile) -> no; 2 sure openings -> not a dead end -> no; walled in on all sides -> unreachable -> no.
   if (MAZE_CAMERA_ONLY) {
-    if (evidence[c][r].cameraConfirmed && seen[c][r] >= 0) return false;
+    if ((evidence[c][r].cameraConfirmed || evidence[c][r].floorConfirmed) && seen[c][r] >= 0) return false;   // floor: TCS on demand
     if (nSureOpen(c, r) >= 2) return false;
     for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
     return false;
@@ -980,12 +1021,21 @@ bool needed(int c, int r) {
 #endif
   if (MAZE_CAMERA_ONLY) {
     return (!mazeVisited[c][r] && !cameraSurveyedDeadEnd(c, r)) ||
-           (!evidence[c][r].cameraConfirmed && nSureOpen(c, r) < 2);
+           (!evidence[c][r].cameraConfirmed && !evidence[c][r].floorConfirmed && nSureOpen(c, r) < 2);
   }
   // Inspect ambiguous two-opening cells too. A third confirmed opening rules out a dead end.
   if (evidence[c][r].floorConfirmed || nSureOpen(c, r) >= 3) return false;
   for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
   return false;
+}
+
+bool requestMazeFloorSample(int c, int r, int heading) {
+  const int nc = c + DC[heading], nr = r + DR[heading];
+  if (!inGrid(nc, nr) || !mazeVisited[nc][nr] || !sureOpen(c, r, heading) ||
+      !needed(nc, nr) || evidence[nc][nr].visit) return false;
+  evidence[nc][nr].visit = true;
+  logf_("S2_TCS requested for c%d r%d after uncertain camera view", nc + 1, nr + 1);
+  return true;
 }
 
 // Dijkstra over (cell, heading). Returns path length (states) into pathC/R/H, 0 = none.
@@ -1076,8 +1126,10 @@ bool exploreGoal(int c, int r, int h) {
 #endif
   if (MAZE_CAMERA_ONLY) {
     if (!mazeVisited[c][r]) return needed(c, r);
+    if (MAZE_TCS_ON_DEMAND && evidence[c][r].visit && needed(c, r)) return true;
     const int nc = c + DC[h], nr = r + DR[h];
-    return inGrid(nc, nr) && mazeVisited[nc][nr] && sureOpen(c, r, h) && needed(nc, nr);
+    return inGrid(nc, nr) && mazeVisited[nc][nr] && sureOpen(c, r, h) && needed(nc, nr) &&
+           !(MAZE_TCS_ON_DEMAND && evidence[nc][nr].visit);
   }
   if (!cameraExploration) return needed(c, r);
   if (evidence[c][r].visit && needed(c, r)) return true;
@@ -1283,9 +1335,19 @@ float mazeSpeed(float remaining) {
   return fminf(fminf(V_MAX, 0.18f), sqrtf(2 * fminf(ACC, 0.55f) * remaining) + 0.01f);
 }
 
+bool frontBrakeNeeded() {
+  const float v = fmaxf(0.0f, (lastL + lastR) * 0.5f);
+  const float braking = v * 0.055f + v * v / (2.0f * fmaxf(0.20f, WHEEL_BRK));
+  return D[US_FRONT] < US_STOP + braking || D[TOF_FRONT] < TOF_STOP + braking;
+}
+
 void mazeSteer(float v, float hd, float lat, bool walls) {
   float tl;
-  if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) { lat = tl; tofCentreN++; }
+  if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) {
+    lat = tl;
+    if (fabsf(tl) > 0.025f && v > 0.10f) v = 0.10f;   // 12 Dec (computer 2): slow down while off the centre line
+    tofCentreN++;
+  }
   // 12 Dec: on maze walls gain 3 -> 5 (25 mm off the centre gave only 4 deg, real maze runs hugged the left wall)
   float want = hd + clampf((walls ? MAZE_LAT_K : 3.0f) * lat, -0.21f, 0.21f);
   driveLR(v, clampf(4.0f * wrapA(want - yaw), -1.0f, 1.0f));
@@ -1413,7 +1475,7 @@ bool runMaze() {
       float tx, ty; centre(dc + ax * k, dr + ay * k, tx, ty);
       float rem = (tx - px) * ax + (ty - py) * ay;
       if (rem > 0.004f) mazeSteer(mazeSpeed(rem), HANG[h], -(tx - px) * ay + (ty - py) * ax, py > MY0 + 0.05f);
-      if (rem <= 0.004f || D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) { fullStop(); running = false; wait = 0; }
+      if (rem <= 0.004f || frontBrakeNeeded()) { fullStop(); running = false; wait = 0; }
     } else {
       setVW(0, 0);
       int c, r; cellOf(px, py, c, r);
@@ -1462,6 +1524,10 @@ bool runMaze() {
             if (decided) wait = 0;
           }
         } else if (MAZE_CAMERA_ONLY) {
+          if (MAZE_TCS_ON_DEMAND && wait == 75 && requestMazeFloorSample(c, r, h)) {
+            wait = 0;
+            continue;
+          }
           if (wait > 150) {
             logf_("no reliable camera reading from c%d r%d heading %d", c + 1, r + 1, h);
             return false;
@@ -2065,7 +2131,7 @@ bool runS1() {
       // v4.6d: stop only if the rest of the leg is really blocked (R_HARD) - the R_INF test stopped the short
       // fallback legs on their first step (legs 12-14: three replans in 0.3 s without moving)
       if (newObs) { newObs = false; if (clearDirty) rebuildClear(); if (!lineOk(px, py, x0 + dist * cosf(hd), y0 + dist * sinf(hd), R_HARD)) break; }
-      if (D[US_FRONT] < US_STOP || D[TOF_FRONT] < TOF_STOP) break;
+      if (frontBrakeNeeded()) break;
       if (chkW < 0) { chkR = s1FrontRange(chkW); chkB = D[TOF_BACK]; chkM = moved; chkX = px; chkY = py; stuckWin = 0; }
       else if (moved - chkM >= (chkW >= S1_FAR ? 0.10f : 0.05f)) {   // v4.6j: 5 cm windows; v4.6l: 10 cm when far
         // v4.6o: the same sensor as at the window start (switching sensors counted as "moving")
@@ -2956,13 +3022,18 @@ void runPhase3(bool restart) {
                                     " BG"[board[MAGIC[r][2]] == BLUE ? 1 : board[MAGIC[r][2]] == GREEN ? 2 : 0]);
   int win = dec.cell, *line = dec.line;
   logf_("[S3] winning move: position %d completes %d-%d-%d", win, line[0], line[1], line[2]);
+  char target[22];
+  snprintf(target, sizeof(target), "Winning cell %d", win);
+  show(clan == BLUE ? "S3 PICK BLUE" : "S3 PICK GREEN", target);
   if (!pickPiece(clan)) return stopSection3("Pickup route failed");
+  show("S3 PLACE PIECE", target);
   if (!placePiece(win)) return stopSection3("Placement failed");
+  show("S3 GO TO END", target);
   if (!go(BOARD_OUT) || !driveLine(END_PT.x, END_PT.y)) return stopSection3("END route failed");
   lineFollowS3 = false;
   logf_("[S3] reached the END zone  t=%.1fs (line following: %lu of %lu drive steps on the tape)", tSim,
         (unsigned long)lfSteps, (unsigned long)lfAll);
-  { char l2[24]; snprintf(l2, sizeof(l2), "END  t=%.1f s", tSim); show("MISSION COMPLETE", l2); }
+  { char l2[24]; snprintf(l2, sizeof(l2), "END C%d  %.1f s", win, tSim); show("MISSION COMPLETE", l2); }
   logf_("==================== MISSION COMPLETE ====================");
   out.out |= OUT_BUZZER; waitS(0.5f); out.out &= ~OUT_BUZZER;
 }
@@ -3103,13 +3174,15 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot ready (maze colour: %s)", MAZE_CAMERA_ONLY ? (S2_CAM_VIEW ? "camera view, walls from the picture" : "camera only") : "camera and TCS");
+  logf_("GuardianBot ready (maze colour: %s)", MAZE_TCS_ON_DEMAND ? "camera, TCS on demand" :
+        (MAZE_CAMERA_ONLY ? (S2_CAM_VIEW ? "camera view, walls from the picture" : "camera only") : "camera and TCS"));
 }
 
 void loop() {
   // idle: keep the Mega alive, wait for a key
   setVW(0, 0); step();
   static uint8_t lastKeys = 0;
+  static bool keepRunDisplay = false;
   uint8_t k = tele.keys, rise = k & ~lastKeys;
   lastKeys = k;
   char l2[24];
@@ -3117,7 +3190,11 @@ void loop() {
   static bool camAlive = false;
   if (millis() - lastCheck > 1000) { camAlive = camFrames != lastFrames; lastFrames = camFrames; lastCheck = millis(); }
   snprintf(l2, sizeof(l2), "cam %s ToF %s", camAlive ? "ok" : "--", (tele.flags & FLAG_TOF_OK) ? "ok" : "CHECK");
-  show("READY 1:GO 3:S3 4:CAL", l2);
+  if (!keepRunDisplay) show("1:GO 2:MAZE 4:CAL", l2);
+  if (rise & KEY_CAL) {          // idle K4 = CAL (white paper under + in front), as before the merge
+    show("CAL: white paper", "under + in front"); whiteBalance(); keepRunDisplay = false; return;
+  }
+  if (k & KEY_CAL) return;       // Ignore START or dashboard motion while K4 is held.
 #ifdef WEB_DEBUG
   if (webStartReq) { webStartReq = false; rise |= KEY_START; }    // "Start Section 1" on the web page = K1
   if (webTurnReq) {                             // v4.6g: turn on the spot from where it stands; the report goes to the log
@@ -3151,6 +3228,8 @@ void loop() {
   }
 #endif
   if (rise & (KEY_START | KEY_MAZE | KEY_S3)) {
+    keepRunDisplay = true;
+    runActive = true;
     bool s3 = rise & KEY_S3;
 #ifdef WEB_DEBUG
     webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs.store(0);
@@ -3250,9 +3329,9 @@ void loop() {
     }
     senseHook = nullptr;
     out.out &= ~(OUT_TCS_FLOOR | OUT_TCS_FRONT);
+    runActive = false;
 #ifdef WEB_DEBUG
     webRunning = false;
 #endif
   }
-  if (rise & KEY_CAL) { show("CAL: white paper", "under + in front"); whiteBalance(); }
 }
