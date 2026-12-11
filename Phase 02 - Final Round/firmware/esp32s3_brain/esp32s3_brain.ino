@@ -750,7 +750,7 @@ void mazeSense() {
       else { mazeVisited[c][r] = true; visitedCells++; }
       lastVisitC = c;
       lastVisitR = r;
-#if defined(SIL) && defined(SIL_S2_ONLY)
+#if defined(SIL) && (defined(SIL_S2_ONLY) || defined(SIL_REVERSE_DEAD_ENDS))
       logf_("S2_CELL column=%d row=%d", c + 1, r + 1);
 #endif
     }
@@ -1061,7 +1061,7 @@ bool enterMaze() {
   return true;
 }
 
-#if defined(SIL) && defined(SIL_S2_ONLY) && defined(SIL_REVERSE_DEAD_ENDS)
+#if defined(SIL) && defined(SIL_REVERSE_DEAD_ENDS)
 bool mazeRearClear(float clearance) {
   const float rear = D[TOF_BACK];
   return uint32_t(tele.ms - rangeVoteMs[TOF_BACK]) <= 160
@@ -1186,7 +1186,7 @@ bool runMaze() {
         }
         continue;
       }
-#if defined(SIL) && defined(SIL_S2_ONLY) && defined(SIL_REVERSE_DEAD_ENDS)
+#if defined(SIL) && defined(SIL_REVERSE_DEAD_ENDS)
       const int reversed = reverseFromTile(c, r, h);
       if (reversed < 0) return false;
       if (reversed > 0) {
@@ -1833,7 +1833,9 @@ int whereAmI(bool mazeStart = false) {
     wd[q] = D[ax[i]]; wox[q] = ox - px; woy[q] = oy - py;
   }
   float e = wd[0], w = wd[2], so = wd[3];
-  if (!(e < 0.3f && so < 0.3f) && w < 0.3f) {
+  const float sideWidth = e + w + wox[0] - wox[2];
+  const bool mazeThroat = mazeStart && so > 0.15f && fabsf(sideWidth - (0.339f - 0.101f)) < 0.035f;
+  if ((mazeThroat || !(e < 0.3f && so < 0.3f)) && w < 0.3f) {
     // v4.6s3 (10 Dec 2026): the left ToF sees either the gap / maze left wall (x 0.101) or, where that wall is
     // not beside it, the arena wall (x 0.006) - maze run 1 took the wrong one and started 9 cm off. Take the one
     // that puts the centre nearest the middle of the 0.101-0.339 gap.
@@ -1841,7 +1843,13 @@ int whereAmI(bool mazeStart = false) {
     px = fabsf(xa - 0.22f) <= fabsf(xb - 0.22f) ? xa : xb;
     logf_("maze entrance x: left ToF %.3f -> %.3f (gap wall) or %.3f (arena wall): using %.3f", w, xa, xb, px);
     turnTo(-HP_F, 0.01f); stopNow(3);
-    py = D[US_FRONT] < 0.3f ? 1.214f + D[US_FRONT] + SENS[US_FRONT].x : 1.275f;
+    const float southY = 1.214f + D[US_FRONT] + SENS[US_FRONT].x;
+    if (mazeStart && fabsf(southY - 1.275f) > 0.06f) {
+      // A ray down the gap can see a Section 1 box beyond the divider.
+      py = 1.275f;
+    } else {
+      py = D[US_FRONT] < 0.3f ? southY : 1.275f;
+    }
     logf_("starting at the maze entrance y~%.3f", py);
     return 2;
   }
@@ -2384,10 +2392,19 @@ bool saveClues(int nb, int ng, int R, int L) {
   return savedAll;
 }
 
-// With complete ToF occupancy, use camera colours first and fill from clues
-// where they agree with occupancy. A remaining unique colour can be inferred.
+// Complete clues corroborated by ToF occupancy can resolve an incomplete
+// camera scan. Otherwise fill from the camera and any remaining usable clues.
 bool resolveBoard(const int camera[10], const int occupied[10], int count) {
   if (count != 4) return false;
+  int clueBlue = 0, clueGreen = 0;
+  for (int i = 0; i < count; ++i) {
+    clueBlue += board[occupied[i]] == BLUE;
+    clueGreen += board[occupied[i]] == GREEN;
+  }
+  if (clueBlue == 2 && clueGreen == 2) {
+    logf_("[S3] ToF corroborated all four clue positions");
+    return true;
+  }
   int candidate[10] = {}, blue = 0, green = 0, unknown = 0;
   for (int i = 0; i < count; ++i) {
     int p = occupied[i];

@@ -91,7 +91,7 @@ def prepare(folder, form):
     return truth
 
 
-def run(folder, *, brain_binary=BRAIN, section2_only=False, leave_open=False):
+def run(folder, *, brain_binary=BRAIN, section2_only=False, sections23=False, leave_open=False):
     sim = folder / "simulation"
     world = sim / "worlds" / "fieldkit.wbt"
     if not WEBOTS.is_file() or not brain_binary.is_file():
@@ -106,30 +106,16 @@ def run(folder, *, brain_binary=BRAIN, section2_only=False, leave_open=False):
     control.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "test" / "tools" / "judge.py", judge)
     code = (SOURCES / "controllers" / "mega_sil" / "mega_sil.py").read_text(encoding="utf-8")
-    # A complete camera frame must fit while the simulated brain reads its pipe.
-    pipe = """if os.name == 'nt':
-    import ctypes
-    import msvcrt
-    from ctypes import wintypes
-    read_handle, write_handle = wintypes.HANDLE(), wintypes.HANDLE()
-    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-    if not kernel.CreatePipe(ctypes.byref(read_handle), ctypes.byref(write_handle), None, 65536):
-        raise ctypes.WinError(ctypes.get_last_error())
-    cam_r = msvcrt.open_osfhandle(read_handle.value, os.O_RDONLY | os.O_BINARY)
-    cam_w = msvcrt.open_osfhandle(write_handle.value, os.O_WRONLY | os.O_BINARY)
-else:
-    cam_r, cam_w = os.pipe()"""
-    code = code.replace("cam_r, cam_w = os.pipe()", pipe, 1)
     text = world.read_text(encoding="utf-8").replace("../../simulation/protos/GuardianBot.proto", "../protos/GuardianBot.proto")
     text = text.replace("https://raw.githubusercontent.com/cyberbotics/webots/R2025a/", "webots://")
     truth = json.loads((folder / "scenario.json").read_text(encoding="utf-8"))
-    if section2_only and truth["start"] != "maze":
-        raise ValueError("Section 2 verification requires a maze start.")
+    if (section2_only or sections23) and truth["start"] != "maze":
+        raise ValueError("This verification mode requires a maze start.")
     # Run the hardware turning controller with the latest logged conservative motion settings.
     floor_layout = (folder / "scenario.json").resolve().as_posix()
     encoder_cpr = truth.get("simulation_profile", {}).get("encoder_cpr", FIELDKIT_ENCODER_CPR)
     args = f'"tag=fieldkit" "acc=0.20" "brk=0.90" "tacc=1.5" "tw=0.60" "cpr={encoder_cpr}" "floor-layout={floor_layout}"'
-    if section2_only:
+    if section2_only or sections23:
         args += ' "maze-console"'
     if truth["start"] == "s3":
         args += ' "section3"'
@@ -146,9 +132,10 @@ else:
                             "btn = 2 if 10 <= k < 16 else 0", 1)
     (control / "mega_sil.py").write_text(code, encoding="utf-8")
     text = text.replace('controller "test_runner"', f'controller "mega_sil"\n  controllerArgs [ {args} ]\n  supervisor TRUE')
-    judge_args = ''
-    if section2_only:
-        judge_args = '\n  controllerArgs [ "section2-only"' + (' "leave-open"' if leave_open else '') + ' ]'
+    judge_modes = (['"section2-only"'] if section2_only else ['"sections23"'] if sections23 else [])
+    if leave_open:
+        judge_modes.append('"leave-open"')
+    judge_args = '\n  controllerArgs [ ' + ' '.join(judge_modes) + ' ]' if judge_modes else ''
     text += f'\nRobot {{\n  name "judge"\n  controller "judge"{judge_args}\n  supervisor TRUE\n}}\n'
     world.write_text(text, encoding="utf-8")
     with socket.socket() as sock:
@@ -168,7 +155,8 @@ else:
     else:
         try:
             with log.open("wb") as stream:
-                result = subprocess.run(command, cwd=sim, stdout=stream, stderr=subprocess.STDOUT, timeout=600 if section2_only else 330)
+                result = subprocess.run(command, cwd=sim, stdout=stream, stderr=subprocess.STDOUT,
+                                        timeout=600 if section2_only or sections23 else 330)
                 exit_code = result.returncode
         except subprocess.TimeoutExpired:
             exit_code = "wall-clock timeout"

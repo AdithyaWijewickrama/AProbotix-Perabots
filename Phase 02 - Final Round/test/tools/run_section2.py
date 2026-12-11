@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -38,6 +39,7 @@ def main():
     parser.add_argument("seeds", type=int, nargs="+")
     parser.add_argument("--brain", type=Path, required=True, help="SIL executable built with SIL_S2_ONLY")
     parser.add_argument("--leave-open", action="store_true", help="Show Webots and pause at the result")
+    parser.add_argument("--include-section3", action="store_true", help="Continue through Section 3 from the maze")
     args = parser.parse_args()
     if args.leave_open and len(args.seeds) != 1:
         parser.error("--leave-open takes one seed")
@@ -51,7 +53,8 @@ def main():
         folder = output / f"seed-{seed}"
         folder.mkdir()
         truth = arena.prepare(folder, {"seed": seed, "start": "maze"})
-        status = arena.run(folder, brain_binary=brain, section2_only=True, leave_open=args.leave_open)
+        status = arena.run(folder, brain_binary=brain, section2_only=not args.include_section3,
+                           sections23=args.include_section3, leave_open=args.leave_open)
         report = arena.section2(folder)
         judge = json.loads((folder / "judge.json").read_text()) if status["judge_complete"] else {}
         x, y = judge.get("stopped_at", (0, 0))
@@ -64,7 +67,10 @@ def main():
             expected_tiles.add((c + 1, r + 1, colour))
         tiles = {(tile["column"], tile["row"], tile["colour"]) for tile in report["tiles_counted"]}
         collisions = judge.get("collisions")
-        reached = report["reached_exit"] and abs(x - exit_x) <= 0.08 and abs(y - exit_y) <= 0.08
+        reached = report["reached_exit"] and (
+            "s2" in judge.get("marks", {}) if args.include_section3 else
+            abs(x - exit_x) <= 0.08 and abs(y - exit_y) <= 0.08
+        )
         steps = len(truth["clues"]["clue_path"]) - 1
         log_path = folder / "brain.log"
         log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
@@ -83,13 +89,24 @@ def main():
             "longest_reverse_cells": max(reverse_lengths, default=0),
             "reverse_stops": log.count("S2_REVERSE stopped"),
         }
-        result["passed"] = bool(
-            status["webots_exit"] in (0, "left open") and result["reason"] == "Section 2 result" and reached
-            and collisions == [] and report["matches"] and all(report["matches"].values())
+        maze_passed = bool(
+            status["webots_exit"] in (0, "left open") and reached and report["matches"] and all(report["matches"].values())
             and report["route_steps"] == steps and tiles == expected_tiles
-            and not result["link_losses"] and not result["other_section_started"]
-            and not result["reverse_stops"]
+            and not result["link_losses"] and not result["reverse_stops"]
         )
+        if args.include_section3:
+            match = re.search(r"camera board look \((\d+) frames", log)
+            frames = int(match[1]) if match else 0
+            collection = "collect_blue_cyl" if truth["clan"] == "BLUE" else "collect_green_cube"
+            end = judge.get("pieces", {}).get(collection, {}).get("end")
+            placed = [p for p in truth["winning_cells"] if end and math.dist(end[:2], truth["board_xy"][p]) < 0.09]
+            result.update(camera_board_frames=frames, placed_winning_cells=placed,
+                          mission_complete="MISSION COMPLETE" in log)
+            result["passed"] = bool(maze_passed and frames and placed and result["mission_complete"]
+                                    and result["reason"] == "reached END" and "section 1 done" not in log)
+        else:
+            result["passed"] = bool(maze_passed and collisions == [] and result["reason"] == "Section 2 result"
+                                    and not result["other_section_started"])
         results.append(result)
         (output / "summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(result), flush=True)

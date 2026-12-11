@@ -15,6 +15,7 @@ import sys
 from controller import Supervisor
 
 section2_only = "section2-only" in sys.argv[1:]
+sections23 = "sections23" in sys.argv[1:]
 leave_open = "leave-open" in sys.argv[1:]
 section2_log = Path("../mega_sil/sil_runs/fieldkit.log")
 
@@ -61,12 +62,16 @@ while s.step(TS) != -1:
     in_coll = hit
     if last_p is None or math.hypot(x - last_p[0], y - last_p[1]) > 0.02:
         last_p, last_move = (x, y), t
-    if section2_only and k % 16 == 0 and section2_log.is_file():
+    if (section2_only or sections23) and k % 16 == 0 and section2_log.is_file():
         # The completion line comes after the clue summary and all tile records.
         log = section2_log.read_bytes()
-        if b"section 2 maze done" in log or b"maze incomplete, saved clues retained" in log:
+        if b"maze incomplete, saved clues retained" in log or (section2_only and b"section 2 maze done" in log):
             reason = "Section 2 result"
-    if not section2_only and "end" in marks and t - marks["end"] > 3:
+        elif sections23 and b"[S3] stopped:" in log:
+            reason = "Section 3 stopped"
+        elif sections23 and b"MISSION COMPLETE" in log and "end" in marks:
+            reason = "reached END"
+    if not (section2_only or sections23) and "end" in marks and t - marks["end"] > 3:
         reason = "reached END"
     elif not reason and t - last_move > 60:
         reason = "no movement for 60 s"
@@ -87,7 +92,7 @@ while s.step(TS) != -1:
         for _ in range(10):
             s.step(TS)
         if leave_open:
-            print("Section 2 finished. Webots is paused for inspection.", flush=True)
+            print("Run finished. Webots is paused for inspection.", flush=True)
             s.simulationSetMode(Supervisor.SIMULATION_MODE_PAUSE)
             while s.step(TS) != -1:
                 pass

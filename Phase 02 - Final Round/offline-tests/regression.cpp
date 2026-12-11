@@ -224,6 +224,8 @@ int main() {
   assert(!resolveBoard(seenBoard, occupied, 0));
   assert(!resolveBoard(seenBoard, occupied, 3));
   assert(resolveBoard(seenBoard, occupied, 4) && board[7] == GREEN);
+  seenBoard[4] = GREEN;  // A partial camera result conflicts with the confirmed clue layout.
+  assert(resolveBoard(seenBoard, occupied, 4) && board[4] == BLUE && board[7] == GREEN);
   int line[3];
   assert(winningCell(BLUE, line) == 6);
   assert(!placePiece(0) && !placePiece(5));

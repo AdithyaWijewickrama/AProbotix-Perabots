@@ -25,6 +25,7 @@ Works on Linux and on Windows (brain_sil.exe from Webots' MinGW; the camera pipe
 import json
 import math
 import os
+import queue
 import struct
 import subprocess
 import sys
@@ -130,7 +131,7 @@ def brain_log():
         line = raw.decode('ascii', 'replace').rstrip()
         log.write(line + '\n')
         log.flush()
-        if 'maze-console' in ARGS and ('S2_' in line or 'section 2 maze done' in line or 'maze incomplete' in line):
+        if 'maze-console' in ARGS and ('S2_' in line or 'section 2 maze done' in line or 'maze incomplete' in line or '[S3]' in line):
             print(line, flush=True)
         if 'section 1 done' in line or 'SECTION 1 finished' in line:
             s1done[0] = line
@@ -158,6 +159,24 @@ def trace_row():
     return err
 cam_seq = 0
 cam_pending = None
+camera_out = queue.Queue(maxsize=1)
+
+
+def write_camera():
+    # A board-look packet can exceed an OS pipe buffer. Keep pipe backpressure
+    # off the Webots step loop, which must keep sending telemetry to the brain.
+    try:
+        while True:
+            remaining = memoryview(camera_out.get())
+            while remaining:
+                remaining = remaining[os.write(cam_w, remaining):]
+    except OSError:
+        pass  # The brain closed the pipe.
+    finally:
+        os.close(cam_w)
+
+
+threading.Thread(target=write_camera, daemon=True).start()
 
 
 def cam_frame(c=None, kind='V'):
@@ -310,9 +329,9 @@ while robot.step(TS) != -1:
     if k % 4 == 0:
         if cam_pending:
             try:
-                os.write(cam_w, cam_pending)
-            except OSError:
-                pass
+                camera_out.put_nowait(cam_pending)
+            except queue.Full:
+                pass  # Drop a whole frame rather than delaying motor telemetry.
         cam_pending = cam_frame()
         if tilt_up and cam_hi:                        # the camera task makes a 96x64 grid while the board look asks
             cam_pending += cam_frame(cam_hi, 'W')

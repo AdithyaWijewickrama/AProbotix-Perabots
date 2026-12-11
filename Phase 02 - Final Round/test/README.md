@@ -66,3 +66,5 @@ The summary includes visit counts from the firmware and the judge's true chassis
 Add `-DSIL_REVERSE_DEAD_ENDS` to the Section 2 build to test backing out after confirming a coloured dead end. Pass `--leave-open` to the runner with one seed to show Webots and pause at the result. The Webots console prints each cell arrival, any reverse manoeuvre, the four clue totals and the individual tile locations.
 
 Add `-DSIL_REVERSE_CORRIDOR` as well to extend a reverse along the planned straight corridor. The controller requires visited cells, confirmed openings and two confirmed side walls at every intermediate cell. It stops at the planned turn and checks fresh rear clearance throughout. The run summary reports the longest completed reverse in cells.
+
+For a continuous Section 2 and 3 run, build with the reverse flags and omit `-DSIL_S2_ONLY`. Pass `--include-section3` to the runner. It starts at the maze entrance, checks the maze clues and board-look frame count, and verifies the collected piece's final position against the winning board cells and the robot's arrival at END.

@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Continuous Section 2 and 3 Webots run
+
+- The old Webots controller stalled immediately after turning to look at the board. Its first large camera packet could fill the pipe while the brain was waiting for the next telemetry packet. The camera writer now has a one-frame queue and writes on a separate thread, leaving the Webots step loop free to send telemetry. The same Section 3 setup then delivered all three board-look frames and continued to the winning-move decision.
+- Added a maze-start run that keeps corridor reversing enabled and continues into the board stage with the clues earned in the maze. The integrated judge records camera frames, the actual collection piece position and the END result.
+- Two generated worlds exposed maze-restart localization errors. K2 now accepts a corroborated entrance width when both side walls are close and rejects unreliable south-sonar estimates that would place the robot far from the entrance.
+- Seeds 8, 13 and 37 handed off the exact maze clues, received three board-look frames each and logged zero link losses. All three stopped at `Board unresolved` after partial camera colours conflicted with a complete clue layout whose occupancy the ToF scan had corroborated. The resolver now preserves that complete clue layout when the camera scan is incomplete. A focused offline board check passed and the updated combined firmware compiled. Placement and END remain unverified with this final fix.
+
 ## 11 Dec 2026 – Section 2 reversing through straight corridors
 
 - The optional corridor reverse follows the planned leg through visited cells with confirmed openings and side walls, using the same continuous rear-clearance, alignment and braking checks as the one-cell reverse. The controller does not start a reverse that would merely postpone a U-turn.
