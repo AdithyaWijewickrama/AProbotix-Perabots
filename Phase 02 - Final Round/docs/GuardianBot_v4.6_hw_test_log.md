@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Web practice camera connection
+
+- The prior USB startup capture identified the OV7670 (PID 0x76) and the ESP's home address of 192.168.1.24. HTTP still timed out from the PC and phone. The router-side cause remains unverified.
+- The new web practice ESP image keeps the direct GuardianBot-brain AP available alongside home Wi-Fi and shows live camera and floor RGB/classification with sequential, bounded requests. The web ESP build, host compilation, and offline browser checks passed. Staged for Field Kit USB. No board received this build yet.
+
 ## 11 Dec 2026 – Section 1 physical practice report
 
 - The team reported a successful physical Section 1 run after installing the web practice image. No run trace was found on the PC, and the live ESP status request timed out. The axle offset, heading, route and run time remain unverified.

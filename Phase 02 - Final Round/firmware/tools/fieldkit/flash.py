@@ -12,8 +12,8 @@ from competition import ESP_REGIONS, USB, package_parts, read_catalog
 PIO = Path.home() / ".platformio"
 EXIT_WEB = {
     "target": "esp-exit-web",
-    "image": "guardianbot-esp32s3-section1-exit-web.factory.bin",
-    "sha256": "44be3f30fdb0033c040772fa9e195872731a9d3753cc345dde4ffd9401664122",
+    "image": "guardianbot-esp32s3-section1-exit-camera.factory.bin",
+    "sha256": "a302c965a7559e67434dfc21a50f6b9cabe43e47daeb722140bb868c0783aefe",
 }
 TARGETS = ("esp-exit-autonomous", "esp-exit-web", "esp-competition", "esp-competition-baseline", "esp-practice", "mega")
 

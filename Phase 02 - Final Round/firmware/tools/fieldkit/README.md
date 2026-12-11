@@ -109,7 +109,7 @@ load the updated uploader.
    native USB to the PC. Hold **BOOT**, tap and release **RST/EN**, then
    release **BOOT**. For the Mega, attach only the Mega by USB.
 3. Select **ESP32-S3 · Section 1 exit, competition** for Wi-Fi-off autonomous
-   use or **ESP32-S3 · Section 1 exit, web practice** for robot web controls.
+   use or **ESP32-S3 · Section 1 exit, web practice with camera** for robot web controls.
    Select **Mega 2560 · calibrated 6 V body** only when installing the Mega
    image. The existing verified Mega remains usable with either ESP build.
 4. Click **Scan ports** and choose the COM port. For an ESP in download mode,
@@ -121,6 +121,16 @@ load the updated uploader.
 The ESP writes four verified regions and preserves NVS calibration. The Mega
 programmer verifies the flash while preserving EEPROM. The competition image
 boots with Wi-Fi off. The robot dashboard has no browser upload page.
+
+### Live practice camera
+
+After flashing the web practice ESP and restoring normal robot power, leave the
+robot idle and open `http://192.168.1.24/cam` if that is its home-network IP.
+If home Wi-Fi times out, join **GuardianBot-brain** using the team's usual
+practice AP password and open `http://192.168.4.1/cam`. The direct AP is also
+available when the ESP joins the router. The page shows the camera image, the
+classified grid and live RGB and classification for camera and floor sensor.
+The practice camera pauses during a drive.
 
 ## Arena lab
 

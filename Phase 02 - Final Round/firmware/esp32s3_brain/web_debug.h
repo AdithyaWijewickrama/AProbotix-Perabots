@@ -3,8 +3,8 @@
 // start Section 1, stop, and change the cruising speed. NOT FOR COMPETITION RUNS (rule 4.2: no Wi-Fi). The
 // competition env esp32s3_brain does not include this file.
 //
-// Wi-Fi: the home network from wifi_secrets.h (page http://guardianbot-brain.local), else its own network
-// "GuardianBot-brain", password aprobotix26, page http://192.168.4.1
+// Wi-Fi: the home network from wifi_secrets.h (page http://guardianbot-brain.local) and its own network
+// "GuardianBot-brain", page http://192.168.4.1. The access point also stays available on home Wi-Fi.
 #pragma once
 #ifdef WEB_DEBUG
 #include <atomic>
@@ -244,6 +244,7 @@ void webMap() { bweb.send(200, "text/plain", webMapText()); }
 #include "wifi_secrets.h"
 #endif
 static bool webHomeWifi = false;
+static bool webDirectWifi = false;
 // v4.6f (9 Dec): two Section 1 runs ended in a "software" restart = a web STOP nobody pressed. Remember who sent it
 // (survives the restart, RTC memory) and print it in the log after start-up.
 RTC_NOINIT_ATTR static uint32_t rtcStopMagic;
@@ -405,7 +406,7 @@ void webTask(void *) {
 
 void webBegin() {
 #ifdef HOME_WIFI_SSID
-  WiFi.mode(WIFI_STA);
+  WiFi.mode(WIFI_AP_STA);
   WiFi.setHostname("guardianbot-brain");
   WiFi.begin(HOME_WIFI_SSID, HOME_WIFI_PASS);
   show("WIFI joining", HOME_WIFI_SSID);
@@ -421,10 +422,8 @@ void webBegin() {
     logf_("home Wi-Fi %s not found in 10 s - using its own network GuardianBot-brain", HOME_WIFI_SSID);
   }
 #endif
-  if (!webHomeWifi) {
-    WiFi.mode(WIFI_AP);
-    WiFi.softAP("GuardianBot-brain", "aprobotix26");
-  }
+  if (!webHomeWifi) WiFi.mode(WIFI_AP);
+  webDirectWifi = WiFi.softAP("GuardianBot-brain", "aprobotix26");
   auto home = []() { bweb.send_P(200, "text/html", BRAIN_PAGE); };
   webRoute("/", home, home);
   // v4.6x4: camera live view for calibration. /cam = page; /api/cam.bmp = the 48x32 brain picture (white-balanced),
@@ -462,13 +461,22 @@ void webBegin() {
       "let h=0;if(dl){h=mx==r?((g-b)/dl)%6:mx==g?(b-r)/dl+2:(r-g)/dl+4;h=Math.round((h*60+360)%360)}"
       "pk.textContent='RGB '+[r,g,b].map(Math.round).join('/')+'  hue '+h+'  sat '+(mx?Math.round(dl/mx*100):0)+'%  value '+Math.round(mx/2.55)+'%'};"
       "function rgb(v){return[((v>>11)&31)*255/31,((v>>5)&63)*255/63,(v&31)*255/31]}"
-      "async function loop(){try{const r=await fetch('/api/frame');if(r.ok){const d=new DataView(await r.arrayBuffer());"
-      "const W=d.getUint16(0,true),H=d.getUint16(2,true);if(W*H>0){const g=f.getContext('2d'),im=g.createImageData(W,H);"
+      "function read(url){return fetch(url,{cache:'no-store',signal:AbortSignal.timeout(3500)})}"
+      "async function loop(){if(document.hidden){setTimeout(loop,1000);return}"
+      "try{const r=await read('/api/frame');if(r.status===409){i.textContent='Paused during run';c.textContent='';return}"
+      "if(!r.ok)throw new Error('Frame HTTP '+r.status);const d=new DataView(await r.arrayBuffer());"
+      "const W=d.getUint16(0,true),H=d.getUint16(2,true);if(W*H===0)throw new Error('Waiting for camera frame');"
+      "if(d.byteLength!==4+W*H*2)throw new Error('Incomplete frame');"
+      "const g=f.getContext('2d'),im=g.createImageData(W,H);"
       "for(let k=0;k<W*H;k++){const[x,y,z]=rgb(d.getUint16(4+2*k,true));im.data.set([x,y,z,255],k*4)}"
       "const t2=document.createElement('canvas');t2.width=W;t2.height=H;t2.getContext('2d').putImageData(im,0,0);"
-      "g.imageSmoothingEnabled=false;g.drawImage(t2,0,0,f.width,f.height);i.textContent=W+'x'+H}}else i.textContent='(robot running)';"
-      "b.src='/api/cam.bmp?cls=1&'+Date.now();const j=await (await fetch('/api/col')).json();"
-      "c.textContent='camPix '+JSON.stringify(j.camPix)+'   camGain '+j.camGain}catch(e){i.textContent='no picture'}setTimeout(loop,300)}loop();"
+      "g.imageSmoothingEnabled=false;g.drawImage(t2,0,0,f.width,f.height);i.textContent=W+'x'+H;"
+      "const grid=await read('/api/cam.bmp?cls=1');if(grid.ok){const prev=b.src;b.src=URL.createObjectURL(await grid.blob());"
+      "if(prev.startsWith('blob:'))URL.revokeObjectURL(prev)}"
+      "const reading=await read('/api/col');if(!reading.ok)throw new Error('Readings HTTP '+reading.status);const j=await reading.json();"
+      "c.textContent='Camera RGB '+j.camRGB.join(' / ')+'  '+j.cam+'\\nFloor RGB '+j.tcsRGB.join(' / ')+'  '+j.tcs"
+      "+'\\nPixels '+JSON.stringify(j.camPix)+'  gain '+j.camGain.join(' / ')"
+      "}catch(e){i.textContent=e.message;c.textContent='Waiting for fresh readings'}finally{setTimeout(loop,1000)}}loop();"
       "t.oninput=()=>{tv.textContent=t.value;fetch('/api/tilt?up='+t.value)}</script>"));
   });
   webRoute("/api/frame", []() {               // v4.6x4: test bench format: 4-byte w/h header + raw RGB565 (idle only)
@@ -663,8 +671,10 @@ void webBegin() {
   if (webHomeWifi)
     logf_("TEST BUILD: on home Wi-Fi, page http://%s or http://guardianbot-brain.local (not for competition)",
           WiFi.localIP().toString().c_str());
+  if (webDirectWifi)
+    logf_("TEST BUILD: direct Wi-Fi GuardianBot-brain, camera http://%s/cam", WiFi.softAPIP().toString().c_str());
   else
-    logf_("TEST BUILD: Wi-Fi GuardianBot-brain on, page http://192.168.4.1 (not for competition)");
+    logf_("TEST BUILD: direct Wi-Fi did not start");
 }
 
 // called every 20 ms control step and in the idle loop

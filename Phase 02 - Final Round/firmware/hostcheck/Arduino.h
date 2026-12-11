@@ -134,6 +134,7 @@ struct String {
 };
 struct IPAddress { String toString() const { return String("192.168.4.1"); } };
 #define WIFI_AP 2
+#define WIFI_AP_STA 3
 #define WIFI_STA 1
 #define WL_CONNECTED 3
 struct WiFiClass { void mode(int) {} void begin(const char *, const char *) {} int status() { return WL_CONNECTED; }

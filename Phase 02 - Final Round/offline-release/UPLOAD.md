@@ -5,6 +5,7 @@ The build files in this folder come from the local `chatgpt/offline-fixes` branc
 | File | Board | Use |
 |---|---|---|
 | `guardianbot-esp32s3-section1-exit-897.factory.bin` | ESP32-S3 N16R8 | Autonomous candidate with the centred +Y Section 1 handoff, maze recovery and 897 CPR |
+| `guardianbot-esp32s3-section1-exit-camera.factory.bin` | ESP32-S3 N16R8 | Current web practice target with direct Wi-Fi and live camera/floor readings |
 | `guardianbot-esp32s3-section1-exit-web.factory.bin` | ESP32-S3 N16R8 | Same exit alignment with the practice web interface |
 | `guardianbot-esp32s3-section1-897.factory.bin` | ESP32-S3 N16R8 | Autonomous candidate with the Section 1 START-corner heading fix and 897 CPR |
 | `guardianbot-esp32s3-section1-web.factory.bin` | ESP32-S3 N16R8 | Same Section 1 changes with the practice web interface |
