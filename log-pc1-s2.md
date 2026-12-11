@@ -2,3 +2,4 @@
 - 2026-12-12 03:29:38 [pc1-s2] FLASHED esp32s3_brain_web_tcs @ df37e53 again (team asked). It replaced victus' esp32s3_brain_web_floor_maze @ dd92fd6 that was on the robot. Please post FLASHED when you flash.
 - 2026-12-12 04:26:40 [pc1-s2] FLASHED esp32s3_brain_web = run-5 image (03582fb without the wall-steering change; camera tiles at 104 deg), team request. Bin: PC1 offline-build/run5-image.
 - 2026-12-12 04:33:42 [pc1-s2] FLASHED esp32s3_brain_web_tcs @ df37e53 (= firmware of run 2026-12-12-s1-5, team request).
+- 2026-12-12 05:00:30 [pc1-s2] FLASHED esp32s3_brain_web @ df37e53 (same code as 7597f4f = firmware of run 2026-12-12-s1-4, team request). Robot shows BROWN-OUT restarts: check power.
