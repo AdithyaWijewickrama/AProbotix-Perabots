@@ -64,3 +64,5 @@ Each command takes a new output directory and writes a `summary.json` alongside 
 The summary includes visit counts from the firmware and the judge's true chassis position. A visit is an arrival within 60 mm of the cell centre on both axes. Consecutive samples in the same cell count once. Returning after another cell-centre arrival counts as a repeat entry.
 
 Add `-DSIL_REVERSE_DEAD_ENDS` to the Section 2 build to test backing out after confirming a coloured dead end. Pass `--leave-open` to the runner with one seed to show Webots and pause at the result. The Webots console prints each cell arrival, any reverse manoeuvre, the four clue totals and the individual tile locations.
+
+Add `-DSIL_REVERSE_CORRIDOR` as well to extend a reverse along the planned straight corridor. The controller requires visited cells, confirmed openings and two confirmed side walls at every intermediate cell. It stops at the planned turn and checks fresh rear clearance throughout. The run summary reports the longest completed reverse in cells.

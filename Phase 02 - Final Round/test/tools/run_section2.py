@@ -69,6 +69,7 @@ def main():
         log_path = folder / "brain.log"
         log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
         visits = re.search(r"S2_VISITS unique=(\d+) repeat_entries=(\d+)", log)
+        reverse_lengths = [int(cells) for cells in re.findall(r"S2_REVERSE done at c\d+ r\d+ cells=(\d+)", log)]
         result = {
             "seed": seed, **status, "reason": judge.get("reason"), "true_stop": [x, y],
             "reached_exit": bool(reached), "collisions": collisions, "duration_s": report["duration_s"],
@@ -79,6 +80,7 @@ def main():
             "true_visits": count_visits(folder / "true-path.csv"),
             "brain_visits": dict(zip(("unique", "repeat_entries"), map(int, visits.groups()))) if visits else None,
             "reverse_exits": log.count("S2_REVERSE done"),
+            "longest_reverse_cells": max(reverse_lengths, default=0),
             "reverse_stops": log.count("S2_REVERSE stopped"),
         }
         result["passed"] = bool(

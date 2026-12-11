@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 2 reversing through straight corridors
+
+- The optional corridor reverse follows the planned leg through visited cells with confirmed openings and side walls, using the same continuous rear-clearance, alignment and braking checks as the one-cell reverse. The controller does not start a reverse that would merely postpone a U-turn.
+- Compared with the one-cell reverse build, the official layout took 368.9 s instead of 373.1 s, with three two-cell reverses. Seed 2 took 192.2 s instead of 198.4 s, reversing from c4 r4 to c4 r2. Seed 16 took 251.3 s instead of 251.6 s and still used only one-cell reverses. All three Section 2-only runs reached the exit with zero recorded contacts and exact tile locations, clues and shortest-route length.
+- The visible Seed 2 replay repeated the two-cell reverse and passed in 191.7 s. It was left paused in Webots with 3 blue, 0 green, 4 right and 4 left on the console. The visible Seed 16 replay also passed. Host compilation and offline regression checks passed.
+
 ## 11 Dec 2026 – Section 2 reversing from coloured dead ends
 
 - The SIL-only trial reverses one cell after confirming the tile, three walls and the previously used opening. It keeps the original heading, checks fresh rear range during motion, and skips reversing if the next leg continues straight back. An early clearance guard stopped two runs short of the exit without contact. The final guard accounts for braking speed when approaching the previous cell.

@@ -1068,7 +1068,7 @@ bool mazeRearClear(float clearance) {
       && rear > clearance && rear < rngMax(TOF_BACK);
 }
 
-// Keep the body facing the tile while retracing the confirmed entry edge.
+// Keep the body facing the tile while retracing the confirmed entry corridor.
 // Zero means the normal planner should handle this departure.
 int reverseFromTile(int c, int r, int h) {
   const int rear = (h + 2) % 4, pc = c + DC[rear], pr = r + DR[rear];
@@ -1078,22 +1078,38 @@ int reverseFromTile(int c, int r, int h) {
   int first = 1;
   while (first < pathN && pathC[first] == c && pathR[first] == r) first++;
   if (first == pathN || pathC[first] != pc || pathR[first] != pr) return 0;
-  int onward = first + 1;
-  while (onward < pathN && pathC[onward] == pc && pathR[onward] == pr) onward++;
+  int target = first;
+  int cells = 1;
+#ifdef SIL_REVERSE_CORRIDOR
+  // Extend only through visited straight cells on the same planned leg. A
+  // junction, unconfirmed side wall or unknown opening ends the reverse leg.
+  while (target + 1 < pathN && pathH[target + 1] == rear) {
+    const int tc = pathC[target], tr = pathR[target];
+    const int nc = pathC[target + 1], nr = pathR[target + 1];
+    if (nc != tc + DC[rear] || nr != tr + DR[rear] || !mazeVisited[nc][nr] ||
+        !sureOpen(tc, tr, rear) || !sureWall(tc, tr, (rear + 1) % 4) ||
+        !sureWall(tc, tr, (rear + 3) % 4)) break;
+    target++;
+    cells++;
+  }
+#endif
+  const int tc = pathC[target], tr = pathR[target];
+  int onward = target + 1;
+  while (onward < pathN && pathC[onward] == tc && pathR[onward] == tr) onward++;
   const int nextHeading = pathH[min(onward, pathN - 1)];
   // Continuing straight back would merely postpone the U-turn.
   if (nextHeading == rear) return 0;
   float tx, ty;
-  centre(pc, pr, tx, ty);
-  const float ax = DC[h], ay = DR[h], deadline = tSim + 5.0f;
+  centre(tc, tr, tx, ty);
+  const float ax = DC[h], ay = DR[h], deadline = tSim + 3.0f + 2.0f * cells;
   const float lateral = (px - tx) * ay - (py - ty) * ax;
   if (fabsf(lateral) > 0.035f) return 0;
-  logf_("S2_REVERSE from c%d r%d to c%d r%d", c + 1, r + 1, pc + 1, pr + 1);
+  logf_("S2_REVERSE from c%d r%d to c%d r%d cells=%d", c + 1, r + 1, tc + 1, tr + 1, cells);
   while (tSim < deadline) {
     float rem = (px - tx) * ax + (py - ty) * ay;
     if (rem <= 0.006f) {
       fullStop();
-      logf_("S2_REVERSE done at c%d r%d", pc + 1, pr + 1);
+      logf_("S2_REVERSE done at c%d r%d cells=%d", tc + 1, tr + 1, cells);
       return 1;
     }
     float lat = (px - tx) * ay - (py - ty) * ax;
