@@ -13,7 +13,7 @@ Agenda: the Field Kit page (`firmware/tools/fieldkit/index.html`, Practice tab) 
 
 | Rule | What it means for us | § |
 |---|---|---|
-| Size max **20 × 20 × 20 cm**, all parts firmly fixed | Measure the robot today with the claw, the camera tilt and the cables at their biggest. Our real size is not recorded in the repo. | 4.1, 8.3 |
+| Size max **20 × 20 × 20 cm**, all parts firmly fixed | **We fit.** Measured 9 Dec (`hardware/as_built/README.md`, `as_built_3d.png`, `as_built_views.png`): decks are ~150 mm circles, wheel edges 147 mm, top deck 128.7 mm, tilt-servo axis **172.1 mm** (the highest measured point). In the side view the camera board's top edge sits at about 176 mm. The tilt servo's body above its axis was not measured: a quick ruler check of the tallest point is enough (it must be under 200 mm). | 4.1, 8.3 |
 | **Fully autonomous.** No remote control, no external transmitting or receiving equipment | Run the **competition image** `esp32s3_brain` (Wi-Fi off). Do **not** compete with `esp32s3_brain_web` or the test bench. Laptop and phone stay away from the robot during attempts. | 4.2, 7.2 |
 | After the start, **no touching, guiding or repositioning** unless an official says so | Press the key on the judge's signal, then hands off. | 4.2, 5.7, 7.2 |
 | Robot stays **still until the judges signal** the start | Place it, wait, press K1/K2/K3 only on the signal. | 5.5 |
