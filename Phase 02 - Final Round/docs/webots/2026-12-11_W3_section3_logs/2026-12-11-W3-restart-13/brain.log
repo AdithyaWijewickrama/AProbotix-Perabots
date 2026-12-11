@@ -1,0 +1,53 @@
+[   0.00] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.00] calibration: ENC_CPR 897  lens 0.90 rad  grip 30/0  lift 0/20
+[   0.00] S3 start reason: power on / RST button (1)
+[   0.00] GuardianBot offline candidate 1 (camera assist 1, direct TCS fallback) ready
+[   0.02] ========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========
+[   0.02] [S3] restart - clues from flash: blue=1 green=2 right=6 left=5
+[   0.02] [S3] robot plays for the Green Keepers (cube)
+[   0.02] [S3] clue 1 -> position 1
+[   0.02] [S3] clue 2 -> position 2
+[   0.02] [S3] clue 3 -> position 6
+[   0.02] [S3] clue 4 -> position 5
+[   0.03] turn +0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +0.1 deg, 0.02 s
+[   0.03]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[   3.25] turn +20 deg [1.5/0.60 new]: peak 27 deg/s, past 0.0 deg, end +1.2 deg, 1.33 s
+[   3.25]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[   5.23] turn -39 deg [1.5/0.60 new]: peak 36 deg/s, past 0.0 deg, end -0.8 deg, 1.94 s
+[   5.23]   data age max 20 ms, skipped 0, peak PWM L -256 R -256
+[   6.61] turn +19 deg [1.5/0.60 new]: peak 27 deg/s, past 0.0 deg, end +0.8 deg, 1.33 s
+[   6.61]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[   6.66] [S3] line sensors calibrated: white=1356 black=652
+[  13.62] turn +88 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.4 deg, 3.68 s
+[  13.62]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  14.27] [S3] camera board look (3 frames, fitted pitch 14.2 deg): 1:B
+[  14.27] [S3] camera board look incomplete -> the ToF inspection decides
+[  14.27] [S3] winning move: position 8 completes 8-5-2
+[  14.69] turn +4 deg [1.5/0.60 new]: peak 11 deg/s, past 0.0 deg, end +0.1 deg, 0.42 s
+[  14.69]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  20.02] turn +87 deg [1.5/0.60 new]: peak 30 deg/s, past 0.1 deg, end +0.0 deg, 3.68 s
+[  20.02]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  29.25] turn +178 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.2 deg, 6.69 s
+[  29.25]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  30.51] turn -4 deg [1.5/0.60 new]: peak 11 deg/s, past 0.1 deg, end +0.2 deg, 0.48 s
+[  30.51]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  33.57] [S3] picked GREEN piece
+[  34.05] turn +4 deg [1.5/0.60 new]: peak 11 deg/s, past 0.0 deg, end -0.4 deg, 0.48 s
+[  34.05]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  40.18] turn +90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.2 deg, end -0.1 deg, 3.78 s
+[  40.18]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  46.37] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.0 deg, 3.78 s
+[  46.37]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  52.61] turn -92 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.2 deg, 3.82 s
+[  52.61]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  55.17] [S3] piece released in position 8 at (1.50, 3.35)
+[  61.53] turn -90 deg [1.5/0.60 new]: peak 30 deg/s, past 0.2 deg, end -0.3 deg, 3.78 s
+[  61.53]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  66.75] turn -91 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.1 deg, 3.78 s
+[  66.75]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  76.38] turn +96 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.2 deg, 3.98 s
+[  76.38]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  81.77] turn -95 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.0 deg, 3.95 s
+[  81.77]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  84.14] [S3] reached the END zone  t=84.1s (line following: 1372 of 1472 drive steps on the tape)
+[  84.14] ==================== MISSION COMPLETE ====================

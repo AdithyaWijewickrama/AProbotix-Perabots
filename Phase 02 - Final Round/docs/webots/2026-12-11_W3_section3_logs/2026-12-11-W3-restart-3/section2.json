@@ -1,0 +1,10 @@
+{
+  "restart": true,
+  "expected": {
+    "blue": 3,
+    "green": 0,
+    "right": 6,
+    "left": 6
+  },
+  "detected": null
+}

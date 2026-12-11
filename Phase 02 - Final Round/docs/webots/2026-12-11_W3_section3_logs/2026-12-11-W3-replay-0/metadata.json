@@ -1,0 +1,14 @@
+{
+  "run_id": "2026-12-11-W3-replay-0",
+  "commit": "1f31f71",
+  "layout_sha256": "d548893f87ed38e79d61741d6ae0b126b93bb320460a42ede1b8e3c0cf33b07d",
+  "form": {
+    "seed": 0,
+    "start": "full"
+  },
+  "variant": "cam1",
+  "webots_exit": 0,
+  "judge_complete": true,
+  "encoder_cpr": 897,
+  "brain_sha256": "d9d641cee1350a1974cf44cad41960ea6bfae20f20b5d7bcb05248e701a9dce1"
+}

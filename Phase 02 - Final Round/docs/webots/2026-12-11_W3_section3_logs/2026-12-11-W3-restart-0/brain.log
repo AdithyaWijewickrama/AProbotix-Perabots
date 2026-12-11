@@ -1,0 +1,39 @@
+[   0.00] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.00] calibration: ENC_CPR 897  lens 0.90 rad  grip 30/0  lift 0/20
+[   0.00] S3 start reason: power on / RST button (1)
+[   0.00] GuardianBot offline candidate 1 (camera assist 1, direct TCS fallback) ready
+[   0.02] ========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========
+[   0.02] [S3] restart - clues from flash: blue=3 green=2 right=5 left=4
+[   0.02] [S3] robot plays for the Blue Sentinels (cylinder)
+[   0.02] [S3] clue 1 -> position 3
+[   0.02] [S3] clue 2 -> position 2
+[   0.02] [S3] clue 3 -> position 5
+[   0.02] [S3] clue 4 -> position 4
+[   0.03] turn +0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +0.1 deg, 0.02 s
+[   0.03]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[   3.25] turn +20 deg [1.5/0.60 new]: peak 27 deg/s, past 0.0 deg, end +1.2 deg, 1.33 s
+[   3.25]   data age max 20 ms, skipped 0, peak PWM L -256 R -256
+[   5.23] turn -39 deg [1.5/0.60 new]: peak 36 deg/s, past 0.0 deg, end -0.8 deg, 1.94 s
+[   5.23]   data age max 20 ms, skipped 0, peak PWM L -256 R -256
+[   6.61] turn +19 deg [1.5/0.60 new]: peak 27 deg/s, past 0.0 deg, end +0.8 deg, 1.33 s
+[   6.61]   data age max 20 ms, skipped 0, peak PWM L -256 R -256
+[   6.66] [S3] line sensors calibrated: white=1356 black=652
+[  13.62] turn +87 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.2 deg, 3.68 s
+[  13.62]   data age max 0 ms, skipped 1, peak PWM L -256 R -256
+[  14.27] [S3] camera board look (3 frames, fitted pitch 14.2 deg): 4:B 9:B
+[  14.27] [S3] camera board look incomplete -> the ToF inspection decides
+[  21.04] turn +94 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.4 deg, 3.89 s
+[  21.04]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  26.37] turn -94 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end -0.6 deg, 3.89 s
+[  26.37]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  32.99] [S3] inspection pass y=2.90 (pose y 2.900): 403 steps; side ToF < 20 cm: 5/5/5/5, min 58/58/68/69 mm (sensors 5..8)
+[  39.78] turn -180 deg [1.5/0.60 new]: peak 30 deg/s, past 179.9 deg, end -0.1 deg, 6.78 s
+[  39.78]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  49.22] turn +92 deg [1.5/0.60 new]: peak 30 deg/s, past 0.1 deg, end +0.0 deg, 3.86 s
+[  49.22]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  54.99] turn +88 deg [1.5/0.60 new]: peak 30 deg/s, past 0.0 deg, end +0.3 deg, 3.71 s
+[  54.99]   data age max 0 ms, skipped 0, peak PWM L -256 R -256
+[  61.55] [S3] inspection pass y=3.20 (pose y 3.200): 399 steps; side ToF < 20 cm: 5/6/10/11, min 67/66/58/59 mm (sensors 5..8)
+[  61.55] [S3] inspection hits per position 1-9: 0 10 11 10 21 0 0 0 0
+[  61.55] [S3] inspection: 4 occupied positions
+[  61.57] [S3] stopped: Board unresolved
