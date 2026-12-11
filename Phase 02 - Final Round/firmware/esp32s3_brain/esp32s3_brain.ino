@@ -779,6 +779,15 @@ bool tileCounts(int c, int r) {
   const bool confirmed = MAZE_CAMERA_ONLY ? evidence[c][r].cameraConfirmed : evidence[c][r].floorConfirmed;
   return confirmed && (seen[c][r] == BLUE || seen[c][r] == GREEN) && nSureOpen(c, r) <= 1;
 }
+
+bool cameraSurveyedDeadEnd(int c, int r) {
+  if (!MAZE_CAMERA_ONLY || !tileCounts(c, r) || (c == 0 && r == 0) ||
+      (c == END_C && r == END_R) || nSureOpen(c, r) != 1) return false;
+  for (int h = 0; h < 4; ++h) {
+    if (!sureOpen(c, r, h) && !sureWall(c, r, h)) return false;
+  }
+  return true;
+}
 void tileTotals(int &nb, int &ng) {
   nb = ng = 0;
   for (int c = 0; c < COLS; c++) for (int r = 0; r < ROWS; r++) {
@@ -787,7 +796,10 @@ void tileTotals(int &nb, int &ng) {
   }
 }
 bool needed(int c, int r) {
-  if (MAZE_CAMERA_ONLY) return !mazeVisited[c][r] || (!evidence[c][r].cameraConfirmed && nSureOpen(c, r) < 2);
+  if (MAZE_CAMERA_ONLY) {
+    return (!mazeVisited[c][r] && !cameraSurveyedDeadEnd(c, r)) ||
+           (!evidence[c][r].cameraConfirmed && nSureOpen(c, r) < 2);
+  }
   // Inspect ambiguous two-opening cells too. A third confirmed opening rules out a dead end.
   if (evidence[c][r].floorConfirmed || nSureOpen(c, r) >= 3) return false;
   for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
@@ -871,7 +883,7 @@ bool needsView(int c, int r) {
 }
 bool exploreGoal(int c, int r, int h) {
   if (MAZE_CAMERA_ONLY) {
-    if (!mazeVisited[c][r]) return true;
+    if (!mazeVisited[c][r]) return needed(c, r);
     const int nc = c + DC[h], nr = r + DR[h];
     return inGrid(nc, nr) && mazeVisited[nc][nr] && sureOpen(c, r, h) && needed(nc, nr);
   }
@@ -2155,8 +2167,12 @@ void logSection2(bool reachedExit, float start) {
   logf_("S2_RESULT blue=%d green=%d right=%d left=%d steps=%d exit=%d seconds=%.1f",
         nb, ng, right, left, steps, reachedExit, tSim - start);
   logf_("S2_VISITS unique=%d repeat_entries=%d", visitedCells, repeatEntries);
-  for (int c = 0; c < COLS; ++c) for (int r = 0; r < ROWS; ++r)
-    if (tileCounts(c, r)) logf_("S2_TILE c%d r%d %s", c+1, r+1, seen[c][r] == BLUE ? "BLUE" : "GREEN");
+  for (int c = 0; c < COLS; ++c) for (int r = 0; r < ROWS; ++r) {
+    if (!tileCounts(c, r)) continue;
+    logf_("S2_TILE c%d r%d %s", c+1, r+1, seen[c][r] == BLUE ? "BLUE" : "GREEN");
+    if (cameraSurveyedDeadEnd(c, r) && !mazeVisited[c][r])
+      logf_("S2_REMOTE c%d r%d read and mapped without driving to centre", c+1, r+1);
+  }
 }
 
 int board[10];   // 0 empty, BLUE, GREEN

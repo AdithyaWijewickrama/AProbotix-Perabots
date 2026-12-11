@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Reading dead-end tiles without entering
+
+- A coloured dead end is complete once the camera has confirmed its colour and range evidence confirms three walls and one opening. The entrance and exit still require a visit. If the geometry or colour is uncertain the planner keeps investigating.
+- In the rendered Seed 8 Section 2 rerun, the camera correctly read all five tiles and the chassis centre stayed outside all five tile cells. All four clues and the 15-step shortest route matched. Visited cells fell from 36 to 31 and repeat entries from 14 to 9. Maze time fell from 199.3 to 175.3 simulated seconds.
+
 ## 11 Dec 2026 – Camera-only maze tiles
 
 - Section 2 now turns off the TCS floor illuminator and accepts tile evidence from the camera alone. The brain needs four consistent observations from a nearby view and stops if an unresolved candidate could hide a tile. Section 1, Section 3 and the K4 calibration retain their existing sensor behaviour.
