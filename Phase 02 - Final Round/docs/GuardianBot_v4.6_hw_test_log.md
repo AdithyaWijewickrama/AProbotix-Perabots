@@ -13,6 +13,11 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Web practice with camera-first maze sensing
+
+- The web-practice build retains the OLED and uses the camera first for maze colour. If a visited candidate cell cannot be read from a confirmed neighbouring opening, the planner requests a direct sample. The TCS illuminator turns on at the cell, allows the reading to settle, and turns off once colour is confirmed. Ambiguous readings do not count as tiles.
+- The offline regression passed both camera confirmation and the on-demand sensor's settling and shutoff. The web ESP32-S3 build and its four USB regions verified. The file index is in `offline-build/2026-12-11-web-camera-fallback/FILE-LOCATIONS.txt`. The locally configured Wi-Fi image stays off Git.
+
 ## 11 Dec 2026 – OLED update and USB upload
 
 - Mega build 52 restores the OLED and writes at most one changed character per telemetry tick to avoid the previous full-screen I²C stall. The brain displays the current maze cell, Section 3 pickup and winning cell, and keeps the mission's final status visible on the OLED.

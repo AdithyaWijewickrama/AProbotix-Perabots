@@ -233,6 +233,9 @@ static const float CELL = 0.25f, MX0 = 0.095f, MY0 = 1.33f;
 #ifndef MAZE_CAMERA_ONLY
 #define MAZE_CAMERA_ONLY 1   // confirm maze tiles from the camera; 0 restores the legacy TCS fallback
 #endif
+#ifndef MAZE_TCS_ON_DEMAND
+#define MAZE_TCS_ON_DEMAND 0
+#endif
 #define CAM_CELL_MIN_PX 6   // v4.6x13: a cell needs at least this many camera pixels (of the every-2nd-pixel table) to get a vote
 #define COLS 9
 #define ROWS 4

@@ -472,6 +472,7 @@ int floorColour() {
   // Red course markers and bright neutral references never count as green tiles.
   if (r > 65 && r > 1.6f * g && r > 1.6f * b) return FLOOR;
   int k = classifyTcs(r, g, b);
+  if (MAZE_TCS_ON_DEMAND) return k;
   float m = fmaxf(r, fmaxf(g, b));
   if (k == JUNK && m < 230 && b < 1.2f * fmaxf(r, g)) k = GREEN;
   return k;
@@ -492,6 +493,7 @@ struct TileEvidence {
 TileEvidence evidence[COLS][ROWS];
 float lastMazeFrame = -100;
 bool cameraExploration = false;
+float mazeFloorOnSince = 0;
 uint8_t camMean[COLS][ROWS][4];
 int8_t seen[COLS][ROWS];          // -1 = not decided, else FLOOR/BLUE/GREEN
 bool mapDirty = true, exploring = true;
@@ -580,7 +582,7 @@ void mazeRay(int n, bool fix) {
 
 void recordTile(int c, int r, int colour, bool fromFloor) {
   TileEvidence &e = evidence[c][r];
-  if (MAZE_CAMERA_ONLY && fromFloor) return;
+  if (MAZE_CAMERA_ONLY && fromFloor && !(MAZE_TCS_ON_DEMAND && e.visit)) return;
   if (!fromFloor && e.floorConfirmed) return;
   int8_t &last = fromFloor ? e.floorClass : e.cameraClass;
   uint8_t &count = fromFloor ? e.floorStreak : e.cameraStreak;
@@ -651,7 +653,10 @@ void look() {
   if (CAM_TILES && camNew) lastMazeFrame = tSim;
   cameraExploration = CAM_TILES && tSim - lastMazeFrame < 0.6f;
   if (fabsf(gyroZ()) > 1.0f || !cameraExploration) camNew = false;
-  if (fabsf(gyroZ()) > 1.0f) return;
+  if (fabsf(gyroZ()) > 1.0f) {
+    if (MAZE_TCS_ON_DEMAND) out.out &= ~OUT_TCS_FLOOR;
+    return;
+  }
   float c_ = cosf(yaw), s_ = sinf(yaw);
   if (camNew) {
     camNew = false;
@@ -704,13 +709,25 @@ void look() {
       recordTile(c, rr, classify(r, g, b), false);
     }
   }
-  if (!MAZE_CAMERA_ONLY && (tele.flags & FLAG_TCS_NEW)) {
-    int k = floorColour();
-    {
-      float fx = (px + c_ * TCS_FLOOR_X - s_ * TCS_FLOOR_Y - MX0) / CELL, fy = (py + s_ * TCS_FLOOR_X + c_ * TCS_FLOOR_Y - MY0) / CELL;
-      int c = (int)floorf(fx), r = (int)floorf(fy);
-      if (inGrid(c, r) && fabsf(fx - c - 0.5f) <= 0.35f && fabsf(fy - r - 0.5f) <= 0.35f) recordTile(c, r, k, true);
+  if (!MAZE_CAMERA_ONLY || MAZE_TCS_ON_DEMAND) {
+    float fx = (px + c_ * TCS_FLOOR_X - s_ * TCS_FLOOR_Y - MX0) / CELL;
+    float fy = (py + s_ * TCS_FLOOR_X + c_ * TCS_FLOOR_Y - MY0) / CELL;
+    const int c = (int)floorf(fx), r = (int)floorf(fy);
+    const bool centred = inGrid(c, r) && fabsf(fx - c - 0.5f) <= 0.35f && fabsf(fy - r - 0.5f) <= 0.35f;
+    bool sample = centred;
+    if (MAZE_TCS_ON_DEMAND) {
+      sample = centred && evidence[c][r].visit && !evidence[c][r].cameraConfirmed && !evidence[c][r].floorConfirmed;
+      if (sample && !(out.out & OUT_TCS_FLOOR)) {
+        mazeFloorOnSince = tSim;
+        evidence[c][r].floorStreak = 0;
+        out.out |= OUT_TCS_FLOOR;
+        logf_("S2_TCS on at c%d r%d", c + 1, r + 1);
+      } else if (!sample) {
+        out.out &= ~OUT_TCS_FLOOR;
+      }
+      sample = sample && tSim - mazeFloorOnSince >= 0.12f;
     }
+    if (sample && (tele.flags & FLAG_TCS_NEW)) recordTile(c, r, floorColour(), true);
   }
 
 }
@@ -779,12 +796,12 @@ int nSureOpen(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += sureOp
 // Tiles are only in dead ends: a tile seen in a cell with 2+ sure openings is the camera spilling a neighbouring
 // tile into it - don't count it twice.
 bool tileCounts(int c, int r) {
-  const bool confirmed = MAZE_CAMERA_ONLY ? evidence[c][r].cameraConfirmed : evidence[c][r].floorConfirmed;
+  const bool confirmed = evidence[c][r].cameraConfirmed || evidence[c][r].floorConfirmed;
   return confirmed && (seen[c][r] == BLUE || seen[c][r] == GREEN) && nSureOpen(c, r) <= 1;
 }
 
 bool cameraSurveyedDeadEnd(int c, int r) {
-  if (!MAZE_CAMERA_ONLY || !tileCounts(c, r) || (c == 0 && r == 0) ||
+  if (!MAZE_CAMERA_ONLY || !evidence[c][r].cameraConfirmed || !tileCounts(c, r) || (c == 0 && r == 0) ||
       (c == END_C && r == END_R) || nSureOpen(c, r) != 1) return false;
   for (int h = 0; h < 4; ++h) {
     if (!sureOpen(c, r, h) && !sureWall(c, r, h)) return false;
@@ -801,12 +818,21 @@ void tileTotals(int &nb, int &ng) {
 bool needed(int c, int r) {
   if (MAZE_CAMERA_ONLY) {
     return (!mazeVisited[c][r] && !cameraSurveyedDeadEnd(c, r)) ||
-           (!evidence[c][r].cameraConfirmed && nSureOpen(c, r) < 2);
+           (!evidence[c][r].cameraConfirmed && !evidence[c][r].floorConfirmed && nSureOpen(c, r) < 2);
   }
   // Inspect ambiguous two-opening cells too. A third confirmed opening rules out a dead end.
   if (evidence[c][r].floorConfirmed || nSureOpen(c, r) >= 3) return false;
   for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
   return false;
+}
+
+bool requestMazeFloorSample(int c, int r, int heading) {
+  const int nc = c + DC[heading], nr = r + DR[heading];
+  if (!inGrid(nc, nr) || !mazeVisited[nc][nr] || !sureOpen(c, r, heading) ||
+      !needed(nc, nr) || evidence[nc][nr].visit) return false;
+  evidence[nc][nr].visit = true;
+  logf_("S2_TCS requested for c%d r%d after uncertain camera view", nc + 1, nr + 1);
+  return true;
 }
 
 // Dijkstra over (cell, heading). Returns path length (states) into pathC/R/H, 0 = none.
@@ -887,8 +913,10 @@ bool needsView(int c, int r) {
 bool exploreGoal(int c, int r, int h) {
   if (MAZE_CAMERA_ONLY) {
     if (!mazeVisited[c][r]) return needed(c, r);
+    if (MAZE_TCS_ON_DEMAND && evidence[c][r].visit && needed(c, r)) return true;
     const int nc = c + DC[h], nr = r + DR[h];
-    return inGrid(nc, nr) && mazeVisited[nc][nr] && sureOpen(c, r, h) && needed(nc, nr);
+    return inGrid(nc, nr) && mazeVisited[nc][nr] && sureOpen(c, r, h) && needed(nc, nr) &&
+           !(MAZE_TCS_ON_DEMAND && evidence[nc][nr].visit);
   }
   if (!cameraExploration) return needed(c, r);
   if (evidence[c][r].visit && needed(c, r)) return true;
@@ -1214,6 +1242,10 @@ bool runMaze() {
         }
         wait++;
         if (MAZE_CAMERA_ONLY) {
+          if (MAZE_TCS_ON_DEMAND && wait == 75 && requestMazeFloorSample(c, r, h)) {
+            wait = 0;
+            continue;
+          }
           if (wait > 150) {
             logf_("no reliable camera reading from c%d r%d heading %d", c + 1, r + 1, h);
             return false;
@@ -2672,7 +2704,8 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot ready (maze colour: %s)", MAZE_CAMERA_ONLY ? "camera only" : "camera and TCS");
+  logf_("GuardianBot ready (maze colour: %s)", MAZE_TCS_ON_DEMAND ? "camera, TCS on demand" :
+        (MAZE_CAMERA_ONLY ? "camera only" : "camera and TCS"));
 }
 
 void loop() {
