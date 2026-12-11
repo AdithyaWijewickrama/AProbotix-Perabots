@@ -130,6 +130,8 @@ def brain_log():
         line = raw.decode('ascii', 'replace').rstrip()
         log.write(line + '\n')
         log.flush()
+        if 'maze-console' in ARGS and ('S2_' in line or 'section 2 maze done' in line or 'maze incomplete' in line):
+            print(line, flush=True)
         if 'section 1 done' in line or 'SECTION 1 finished' in line:
             s1done[0] = line
 

@@ -15,6 +15,7 @@ import sys
 from controller import Supervisor
 
 section2_only = "section2-only" in sys.argv[1:]
+leave_open = "leave-open" in sys.argv[1:]
 section2_log = Path("../mega_sil/sil_runs/fieldkit.log")
 
 s = Supervisor()
@@ -53,7 +54,8 @@ while s.step(TS) != -1:
         marks["s2"] = round(t, 2)
     if "end" not in marks and math.hypot(x - 0.13, y - 3.05) < 0.10:
         marks["end"] = round(t, 2)
-    hit = t > 1 and any(c.getPoint()[2] > 0.055 for c in bot.getContactPoints(True))
+    contact_height = 0.006 if section2_only else 0.055
+    hit = t > 1 and any(c.getPoint()[2] > contact_height for c in bot.getContactPoints(True))
     if hit and not in_coll:
         colls.append([round(t, 2), round(x, 3), round(y, 3)])
     in_coll = hit
@@ -77,10 +79,18 @@ while s.step(TS) != -1:
             moved[nm] = {"start": [round(v, 3) for v in start_pos[nm]], "end": [round(px, 3), round(py, 3), round(pz, 3)]}
         res = {"marks": marks, "collisions": colls, "stopped_at": [round(x, 3), round(y, 3)], "t": round(t, 2),
                "reason": reason, "pieces": moved}
-        json.dump(res, open("judge_result.json", "w"), indent=1)
         out.close()
         print("JUDGE RESULT", json.dumps(res["marks"]), "collisions=%d" % len(colls), reason, flush=True)
+        pending = Path("judge_result.tmp")
+        pending.write_text(json.dumps(res, indent=1), encoding="utf-8")
+        pending.replace("judge_result.json")
         for _ in range(10):
             s.step(TS)
-        s.simulationQuit(0)
+        if leave_open:
+            print("Section 2 finished. Webots is paused for inspection.", flush=True)
+            s.simulationSetMode(Supervisor.SIMULATION_MODE_PAUSE)
+            while s.step(TS) != -1:
+                pass
+        else:
+            s.simulationQuit(0)
         break

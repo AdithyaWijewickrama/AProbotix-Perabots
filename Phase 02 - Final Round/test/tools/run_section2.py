@@ -37,7 +37,10 @@ def main():
     parser.add_argument("output", type=Path, help="New directory for run evidence")
     parser.add_argument("seeds", type=int, nargs="+")
     parser.add_argument("--brain", type=Path, required=True, help="SIL executable built with SIL_S2_ONLY")
+    parser.add_argument("--leave-open", action="store_true", help="Show Webots and pause at the result")
     args = parser.parse_args()
+    if args.leave_open and len(args.seeds) != 1:
+        parser.error("--leave-open takes one seed")
     output = args.output.resolve()
     brain = args.brain.resolve()
     if not brain.is_file():
@@ -48,7 +51,7 @@ def main():
         folder = output / f"seed-{seed}"
         folder.mkdir()
         truth = arena.prepare(folder, {"seed": seed, "start": "maze"})
-        status = arena.run(folder, brain_binary=brain, section2_only=True)
+        status = arena.run(folder, brain_binary=brain, section2_only=True, leave_open=args.leave_open)
         report = arena.section2(folder)
         judge = json.loads((folder / "judge.json").read_text()) if status["judge_complete"] else {}
         x, y = judge.get("stopped_at", (0, 0))
@@ -75,12 +78,15 @@ def main():
             "other_section_started": "section 1 done" in log or "[S3]" in log,
             "true_visits": count_visits(folder / "true-path.csv"),
             "brain_visits": dict(zip(("unique", "repeat_entries"), map(int, visits.groups()))) if visits else None,
+            "reverse_exits": log.count("S2_REVERSE done"),
+            "reverse_stops": log.count("S2_REVERSE stopped"),
         }
         result["passed"] = bool(
-            status["webots_exit"] == 0 and result["reason"] == "Section 2 result" and reached
+            status["webots_exit"] in (0, "left open") and result["reason"] == "Section 2 result" and reached
             and collisions == [] and report["matches"] and all(report["matches"].values())
             and report["route_steps"] == steps and tiles == expected_tiles
             and not result["link_losses"] and not result["other_section_started"]
+            and not result["reverse_stops"]
         )
         results.append(result)
         (output / "summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")

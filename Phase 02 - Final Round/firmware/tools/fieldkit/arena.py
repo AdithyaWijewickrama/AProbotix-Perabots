@@ -7,6 +7,7 @@ import re
 import shutil
 import socket
 import subprocess
+import time
 from pathlib import Path
 import sys
 
@@ -90,7 +91,7 @@ def prepare(folder, form):
     return truth
 
 
-def run(folder, *, brain_binary=BRAIN, section2_only=False):
+def run(folder, *, brain_binary=BRAIN, section2_only=False, leave_open=False):
     sim = folder / "simulation"
     world = sim / "worlds" / "fieldkit.wbt"
     if not WEBOTS.is_file() or not brain_binary.is_file():
@@ -128,6 +129,8 @@ else:
     floor_layout = (folder / "scenario.json").resolve().as_posix()
     encoder_cpr = truth.get("simulation_profile", {}).get("encoder_cpr", FIELDKIT_ENCODER_CPR)
     args = f'"tag=fieldkit" "acc=0.20" "brk=0.90" "tacc=1.5" "tw=0.60" "cpr={encoder_cpr}" "floor-layout={floor_layout}"'
+    if section2_only:
+        args += ' "maze-console"'
     if truth["start"] == "s3":
         args += ' "section3"'
         text = re.sub(r'\n  controllerArgs \[ "section3" "clues=[0-9,]+" \]', '', text)
@@ -143,7 +146,9 @@ else:
                             "btn = 2 if 10 <= k < 16 else 0", 1)
     (control / "mega_sil.py").write_text(code, encoding="utf-8")
     text = text.replace('controller "test_runner"', f'controller "mega_sil"\n  controllerArgs [ {args} ]\n  supervisor TRUE')
-    judge_args = '\n  controllerArgs [ "section2-only" ]' if section2_only else ''
+    judge_args = ''
+    if section2_only:
+        judge_args = '\n  controllerArgs [ "section2-only"' + (' "leave-open"' if leave_open else '') + ' ]'
     text += f'\nRobot {{\n  name "judge"\n  controller "judge"{judge_args}\n  supervisor TRUE\n}}\n'
     world.write_text(text, encoding="utf-8")
     with socket.socket() as sock:
@@ -151,12 +156,22 @@ else:
         port = sock.getsockname()[1]
     command = [str(WEBOTS), "--batch", "--mode=fast", "--no-rendering", "--minimize", "--stdout", "--stderr", f"--port={port}", str(world)]
     log = folder / "webots.log"
-    try:
-        with log.open("wb") as stream:
-            result = subprocess.run(command, cwd=sim, stdout=stream, stderr=subprocess.STDOUT, timeout=330)
-            exit_code = result.returncode
-    except subprocess.TimeoutExpired:
-        exit_code = "wall-clock timeout"
+    if leave_open:
+        command = [str(WEBOTS), "--mode=fast", f"--port={port}", str(world)]
+        process = subprocess.Popen(command, cwd=sim, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+        deadline = time.monotonic() + 600
+        result_path = judge / "judge_result.json"
+        while not result_path.is_file() and process.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.25)
+        exit_code = "left open" if result_path.is_file() and process.poll() is None else process.poll()
+    else:
+        try:
+            with log.open("wb") as stream:
+                result = subprocess.run(command, cwd=sim, stdout=stream, stderr=subprocess.STDOUT, timeout=600 if section2_only else 330)
+                exit_code = result.returncode
+        except subprocess.TimeoutExpired:
+            exit_code = "wall-clock timeout"
     for source, dest in ((judge / "judge_path.csv", "true-path.csv"), (judge / "judge_result.json", "judge.json"),
                          (control / "sil_runs" / "fieldkit.csv", "odometry.csv"),
                          (control / "sil_runs" / "fieldkit.log", "brain.log"),

@@ -13,6 +13,12 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 2 reversing from coloured dead ends
+
+- The SIL-only trial reverses one cell after confirming the tile, three walls and the previously used opening. It keeps the original heading, checks fresh rear range during motion, and skips reversing if the next leg continues straight back. An early clearance guard stopped two runs short of the exit without contact. The final guard accounts for braking speed when approaching the previous cell.
+- Paired Section 2-only results with contact detection above 6 mm. Seed 0 took 393.4 s with turning and 373.1 s with one reverse exit. Seed 16 took 264.4 s with turning and 251.6 s with two reverse exits. Seed 2 took 198.1 s with turning and 198.4 s with the reverse option enabled, without using it. All final runs reached the exit with zero recorded contacts, exact tile locations and all four correct clues.
+- The visible seed 16 replay finished in 251.3 s, also with two reverse exits and zero contacts. Webots paused at the exit with the cell log, tile locations and clue totals in the console. Logs are under `offline-build/fieldkit/section2-reverse-open`. The reverse option is compiled only for the maze-only simulator.
+
 ## 11 Dec 2026 – Section 2 cell visits and repeat trips
 
 - The brain tracks distinct cell-centre arrivals and repeat entries in each maze run. The Webots report counts the same events independently from the judge's true chassis position. The previous seven runs totalled 136 repeat entries.

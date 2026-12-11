@@ -59,6 +59,8 @@ CROOK=12 python -B test/tools/run_section2.py offline-build/section2-plus12 16 -
 CROOK=-12 python -B test/tools/run_section2.py offline-build/section2-minus12 16 30 --brain firmware/sil/brain_sil_section2.exe
 ```
 
-Each command takes a new output directory and writes a `summary.json` alongside the run logs and true pose traces. The judge checks the exit pose, body contacts above 55 mm, the shortest route length, all four clues, and the location and colour of every tile. The Field Kit uses rendered floor RGB when available and simulated floor-sensor readings otherwise.
+Each command takes a new output directory and writes a `summary.json` alongside the run logs and true pose traces. The Section 2 judge checks the exit pose, contacts above 6 mm to exclude floor contact, the shortest route length, all four clues, and the location and colour of every tile. The Field Kit uses rendered floor RGB when available and simulated floor-sensor readings otherwise.
 
 The summary includes visit counts from the firmware and the judge's true chassis position. A visit is an arrival within 60 mm of the cell centre on both axes. Consecutive samples in the same cell count once. Returning after another cell-centre arrival counts as a repeat entry.
+
+Add `-DSIL_REVERSE_DEAD_ENDS` to the Section 2 build to test backing out after confirming a coloured dead end. Pass `--leave-open` to the runner with one seed to show Webots and pause at the result. The Webots console prints each cell arrival, any reverse manoeuvre, the four clue totals and the individual tile locations.

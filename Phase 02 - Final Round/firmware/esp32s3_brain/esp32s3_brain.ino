@@ -750,6 +750,9 @@ void mazeSense() {
       else { mazeVisited[c][r] = true; visitedCells++; }
       lastVisitC = c;
       lastVisitR = r;
+#if defined(SIL) && defined(SIL_S2_ONLY)
+      logf_("S2_CELL column=%d row=%d", c + 1, r + 1);
+#endif
     }
   }
   look();
@@ -1058,6 +1061,58 @@ bool enterMaze() {
   return true;
 }
 
+#if defined(SIL) && defined(SIL_S2_ONLY) && defined(SIL_REVERSE_DEAD_ENDS)
+bool mazeRearClear(float clearance) {
+  const float rear = D[TOF_BACK];
+  return uint32_t(tele.ms - rangeVoteMs[TOF_BACK]) <= 160
+      && rear > clearance && rear < rngMax(TOF_BACK);
+}
+
+// Keep the body facing the tile while retracing the confirmed entry edge.
+// Zero means the normal planner should handle this departure.
+int reverseFromTile(int c, int r, int h) {
+  const int rear = (h + 2) % 4, pc = c + DC[rear], pr = r + DR[rear];
+  if (!tileCounts(c, r) || !inGrid(pc, pr) || !mazeVisited[pc][pr] || !sureOpen(c, r, rear) ||
+      fabsf(wrapA(HANG[h] - yaw)) > 0.09f || !mazeRearClear(0.16f)) return 0;
+  for (int d = 0; d < 4; d++) if (d != rear && !sureWall(c, r, d)) return 0;
+  int first = 1;
+  while (first < pathN && pathC[first] == c && pathR[first] == r) first++;
+  if (first == pathN || pathC[first] != pc || pathR[first] != pr) return 0;
+  int onward = first + 1;
+  while (onward < pathN && pathC[onward] == pc && pathR[onward] == pr) onward++;
+  const int nextHeading = pathH[min(onward, pathN - 1)];
+  // Continuing straight back would merely postpone the U-turn.
+  if (nextHeading == rear) return 0;
+  float tx, ty;
+  centre(pc, pr, tx, ty);
+  const float ax = DC[h], ay = DR[h], deadline = tSim + 5.0f;
+  const float lateral = (px - tx) * ay - (py - ty) * ax;
+  if (fabsf(lateral) > 0.035f) return 0;
+  logf_("S2_REVERSE from c%d r%d to c%d r%d", c + 1, r + 1, pc + 1, pr + 1);
+  while (tSim < deadline) {
+    float rem = (px - tx) * ax + (py - ty) * ay;
+    if (rem <= 0.006f) {
+      fullStop();
+      logf_("S2_REVERSE done at c%d r%d", pc + 1, pr + 1);
+      return 1;
+    }
+    float lat = (px - tx) * ay - (py - ty) * ax;
+    // Leave more clearance at speed. The wall beyond the parent centre can
+    // legitimately be only about 50 mm from the rear sensor at the stop.
+    const float rearMargin = 0.040f + 0.10f * fmaxf(fabsf(lastL), fabsf(lastR));
+    if (!mazeRearClear(rearMargin) || fabsf(lat) > 0.042f ||
+        fabsf(wrapA(HANG[h] - yaw)) > 0.18f) break;
+    mazeSteer(-fminf(0.13f, mazeSpeed(rem)), HANG[h], -lat, false);
+    step();
+    mazeSense();
+  }
+  fullStop();
+  logf_("S2_REVERSE stopped: rear %.0f mm, heading error %.1f degrees",
+        D[TOF_BACK] * 1000, wrapA(HANG[h] - yaw) * 57.3f);
+  return -1;
+}
+#endif
+
 bool runMaze() {
   const float deadline = tSim + 600.0f;
   int sc = -1, sr = -1, sh = -1, sn = 0;
@@ -1115,6 +1170,14 @@ bool runMaze() {
         }
         continue;
       }
+#if defined(SIL) && defined(SIL_S2_ONLY) && defined(SIL_REVERSE_DEAD_ENDS)
+      const int reversed = reverseFromTile(c, r, h);
+      if (reversed < 0) return false;
+      if (reversed > 0) {
+        lastMove = tSim; lx = px; ly = py; wait = 0;
+        continue;
+      }
+#endif
       h = pathH[1];
       float tErr = fabsf(wrapA(HANG[h] - yaw));
       if (tErr > 0.02f && !turnTo(HANG[h], 0.02f)) return false;
