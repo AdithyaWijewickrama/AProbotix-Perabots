@@ -19,6 +19,8 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - Added a maze-start run that keeps corridor reversing enabled and continues into the board stage with the clues earned in the maze. The integrated judge records camera frames, the actual collection piece position and the END result.
 - Two generated worlds exposed maze-restart localization errors. K2 now accepts a corroborated entrance width when both side walls are close and rejects unreliable south-sonar estimates that would place the robot far from the entrance.
 - Seeds 8, 13 and 37 handed off the exact maze clues, received three board-look frames each and logged zero link losses. All three stopped at `Board unresolved` after partial camera colours conflicted with a complete clue layout whose occupancy the ToF scan had corroborated. The resolver now preserves that complete clue layout when the camera scan is incomplete. A focused offline board check passed and the updated combined firmware compiled. Placement and END remain unverified with this final fix.
+- Follow-up on the final build, visible Seed 8. All maze clues matched, and the camera delivered three board-look frames without a link drop. ToF corroborated the clue positions. The judge measured the blue cylinder at (1.097, 2.747) m, about 4 mm from winning cell 7's centre. The robot finished at (0.118, 3.047) m and reported MISSION COMPLETE at 392.7 simulated seconds. The single contact was recorded at the collection point during pickup.
+- A second visible run on the same layout reproduced the placement, END result and camera frame count. Both runs paused at completion. The replay windows were later no longer present.
 
 ## 11 Dec 2026 – Section 2 reversing through straight corridors
 
