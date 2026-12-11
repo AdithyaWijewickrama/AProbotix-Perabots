@@ -354,7 +354,14 @@ def build(name, seed, start="full", *, output=None, layout=None):
     w = w.replace('EXTERNPROTO "../protos/GuardianBot.proto"', 'EXTERNPROTO "../../simulation/protos/GuardianBot.proto"')
     w = re.sub(r"\nArena \{\n\}", "\nArena_%s {\n}" % name, w)
     w = re.sub(r"\nObstacles \{\n\}", "\nObstacles_%s {\n}" % name, w)
-    head, _, _ = w.partition("# ---- movable game pieces")
+    head, marker, _ = w.partition("# ---- movable game pieces")
+    if not marker:
+        # Webots strips comments when saving the scene. The first top-level
+        # game piece or robot marks the end of the arena template.
+        original_objects = re.search(r"^(?:Solid|GuardianBot)\s*\{", w, re.MULTILINE)
+        if not original_objects:
+            raise ValueError("Arena template has no game pieces or robot to replace.")
+        head = w[:original_objects.start()]
     pieces = "# ---- movable game pieces (from the clues, see test/truth/%s.json) ----\n" % name
     for p, col in sorted(board.items()):
         x, y = POS_CELL[p]

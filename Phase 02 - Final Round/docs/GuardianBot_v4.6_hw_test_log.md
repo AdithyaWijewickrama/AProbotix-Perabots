@@ -13,6 +13,16 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Camera-only maze tiles
+
+- Section 2 now turns off the TCS floor illuminator and accepts tile evidence from the camera alone. The brain needs four consistent observations from a nearby view and stops if an unresolved candidate could hide a tile. Section 1, Section 3 and the K4 calibration retain their existing sensor behaviour.
+- With rendered camera frames and one GuardianBot, Seed 8 matched all five tile coordinates and all four clues in both the maze-only and full-course runs. The full run used no TCS tile readings, passed the board-camera check, placed the cylinder 1.6 mm from winning cell 7, and reached END at 405.5 simulated seconds.
+
+## 11 Dec 2026 – Full-course Webots verification
+
+- A Webots-saved arena had lost the comment that separates the original pieces and robot from the arena template. The generator kept those nodes and added new ones. The generator now handles a comment-free saved arena. A generation check found exactly one GuardianBot and six distinct pieces.
+- The clean, single-robot Seed 8 run used the committed arena physics. Section 1 finished in 49.6 s, with the robot 6 mm from the opening centre and facing 91.2°. Section 2 took 216.9 s and produced 3 blue, 2 green, 5 right and 4 left. Section 3 received three camera frames, used the ToF-confirmed clue layout, placed the blue cylinder within 1 mm of winning cell 7 and reached END at 429.4 simulated seconds. The robot's supervisor recorded final positions without adding a separate judge.
+
 ## 11 Dec 2026 – Continuous Section 2 and 3 Webots run
 
 - The old Webots controller stalled immediately after turning to look at the board. Its first large camera packet could fill the pipe while the brain was waiting for the next telemetry packet. The camera writer now has a one-frame queue and writes on a separate thread, leaving the Webots step loop free to send telemetry. The same Section 3 setup then delivered all three board-look frames and continued to the winning-move decision.

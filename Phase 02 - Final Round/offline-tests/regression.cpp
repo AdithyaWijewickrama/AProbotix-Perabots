@@ -3,6 +3,8 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+// These recorded fixtures include direct TCS samples from the legacy maze mode.
+#define MAZE_CAMERA_ONLY 0
 #include "esp32s3_brain.ino"
 
 uint32_t hostMillis = 0;

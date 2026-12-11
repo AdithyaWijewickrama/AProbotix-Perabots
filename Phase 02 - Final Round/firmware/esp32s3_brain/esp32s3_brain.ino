@@ -483,11 +483,11 @@ static const int DC[4] = {0, 1, 0, -1}, DR[4] = {1, 0, -1, 0};
 static const float HANG[4] = {HP_F, 0.0f, -HP_F, PI_F};
 enum { UNK = 0, OPEN = 1, WALL = 2 };
 int hz[COLS][ROWS + 1][2], vt[COLS + 1][ROWS][2];
-// A distant camera decision remains provisional until a centred floor reading.
+// Track camera and legacy centred floor-sensor evidence independently.
 struct TileEvidence {
   int8_t cameraClass, floorClass;
   uint8_t cameraStreak, floorStreak;
-  bool floorConfirmed, visit;
+  bool floorConfirmed, cameraConfirmed, visit;
 };
 TileEvidence evidence[COLS][ROWS];
 float lastMazeFrame = -100;
@@ -580,6 +580,7 @@ void mazeRay(int n, bool fix) {
 
 void recordTile(int c, int r, int colour, bool fromFloor) {
   TileEvidence &e = evidence[c][r];
+  if (MAZE_CAMERA_ONLY && fromFloor) return;
   if (!fromFloor && e.floorConfirmed) return;
   int8_t &last = fromFloor ? e.floorClass : e.cameraClass;
   uint8_t &count = fromFloor ? e.floorStreak : e.cameraStreak;
@@ -592,15 +593,16 @@ void recordTile(int c, int r, int colour, bool fromFloor) {
     if (count < 3) return;
     e.floorConfirmed = true;
   } else {
-    if (colour == FLOOR || count < 4 || e.visit) return;
-    if (seen[c][r] >= 0 && seen[c][r] != colour) {
+    if (count < 4 || (!MAZE_CAMERA_ONLY && (colour == FLOOR || e.visit))) return;
+    if (MAZE_CAMERA_ONLY) e.cameraConfirmed = true;
+    if (!MAZE_CAMERA_ONLY && seen[c][r] >= 0 && seen[c][r] != colour) {
       e.visit = true;
       seen[c][r] = -1;
       mapDirty = true;
       return;
     }
   }
-  if (!fromFloor) e.visit = true;
+  if (!fromFloor && !MAZE_CAMERA_ONLY) e.visit = true;
   if (seen[c][r] == colour) return;
   seen[c][r] = colour;
   mapDirty = true;
@@ -693,10 +695,16 @@ void look() {
       if (n < CAM_CELL_MIN_PX) continue;                     // too few pixels on this cell: no vote
       float r = fminf(255, kr * sR[c][rr] / n), g = fminf(255, kg * sG[c][rr] / n), b = fminf(255, kb * sB[c][rr] / n);
       camMean[c][rr][0] = (uint8_t)r; camMean[c][rr][1] = (uint8_t)g; camMean[c][rr][2] = (uint8_t)b; camMean[c][rr][3] = (uint8_t)min(n, 255);
+      if (MAZE_CAMERA_ONLY) {
+        float tx, ty;
+        centre(c, rr, tx, ty);
+        if (fmaxf(r, fmaxf(g, b)) < 8 || hypotf(tx - camx, ty - camy) > 0.47f ||
+            fabsf(gyroZ()) > 0.45f) continue;
+      }
       recordTile(c, rr, classify(r, g, b), false);
     }
   }
-  if (tele.flags & FLAG_TCS_NEW) {
+  if (!MAZE_CAMERA_ONLY && (tele.flags & FLAG_TCS_NEW)) {
     int k = floorColour();
     {
       float fx = (px + c_ * TCS_FLOOR_X - s_ * TCS_FLOOR_Y - MX0) / CELL, fy = (py + s_ * TCS_FLOOR_X + c_ * TCS_FLOOR_Y - MY0) / CELL;
@@ -768,7 +776,8 @@ int nSureOpen(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += sureOp
 // Tiles are only in dead ends: a tile seen in a cell with 2+ sure openings is the camera spilling a neighbouring
 // tile into it - don't count it twice.
 bool tileCounts(int c, int r) {
-  return evidence[c][r].floorConfirmed && (seen[c][r] == BLUE || seen[c][r] == GREEN) && nSureOpen(c, r) <= 1;
+  const bool confirmed = MAZE_CAMERA_ONLY ? evidence[c][r].cameraConfirmed : evidence[c][r].floorConfirmed;
+  return confirmed && (seen[c][r] == BLUE || seen[c][r] == GREEN) && nSureOpen(c, r) <= 1;
 }
 void tileTotals(int &nb, int &ng) {
   nb = ng = 0;
@@ -778,6 +787,7 @@ void tileTotals(int &nb, int &ng) {
   }
 }
 bool needed(int c, int r) {
+  if (MAZE_CAMERA_ONLY) return !mazeVisited[c][r] || (!evidence[c][r].cameraConfirmed && nSureOpen(c, r) < 2);
   // Inspect ambiguous two-opening cells too. A third confirmed opening rules out a dead end.
   if (evidence[c][r].floorConfirmed || nSureOpen(c, r) >= 3) return false;
   for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
@@ -860,6 +870,11 @@ bool needsView(int c, int r) {
   return needed(c, r) && !evidence[c][r].visit;
 }
 bool exploreGoal(int c, int r, int h) {
+  if (MAZE_CAMERA_ONLY) {
+    if (!mazeVisited[c][r]) return true;
+    const int nc = c + DC[h], nr = r + DR[h];
+    return inGrid(nc, nr) && mazeVisited[nc][nr] && sureOpen(c, r, h) && needed(nc, nr);
+  }
   if (!cameraExploration) return needed(c, r);
   if (evidence[c][r].visit && needed(c, r)) return true;
   int nc = c + DC[h], nr = r + DR[h];
@@ -996,6 +1011,14 @@ bool nextPlan(int c, int r, int h) {
     if (plan(c, r, h, exploreGoal, true, true)) return true;
     findUnreadBeyond(c, r);
     if (plan(c, r, h, unreadBoundaryGoal, false, false)) { rechecking = true; return true; }
+    if (MAZE_CAMERA_ONLY) {
+      for (int col = 0; col < COLS; col++) for (int row = 0; row < ROWS; row++) {
+        if (needed(col, row)) {
+          logf_("unresolved camera or route at c%d r%d", col + 1, row + 1);
+          return false;
+        }
+      }
+    }
     exploring = false;
     showMajority();
   }
@@ -1175,7 +1198,12 @@ bool runMaze() {
           return atExit;
         }
         wait++;
-        if (needed(c, r) && (!cameraExploration || evidence[c][r].visit)) {
+        if (MAZE_CAMERA_ONLY) {
+          if (wait > 150) {
+            logf_("no reliable camera reading from c%d r%d heading %d", c + 1, r + 1, h);
+            return false;
+          }
+        } else if (needed(c, r) && (!cameraExploration || evidence[c][r].visit)) {
           if (wait > 75) {
             logf_("no reliable floor reading at c%d r%d", c + 1, r + 1);
             return false;
@@ -2620,7 +2648,7 @@ void setup() {
           r == ESP_RST_PANIC ? "CRASH (panic)" : (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "WATCHDOG" :
           r == ESP_RST_SW ? "software / upload" : "other", (int)r);
   }
-  logf_("GuardianBot offline candidate 1 (camera assist %d, direct TCS fallback) ready", CAM_TILES);
+  logf_("GuardianBot ready (maze colour: %s)", MAZE_CAMERA_ONLY ? "camera only" : "camera and TCS");
 }
 
 void loop() {
@@ -2673,7 +2701,8 @@ void loop() {
     webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs.store(0);
 #endif
     show(s3 ? "SECTION 3 RESTART" : "GO", "keep still 1.4 s");
-    out.out = OUT_TCS_FLOOR; out.ctl = CTL_ZERO_ODOM | CTL_GYRO_CAL;
+    out.out = MAZE_CAMERA_ONLY && (rise & KEY_MAZE) ? 0 : OUT_TCS_FLOOR;
+    out.ctl = CTL_ZERO_ODOM | CTL_GYRO_CAL;
     for (int i = 0; i < 70; i++) step();                // gyro bias re-measure (robot still, 1.4 s)
     firstStep = true; yawOff = HP_F; tSim = 0;
     step();
@@ -2741,6 +2770,7 @@ void loop() {
       return;
 #endif
       show("SECTION 2 maze", "");
+      if (MAZE_CAMERA_ONLY) out.out &= ~OUT_TCS_FLOOR;
       const float mazeStart = tSim;
       const bool reachedExit = enterMaze() && runMaze();
       logSection2(reachedExit, mazeStart);
