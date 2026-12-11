@@ -19,6 +19,7 @@ Section 1 study (9 Dec 2026), controllerArgs (robot node with supervisor TRUE, s
   wslip=<f>   wheels report f x the real turn (f > 1 = slipping/pinned wheels that spin faster than the robot moves)
   brain=<exe> brain binary in firmware/sil (default brain_sil[.exe]; e.g. brain_sil_robot.exe = -DSIL_ROBOT build)
   acc= brk= tacc= tw=   motion prefs for the brain (as the web page sliders save them), written to sil_runs/<tag>.prefs
+  cpr=                encoder counts per wheel turn for both the emulated Mega and brain prefs (requires tag)
 Works on Linux and on Windows (brain_sil.exe from Webots' MinGW; the camera pipe goes over an inherited handle).
 """
 import json
@@ -58,7 +59,11 @@ TAG = ARGS.get('tag')
 WSLIP = float(ARGS.get('wslip', '1'))
 if 'brain' in ARGS:
     BRAIN = os.path.join(os.path.dirname(BRAIN), ARGS['brain'])
-PREFS = {k: float(ARGS[k]) for k in ('acc', 'brk', 'tacc', 'tw') if k in ARGS}
+PREFS = {k: float(ARGS[k]) for k in ('acc', 'brk', 'tacc', 'tw', 'cpr') if k in ARGS}
+if 'cpr' in PREFS:
+    if not TAG or not 100 < PREFS['cpr'] <= 20000:
+        raise ValueError("Choose a valid encoder CPR and a tag for the shared brain preferences.")
+    ENC_CPR = PREFS['cpr']
 # Field Kit headless layout proxy for the 4x4 floor camera when Webots returns a zero frame.
 MAZE_TILES = None
 if "floor-layout" in ARGS:

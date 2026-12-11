@@ -84,6 +84,22 @@ int main() {
   }
   puts("PASS Section 1 start heading with corroborated corner ranges");
 
+  px = S1_GX; py = S1_GY; yaw = HP_F;
+  assert(s1AtApproach());
+  px += 0.035f;
+  assert(!s1AtApproach());
+  const float chamber = CELL - 0.012f;
+  D[TOF_LF] = chamber * 0.5f - SENS[TOF_LF].y + 0.014f;
+  D[TOF_RF] = chamber * 0.5f + SENS[TOF_RF].y - 0.014f;
+  float openingOffset = 0;
+  assert(s1OpeningOffset(openingOffset) && fabsf(openingOffset - 0.014f) < 1e-4f);
+  yaw = PI_F;
+  assert(!s1OpeningOffset(openingOffset));
+  yaw = HP_F;
+  D[TOF_RF] = rngMax(TOF_RF);
+  assert(!s1OpeningOffset(openingOffset));
+  puts("PASS Section 1 opening width, lateral offset, and +Y heading evidence");
+
   mazeInit();
   for (int i = 0; i < 4; ++i) recordTile(0, 1, FLOOR, false);
   assert(seen[0][1] < 0 && needed(0, 1));

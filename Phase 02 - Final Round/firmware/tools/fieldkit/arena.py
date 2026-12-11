@@ -24,6 +24,7 @@ if not BRAIN.is_file():
     BRAIN = DATA / "brain_sil_robot.exe"
 SOURCES = ROOT / "simulation"
 COLOURS = {"BLUE", "GREEN"}
+FIELDKIT_ENCODER_CPR = 897
 
 
 def validate_layout(form):
@@ -83,7 +84,7 @@ def prepare(folder, form):
         truth["winning_cells"] = gen.winning_cells({int(k):v for k,v in truth["board"].items()},truth["clan"])
         truth["restart_source"] = "manual"
     truth["board_xy"] = gen.POS_CELL
-    truth["simulation_profile"] = {"acc":0.20,"brk":0.90,"turn_acc":1.5,"turn_cap":0.60,
+    truth["simulation_profile"] = {"acc":0.20,"brk":0.90,"turn_acc":1.5,"turn_cap":0.60,"encoder_cpr":FIELDKIT_ENCODER_CPR,
                                    "floor_sensor":"Rendered RGB when available, geometric RGBC fallback on a black frame"}
     (folder / "scenario.json").write_text(json.dumps(truth, indent=2), encoding="utf-8")
     return truth
@@ -123,7 +124,8 @@ else:
     truth = json.loads((folder / "scenario.json").read_text(encoding="utf-8"))
     # Run the hardware turning controller with the latest logged conservative motion settings.
     floor_layout = (folder / "scenario.json").resolve().as_posix()
-    args = f'"tag=fieldkit" "acc=0.20" "brk=0.90" "tacc=1.5" "tw=0.60" "floor-layout={floor_layout}"'
+    encoder_cpr = truth.get("simulation_profile", {}).get("encoder_cpr", FIELDKIT_ENCODER_CPR)
+    args = f'"tag=fieldkit" "acc=0.20" "brk=0.90" "tacc=1.5" "tw=0.60" "cpr={encoder_cpr}" "floor-layout={floor_layout}"'
     if truth["start"] == "s3":
         args += ' "section3"'
         text = re.sub(r'\n  controllerArgs \[ "section3" "clues=[0-9,]+" \]', '', text)
@@ -160,7 +162,7 @@ else:
             shutil.copy2(source, folder / dest)
     clues = section2(folder)
     (folder / "section2.json").write_text(json.dumps(clues, indent=2), encoding="utf-8")
-    return {"webots_exit": exit_code, "judge_complete": (folder / "judge.json").is_file(),
+    return {"webots_exit": exit_code, "judge_complete": (folder / "judge.json").is_file(), "encoder_cpr": encoder_cpr,
             "brain_sha256": sha256(brain.read_bytes()).hexdigest()}
 
 

@@ -1339,8 +1339,15 @@ void pickSeg(float &hd, float &dist) {
   dist = hypotf(cellY(apath[k]) - py, cellX(apath[k]) - px);
 }
 
-const float S1_GX = 0.22f, S1_GY = S1_H + 0.05f;
-bool s1Done() { return py > S1_H - 0.10f && fabsf(px - 0.22f) < 0.03f; }
+const float S1_GX = 0.22f, S1_EXIT_Y = S1_H + 0.055f;
+#ifdef PRACTICE_S1
+const float S1_GY = S1_H + 0.05f;
+bool s1AtApproach() { return py > S1_H - 0.10f && fabsf(px - S1_GX) < 0.03f; }
+#else
+// Finish the grid route inside Section 1. Turn here with space between the chassis and divider.
+const float S1_GY = S1_H - 0.12f;
+bool s1AtApproach() { return fabsf(py - S1_GY) < 0.022f && fabsf(px - S1_GX) < 0.019f; }
+#endif
 
 // ---- v4.6i (9 Dec 2026): the robot got lost by ~35 cm (wheels turned while it hardly moved) and said
 // "Section 1 done" at (0.22, 1.14) while it really stood at about (0.30, 0.79). Two checks:
@@ -1413,7 +1420,6 @@ void s1MarkBlocker() {
   }
   clearDirty = true; newObs = true;
 }
-int s1ExitFails = 0;
 bool s1ExitOk() {
 #ifdef PRACTICE_S1
   return true;                                             // no real walls on the practice carpet
@@ -1431,20 +1437,62 @@ bool s1ExitOk() {
   // stop at the Section 2 entrance). In the last 15 cm before the gap the walls the ToFs can see are few: with no
   // impossible reading, trust the pose. A real loss (v4.6i: 35 cm off) shows up as impossible readings (> 0.04 m).
   if (bad < 0.04f && py > S1_H - 0.15f && px > 0.101f && px < 0.339f) better = false;
-  if (bad < 0.08f && !better) {
-    logf_("S1 exit check: ToF fit the walls here (%d match, %.2f m off; best elsewhere %d match at %.0f cm) - done", good, bad, g2,
-          hypotf(bx - px, by - py) * 100);
-    return true;
-  }
-  if (++s1ExitFails >= 3) {
-    logf_("S1 exit check failed 3 times (%.2f m off) - finishing anyway", bad);
-    return true;
-  }
+  if (bad < 0.08f && !better) return true;
   logf_("S1 exit check: ToF do NOT fit the walls at %.3f %.3f (%d match, %.2f m off) - lost; best fit %.3f %.3f (%d match, %.2f m off): moved there, box map cleared",
         px, py, good, bad, bx, by, g2, b2);
   px = bx; py = by;
   forgetNear(9.0f);
   return false;
+#endif
+}
+
+// Accept side-wall feedback only when the two ranges agree with the chamber width.
+// In front of the divider either sensor can still be looking out across the open field.
+bool s1OpeningOffset(float &offset) {
+  const float left = D[TOF_LF], right = D[TOF_RF];
+  const float angle = wrapA(yaw - HP_F);
+  if (fabsf(angle) > 0.15f || left <= TOF_MIN || right <= TOF_MIN || left >= 0.12f || right >= 0.12f)
+    return false;
+  const float width = (SENS[TOF_LF].y - SENS[TOF_RF].y + left + right) * cosf(angle);
+  if (fabsf(width - (CELL - 0.012f)) > 0.026f) return false;
+  offset = 0.5f * (left - right) * cosf(angle);
+  return true;
+}
+
+bool s1ParkAtOpening() {
+  senseHook = nullptr;
+  if (!turnTo(HP_F, 0.012f)) return false;
+#ifdef PRACTICE_S1
+  return true;  // The carpet setup has no chamber or divider.
+#else
+  const float deadline = tSim + 8.0f;
+  while (true) {
+    step();
+    const float remaining = S1_EXIT_Y - py;
+    if (remaining <= 0.004f) break;
+    if (tSim >= deadline || D[TOF_FRONT] < 0.050f || D[US_FRONT] < 0.050f ||
+        D[TOF_FL] <= 0.037f || D[TOF_FR] <= 0.037f) {
+      fullStop();
+      logf_("S1 opening approach blocked or timed out at %.3f %.3f", px, py);
+      return false;
+    }
+    float lateral = px - S1_GX;
+    float sensed;
+    if (py >= S1_H - 0.016f && s1OpeningOffset(sensed)) lateral = sensed;
+    mazeSteer(fminf(0.10f, sqrtf(2 * fminf(ACC, 0.30f) * remaining)), HP_F, lateral, false);
+  }
+  fullStop();
+  if (!turnTo(HP_F, 0.012f)) return false;
+  float offset;
+  const bool centred = s1OpeningOffset(offset) && fabsf(offset) <= 0.020f;
+  if (!centred || fabsf(wrapA(yaw - HP_F)) > 0.035f) {
+    logf_("S1 opening alignment not confirmed at %.3f %.3f heading %.1f", px, py, yaw * 57.2958f);
+    return false;
+  }
+  // Use the chamber wall measurement as the lateral fix handed to Section 2.
+  px = S1_GX + offset;
+  logf_("S1 opening centred: lateral %+.0f mm, heading %.1f deg, y %.3f", offset * 1000, yaw * 57.2958f, py);
+  return true;
 #endif
 }
 // front range for the stuck check: front ToF if it sees something, else the sonar; which = sensor used
@@ -1473,11 +1521,14 @@ float s1RangeOf(int which) {
   return n == TOF_BACK ? -d : d;
 }
 
-void runS1() {
+bool runS1() {
   senseHook = s1Sense;
-  int stuck = 0, fails = 0, noPath = 0;
-  s1ExitFails = 0;
-  while (!(s1Done() && s1ExitOk())) {
+  int stuck = 0, fails = 0, noPath = 0, exitFails = 0;
+  while (true) {
+    if (s1AtApproach()) {
+      if (s1ExitOk()) return s1ParkAtOpening();
+      if (++exitFails >= 3) return false;
+    }
     if (clearDirty) rebuildClear();
     bool ok = astar(px, py, S1_GX, S1_GY);
     if (!ok || apathN == 0) ok = astar(px, py, S1_GX, S1_GY, R_BODY + 0.003f);   // squeeze: body radius + 3 mm
@@ -1530,7 +1581,7 @@ void runS1() {
     int chkW = -1, stuckWin = 0; float chkR = 0, chkB = 0, chkM = 0, chkX = px, chkY = py, sx = px, sy = py;
     while (true) {
       step(); s1Sense();
-      if (s1Done()) { if (s1ExitOk()) return; break; }
+      if (s1AtApproach()) break;
       moved = (px - x0) * cosf(hd) + (py - y0) * sinf(hd);
       float rem = dist - moved;
       if (rem < 0.004f) break;
@@ -2512,7 +2563,24 @@ void loop() {
       mazeInit(); gridInit(); exploring = true;
       int sec = whereAmI();
       show(sec == 1 ? "SECTION 1" : "MAZE ENTRANCE START", "");
-      if (sec == 1) { runS1(); logf_("section 1 done t=%.1fs", tSim); }
+      if (sec == 1) {
+        if (!runS1()) {
+          fullStop();
+          senseHook = nullptr;
+          out.out &= ~OUT_TCS_FLOOR;
+          show("SECTION 1 STOPPED", "Check maze opening");
+#ifdef WEB_DEBUG
+          webRunning = false;
+#endif
+          return;
+        }
+        logf_("section 1 done t=%.1fs", tSim);
+#if defined(SIL) && defined(SIL_S1_ONLY)
+        senseHook = nullptr;
+        out.out &= ~OUT_TCS_FLOOR;
+        return;
+#endif
+      }
 #ifdef WEB_DEBUG
       if (webS1Only && sec == 1) {
         fullStop();

@@ -13,6 +13,14 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 11 Dec 2026 – Section 1 parking centred at the maze opening
+
+- Section 1 now plans to an approach point inside the divider, turns to +Y, then enters the transition chamber at up to 0.10 m/s. Front and diagonal ranges can stop the approach. Before reporting success it confirms the chamber width and lateral offset from both side ToFs. Failed alignment stops the routine before the maze.
+- The wheels, Mega body settings and physical 897 CPR calibration were preserved. The Field Kit simulation now sets both the emulated Mega encoder count and the simulated ESP calibration to 897.
+- Webots judged the settled pose after at least 1.25 s at rest. All three 897-CPR stop-after-Section-1 trials had zero body contacts. Seed 1 stopped 7 mm left of centre at 89.40° in 104.06 s. Seed 2 stopped 6 mm right of centre at 90.94° in 61.63 s. Seed 3 stopped 2 mm right of centre at 90.32° in 67.12 s. These are simulated seconds and include the settling check.
+- In the separate 897-CPR full replay of seed 0, Webots recorded the Section 1 and Section 2 crossings at 97.87 s and 491.26 s. All four maze clues matched (3 blue, 2 green, 3 right, 3 left). The Section 3 controller picked cell 8 while the layout's winning cell was 7. The judge reached its 600 s limit before END.
+- The host regressions and both ESP builds passed offline. Arena Lab uses the updated full-route SIL brain. No firmware was uploaded.
+
 ## 11 Dec 2026 – Verified USB updates for the physical Section 1 test
 
 - Flashed the calibrated 6 V Mega image to COM6. AVRDUDE identified the ATmega2560 and verified all 26,344 programmed bytes. The team then reported build 51 with ToF and gyro OK on the Mega OLED.
