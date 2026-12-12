@@ -1983,7 +1983,13 @@ bool runS1() {
       // v4.6k: after forgetting the whole map, plan at once: turning first re-sensed the same cells and it spun
       // 20 times at one spot (run 9 Dec). The drive still stops at the front ToF / sonar if something is really there.
       if (rad > 1.0f && fails == 0) { newObs = false; continue; }
-      turnTo(wrapA(yaw + 1.6f)); newObs = false; continue;
+      {   // 12 Dec (team): look where the shortest path goes first - face the goal, then goal +90, goal -90, behind
+        const float goal = atan2f(S1_GY - py, S1_GX - px), offs[4] = {0.0f, 1.57f, -1.57f, 3.14f};
+        float target = wrapA(goal + offs[(noPath - 1) % 4]);
+        if (fabsf(wrapA(target - yaw)) < 0.2f) target = wrapA(goal + offs[noPath % 4]);   // already facing it: next one
+        turnTo(target);
+      }
+      newObs = false; continue;
     }
     fails = 0; noPath = 0;
     newObs = false;
