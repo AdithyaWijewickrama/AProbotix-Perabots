@@ -3,3 +3,4 @@
 - 2026-12-12 04:26:40 [pc1-s2] FLASHED esp32s3_brain_web = run-5 image (03582fb without the wall-steering change; camera tiles at 104 deg), team request. Bin: PC1 offline-build/run5-image.
 - 2026-12-12 04:33:42 [pc1-s2] FLASHED esp32s3_brain_web_tcs @ df37e53 (= firmware of run 2026-12-12-s1-5, team request).
 - 2026-12-12 05:00:30 [pc1-s2] FLASHED esp32s3_brain_web @ df37e53 (same code as 7597f4f = firmware of run 2026-12-12-s1-4, team request). Robot shows BROWN-OUT restarts: check power.
+- 2026-12-12 05:33:36 [pc1-s2] FLASHED esp32s3_brain_web @ 9e4e23e (S1 near-exit wall fix: west wall / divider ToF, up to 30 cm). It replaced an unposted TCS-only image. Please post FLASHED when you flash.
