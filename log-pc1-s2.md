@@ -13,3 +13,4 @@
 - 2026-12-12 07:36:37 [pc1-s2] FLASHED esp32s3_brain_web_floor_team_maze @ e28397e (claude/final): S3 board look sets its own camera registers (exp 140, gain 40, red 0x38, blue 0x68) - maze lock made the board pink/clipped.
 - 2026-12-12 07:43:27 [pc1-s2] FLASHED esp32s3_brain_web_floor_team_maze @ 520f62c (claude/final): S3 board look 3 tilts x 3 headings; line following from 6 cm off tape / 0.50 rad. NOTE: all 8 ToFs read 1200 (hung) in the last K3 run -> 'Board unresolved'; battery power cycle fixed it.
 - 2026-12-12 08:42:49 [pc1-s2] FLASHED esp32s3_brain_floor_maze @ bb6cba3 (claude/competition-keys, from competition-final 7bcb851): K1 full run, K2 full run FAST, K3 CAL, K4 STOP. USB COM14 verified.
+- 2026-12-12 08:53:11 [pc1-s2] FLASHED esp32s3_brain_floor_maze @ c2c1536 (claude/competition-keys): K1 run, K2 fast, K3 CAL, K4 STOP; S1 look-around faces the goal first; open-direction escape max 2/run (S1 looped).
