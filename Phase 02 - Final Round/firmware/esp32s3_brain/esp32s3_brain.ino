@@ -1306,8 +1306,23 @@ bool runMaze() {
           }
         } else if (needed(c, r) && (!cameraExploration || evidence[c][r].visit)) {
           if (wait > 75) {
-            logf_("no reliable floor reading at c%d r%d", c + 1, r + 1);
-            return false;
+            // 12 Dec (final run 2): this gave up the whole maze at c7 r4 (a real BLUE) after 239 s. Now: back up
+            // ~3 cm and read again once; if it still fails, count the cell as floor and explore on.
+            static int8_t retryC = -1, retryR = -1;
+            if (retryC != c || retryR != r) {
+              retryC = c; retryR = r;
+              logf_("no reliable floor reading at c%d r%d - backing 3 cm, reading again", c + 1, r + 1);
+              for (int i = 0; i < 25; i++) { setVW(-0.06f, 0); step(); mazeSense(); }
+              fullStop();
+              wait = 0;
+              continue;
+            }
+            logf_("no reliable floor reading at c%d r%d - counted as floor, exploring on", c + 1, r + 1);
+            evidence[c][r].floorConfirmed = true;
+            seen[c][r] = FLOOR;
+            mapDirty = true;
+            wait = 0;
+            continue;
           }
         } else if (wait >= 25) {
           requestFloorVisit(c, r, h);
