@@ -9,6 +9,7 @@ All are no-Wi-Fi competition builds with no practice wall. Folder `firmware/rele
 
 | # | Image | Proven | Keys (idle OLED) |
 |---|---|---|---|
+| 0 | `A2_032dca4_floor_combos` | = A + test key combos (on the robot ~09:55, not run) | `1GO 2FAST 3CAL 4STOP` |
 | 1 | `G3_c2c1536_keys_floor` | full run went well (~09:00) | `1GO 2FAST 3CAL 4STOP` |
 | 2 | `A_9dc08b5_floor_signals` | = G3 + LED / beep signals (not run yet) | `1GO 2FAST 3CAL 4STOP` |
 | 3 | `G2_7bcb851_competition-final_floor` | Section 3 camera board look worked | `1:GO 2:MAZE 4:STOP` |
@@ -21,7 +22,9 @@ cd "D:\PeraBots\PeraBots_UC\.claude\worktrees\keys\Phase 02 - Final Round\firmwa
 ```
 Other image: change the folder name. `-Port COM15` if COM14 is not found. Cannot connect: hold BOOT, tap RST, release BOOT.
 
-**Keys 1 / 2 / 5 (G3, A, B):** K1 full run · K2 full run FAST · K3 calibration (white paper under + in front) · K4 STOP.
+**Test combos (A2):** hold together, release to start: K1+K2 = Section 1 only · K2+K3 = Section 2 only (throat) ·
+K1+K3 = Section 3 only (saved clues, robot in the exit cell) · K1+K2+K3 = self-check on the OLED.
+**Keys 0 / 1 / 2 / 5 (A2, G3, A, B):** K1 full run · K2 full run FAST · K3 calibration (white paper under + in front) · K4 STOP.
 **Keys 3 / 4 (G2, G1):** K1 go · K2 maze start (entrance throat) · K3 Section 3 restart (saved clues) · K4 STOP.
 
 **Lights / beeps (A and B):** ready = white + 1 beep · K1 1 beep / K2 2 beeps · K3 yellow, then white + beep (red + 3 beeps =

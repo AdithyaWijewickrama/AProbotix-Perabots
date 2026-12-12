@@ -6,13 +6,19 @@ Section 2 uses the **floor colour sensor** unless the folder says camera. The Me
 
 | Folder | Commit · git tag | Keys (idle OLED) | Proven on the robot | Use |
 |---|---|---|---|---|
+| `A2_032dca4_floor_combos` | `032dca4` | `1GO 2FAST 3CAL 4STOP` | not yet = A + key combos (on the robot ~09:55) | **newest**: test combos below |
 | `A_9dc08b5_floor_signals` | `9dc08b5` · `release-2026-12-12-A-floor-B-camera` | `1GO 2FAST 3CAL 4STOP` | not yet = G3 + LED / beep signals only | **first choice**: flash, one K1 check, else G3 |
 | `G3_c2c1536_keys_floor` | `c2c1536` · `good-c2c1536-keys-full-run` | `1GO 2FAST 3CAL 4STOP` | **yes** – full run "went well" (team, ~09:00) | last proven, same keys as A |
 | `G2_7bcb851_competition-final_floor` | `7bcb851` · `competition-final-2026-12-12` | `1:GO 2:MAZE 4:STOP` | **yes** – Section 3 camera board look worked (team, ~08:15) | old keys (K3 = Section 3 restart) |
 | `G1_1af045e_mission-complete_floor` | `1af045e` · `good-1af045e-mission-complete` | `1:GO 2:MAZE 4:STOP` | the same code (Wi-Fi practice build) did **MISSION COMPLETE 438.9 s**, Section 2 5/5 tiles; this no-Wi-Fi image itself not run | old keys; Section 3 camera falls back to the ToF check |
 | `B_9dc08b5_camera_UNTESTED` | `9dc08b5` | `1GO 2FAST 3CAL 4STOP` | **no** | Section 2 by camera (+ floor sensor for unsure cells); only if the floor sensor fails |
 
-**Keys.** A / B / G3: K1 = full run · K2 = full run FAST · K3 = calibration (white paper under + in front) · K4 = STOP.
+**Test combos (A2 only; hold the keys together, release to start):** K1+K2 = Section 1 only (on START, stops at the
+maze opening) · K2+K3 = Section 2 only (entrance throat, stops after the exit) · K1+K3 = Section 3 only (saved clues,
+robot in the maze exit cell facing out) · K1+K2+K3 = self-check (OLED: ToFs seeing < 1.2 m, camera, saved clues).
+Single keys act on release too.
+
+**Keys.** A2 / A / B / G3: K1 = full run · K2 = full run FAST · K3 = calibration (white paper under + in front) · K4 = STOP.
 G1 / G2: K1 = go · K2 = maze start (entrance throat) · K3 = Section 3 restart from saved clues · K4 = STOP.
 
 ## Flash (USB, about 30 s)
