@@ -476,11 +476,8 @@ bool turnTo(float target, float tol = 0.02f) {
   // v4.6j: a turn on the spot cannot move the centre more than a pivot round one wheel (HALF_TRACK x angle).
   // Run 9 Dec: pinned against a box, one wheel spun while the other stalled - the average counted as
   // forward driving and put the robot 28 cm too far north (it said "at the gap", it was at y 0.86).
-  float tdrift = hypotf(px - tx0, py - ty0), tmax = HALF_TRACK * fabsf(wrapA(yaw - yaw0)) + 0.01f;
-  if (tdrift > tmax) {
-    logf_("turn slipped: wheels moved the centre %.0f mm (a pivot allows %.0f) - position put back", tdrift * 1000, tmax * 1000);
-    px = tx0; py = ty0;
-  }
+  // 12 Dec (team): "turn slipped - position put back" removed - it moved the believed position (loops afterwards).
+  (void)tx0; (void)ty0; (void)yaw0;
   // two lines: the web log keeps about 110 characters per line
   logf_("turn %+.0f deg [%.1f/%.2f %s]: peak %.0f deg/s, past %.1f deg, end %+.1f deg, %.2f s",
         e0 * 57.2958f, TURN_ACC, TURN_WCAP, teleFresh ? "new" : "OLD", pkRate * 57.2958f, pkPast * 57.2958f,
@@ -1986,9 +1983,12 @@ float s1RangeOf(int which) {
   return n == TOF_BACK ? -d : d;
 }
 
-int s1Escapes = 0;
+#ifndef S1_STUCK_CHECK
+#define S1_STUCK_CHECK 0                             // 12 Dec (team): 1 = the old STUCK check + refit
+#endif
+int s1Escapes = 0, s1NoPathRun = 0;
 bool runS1() {
-  s1Escapes = 0;
+  s1Escapes = 0; s1NoPathRun = 0;
   senseHook = s1Sense;
   int stuck = 0, fails = 0, noPath = 0, exitFails = 0;
   while (true) {
@@ -2010,8 +2010,11 @@ bool runS1() {
         for (int i = 0; i < 25; i++) { setVW(-0.12f, 0); step(); s1Sense(); if (D[TOF_BACK] < 0.08f) break; }
         fullStop();
       }
-      float rad = noPath >= 6 ? 9.0f : noPath >= 4 ? 0.80f : 0.35f;
-      if (++fails >= 2) {
+      // 12 Dec (team: Section 1 looped too much): forget every time - 35 cm, 80 cm, then the whole map from the 3rd
+      // no-path in a row (or always after 10 in this run) - and look around only on the first two (was up to 6 spins)
+      s1NoPathRun++;
+      float rad = (noPath >= 3 || s1NoPathRun > 10) ? 9.0f : noPath >= 2 ? 0.80f : 0.35f;
+      if (++fails >= 1) {
         logf_("S1: no way out on the map at %.3f %.3f - forgetting obstacles within %.0f cm", px, py, rad * 100);
         // v4.6p (robot 9 Dec): STUCK blocker marks (wallCell 2) boxed the robot in for 100 s - the 80 cm forget clears them too
         if (rad >= 0.80f)
@@ -2066,7 +2069,8 @@ bool runS1() {
       // fallback legs on their first step (legs 12-14: three replans in 0.3 s without moving)
       if (newObs) { newObs = false; if (clearDirty) rebuildClear(); if (!lineOk(px, py, x0 + dist * cosf(hd), y0 + dist * sinf(hd), R_HARD)) break; }
       if (frontBrakeNeeded()) break;
-      if (chkW < 0) { chkR = s1FrontRange(chkW); chkB = D[TOF_BACK]; chkM = moved; chkX = px; chkY = py; stuckWin = 0; }
+      if (!S1_STUCK_CHECK) {}                        // 12 Dec (team): stuck check removed (it put the position back / refit)
+      else if (chkW < 0) { chkR = s1FrontRange(chkW); chkB = D[TOF_BACK]; chkM = moved; chkX = px; chkY = py; stuckWin = 0; }
       else if (moved - chkM >= (chkW >= S1_FAR ? 0.10f : 0.05f)) {   // v4.6j: 5 cm windows; v4.6l: 10 cm when far
         // v4.6o: the same sensor as at the window start (switching sensors counted as "moving")
         int w = chkW; float r = s1RangeOf(chkW);
@@ -2317,6 +2321,24 @@ bool onSeg(P2 p, P2 a, P2 b, float tol = 0.006f) {
   if (fabsf(a.x - b.x) < 1e-6f) return fabsf(p.x - a.x) < tol && p.y >= fminf(a.y, b.y) - tol && p.y <= fmaxf(a.y, b.y) + tol;
   return fabsf(p.y - a.y) < tol && p.x >= fminf(a.x, b.x) - tol && p.x <= fmaxf(a.x, b.x) + tol;
 }
+// 12 Dec (team: use the QTR in Section 3 every time): a leg counts as 'on the tape' when its end lies on a line, it
+// runs within 15 deg of that line and starts within 12 cm of it (segOf needs the start within 6 cm of the segment).
+int segOfFollow(P2 p, P2 q) {
+  const float L = hypotf(q.x - p.x, q.y - p.y);
+  if (L < 0.01f) return -1;
+  const float ux = (q.x - p.x) / L, uy = (q.y - p.y) / L;
+  for (int i = 0; i < nLines; i++) {
+    const Seg &S = LINES[i];
+    if (!onSeg(q, S.a, S.b, 0.006f)) continue;
+    const float dl = hypotf(S.b.x - S.a.x, S.b.y - S.a.y);
+    if (dl < 1e-6f) continue;
+    const float dx = (S.b.x - S.a.x) / dl, dy = (S.b.y - S.a.y) / dl;
+    if (fabsf(ux * dy - uy * dx) > 0.26f) continue;
+    if (fabsf((p.x - S.a.x) * dy - (p.y - S.a.y) * dx) > 0.12f) continue;
+    return i;
+  }
+  return -1;
+}
 int segOf(P2 p, P2 q) {
   // 12 Dec (team: line sensors every time): start may be 6 cm off the tape (was 3) after a turn or a pick-up
   for (int i = 0; i < nLines; i++) if (onSeg(p, LINES[i].a, LINES[i].b, 0.06f) && onSeg(q, LINES[i].a, LINES[i].b, 0.006f)) return i;
@@ -2341,9 +2363,11 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
   if (L < stopTol) return true;
   float ux = (tx - x0) / L, uy = (ty - y0) / L;
   int sg = follow ? segOf({x0, y0}, {tx, ty}) : -1;
+  if (follow && sg < 0) sg = segOfFollow({x0, y0}, {tx, ty});
   float hd = atan2f(uy, ux) + (reverse ? PI_F : 0);
   if (fabsf(wrapA(hd - yaw)) > 0.06f && !turnTo(wrapA(hd), 0.012f)) return false;
-  float lfI = 0;
+  float lfI = 0, lfLast = 0;
+  int lfLost = 99;                                    // steps since the tape was last seen
   bool arrived = false;
   for (int n = 0; n < 3000; n++) {
     step();
@@ -2360,10 +2384,16 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
         lfI = clampf(lfI + lat * STEP_S, -0.02f, 0.02f);
         wi = 15.0f * lfI;
         lfSteps++;
+        lfLast = lat; lfLost = 0;
+      } else if (++lfLost * STEP_S < 0.25f && fabsf(e) < 0.50f) {
+        lat = lfLast; wi = 15.0f * lfI;                // brief loss (crossing, gap, dust): keep the tape offset
+        lfSteps++;
       }
     }
     float acc = carrying ? CARRY_ACC : S3_ACC;       // Fix 4: gentle starts (no wheel spin), gentler with a piece
-    float v = fminf(fminf(carrying ? CARRY_V : vMax, sqrtf(2 * acc * rem) + 0.015f), fabsf(lastL + lastR) * 0.5f + acc * STEP_S + 0.01f);
+    // 12 Dec (team: Section 3 jumped at the start): speed up at <= 0.5 m/s^2 (was acc + 0.01 m/s a step ~ 1.7 m/s^2)
+    const float up = fminf(acc, 0.3f) * STEP_S + 0.002f;   // 12 Dec: very slow start (~0.4 m/s^2)
+    float v = fminf(fminf(carrying ? CARRY_V : vMax, sqrtf(2 * acc * rem) + 0.015f), fabsf(lastL + lastR) * 0.5f + up);
     driveLR(reverse ? -v : v, clampf(4.0f * e + 12.0f * lat + wi, -1.5f, 1.5f));
   }
   stopDrive();
@@ -2931,10 +2961,10 @@ void runPhase3(bool restart) {
   }
 
   out.out &= ~OUT_TCS_FLOOR;
-  if (!turnTo(HP_F, 0.01f) || !driveLine(EXIT_JUNC.x, 2.44f, 0.20f, false, false) ||
+  if (!turnTo(HP_F, 0.01f) || !driveLine(EXIT_JUNC.x, 2.44f, 0.08f, false, false) ||
       !calibrateLine()) return stopSection3("Board approach failed");
   lineFollowS3 = true; lfSteps = lfAll = 0;      // v4.6x8: steer on the tape from here to the END
-  if (!driveLine(EXIT_JUNC.x, EXIT_JUNC.y)) return stopSection3("Board approach failed");
+  if (!driveLine(EXIT_JUNC.x, EXIT_JUNC.y, 0.10f)) return stopSection3("Board approach failed");   // 12 Dec: slow, on the tape
   int seenB[10];
   int lookResult = boardLook(seenB);
   if (lookResult < 0) return stopSection3("Board turn failed");
@@ -3131,7 +3161,11 @@ void loop() {
   static bool camAlive = false;
   if (millis() - lastCheck > 1000) { camAlive = camFrames != lastFrames; lastFrames = camFrames; lastCheck = millis(); }
   snprintf(l2, sizeof(l2), "cam %s ToF %s", camAlive ? "ok" : "--", (tele.flags & FLAG_TOF_OK) ? "ok" : "CHECK");
-  if (!keepRunDisplay) show("1GO 2FAST 3CAL 4STOP", l2);   // combos: 1+2 S1, 2+3 S2, 1+3 S3, 1+2+3 check
+#ifdef FAST_DEFAULT
+  if (!keepRunDisplay) show("1FAST 2NORM 3CAL 4STP", l2);
+#else
+  if (!keepRunDisplay) show("1GO 2FAST 3CAL 4STOP", l2);
+#endif   // combos: 1+2 S1, 2+3 S2, 1+3 S3, 1+2+3 check
   if (k & KEY_CAL) return;       // Ignore START or dashboard motion while K4 is held.
 #ifdef WEB_DEBUG
   if (webStartReq) { webStartReq = false; act = KEY_START; }      // "Start Section 1" on the web page = K1
@@ -3196,7 +3230,11 @@ void loop() {
     static float nV = -1, nAcc, nBrk, nTacc, nTw;     // the normal (K1) settings, saved once
     if (nV < 0) { nV = V_MAX; nAcc = WHEEL_ACC; nBrk = WHEEL_BRK; nTacc = TURN_ACC; nTw = TURN_WCAP; }
     V_MAX = nV; setAccel(nAcc); setBrake(nBrk); TURN_ACC = nTacc; TURN_WCAP = nTw;
-    if (act == KEY_MAZE) {                             // K2: faster (braking kept; maze legs keep their 0.18 m/s cap)
+    bool fast = act == KEY_MAZE;
+#ifdef FAST_DEFAULT
+    fast = act != KEY_MAZE;                            // fast build: K1 and the tests fast, K2 = normal speed
+#endif
+    if (fast) {                                        // faster (braking kept; maze legs keep their 0.18 m/s cap)
       V_MAX = fminf(0.30f, nV + 0.05f); setAccel(fmaxf(nAcc, 0.35f)); TURN_ACC = fmaxf(nTacc, 2.5f); TURN_WCAP = fmaxf(nTw, 0.90f);
       logf_("K2 FAST: cruise %.2f m/s, acceleration %.2f, turn spin-up %.1f, turn speed %.2f", V_MAX, WHEEL_ACC, TURN_ACC, TURN_WCAP);
     }
@@ -3204,9 +3242,9 @@ void loop() {
     webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs.store(0);
 #endif
     show(testOnly == 1 ? "TEST S1 only" : testOnly == 2 ? "TEST S2 only" : testOnly == 3 ? "TEST S3 only" :
-         act == KEY_MAZE ? "GO FAST" : "GO", "keep still 1.4 s");
+         fast ? "GO FAST" : "GO", "keep still 1.4 s");
     if (testOnly) ledSet(LED_YELLOW, 1400, false); else ledSet(LED_WHITE, 1400, false);
-    beep(testOnly ? 3 : act == KEY_MAZE ? 2 : 1);
+    beep(testOnly ? 3 : fast ? 2 : 1);
     out.out = MAZE_CAMERA_ONLY && act == KEY_MAZE ? 0 : OUT_TCS_FLOOR;
     out.ctl = CTL_ZERO_ODOM | CTL_GYRO_CAL;
     for (int i = 0; i < 70; i++) step();                // gyro bias re-measure (robot still, 1.4 s)

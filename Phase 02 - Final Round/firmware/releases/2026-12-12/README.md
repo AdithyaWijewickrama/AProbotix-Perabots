@@ -6,6 +6,9 @@ Section 2 uses the **floor colour sensor** unless the folder says camera. The Me
 
 | Folder | Commit · git tag | Keys (idle OLED) | Proven on the robot | Use |
 |---|---|---|---|---|
+| `A4_floor_qtr_slowstart` | this commit (env `esp32s3_brain_floor_maze`) | `1GO 2FAST 3CAL 4STOP` | **on the robot ~10:15**, not run yet | A3 + Section 3 follows the QTR on every leg along a tape line (start up to 12 cm beside it, offset kept through 0.25 s losses), slow approach 0.08 / 0.10 m/s, soft speed-up |
+| `A3_floor_fixes` | built from the work before A4 (no own commit) | `1GO 2FAST 3CAL 4STOP` | not run | A2 + no Section 1 stuck check / refit, no turn-slip position reset, Section 1 forgets the map sooner (max 2 look-arounds), Section 3 gentle start |
+| `C_camera_fast_UNTESTED` | A3 source + `FAST_DEFAULT` (env `esp32s3_brain_cam_fast`) | `1FAST 2NORM 3CAL 4STP` | flashed ~10:03; **team: it revisits maze sections** – do not use | camera in Section 2 and 3, K1 fast |
 | `A2_032dca4_floor_combos` | `032dca4` | `1GO 2FAST 3CAL 4STOP` | not yet = A + key combos (on the robot ~09:55) | **newest**: test combos below |
 | `A_9dc08b5_floor_signals` | `9dc08b5` · `release-2026-12-12-A-floor-B-camera` | `1GO 2FAST 3CAL 4STOP` | not yet = G3 + LED / beep signals only | **first choice**: flash, one K1 check, else G3 |
 | `G3_c2c1536_keys_floor` | `c2c1536` · `good-c2c1536-keys-full-run` | `1GO 2FAST 3CAL 4STOP` | **yes** – full run "went well" (team, ~09:00) | last proven, same keys as A |

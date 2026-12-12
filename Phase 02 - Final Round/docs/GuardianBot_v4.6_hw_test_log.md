@@ -13,6 +13,20 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 (09:45–10:20) – key combos, stuck code removed, Section 3 on the QTR
+
+- **A2** (`032dca4`): key combos, act on release – K1+K2 Section 1 only, K2+K3 Section 2 only, K1+K3 Section 3 only, K1+K2+K3 self-check.
+- **Team: Section 3 jumped at the start** → speed-up limited (was acc + 0.01 m/s a step ≈ 1.7 m/s²). **Team: Section 1 loops too much** →
+  forget 35 cm / 80 cm / whole map from the 3rd no-path in a row (or after 10 in a run), look around at most twice.
+  **Team: remove the stuck / slip code** → Section 1 STUCK check + refit compiled out (`S1_STUCK_CHECK 0`), "turn slipped – position
+  put back" removed. Maze wiggle recovery kept (it freed the robot in runs 3 and 4). = image **A3**.
+- **C** (camera in Section 2 + 3, K1 fast) flashed: **team: the robot revisits maze sections** → back to the floor sensor.
+- **Team: Section 3 does not use the QTR** → follow the tape on every leg along a line (segOfFollow, 12 cm), keep the offset through
+  0.25 s losses, approach 0.08 / 0.10 m/s, soft speed-up = image **A4, on the robot** (this commit).
+- **Team: it passes the first L** (EXIT_JUNC 2.21, 3.05). Cause: a leg ends on wheel odometry only; the QTR only steers, and the crossing
+  correction needs a + / T (all sensors dark), not an L; the Section 3-only start assumes the maze exit cell centre. Corner detection with
+  the QTR written but **cancelled by the team before flashing**: kept on branch `claude/s3-corner-detect`, not in any image.
+
 ## 12 Dec 2026 (06:45–09:40) – final phase on the team maze: what worked, five competition images
 
 - **Images:** `firmware/releases/2026-12-12/` on `claude/competition-keys` (`6b47cc5`), all no-Wi-Fi, no practice wall,
