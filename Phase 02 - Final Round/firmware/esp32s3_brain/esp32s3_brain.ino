@@ -2639,12 +2639,12 @@ static void boardFrame(CamPose P, float pitch, int votes[10][2], float &pitchFit
   }
   // 12 Dec (robot picture at S3, facing the board): overexposed - white 255, the black grid lines only 145-195, so the
   // fixed 'dark < 90' found no lines and the pitch fit was random. Dark = below 78 % of this frame's median brightness.
-  static uint8_t mxv[CAM_HI_W * CAM_HI_H];
+  // (no per-pixel buffer: a 6 KB static array starved the web server of internal RAM -> idle panics / watchdog)
   int hist[256] = {0};
   for (int i = 0; i < CAM_HI_W * CAM_HI_H; i++) {
     float r, g, b; camRGB(camHi[i], camGain, r, g, b);
     int m = (int)fminf(255, fmaxf(r * kR, fmaxf(g * kG, b * kB)));
-    mxv[i] = (uint8_t)m; hist[m]++;
+    hist[m]++;
   }
   int med = 0;
   for (int acc = 0; med < 255 && acc + hist[med] < CAM_HI_W * CAM_HI_H / 2; med++) acc += hist[med];
@@ -2662,7 +2662,7 @@ static void boardFrame(CamPose P, float pitch, int votes[10][2], float &pitchFit
         else if (mx >= 0.4f * med && g > 1.15f * r && g >= 0.85f * b) k = GREEN;
       }
       bLab[v][u] = k && u >= 2 ? k : 0;   // v4.6x8: left edge columns read false blue (test bench)
-      bDark[v][u] = mxv[v * CAM_HI_W + u] < darkTh ? 1 : 0;
+      bDark[v][u] = mx < darkTh ? 1 : 0;
     }
   boardCalibrate(P, pitch);
   pitchFit = pitch;
@@ -2756,6 +2756,7 @@ int boardLook(int seen[10]) {
   for (int q = 1; q <= 9; q++) if (seen[q]) k += snprintf(txt + k, sizeof(txt) - k, "%d:%c ", q, seen[q] == BLUE ? 'B' : 'G');
   txt[k] = 0;
   logf_("[S3] camera board look (%d frames, fitted pitch %.1f deg): %s", frames, pitchFit * 57.2958f, k ? txt : "nothing");
+  { char l1[22]; snprintf(l1, sizeof(l1), "CAM %dB %dG %df", nb, ng, frames); show(l1, k ? txt : "nothing"); waitS(2.0f); }   // 12 Dec: OLED
   if (nb == 2 && ng == 2) return 1;
   logf_("[S3] camera board look incomplete -> the ToF inspection decides");
   return 0;
