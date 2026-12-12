@@ -1997,6 +1997,42 @@ bool s1NearExitWallFix() {
 #endif
 }
 
+// 12 Dec (team): on "no path", before backing off and spinning 90 deg: if a ToF reads a long way (>= 0.70 m, or no
+// echo) in a direction within 100 deg of the goal, turn there at once, check the front ToF and the sonar both see
+// >= 0.30 m (a ToF also reads "no echo" for anything nearer than 3 cm), drive up to 40 cm through it, then replan.
+// The direction nearest the goal wins. Returns true if it moved.
+bool s1OpenDirEscape() {
+  const float goal = atan2f(S1_GY - py, S1_GX - px);
+  float best = 9, bestA = 0, bestD = 0;
+  for (int n = TOF_FRONT; n <= TOF_BACK; n++) {
+    const float d = D[n];
+    if (d < 0.70f) continue;
+    float ox, oy, a; ray(n, ox, oy, a);
+    const float off = fabsf(wrapA(a - goal));
+    if (off < 1.75f && off < best) { best = off; bestA = a; bestD = d >= rngMax(n) ? 1.0f : d; }
+  }
+  if (best > 8) return false;
+  logf_("S1: no path - open %.0f mm at %.0f deg (goal %.0f deg): turning there", bestD * 1000, bestA * 57.3f, goal * 57.3f);
+  turnTo(bestA, 0.02f);
+  for (int i = 0; i < 4; i++) step();
+  if (D[TOF_FRONT] < 0.30f || D[US_FRONT] < 0.30f || D[TOF_FL] < 0.12f || D[TOF_FR] < 0.12f) {
+    logf_("S1: open direction not clear after the turn (front %.0f, sonar %.0f mm)", D[TOF_FRONT] * 1000, D[US_FRONT] * 1000);
+    return false;
+  }
+  const float want = fminf(0.40f, bestD - 0.25f), x0 = px, y0 = py, deadline = tSim + 5.0f;
+  while (true) {
+    step();
+    const float done = hypotf(px - x0, py - y0);
+    if (done >= want || tSim >= deadline) break;
+    if (D[TOF_FRONT] < 0.15f || D[US_FRONT] < 0.12f || D[TOF_FL] < 0.08f || D[TOF_FR] < 0.08f) break;
+    mazeSteer(fminf(0.15f, sqrtf(2 * fminf(ACC, 0.30f) * (want - done)) + 0.02f), bestA, 0, false);
+  }
+  fullStop();
+  logf_("S1: drove %.0f mm through the open direction, now at %.3f %.3f", hypotf(px - x0, py - y0) * 1000, px, py);
+  newObs = true;
+  return hypotf(px - x0, py - y0) > 0.05f;
+}
+
 // v4.6t: straight move along hd holding the heading; dist < 0 = reverse. Stops on the front ToF (forward) or the
 // back ToF (reverse) and after 6 s. Used only for the short moves at the opening.
 bool s1Straight(float hd, float dist, float vmax) {
@@ -2127,6 +2163,7 @@ bool runS1() {
     if (!ok || apathN == 0) {
       // v4.6c: escalate instead of spinning for ever: back off, then forget more and more of the sensed map
       noPath++;
+      if (noPath <= 4 && s1OpenDirEscape()) continue;   // 12 Dec: go through an open direction towards the goal first
       if (D[TOF_BACK] > 0.12f) {                     // back off 6 cm first if nothing is behind
         for (int i = 0; i < 25; i++) { setVW(-0.12f, 0); step(); s1Sense(); if (D[TOF_BACK] < 0.08f) break; }
         fullStop();
