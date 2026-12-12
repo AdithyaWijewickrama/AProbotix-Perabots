@@ -298,8 +298,25 @@ void sendCommand() {
   Link.write(f, sizeof(f));
 }
 
+// 12 Dec (team): show each Section 2 tile on the S3 board's RGB LED - 3 blinks in its colour (250 ms on / off).
+static uint8_t ledR = 0, ledG = 0, ledB = 0; static uint32_t ledStartMs = 0; static bool ledActive = false, ledOn = false;
+void ledTileBlink(bool blue) {
+  ledR = 0; ledG = blue ? 0 : 60; ledB = blue ? 60 : 0;
+  ledStartMs = millis(); ledActive = true;
+}
+void ledTick() {
+#if defined(RGB_BUILTIN) && !defined(SIL)
+  if (!ledActive) return;
+  const uint32_t t = millis() - ledStartMs;
+  const bool on = t < 1500 && (t / 250) % 2 == 0;
+  if (on != ledOn) { rgbLedWrite(RGB_BUILTIN, on ? ledR : 0, on ? ledG : 0, on ? ledB : 0); ledOn = on; }
+  if (t >= 1500) ledActive = false;
+#endif
+}
+
 // ============================================================ step: one 20 ms control cycle
 void step() {
+  ledTick();
   out.vL = (int16_t)lroundf(lastL * 1000.0f);
   out.vR = (int16_t)lroundf(lastR * 1000.0f);
   out.ctl |= CTL_RANGE_FRESH;
@@ -645,6 +662,7 @@ void recordTile(int c, int r, int colour, bool fromFloor) {
   if (seen[c][r] == colour) return;
   seen[c][r] = colour;
   mapDirty = true;
+  if (colour == BLUE || colour == GREEN) ledTileBlink(colour == BLUE);
   logf_("tile %s at c%d r%d (%s)", colour == BLUE ? "BLUE" : colour == GREEN ? "GREEN" : "floor",
         c + 1, r + 1, fromFloor ? "TCS" : "camera");
 }
