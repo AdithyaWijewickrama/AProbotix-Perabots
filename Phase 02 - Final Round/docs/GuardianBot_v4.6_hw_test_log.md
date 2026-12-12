@@ -13,6 +13,15 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 (~16:35) – G7 = G5 + A4 merged, flashed by USB
+
+- **Team: G5 (`ed22c65`) does not run Sections 2 and 3 correctly.** Cause: G4 / G5 were built from G3 (`c2c1536`), so they missed
+  this morning's A-series fixes (A `9dc08b5` → A2 `032dca4` → A4 `98f356d`): Section 3 follows the QTR on every leg + slow start / slow
+  board approach, key combos, LED / beep signals, Section 1 stuck / slip code off and fewer loops.
+- **G7 `0647cc5`** (branch `claude/g7-g5-plus-a4`) = G5 merged with A4, no conflicts. G5's Section 1 (boxes mapped within 30 cm +
+  camera box check, Section 1 only) kept. Built `esp32s3_brain_floor_maze` (no Wi-Fi, RAM 60.9 %), **flashed app-only by USB (COM12),
+  hash verified**. Image `firmware/releases/2026-12-12/G7_0647cc5_g5_a4_floor`. Not run yet.
+
 ## 12 Dec 2026 (09:45–10:20) – key combos, stuck code removed, Section 3 on the QTR
 
 - **A2** (`032dca4`): key combos, act on release – K1+K2 Section 1 only, K2+K3 Section 2 only, K1+K3 Section 3 only, K1+K2+K3 self-check.
