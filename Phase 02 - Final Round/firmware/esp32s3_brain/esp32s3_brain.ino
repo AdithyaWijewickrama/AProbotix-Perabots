@@ -3056,7 +3056,7 @@ void loop() {
   static bool camAlive = false;
   if (millis() - lastCheck > 1000) { camAlive = camFrames != lastFrames; lastFrames = camFrames; lastCheck = millis(); }
   snprintf(l2, sizeof(l2), "cam %s ToF %s", camAlive ? "ok" : "--", (tele.flags & FLAG_TOF_OK) ? "ok" : "CHECK");
-  if (!keepRunDisplay) show("1:GO 2:MAZE 4:STOP", l2);
+  if (!keepRunDisplay) show("1GO 2FAST 3CAL 4STOP", l2);
   if (k & KEY_CAL) return;       // Ignore START or dashboard motion while K4 is held.
 #ifdef WEB_DEBUG
   if (webStartReq) { webStartReq = false; rise |= KEY_START; }    // "Start Section 1" on the web page = K1
@@ -3090,13 +3090,29 @@ void loop() {
     webRunning = false;
   }
 #endif
-  if (rise & (KEY_START | KEY_MAZE | KEY_S3)) {
+  // 12 Dec (team): K1 = full run (normal speeds), K2 = full run FAST, K3 = calibration (white paper), K4 = STOP.
+  if (rise & KEY_S3) {
+    show("CAL: white paper", "under + in front");
+    waitS(1.0f);
+    whiteBalance();
+    show("CAL done", "1GO 2FAST 3CAL 4STOP");
+    waitS(1.5f);
+    return;
+  }
+  if (rise & (KEY_START | KEY_MAZE)) {
     keepRunDisplay = true;
-    bool s3 = rise & KEY_S3;
+    const bool s3 = false;
+    static float nV = -1, nAcc, nBrk, nTacc, nTw;     // the normal (K1) settings, saved once
+    if (nV < 0) { nV = V_MAX; nAcc = WHEEL_ACC; nBrk = WHEEL_BRK; nTacc = TURN_ACC; nTw = TURN_WCAP; }
+    V_MAX = nV; setAccel(nAcc); setBrake(nBrk); TURN_ACC = nTacc; TURN_WCAP = nTw;
+    if (rise & KEY_MAZE) {                             // K2: faster (braking kept; maze legs keep their 0.18 m/s cap)
+      V_MAX = fminf(0.30f, nV + 0.05f); setAccel(fmaxf(nAcc, 0.35f)); TURN_ACC = fmaxf(nTacc, 2.5f); TURN_WCAP = fmaxf(nTw, 0.90f);
+      logf_("K2 FAST: cruise %.2f m/s, acceleration %.2f, turn spin-up %.1f, turn speed %.2f", V_MAX, WHEEL_ACC, TURN_ACC, TURN_WCAP);
+    }
 #ifdef WEB_DEBUG
     webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs.store(0);
 #endif
-    show(s3 ? "SECTION 3 RESTART" : "GO", "keep still 1.4 s");
+    show((rise & KEY_MAZE) ? "GO FAST" : "GO", "keep still 1.4 s");
     out.out = MAZE_CAMERA_ONLY && (rise & KEY_MAZE) ? 0 : OUT_TCS_FLOOR;
     out.ctl = CTL_ZERO_ODOM | CTL_GYRO_CAL;
     for (int i = 0; i < 70; i++) step();                // gyro bias re-measure (robot still, 1.4 s)
@@ -3107,7 +3123,7 @@ void loop() {
       runPhase3(true);
     } else {
       mazeInit(); gridInit(); exploring = true;
-      const bool mazeRequested = rise & KEY_MAZE;
+      const bool mazeRequested = false;                 // K1 and K2 both find START or the maze entrance themselves
       int sec = whereAmI(mazeRequested);
       if (mazeRequested && sec != 2) {
         fullStop();
