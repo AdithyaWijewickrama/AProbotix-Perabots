@@ -660,6 +660,7 @@ void recordTile(int c, int r, int colour, bool fromFloor) {
   }
   if (!fromFloor && !MAZE_CAMERA_ONLY) e.visit = true;
   if (seen[c][r] == colour) return;
+  if (fromFloor && colour == FLOOR && (seen[c][r] == BLUE || seen[c][r] == GREEN)) return;   // 12 Dec: a tile is not erased by a later edge reading
   seen[c][r] = colour;
   mapDirty = true;
   if (colour == BLUE || colour == GREEN) ledTileBlink(colour == BLUE);
@@ -2335,6 +2336,22 @@ bool onSeg(P2 p, P2 a, P2 b, float tol = 0.006f) {
   if (fabsf(a.x - b.x) < 1e-6f) return fabsf(p.x - a.x) < tol && p.y >= fminf(a.y, b.y) - tol && p.y <= fmaxf(a.y, b.y) + tol;
   return fabsf(p.y - a.y) < tol && p.x >= fminf(a.x, b.x) - tol && p.x <= fmaxf(a.x, b.x) + tol;
 }
+int segOfFollow(P2 p, P2 q) {                       // 12 Dec: leg along a tape line, start up to 12 cm beside it
+  const float L = hypotf(q.x - p.x, q.y - p.y);
+  if (L < 0.01f) return -1;
+  const float ux = (q.x - p.x) / L, uy = (q.y - p.y) / L;
+  for (int i = 0; i < nLines; i++) {
+    const Seg &S = LINES[i];
+    if (!onSeg(q, S.a, S.b, 0.006f)) continue;
+    const float dl = hypotf(S.b.x - S.a.x, S.b.y - S.a.y);
+    if (dl < 1e-6f) continue;
+    const float dx = (S.b.x - S.a.x) / dl, dy = (S.b.y - S.a.y) / dl;
+    if (fabsf(ux * dy - uy * dx) > 0.26f) continue;
+    if (fabsf((p.x - S.a.x) * dy - (p.y - S.a.y) * dx) > 0.12f) continue;
+    return i;
+  }
+  return -1;
+}
 int segOf(P2 p, P2 q) {
   // 12 Dec (team: line sensors every time): start may be 6 cm off the tape (was 3) after a turn or a pick-up
   for (int i = 0; i < nLines; i++) if (onSeg(p, LINES[i].a, LINES[i].b, 0.06f) && onSeg(q, LINES[i].a, LINES[i].b, 0.006f)) return i;
@@ -2359,9 +2376,11 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
   if (L < stopTol) return true;
   float ux = (tx - x0) / L, uy = (ty - y0) / L;
   int sg = follow ? segOf({x0, y0}, {tx, ty}) : -1;
+  if (follow && sg < 0) sg = segOfFollow({x0, y0}, {tx, ty});
   float hd = atan2f(uy, ux) + (reverse ? PI_F : 0);
   if (fabsf(wrapA(hd - yaw)) > 0.06f && !turnTo(wrapA(hd), 0.012f)) return false;
-  float lfI = 0;
+  float lfI = 0, lfLast = 0;
+  int lfLost = 99;
   bool arrived = false;
   for (int n = 0; n < 3000; n++) {
     step();
@@ -2378,10 +2397,13 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
         lfI = clampf(lfI + lat * STEP_S, -0.02f, 0.02f);
         wi = 15.0f * lfI;
         lfSteps++;
+        lfLast = lat; lfLost = 0;
+      } else if (++lfLost * STEP_S < 0.25f && fabsf(e) < 0.50f) {
+        lat = lfLast; wi = 15.0f * lfI; lfSteps++;   // brief tape loss: keep the offset
       }
     }
     float acc = carrying ? CARRY_ACC : S3_ACC;       // Fix 4: gentle starts (no wheel spin), gentler with a piece
-    float v = fminf(fminf(carrying ? CARRY_V : vMax, sqrtf(2 * acc * rem) + 0.015f), fabsf(lastL + lastR) * 0.5f + acc * STEP_S + 0.01f);
+    float v = fminf(fminf(carrying ? CARRY_V : vMax, sqrtf(2 * acc * rem) + 0.015f), fabsf(lastL + lastR) * 0.5f + fminf(acc, 0.3f) * STEP_S + 0.002f);   // 12 Dec: soft start
     driveLR(reverse ? -v : v, clampf(4.0f * e + 12.0f * lat + wi, -1.5f, 1.5f));
   }
   stopDrive();
@@ -2940,10 +2962,10 @@ void runPhase3(bool restart) {
   }
 
   out.out &= ~OUT_TCS_FLOOR;
-  if (!turnTo(HP_F, 0.01f) || !driveLine(EXIT_JUNC.x, 2.44f, 0.20f, false, false) ||
+  if (!turnTo(HP_F, 0.01f) || !driveLine(EXIT_JUNC.x, 2.44f, 0.08f, false, false) ||
       !calibrateLine()) return stopSection3("Board approach failed");
   lineFollowS3 = true; lfSteps = lfAll = 0;      // v4.6x8: steer on the tape from here to the END
-  if (!driveLine(EXIT_JUNC.x, EXIT_JUNC.y)) return stopSection3("Board approach failed");
+  if (!driveLine(EXIT_JUNC.x, EXIT_JUNC.y, 0.10f)) return stopSection3("Board approach failed");
   int seenB[10];
   int lookResult = boardLook(seenB);
   if (lookResult < 0) return stopSection3("Board turn failed");
