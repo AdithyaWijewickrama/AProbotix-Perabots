@@ -2655,10 +2655,10 @@ static void boardFrame(CamPose P, float pitch, int votes[10][2], float &pitchFit
       // board pieces (robot picture): blue ~ (145,145,231), green reads teal ~ (109,178,169) - G barely above B
       const float mx = fmaxf(r, fmaxf(g, b)), mn = fminf(r, fminf(g, b));
       int k = 0;
-      if (mx - mn > 40) {
-        // blue needs B >= 85 % of the white level: the bluish edges of the grid lines reach only B ~ 204 of 255
-        if (b > 1.3f * r && b > 1.2f * g && b >= 0.85f * med) k = BLUE;
-        else if (g > 1.15f * r && g >= 0.85f * b) k = GREEN;
+      if (mx - mn > 35) {
+        // with the board-look camera settings (boardLook) pieces are ~40-65 % of the white level, the grid lines darker
+        if (mx >= 0.4f * med && b > 1.3f * r && b > 1.2f * g) k = BLUE;
+        else if (mx >= 0.4f * med && g > 1.15f * r && g >= 0.85f * b) k = GREEN;
       }
       bLab[v][u] = k && u >= 2 ? k : 0;   // v4.6x8: left edge columns read false blue (test bench)
       bDark[v][u] = mxv[v * CAM_HI_W + u] < darkTh ? 1 : 0;
@@ -2711,8 +2711,16 @@ int boardLook(int seen[10]) {
   memset(seen, 0, 10 * sizeof(int));
   if (!turnTo(PI_F, 0.01f)) return -1;
   tiltSet(TILT_LOOK);
+#if !defined(SIL) && CAM_LOCK
+  // 12 Dec (robot at S3, live register test): the maze lock (exposure 255, gain 101, frozen white balance) turned the
+  // white board pink and clipped red. Board look: exposure 140, gain 40, red 0x38, blue 0x68, AGC/AEC/AWB off.
+  if (sensor_t *cs = esp_camera_sensor_get()) {
+    SCCB_Write(cs->slv_addr, 0x13, 0xE0); SCCB_Write(cs->slv_addr, 0x10, 140); SCCB_Write(cs->slv_addr, 0x00, 40);
+    SCCB_Write(cs->slv_addr, 0x02, 0x38); SCCB_Write(cs->slv_addr, 0x01, 0x68);
+  }
+#endif
   camHiReq = true;
-  waitS(0.5f);                                   // servo move and settle
+  waitS(0.8f);                                   // servo move, settle and new camera settings
   CamPose P = {px, py, yaw};
   int tally[10][2]; memset(tally, 0, sizeof(tally));
   float pitchFit = CAM_PITCH - TILT_LOOK;
