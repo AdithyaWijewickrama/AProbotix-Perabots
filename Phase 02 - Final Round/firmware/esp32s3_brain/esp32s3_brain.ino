@@ -2369,11 +2369,44 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
   float lfI = 0, lfLast = 0;
   int lfLost = 99;                                    // steps since the tape was last seen
   bool arrived = false;
+  // 12 Dec (team: Section 3 drove past the first L): the line sensors find the corner. A leg on the tape whose end has
+  // a line across it (L / T / +): when 5+ of the 8 sensors go dark near the end, the array (LINE_X ahead) is on the
+  // corner tape -> the along-leg position becomes 'LINE_X before the corner' and the robot stops on it. Only inside a
+  // window that ends 3 cm before the nearest earlier crossing on the leg, so a crossing is never taken for the corner.
+  bool corner = false, cornerSeen = false, creeping = false;
+  float cornerWin = 0.45f, creepX = 0, creepY = 0;
+  if (sg >= 0 && !reverse) {
+    for (int i = 0; i < nLines; i++) {
+      if (i == sg) continue;
+      const Seg &S = LINES[i];
+      const float dl = hypotf(S.b.x - S.a.x, S.b.y - S.a.y);
+      if (dl < 1e-6f) continue;
+      const float sx_ = (S.b.x - S.a.x) / dl, sy_ = (S.b.y - S.a.y) / dl;
+      if (fabsf(ux * sx_ + uy * sy_) > 0.26f) continue;              // not across the leg
+      const P2 c = fabsf(ux) < 0.5f ? P2{tx, S.a.y} : P2{S.a.x, ty};   // where it crosses the leg's line
+      if (!onSeg(c, S.a, S.b, 0.01f)) continue;
+      const float d = (tx - c.x) * ux + (ty - c.y) * uy;               // how far before the target
+      if (fabsf(d) < 0.01f) corner = true;
+      else if (d > 0.01f) cornerWin = fminf(cornerWin, d - 0.03f);
+    }
+  }
   for (int n = 0; n < 3000; n++) {
     step();
     if (sg >= 0) { lineCorrect(LINES[sg]); crossingCorrect(ux, uy); }
     float rem = (tx - px) * ux + (ty - py) * uy;
-    if (rem < stopTol) { arrived = true; break; }
+    if (corner && !cornerSeen && lineFollowS3 && rem < cornerWin) {
+      float cm; int cn;
+      if (lineReading(cm, cn) && cn >= N_GS - 3) {
+        const float fix = rem - LINE_X;                // > 0: the robot is further on than it thought
+        px += fix * ux; py += fix * uy; rem = LINE_X; cornerSeen = true;
+        logf_("[S3] corner tape seen (%d dark): position moved %+.0f mm along the leg", cn, fix * 1000);
+      }
+    }
+    if (rem < stopTol) {
+      if (corner && !cornerSeen && lineFollowS3 && (!creeping || hypotf(px - creepX, py - creepY) < 0.06f)) {
+        if (!creeping) { creeping = true; creepX = px; creepY = py; }   // no corner tape yet: creep on up to 6 cm
+      } else { arrived = true; break; }
+    }
     float lat = -(tx - px) * uy + (ty - py) * ux, e = wrapA(hd - yaw);
     float wi = 0;
     if (lineFollowS3 && sg >= 0 && !reverse) {
@@ -2393,7 +2426,10 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
     float acc = carrying ? CARRY_ACC : S3_ACC;       // Fix 4: gentle starts (no wheel spin), gentler with a piece
     // 12 Dec (team: Section 3 jumped at the start): speed up at <= 0.5 m/s^2 (was acc + 0.01 m/s a step ~ 1.7 m/s^2)
     const float up = fminf(acc, 0.3f) * STEP_S + 0.002f;   // 12 Dec: very slow start (~0.4 m/s^2)
-    float v = fminf(fminf(carrying ? CARRY_V : vMax, sqrtf(2 * acc * rem) + 0.015f), fabsf(lastL + lastR) * 0.5f + up);
+    float vcap = carrying ? CARRY_V : vMax;
+    if (corner && rem < 0.15f) vcap = fminf(vcap, 0.10f);   // 12 Dec: slow into corners
+    if (creeping) vcap = fminf(vcap, 0.05f);
+    float v = fminf(fminf(vcap, sqrtf(2 * fminf(acc, WHEEL_BRK) * fmaxf(rem, 0.004f)) + 0.015f), fabsf(lastL + lastR) * 0.5f + up);
     driveLR(reverse ? -v : v, clampf(4.0f * e + 12.0f * lat + wi, -1.5f, 1.5f));
   }
   stopDrive();
