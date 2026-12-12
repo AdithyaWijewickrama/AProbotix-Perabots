@@ -298,19 +298,35 @@ void sendCommand() {
   Link.write(f, sizeof(f));
 }
 
-// 12 Dec (team): show each Section 2 tile on the S3 board's RGB LED - 3 blinks in its colour (250 ms on / off).
-static uint8_t ledR = 0, ledG = 0, ledB = 0; static uint32_t ledStartMs = 0; static bool ledActive = false, ledOn = false;
+// 12 Dec (team: "use the ESP light and beep everywhere"): non-blocking signals, run from step() so driving never waits.
+//   ledSet(r, g, b, ms, blink): S3 board RGB LED (solid or 250 ms blink) for ms;  beep(n): n short beeps (90 ms, 200 ms apart)
+//   Meaning: white = start / section change, blue / green = tile or majority or our side, yellow = calibrating, red = problem.
+static uint8_t ledR = 0, ledG = 0, ledB = 0; static uint32_t ledStartMs = 0, ledDurMs = 0;
+static bool ledActive = false, ledOn = false, ledBlink = false;
+static uint8_t buzzLeft = 0; static uint32_t buzzNextMs = 0, buzzEndMs = 0;
+void ledSet(uint8_t r, uint8_t g, uint8_t b, uint32_t ms, bool blink) {
+  ledR = r; ledG = g; ledB = b; ledDurMs = ms; ledBlink = blink; ledStartMs = millis(); ledActive = true; ledOn = !ledOn;
+}
+void beep(int n) { buzzLeft = (uint8_t)n; buzzNextMs = millis(); }
+#define LED_WHITE 70, 70, 70
+#define LED_BLUE 0, 0, 90
+#define LED_GREEN 0, 90, 0
+#define LED_RED 90, 0, 0
+#define LED_YELLOW 80, 60, 0
 void ledTileBlink(bool blue) {
-  ledR = 0; ledG = blue ? 0 : 60; ledB = blue ? 60 : 0;
-  ledStartMs = millis(); ledActive = true;
+  if (blue) ledSet(LED_BLUE, 1500, true); else ledSet(LED_GREEN, 1500, true);
+  beep(1);
 }
 void ledTick() {
+  const uint32_t now = millis();
+  if (buzzEndMs && now >= buzzEndMs) { out.out &= ~OUT_BUZZER; buzzEndMs = 0; }
+  if (buzzLeft && !buzzEndMs && now >= buzzNextMs) { out.out |= OUT_BUZZER; buzzEndMs = now + 90; buzzNextMs = now + 200; buzzLeft--; }
 #if defined(RGB_BUILTIN) && !defined(SIL)
   if (!ledActive) return;
-  const uint32_t t = millis() - ledStartMs;
-  const bool on = t < 1500 && (t / 250) % 2 == 0;
+  const uint32_t t = now - ledStartMs;
+  const bool on = t < ledDurMs && (!ledBlink || (t / 250) % 2 == 0);
   if (on != ledOn) { rgbLedWrite(RGB_BUILTIN, on ? ledR : 0, on ? ledG : 0, on ? ledB : 0); ledOn = on; }
-  if (t >= 1500) ledActive = false;
+  if (t >= ledDurMs) { ledActive = false; if (ledOn) { rgbLedWrite(RGB_BUILTIN, 0, 0, 0); ledOn = false; } }
 #endif
 }
 
@@ -361,6 +377,9 @@ void step() {
     out.out &= ~(OUT_BUZZER | OUT_TCS_FLOOR | OUT_TCS_FRONT);
     sendCommand();
     show("STOPPED BY K4", "Restarting safely");
+#if defined(RGB_BUILTIN) && !defined(SIL)
+    rgbLedWrite(RGB_BUILTIN, 90, 0, 0);
+#endif
     logf_("K4 STOP: wheel commands zeroed");
     for (int i = 0; i < 4; ++i) { delay(20); sendCommand(); }
     ESP.restart();
@@ -1018,6 +1037,8 @@ void showMajority() {
   tileTotals(nb, ng);
   const int led = nb > ng ? OUT_LED_BLUE : ng > nb ? OUT_LED_GREEN : 0;
   out.out = (out.out & ~(OUT_LED_BLUE | OUT_LED_GREEN)) | led;
+  if (nb > ng) ledSet(LED_BLUE, 2500, false); else if (ng > nb) ledSet(LED_GREEN, 2500, false); else ledSet(LED_RED, 2500, true);
+  beep(2);
   logf_("explored. blue=%d green=%d -> %s (ToF-centred steps %d)", nb, ng,
         nb == ng ? "no majority" : nb > ng ? "BLUE" : "GREEN", tofCentreN);
   // v4.6x3: the maze map in the log, one line per row (top row first): per cell colour (B G . = floor ? = not decided)
@@ -2536,6 +2557,8 @@ bool pickPiece(int clan) {
   liftSet(true, 0.6f);                           // carry it 15 mm above the floor
   carrying = true;
   logf_("[S3] picked %s piece", clan == BLUE ? "BLUE" : "GREEN");
+  if (clan == BLUE) ledSet(LED_BLUE, 1200, false); else ledSet(LED_GREEN, 1200, false);
+  beep(1);
   return driveLine(COLLECT_JUNC.x, COLLECT_JUNC.y);
 }
 bool placePiece(int pos) {
@@ -2548,6 +2571,8 @@ bool placePiece(int pos) {
   gripSet(false, 0.5f);
   carrying = false;
   logf_("[S3] piece released in position %d at (%.2f, %.2f)", pos, c.x, c.y);
+  ledSet(LED_WHITE, 1200, true);
+  beep(2);
   if (!driveLine(ax, c.y, 0.08f, false, false)) return false;
   gripSet(true, 0.4f);
   return true;
@@ -2787,6 +2812,7 @@ int boardLook(int seen[10]) {
   for (int q = 1; q <= 9; q++) if (seen[q]) k += snprintf(txt + k, sizeof(txt) - k, "%d:%c ", q, seen[q] == BLUE ? 'B' : 'G');
   txt[k] = 0;
   logf_("[S3] camera board look (%d frames, fitted pitch %.1f deg): %s", frames, pitchFit * 57.2958f, k ? txt : "nothing");
+  if (nb == 2 && ng == 2) { ledSet(LED_WHITE, 1000, false); beep(1); } else { ledSet(LED_YELLOW, 1000, true); }
   { char l1[22]; snprintf(l1, sizeof(l1), "CAM %dB %dG %df", nb, ng, frames); show(l1, k ? txt : "nothing"); waitS(2.0f); }   // 12 Dec: OLED
   if (nb == 2 && ng == 2) return 1;
   logf_("[S3] camera board look incomplete -> the ToF inspection decides");
@@ -2858,6 +2884,8 @@ void stopSection3(const char *reason) {
   stopDrive();
   logf_("[S3] stopped: %s", reason);
   show("SECTION 3 STOPPED", reason);
+  ledSet(LED_RED, 4000, true);
+  beep(3);
 }
 
 void runPhase3(bool restart) {
@@ -2884,6 +2912,8 @@ void runPhase3(bool restart) {
   int clan = nb >= ng ? BLUE : GREEN;
   out.out = (out.out & ~(OUT_LED_BLUE | OUT_LED_GREEN)) | (clan == BLUE ? OUT_LED_BLUE : OUT_LED_GREEN);
   logf_("[S3] robot plays for the %s", clan == BLUE ? "Blue Sentinels (cylinder)" : "Green Keepers (cube)");
+  if (clan == BLUE) ledSet(LED_BLUE, 2000, true); else ledSet(LED_GREEN, 2000, true);
+  beep(1);
   {
     char l1[24], l2[24];
     snprintf(l1, sizeof(l1), "B%d G%d R%d L%d", nb, ng, R, L);
@@ -2936,6 +2966,8 @@ void runPhase3(bool restart) {
   logf_("[S3] reached the END zone  t=%.1fs (line following: %lu of %lu drive steps on the tape)", tSim,
         (unsigned long)lfSteps, (unsigned long)lfAll);
   { char l2[24]; snprintf(l2, sizeof(l2), "END C%d  %.1f s", win, tSim); show("MISSION COMPLETE", l2); }
+  if (clan == BLUE) ledSet(LED_BLUE, 8000, true); else ledSet(LED_GREEN, 8000, true);
+  beep(3);
   logf_("==================== MISSION COMPLETE ====================");
   out.out |= OUT_BUZZER; waitS(0.5f); out.out &= ~OUT_BUZZER;
 }
@@ -2952,7 +2984,7 @@ void whiteBalance() {
   // floor look like tiles in 17 cells. Refuse a floor white below 60 counts per channel and keep the old one.
   if (n && f[0] / n >= 60 && f[1] / n >= 60 && f[2] / n >= 60) { for (int k = 0; k < 3; k++) whiteF[k] = fmaxf(1, f[k] / n); }
   else { logf_("white balance floor REJECTED (%.0f %.0f %.0f < 60: not white paper?) - kept %.0f %.0f %.0f", n ? f[0] / n : 0, n ? f[1] / n : 0, n ? f[2] / n : 0, whiteF[0], whiteF[1], whiteF[2]);
-         show("CAL: TCS REJECTED", "use white paper"); for (int b = 0; b < 3; b++) { out.out |= OUT_BUZZER; waitS(0.1f); out.out &= ~OUT_BUZZER; waitS(0.1f); } }
+         show("CAL: TCS REJECTED", "use white paper"); ledSet(LED_RED, 3000, true); for (int b = 0; b < 3; b++) { out.out |= OUT_BUZZER; waitS(0.1f); out.out &= ~OUT_BUZZER; waitS(0.1f); } }
   // camera: average the lower middle of the picture (the white paper on the floor in front of the robot)
   float cr = 0, cg = 0, cb = 0; int cn = 0;
   for (int v = CAM_H / 2; v < CAM_H; v++)
@@ -3073,6 +3105,7 @@ void setup() {
   }
   logf_("GuardianBot ready (maze colour: %s)", MAZE_TCS_ON_DEMAND ? "camera, TCS on demand" :
         (MAZE_CAMERA_ONLY ? "camera only" : (CAM_TILES ? "camera and TCS" : "TCS floor sensor only")));
+  ledSet(LED_WHITE, 800, false); beep(1);              // 12 Dec: ready signal
 }
 
 void loop() {
@@ -3124,9 +3157,12 @@ void loop() {
   // 12 Dec (team): K1 = full run (normal speeds), K2 = full run FAST, K3 = calibration (white paper), K4 = STOP.
   if (rise & KEY_S3) {
     show("CAL: white paper", "under + in front");
+    ledSet(LED_YELLOW, 4000, false);
     waitS(1.0f);
     whiteBalance();
     show("CAL done", "1GO 2FAST 3CAL 4STOP");
+    ledSet(LED_WHITE, 800, false);
+    beep(1);
     waitS(1.5f);
     return;
   }
@@ -3144,6 +3180,8 @@ void loop() {
     webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs.store(0);
 #endif
     show((rise & KEY_MAZE) ? "GO FAST" : "GO", "keep still 1.4 s");
+    ledSet(LED_WHITE, 1400, false);
+    beep((rise & KEY_MAZE) ? 2 : 1);
     out.out = MAZE_CAMERA_ONLY && (rise & KEY_MAZE) ? 0 : OUT_TCS_FLOOR;
     out.ctl = CTL_ZERO_ODOM | CTL_GYRO_CAL;
     for (int i = 0; i < 70; i++) step();                // gyro bias re-measure (robot still, 1.4 s)
@@ -3161,6 +3199,8 @@ void loop() {
         logSection2(false, tSim);
         logf_("maze incomplete, saved clues retained: entrance not identified");
         show("MAZE INCOMPLETE", "Check start pose");
+        ledSet(LED_RED, 4000, true);
+        beep(3);
         senseHook = nullptr;
         out.out &= ~OUT_TCS_FLOOR;
 #ifdef WEB_DEBUG
@@ -3213,6 +3253,8 @@ void loop() {
       return;
 #endif
       show("SECTION 2 maze", "");
+      ledSet(LED_WHITE, 1000, true);
+      beep(1);
       if (MAZE_CAMERA_ONLY) out.out &= ~OUT_TCS_FLOOR;
       const float mazeStart = tSim;
       const bool reachedExit = enterMaze() && runMaze();
@@ -3221,6 +3263,7 @@ void loop() {
       out.out &= ~OUT_TCS_FLOOR;
       if (reachedExit) {
         logf_("section 2 maze done t=%.1fs", tSim);
+        beep(2);
 #if defined(SIL) && defined(SIL_S2_ONLY)
         fullStop();
 #else
@@ -3230,6 +3273,8 @@ void loop() {
         fullStop();
         logf_("maze incomplete, saved clues retained");
         show("MAZE INCOMPLETE", "Check route / tiles");
+        ledSet(LED_RED, 4000, true);
+        beep(3);
       }
     }
     senseHook = nullptr;
