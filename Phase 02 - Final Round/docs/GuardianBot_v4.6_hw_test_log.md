@@ -13,6 +13,29 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 - Dashboard maze wall-steering gain
+
+- Team-designated preferred firmware: the `esp32s3_brain_web_floor_team_maze` build with the wall-gain slider. Local image: `offline-build/fieldkit/s1-sufficient-gap-034804/guardianbot-team-maze-wall-slider.bin`. SHA-256: `372d5dd592a76cf9550b2a4610b962bc730e67c285fd9424d238cad8907d43e0`. Build verified. Upload and physical validation of this exact image are pending.
+
+- Added an idle-only dashboard slider for the Section 2 side-wall ToF steering gain. It saves 3.0 to 6.0 in 0.1 steps, starting from 3.5 without a saved setting. The map-only controller and the steering cap stay as before. Built the team-maze ESP32-S3 image and checked the dashboard JavaScript syntax. The ESP32-S3 did not respond over Wi-Fi, so this build was not uploaded.
+
+## 12 Dec 2026 - Mission firmware restored; K2 attempt interrupted by brownout
+
+- Restored the team-maze build over Wi-Fi. Verified TCS-only tile sensing, the c4r1-c5r1 wall on both sides, and the 5-degree lift startup command. The dashboard recorded one brownout before K2 and another while the OLED state was GO. The robot returned to idle before entering Section 2. Battery input during GO was 11.65-11.69 V. Section 3 did not start.
+
+## 12 Dec 2026 - Test bench uploaded over Wi-Fi
+
+- Built and uploaded `esp32s3_testbench` to the ESP32-S3. The uploader warned about its final reply. After reboot, the test bench dashboard and its status endpoint responded, and the Mega link reported 50 frames/s. No actuator tests were started.
+
+## 12 Dec 2026 - Lift startup and pickup grip
+
+- The brain sets the startup lift 5 degrees above calibrated down, within the lift limit. On pickup it opens the grip to the measured 50-degree limit with the lift raised, then narrows to 30 degrees before lowering. The combined build was uploaded over Wi-Fi and the startup lift angle was confirmed in the dashboard. Physical pickup remains unverified.
+
+## 12 Dec 2026 - Prefer shorter Section 1 routes with normal clearance
+
+- Removed the extra A* preference for wider gaps once normal clearance is met. Kept wall and obstacle clearance thresholds, the tight-route cost, braking, and steering constants. The full Webots run on the supplied maze finished Section 1 in 61.3 s with no recorded Section 1 contacts, matched all four maze clues, and reached END. The judge recorded one contact near pickup.
+- Built and uploaded the team-maze profile with both fixes over Wi-Fi. The uploader warned about its final reply. The brain reported a software/upload restart, and live telemetry confirmed the c4r1-c5r1 boundary marked as a wall from both cells.
+
 ## 12 Dec 2026 - Section 2 replay on the team's practice map
 
 - The optional `esp32s3_brain_web_floor_team_maze` build treats the known c4r1-c5r1 boundary as a wall and prevents range votes or a rescan from reopening it. One Section 2-only Webots run on the supplied layout reached the exit in 184.2 s with no recorded body contacts. All five TCS tile positions and clues 3 blue, 2 green, 5 right, 4 left matched the layout. No board was flashed.

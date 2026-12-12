@@ -114,7 +114,8 @@ bool haveTele = false;
 int32_t lastEncL = 0, lastEncR = 0;
 bool firstStep = true;
 float lastL = 0, lastR = 0;          // commanded wheel speeds, m/s
-Command out = {0, 0, GRIP_CLOSED, LIFT_DOWN, 0, 0};   // claw closed and down (inside the 20 cm box)
+static constexpr uint8_t LIFT_REST_OFFSET = 5;  // Degrees above the calibrated down position at startup.
+Command out = {0, 0, GRIP_CLOSED, LIFT_REST_OFFSET, 0, 0};
 float whiteF[3] = {TCS_WHITE_DEFAULT, TCS_WHITE_DEFAULT, TCS_WHITE_DEFAULT};
 float whiteX[3] = {TCS_WHITE_DEFAULT, TCS_WHITE_DEFAULT, TCS_WHITE_DEFAULT};   // TCS white balance (counts on white)
 void (*senseHook)() = nullptr;
@@ -1147,12 +1148,15 @@ bool frontBrakeNeeded() {
   return D[US_FRONT] < US_STOP + braking || D[TOF_FRONT] < TOF_STOP + braking;
 }
 
+static constexpr float MAZE_WALL_GAIN_MIN = 3.0f, MAZE_WALL_GAIN_MAX = 6.0f;
+static float mazeWallGain = 3.5f;
+
 void mazeSteer(float v, float hd, float lat, bool walls) {
   float lateralGain = 3.0f;
   float tl;
   if (walls && fabsf(wrapA(yaw - hd)) < 0.35f && tofLat(hd, tl)) {
     lat = tl;
-    lateralGain = 3.5f;
+    lateralGain = mazeWallGain;
     if (fabsf(tl) > 0.025f && v > 0.10f) v = 0.10f;
     tofCentreN++;
   }
@@ -1519,7 +1523,8 @@ bool astar(float sx, float sy, float gx, float gy, float hard = R_HARD) {
       int k2 = b * NX + a;
       float cl = clearD[k2];
       if (cl < hard && (abs(a - si) > ESC || abs(b - sj) > ESC || cl < escMin)) continue;
-      float m = cl < R_INF ? 25.0f : cl < R_SOFT ? 1.0f + 2.5f * (R_SOFT - cl) / (R_SOFT - R_INF) : 1.0f;
+      // Once a cell meets normal clearance, rank it by travel distance.
+      float m = cl < R_INF ? 25.0f : 1.0f;
       float d2 = e.d + (q < 4 ? 1.0f : 1.41421356f) * m;
       if (d2 < bestA[k2]) {
         bestA[k2] = d2; prevA[k2] = e.k;
@@ -2289,8 +2294,17 @@ bool pickPiece(int clan) {
   float sgn = cp.y > COLLECT_JUNC.y ? 1 : -1;
   if (!go(COLLECT_JUNC) || !driveLine(cp.x, cp.y - sgn * 0.135f, 0.10f) ||
       !turnTo(wrapA(atan2f(-sgn, 0)), 0.01f)) return false;
+  const uint8_t pickupLowOpen = 30;
+  const uint8_t liftGripClearance = 11;
+  if (LIFT_UP >= liftGripClearance) {
+    liftSet(true, 0.5f);
+    out.servoL = GRIP_LIMIT;
+    waitS(0.5f);
+  }
+  // Narrow the open jaws before lowering so they clear the chassis.
+  out.servoL = pickupLowOpen;
+  waitS(0.3f);
   liftSet(false, 0.3f);
-  gripSet(false);
   if (!driveLine(cp.x, cp.y - sgn * POCKET_OFF, 0.05f, true, false)) return false;
   gripSet(true, 0.6f);
   liftSet(true, 0.6f);                           // carry it 15 mm above the floor
@@ -2701,14 +2715,18 @@ void loadCalibration() {
   prefs.getBytes("tofo", TOF_OFF_MM, sizeof(TOF_OFF_MM));
   float acc = prefs.getFloat("acc", 0), brk = prefs.getFloat("brk", 0), tacc = prefs.getFloat("tacc", 0),
         tw = prefs.getFloat("tw", 0);
+  float wallGain = prefs.getFloat("mazeWallGain", mazeWallGain);
   prefs.end();
   if (acc >= ACC_MIN && acc <= ACC_MAX) setAccel(acc);
   if (brk >= BRK_MIN && brk <= BRK_MAX) setBrake(brk);
   if (tacc >= TACC_MIN && tacc <= TACC_MAX) TURN_ACC = tacc;
   if (tw >= TW_MIN && tw <= TW_MAX) TURN_WCAP = tw;
+  if (wallGain >= MAZE_WALL_GAIN_MIN && wallGain <= MAZE_WALL_GAIN_MAX) mazeWallGain = wallGain;
   if (cpr > 100) ENC_CPR = cpr;
   if (lens > 0.2f && lens < 2.5f) { LENS_HFOV = lens; CAM_FOV = lens < 0.90f ? lens : 0.90f; }
-  out.servoL = GRIP_CLOSED; out.servoR = LIFT_DOWN;
+  out.servoL = GRIP_CLOSED;
+  out.servoR = min<int>(LIFT_LIMIT, LIFT_DOWN + LIFT_REST_OFFSET);
+  logf_("Lift startup angle: %u deg", out.servoR);
   logf_("calibration: acceleration %.2f m/s^2, braking %.2f m/s^2, turn spin-up %.1f rad/s^2, turn speed %.2f rad/s",
         WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP);
   logf_("calibration: ENC_CPR %.0f  lens %.2f rad  grip %u/%u  lift %u/%u", ENC_CPR, LENS_HFOV, GRIP_OPEN, GRIP_CLOSED,

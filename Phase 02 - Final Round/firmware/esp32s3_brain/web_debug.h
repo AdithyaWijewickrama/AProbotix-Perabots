@@ -86,6 +86,8 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
   <div class="row">Turn spin-up <input type="range" id="tacc" min="1.0" max="12.0" step="0.5"><b id="taccv">-</b> rad/s&sup2;</div>
   <div class="row">Turn speed <input type="range" id="tw" min="0.50" max="2.50" step="0.05"><b id="twv">-</b> rad/s</div>
   <div class="row"><button id="mdef">Motion defaults</button></div>
+  <div class="row"><label for="wallgain">Maze wall-steering gain</label> <input type="range" id="wallgain" min="3.0" max="6.0" step="0.1" disabled><b id="wallgainv">-</b></div>
+  <div class="note" id="wallgainmsg" role="status">Adjust while idle. Saved on the robot.</div>
   <div class="row">Test turn on the spot <button class="tt" data-d="-90">-90&deg;</button><button class="tt" data-d="-45">-45&deg;</button>
    <button class="tt" data-d="45">+45&deg;</button><button class="tt" data-d="90">+90&deg;</button></div>
   <div class="row"><label><input type="checkbox" id="fresh"> use the newest Mega data (v4.6g turn fix; untick = old way, before/after test only)</label></div>
@@ -110,6 +112,14 @@ $("#vmax").oninput=()=>{$("#vmaxv").textContent=(+$("#vmax").value).toFixed(2);a
 const MOT=[["acc",2],["brk",2],["tacc",1],["tw",2]];
 for(const[k,n]of MOT){$("#"+k).oninput=()=>{$("#"+k+"v").textContent=(+$("#"+k).value).toFixed(n)};
  $("#"+k).onchange=()=>api("api/set?k="+k+"&v="+$("#"+k).value);}
+const wallGain = $("#wallgain");
+wallGain.oninput=()=>{$("#wallgainv").textContent=(+wallGain.value).toFixed(1)};
+wallGain.onchange=async()=>{
+  try {
+    const response=await api("api/set?k=wallgain&v="+wallGain.value);
+    $("#wallgainmsg").textContent=response.ok?"Saved on the robot.":await response.text();
+  } catch(e) { $("#wallgainmsg").textContent="Could not save the gain."; }
+};
 $("#mdef").onclick=()=>api("api/set?k=mdef");
 for(const b of document.querySelectorAll(".tt"))b.onclick=()=>api("api/turn?d="+b.dataset.d);
 $("#fresh").onchange=()=>api("api/set?k=fresh&v="+($("#fresh").checked?1:0));
@@ -132,6 +142,8 @@ function render(){
  $("#link").textContent=S.link?"Mega link ok":"Mega link LOST";$("#link").className="pill "+(S.link?"ok":"bad");
  $("#bat").textContent="battery "+(S.vbat/1000).toFixed(2)+" V";$("#bat").className="pill "+(S.vbat>10200?"ok":"bad");
  for(const[k,n]of MOT)if(document.activeElement!==$("#"+k)&&S[k]!==undefined){$("#"+k).value=S[k];$("#"+k+"v").textContent=S[k].toFixed(n)}
+ wallGain.disabled=S.running||S.wallgain===undefined;
+ if(document.activeElement!==wallGain&&S.wallgain!==undefined){wallGain.value=S.wallgain;$("#wallgainv").textContent=S.wallgain.toFixed(1)}
  if(S.fresh!==undefined)$("#fresh").checked=S.fresh;
  if(document.activeElement!==$("#vmax")){$("#vmax").value=S.vmax;$("#vmaxv").textContent=S.vmax.toFixed(2)}
  $("#run").innerHTML=kv([["pose",`x ${(S.x*100).toFixed(1)} cm, y ${(S.y*100).toFixed(1)} cm, heading ${S.h.toFixed(1)}°`],
@@ -184,10 +196,10 @@ String webStatusJson(uint32_t since) {
   s.reserve(webRunning ? 1500 : 6000);
   char b[640];
   snprintf(b, sizeof(b), "{\"state\":\"%s\",\"running\":%s,\"t\":%.2f,\"x\":%.4f,\"y\":%.4f,\"h\":%.2f,\"gz\":%.2f,\"vbat\":%u,"
-           "\"eL\":%ld,\"eR\":%ld,\"gr\":%.2f,\"cpr\":%.1f,\"rw\":%.4f,\"ht\":%.4f,\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"stk\":%u,\"heap\":%u,\"blk\":%u,\"seq\":%u,\"wmax\":%u,\"d\":[",
+           "\"eL\":%ld,\"eR\":%ld,\"gr\":%.2f,\"cpr\":%.1f,\"rw\":%.4f,\"ht\":%.4f,\"link\":%s,\"vmax\":%.2f,\"acc\":%.2f,\"brk\":%.2f,\"tacc\":%.1f,\"tw\":%.2f,\"wallgain\":%.1f,\"fresh\":%s,\"legs\":%d,\"replans\":%d,\"spins\":%d,\"stk\":%u,\"heap\":%u,\"blk\":%u,\"seq\":%u,\"wmax\":%u,\"d\":[",
            webState, webRunning ? "true" : "false", tSim, px, py, yaw * 57.2958f, tele.gz * 57.2958f, tele.vbat_mv,
            (long)tele.encL, (long)tele.encR, tele.yaw * 57.2958f, ENC_CPR, R_WHEEL, HALF_TRACK,
-           WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, teleFresh ? "true" : "false", webLegs, webReplans, webSpins,
+           WEB_LINK_OK() ? "true" : "false", V_MAX, WHEEL_ACC, WHEEL_BRK, TURN_ACC, TURN_WCAP, mazeWallGain, teleFresh ? "true" : "false", webLegs, webReplans, webSpins,
            (unsigned)rtcCrumbStk, (unsigned)rtcCrumbHeap, (unsigned)rtcCrumbBlk, (unsigned)wlogSeq, (unsigned)webPollMaxUs.load());
   s += b;
   bool firstD = true;
@@ -637,6 +649,21 @@ void webBegin() {
     }
     if (k == "vmax") V_MAX = constrain(bweb.arg("v").toFloat(), 0.10f, 0.45f);
     float v = bweb.arg("v").toFloat();
+    if (k == "wallgain") {
+      if (!(v >= MAZE_WALL_GAIN_MIN && v <= MAZE_WALL_GAIN_MAX)) {
+        bweb.send(400, "text/plain", "Gain must be between 3.0 and 6.0.");
+        return;
+      }
+      const float gain = roundf(v * 10.0f) / 10.0f;
+      prefs.begin("gb", false);
+      bool saved = prefs.putFloat("mazeWallGain", gain) == sizeof(gain);
+      prefs.end();
+      if (!saved) { bweb.send(500, "text/plain", "Could not save the gain."); return; }
+      mazeWallGain = gain;
+      logf_("Maze wall-steering gain saved: %.1f", mazeWallGain);
+      bweb.send(200, "text/plain", "ok");
+      return;
+    }
     bool mot = true;
     if (k == "acc") setAccel(constrain(v, ACC_MIN, ACC_MAX));
     else if (k == "brk") setBrake(constrain(v, BRK_MIN, BRK_MAX));
