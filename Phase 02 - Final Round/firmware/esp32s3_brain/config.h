@@ -163,7 +163,7 @@ static const float GYRO_K_CCW = 1.0141f, GYRO_K_CW = 1.0011f;
 static const float TOF_MIN = 0.031f;       // VL53L0X reads 30 mm for anything nearer
 static const float TOF_MAP_MAX = 0.80f;    // map only the first 80 cm (noise grows with range)
 static const float US_MAP_MAX = 0.40f;
-static const float S1_TOF_MAP = 0.45f;     // v4.6d Section 1 map ranges: wide beams put far hits into gaps
+static const float S1_TOF_MAP = 0.30f;   // 12 Dec arena: was 0.45 - far, wide beams closed narrow gaps (G3 then did Section 1 on the arena layout)     // v4.6d Section 1 map ranges: wide beams put far hits into gaps
 static const float S1_US_MAP = 0.25f;
 static const float US_STOP = 0.035f;       // front bumper distances
 static const float TOF_STOP = 0.036f;
