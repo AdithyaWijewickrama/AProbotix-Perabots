@@ -124,6 +124,9 @@ CamGain camGain;                     // camera white balance (K4 on white paper)
 // ---- camera frames
 uint16_t camImg[CAM_W * CAM_H];
 bool camNew = false;
+// 12 Dec (team: "remove the camera completely from Section 2"): true while Section 2 runs - the camera task grabs no
+// frames and look() uses none. Section 1 (box check) and Section 3 (board look) keep the camera.
+volatile bool camPause = false;
 uint32_t camFrames = 0;
 uint16_t camHi[CAM_HI_W * CAM_HI_H];  // Fix 4: 96 x 64 grid for the Section 3 board look (made only on request)
 bool camHiNew = false;
@@ -172,6 +175,7 @@ void cameraTask(void *) {
   if (!camFullBuf) camFullBuf = (uint16_t *)heap_caps_malloc(160 * 120 * 2, MALLOC_CAP_SPIRAM);
 #endif
   for (;;) {
+    if (camPause) { vTaskDelay(20); continue; }   // Section 2: camera off
 #ifdef WEB_DEBUG
     fo = (full && millis() - camFullAskMs < 2000) ? full : nullptr;
 #endif
@@ -723,6 +727,7 @@ bool canSee(float cx, float cy, int tc, int tr) {
 void look() {
   if (CAM_TILES && camNew) lastMazeFrame = tSim;
   cameraExploration = CAM_TILES && tSim - lastMazeFrame < 0.6f;
+  if (camPause) { camNew = false; cameraExploration = false; }   // Section 2: no camera frames (floor sensor below still runs)
   if (fabsf(gyroZ()) > 1.0f || !cameraExploration) camNew = false;
   if (fabsf(gyroZ()) > 1.0f) {
     if (MAZE_TCS_ON_DEMAND) out.out &= ~OUT_TCS_FLOOR;
@@ -1082,6 +1087,12 @@ void findUnreadBeyond(int startC, int startR) {
   flood(unreadBeyond, tail, reachable);
 }
 
+// 12 Dec (team: "turns at walls that already completed", "stops at walls for no reason"): during exploration the
+// robot went back to walls next to unread cells, turned to face each one and stood 0.5 s to re-measure it. Off by
+// default now; the re-check of a wall that blocks the only way to the exit (recheckGoal, after exploring) is kept.
+#ifndef MAZE_UNREAD_RESCAN
+#define MAZE_UNREAD_RESCAN 0
+#endif
 bool needsBoundaryScan(int c, int r, int h) {
   return !(checkedWalls[c][r] & (1u << h)) &&
          (edge(c, r, h) == WALL || (stalledEdges[c][r] & (1u << h)));
@@ -1141,8 +1152,10 @@ bool nextPlan(int c, int r, int h) {
     // Fix 3 (test plan): a possible dead end can lie behind openings not mapped yet. "No route through known
     // openings" is not "explored": try through unknown edges too (walls get found on the way).
     if (plan(c, r, h, exploreGoal, true, true)) return true;
+#if MAZE_UNREAD_RESCAN
     findUnreadBeyond(c, r);
     if (plan(c, r, h, unreadBoundaryGoal, false, false)) { rechecking = true; return true; }
+#endif
     if (MAZE_CAMERA_ONLY) {
       for (int col = 0; col < COLS; col++) for (int row = 0; row < ROWS; row++) {
         if (needed(col, row)) {
@@ -2982,6 +2995,7 @@ void runPhase3(bool restart) {
   senseHook = nullptr;
   logf_("========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========");
   int nb, ng, R, L;
+  bool cluesGuessed = false;                     // turn counts clamped to 1..9 = not a sure board
   if (restart) {
     if (!loadClues(nb, ng, R, L)) return stopSection3("No restart clues");
     logf_("[S3] restart - clues from flash: blue=%d green=%d right=%d left=%d", nb, ng, R, L);
@@ -2992,6 +3006,7 @@ void runPhase3(bool restart) {
     // turn counts clamped to 1..9; a colour tie or a missing colour still stops it.
     const int R0 = R, L0 = L;
     R = R < 1 ? 1 : R > 9 ? 9 : R; L = L < 1 ? 1 : L > 9 ? 9 : L;
+    cluesGuessed = true;
     if (!usableClues(nb, ng, R, L)) return stopSection3("Invalid maze clues");
     logf_("[S3] maze turn clues out of range (right %d left %d) - playing with right %d left %d", R0, L0, R, L);
   } else if (!completeClues(nb, ng, R, L)) {
@@ -3026,18 +3041,25 @@ void runPhase3(bool restart) {
   lineFollowS3 = true; lfSteps = lfAll = 0;      // v4.6x8: steer on the tape from here to the END
   if (!driveLine(EXIT_JUNC.x, EXIT_JUNC.y, 0.10f)) return stopSection3("Board approach failed");   // 12 Dec: slow, on the tape
   int seenB[10];
-  int lookResult = boardLook(seenB);
-  if (lookResult < 0) return stopSection3("Board turn failed");
-  if (lookResult == 1) {
-    memcpy(board, seenB, sizeof(board));
+  int clueLine[3];
+  // 12 Dec (team): "do not go for checks if the clues give the correct order" - four usable clues place all four
+  // pieces; with a winning move from them, no camera board look and no ToF inspection.
+  if (!incomplete && !cluesGuessed && winningCell(clan, clueLine)) {
+    logf_("[S3] the clues give the whole board - no board look, no inspection");
   } else {
-    for (int p = 1; p <= 9; ++p)
-      if (seenB[p] && seenB[p] != board[p]) incomplete = true;
-    int lines[3];
-    if (incomplete || !winningCell(clan, lines)) {
-      int occupied[10];
-      int count = inspectBoard(occupied);
-      if (!resolveBoard(seenB, occupied, count)) return stopSection3("Board unresolved");
+    int lookResult = boardLook(seenB);
+    if (lookResult < 0) return stopSection3("Board turn failed");
+    if (lookResult == 1) {
+      memcpy(board, seenB, sizeof(board));
+    } else {
+      for (int p = 1; p <= 9; ++p)
+        if (seenB[p] && seenB[p] != board[p]) incomplete = true;
+      int lines[3];
+      if (incomplete || !winningCell(clan, lines)) {
+        int occupied[10];
+        int count = inspectBoard(occupied);
+        if (!resolveBoard(seenB, occupied, count)) return stopSection3("Board unresolved");
+      }
     }
   }
   int line[3] = {0, 0, 0};
@@ -3301,6 +3323,7 @@ void loop() {
 #ifdef WEB_DEBUG
     webRunning = true; webLegs = webReplans = webSpins = 0; webPollMaxUs.store(0);
 #endif
+    camPause = false;
     show(testOnly == 1 ? "TEST S1 only" : testOnly == 2 ? "TEST S2 only" : testOnly == 3 ? "TEST S3 only" :
          fast ? "GO FAST" : "GO", "keep still 1.4 s");
     if (testOnly) ledSet(LED_YELLOW, 1400, false); else ledSet(LED_WHITE, 1400, false);
@@ -3387,11 +3410,13 @@ void loop() {
       return;
 #endif
       show("SECTION 2 maze", "");
+      camPause = true; camNew = false;                  // 12 Dec (team): no camera in Section 2
       ledSet(LED_WHITE, 1000, true);
       beep(1);
       if (MAZE_CAMERA_ONLY) out.out &= ~OUT_TCS_FLOOR;
       const float mazeStart = tSim;
       const bool reachedExit = enterMaze() && runMaze();
+      camPause = false;                                 // Section 3 board look needs the camera again
       logSection2(reachedExit, mazeStart);
       senseHook = nullptr;
       out.out &= ~OUT_TCS_FLOOR;
