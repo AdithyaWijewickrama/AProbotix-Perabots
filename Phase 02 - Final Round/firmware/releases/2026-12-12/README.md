@@ -1,0 +1,45 @@
+# Competition firmware images – 12 Dec 2026
+
+Every folder is a **no-Wi-Fi competition build** of the ESP32-S3 brain (rulebook 4.2), ready to flash over USB.
+Checked: no Wi-Fi network name and no password inside any image. **No practice-maze wall** (`PRACTICE_C4R1_WALL` off).
+Section 2 uses the **floor colour sensor** unless the folder says camera. The Mega (`mega_body`) is not changed.
+
+| Folder | Commit · git tag | Keys (idle OLED) | Proven on the robot | Use |
+|---|---|---|---|---|
+| `A_9dc08b5_floor_signals` | `9dc08b5` · `release-2026-12-12-A-floor-B-camera` | `1GO 2FAST 3CAL 4STOP` | not yet = G3 + LED / beep signals only | **first choice**: flash, one K1 check, else G3 |
+| `G3_c2c1536_keys_floor` | `c2c1536` · `good-c2c1536-keys-full-run` | `1GO 2FAST 3CAL 4STOP` | **yes** – full run "went well" (team, ~09:00) | last proven, same keys as A |
+| `G2_7bcb851_competition-final_floor` | `7bcb851` · `competition-final-2026-12-12` | `1:GO 2:MAZE 4:STOP` | **yes** – Section 3 camera board look worked (team, ~08:15) | old keys (K3 = Section 3 restart) |
+| `G1_1af045e_mission-complete_floor` | `1af045e` · `good-1af045e-mission-complete` | `1:GO 2:MAZE 4:STOP` | the same code (Wi-Fi practice build) did **MISSION COMPLETE 438.9 s**, Section 2 5/5 tiles; this no-Wi-Fi image itself not run | old keys; Section 3 camera falls back to the ToF check |
+| `B_9dc08b5_camera_UNTESTED` | `9dc08b5` | `1GO 2FAST 3CAL 4STOP` | **no** | Section 2 by camera (+ floor sensor for unsure cells); only if the floor sensor fails |
+
+**Keys.** A / B / G3: K1 = full run · K2 = full run FAST · K3 = calibration (white paper under + in front) · K4 = STOP.
+G1 / G2: K1 = go · K2 = maze start (entrance throat) · K3 = Section 3 restart from saved clues · K4 = STOP.
+
+## Flash (USB, about 30 s)
+
+1. Close every serial monitor. Battery on, S3 on USB-C (COM14 in download mode, COM15 when running).
+2. PowerShell in this folder: `.\flash.ps1 A_9dc08b5_floor_signals` (add `-Port COM15` if needed; `-Full` also writes
+   bootloader + partitions for a blank S3). App-only keeps the saved calibration.
+3. `Hash of data verified` = done. Cannot connect: hold **BOOT**, tap **RST**, release **BOOT**, run again.
+4. Unplug USB, tap RST if the OLED stays dark. A / B / G3: 1 beep + white flash = ready.
+
+Without the script (same as it does):
+`python -m esptool --chip esp32s3 --port COM14 --baud 921600 write-flash 0x10000 <folder>\firmware.bin`
+run from `D:\Programs\PlatformIO\packages\tool-esptoolpy` with `D:\Programs\PlatformIO\penv\Scripts\python.exe`.
+
+Rebuild from source: check out the tag, then in `firmware/esp32s3_brain`
+`pio run -e esp32s3_brain_floor_maze -t upload` (A, G2, G3) or `-e esp32s3_brain_cam_maze` (B).
+G1's commit has no no-Wi-Fi env: use the `esp32s3_brain_floor_maze` env text of `9dc08b5` (`-DCAM_TILES=0 -DMAZE_CAMERA_ONLY=0`).
+Check a file with `SHA256SUMS.txt`.
+
+## What worked on the robot today (evidence: `docs/GuardianBot_v4.6_hw_test_log.md`, 12 Dec entries)
+
+- **Section 1:** A* to the exit opening + west-wall x fix near the exit (s1 runs: opening reached 6 of 13, best 38.9 s);
+  goal-first look-around + at most 2 open-direction escapes (G3 run: no loop).
+- **Section 2 (floor sensor):** run 4 perfect – blue c2r3 c4r1 c7r4, green c5r3 c9r1, false c8r1 dropped, exit 332 s.
+  Kept: near side-wall ToF readings (no wall hits since), false neighbour tiles dropped, stuck edges not openings
+  (c7r4 counted), unreadable cell retried then skipped.
+- **Section 3:** ToF board inspection, pick-up, placement (position 7, line 7-5-3), END (run 4); line following on the
+  tape 81 % of drive steps; camera board look with its own camera registers + 9 views (G2: worked).
+- **Not used (did not work):** camera look-ahead maze at 104° (false tiles), divider y-fix near the exit (stopped short),
+  Wi-Fi builds with the camera board look on the robot (out of memory → restarts).
