@@ -1464,6 +1464,65 @@ void forgetNear(float rad) {
   newObs = true;
 }
 
+// 12 Dec (team, arena): camera box check in Section 1. The camera sits high on the robot and looks down at the white
+// floor: black boxes are dark. Per image column the nearest dark pixel is where a box stands on the floor (its foot,
+// projected with the floor table of buildPix). A frame is used only if the camera's box straight ahead agrees with
+// the front ToF within 6 cm; then the columns of that same box (feet within 5 cm of their neighbour) are marked, 0.25 -
+// 0.75 m ahead - its true width, where the 25 deg ToF beam smears it into gaps. Off: -DS1_CAM_BOXES=0.
+#ifndef S1_CAM_BOXES
+#define S1_CAM_BOXES 1
+#endif
+uint32_t s1CamFrames = 0, s1CamUsed = 0, s1CamMarks = 0;
+void s1CamBoxes() {
+#if S1_CAM_BOXES && !defined(PRACTICE_S1)
+  if (!camNew || nPix == 0 || fabsf(tiltNow) > 0.01f) return;
+  camNew = false;
+  if (fabsf(gyroZ()) > 0.3f) return;                     // blurred while turning
+  s1CamFrames++;
+  static float footD[CAM_W], footY[CAM_W];
+  static uint8_t bright[MAX_PIX];
+  for (int u = 0; u < CAM_W; u++) footD[u] = 9;
+  int hist[64] = {0};
+  for (int i = 0; i < nPix; i++) {
+    float r, g, b; camRGB(camImg[pixIdx[i]], camGain, r, g, b);
+    int m = (int)fminf(255, fmaxf(r, fmaxf(g, b)));
+    bright[i] = (uint8_t)m; hist[m >> 2]++;
+  }
+  int med = 0;
+  for (int acc = 0; med < 63 && acc + hist[med] < nPix / 2; med++) acc += hist[med];
+  const float th = fmaxf(40.0f, 0.55f * (med * 4 + 2));   // dark = under 55 % of the (white floor) median
+  for (int i = 0; i < nPix; i++) {
+    if (bright[i] >= th) continue;
+    int u = pixIdx[i] % CAM_W;
+    if (u < 2) continue;                                   // left edge columns read false colour (test bench)
+    if (pixGx[i] < footD[u]) { footD[u] = pixGx[i]; footY[u] = pixGy[i]; }
+  }
+  const float front = D[TOF_FRONT];
+  if (front <= TOF_MIN || front > 0.95f) return;
+  const float tofAhead = SENS[TOF_FRONT].x + front;       // robot centre -> what the front ToF sees
+  int u0 = -1; float best = 9;
+  for (int u = 0; u < CAM_W; u++)
+    if (footD[u] < 9 && fabsf(footY[u]) < 0.05f && fabsf(footD[u] - tofAhead) < best) { best = fabsf(footD[u] - tofAhead); u0 = u; }
+  if (u0 < 0 || best > 0.06f) return;                     // camera and front ToF disagree: not used
+  s1CamUsed++;
+  const float c_ = cosf(yaw), s_ = sinf(yaw), WM = 0.06f;
+  for (int dir = -1; dir <= 1; dir += 2) {
+    float prev = footD[u0];
+    for (int u = (dir < 0 ? u0 : u0 + 1); u >= 0 && u < CAM_W; u += dir) {
+      if (footD[u] >= 9 || fabsf(footD[u] - prev) > 0.05f) break;   // end of this box
+      prev = footD[u];
+      if (footD[u] < 0.25f || footD[u] > 0.75f) continue;
+      const float wx = px + c_ * footD[u] - s_ * footY[u], wy = py + s_ * footD[u] + c_ * footY[u];
+      if (wx < WM || wx > S1_W - WM || wy < WM || wy > S1_H - WM) continue;   // the arena walls are black too
+      hit((int)(wx / G), (int)(wy / G));
+      s1CamMarks++;
+    }
+  }
+  if (s1CamUsed % 50 == 1) logf_("S1 camera boxes: %lu frames, %lu agreed with the front ToF, %lu cells marked",
+                                 (unsigned long)s1CamFrames, (unsigned long)s1CamUsed, (unsigned long)s1CamMarks);
+#endif
+}
+
 void s1Sense() {
 #ifdef PRACTICE_S1
   bool fix = false;                              // no real walls: never correct the position from them
@@ -1501,6 +1560,7 @@ void s1Sense() {
       if (SENS[n].sonar) hit((int)((hx + 0.01f * cosf(a)) / G), (int)((hy + 0.01f * sinf(a)) / G));
     }
   }
+  s1CamBoxes();                                  // 12 Dec: camera box check (front ToF verified)
 }
 
 // A* -> path cells in apath (start excluded), returns count
