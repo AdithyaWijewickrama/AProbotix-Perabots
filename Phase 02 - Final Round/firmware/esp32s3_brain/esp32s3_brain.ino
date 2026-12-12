@@ -1944,7 +1944,9 @@ float s1RangeOf(int which) {
   return n == TOF_BACK ? -d : d;
 }
 
+int s1Escapes = 0;
 bool runS1() {
+  s1Escapes = 0;
   senseHook = s1Sense;
   int stuck = 0, fails = 0, noPath = 0, exitFails = 0;
   while (true) {
@@ -1959,7 +1961,9 @@ bool runS1() {
     if (!ok || apathN == 0) {
       // v4.6c: escalate instead of spinning for ever: back off, then forget more and more of the sensed map
       noPath++;
-      if (noPath <= 4 && s1OpenDirEscape()) continue;   // 12 Dec: go through an open direction towards the goal first
+      // 12 Dec (team: it looped in Section 1): an escape resets noPath when the next plan works, so the robot could
+      // bounce between two spots for ever. At most 2 escapes per run; after that the forget / look-around steps below.
+      if (noPath <= 4 && s1Escapes < 2 && s1OpenDirEscape()) { s1Escapes++; continue; }
       if (D[TOF_BACK] > 0.12f) {                     // back off 6 cm first if nothing is behind
         for (int i = 0; i < 25; i++) { setVW(-0.12f, 0); step(); s1Sense(); if (D[TOF_BACK] < 0.08f) break; }
         fullStop();
