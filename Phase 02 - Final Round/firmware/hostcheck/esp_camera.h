@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
-enum { LEDC_CHANNEL_0, LEDC_TIMER_0, PIXFORMAT_RGB565, FRAMESIZE_QQVGA, CAMERA_FB_IN_PSRAM, CAMERA_GRAB_LATEST };
+enum { LEDC_CHANNEL_0, LEDC_CHANNEL_2, LEDC_TIMER_0, LEDC_TIMER_1, PIXFORMAT_RGB565, FRAMESIZE_QQVGA, CAMERA_FB_IN_PSRAM, CAMERA_GRAB_LATEST };
 typedef int esp_err_t;
 #define ESP_OK 0
 struct camera_config_t { int ledc_channel, ledc_timer, pin_d0, pin_d1, pin_d2, pin_d3, pin_d4, pin_d5, pin_d6, pin_d7,

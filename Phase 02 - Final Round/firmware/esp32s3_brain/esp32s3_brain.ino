@@ -1127,7 +1127,8 @@ bool tofLat(float hd, float &lat) {
   float dist[2]; bool ok[2];
   for (int k = 0; k < 2; k++) {
     float df = D[pr[k][0]], dr = D[pr[k][1]];
-    ok[k] = df > TOF_MIN && df < 0.15f && dr > TOF_MIN && dr < 0.15f && fabsf(df - dr) < 0.03f;
+    // 12 Dec (runs 1, 2, 5): a wall nearer than ~3.5 cm reads under TOF_MIN and counted as no wall - the robot hit it.
+    ok[k] = df > 0.001f && df < 0.15f && dr > 0.001f && dr < 0.15f && fabsf(df - dr) < 0.03f;
     dist[k] = (fabsf(SENS[pr[k][0]].y) + 0.5f * (df + dr)) * cs;
   }
   if (ok[0] && ok[1]) lat = 0.5f * (dist[0] - dist[1]);
@@ -2547,27 +2548,43 @@ static bool camProject(float wx, float wy, float cp, float sp, const CamPose &P,
   return u >= 0 && u < CAM_HI_W && v >= 0 && v < CAM_HI_H;
 }
 static uint8_t bLab[CAM_HI_H][CAM_HI_W], bDark[CAM_HI_H][CAM_HI_W];
+// 12 Dec (robot S3 runs): the fit searched only +-0.08 rad (+-4.6 deg) and ended on its lower edge (9.7 / 10.0 deg
+// for 14.3 nominal) in 3 of 4 runs -> the real pitch was outside, every piece foot landed off its cell -> "nothing".
+// Now a coarse pass over +-0.20 rad (0.01 steps), then a fine pass +-0.012 rad (0.002 steps) round the coarse best.
+static float boardScore(const CamPose &Q, float p) {
+  float cy_ = cosf(Q.yaw), sy_ = sinf(Q.yaw), cp = cosf(p), sp = sinf(p), sc = 0;
+  for (int L = 0; L < 8; L++) {
+    int nk = L < 4 ? 22 : 30;
+    for (int k = 0; k < nk; k++) {
+      float wx = L < 4 ? XT[L] : 1.68f - 0.04f * k, wy = L < 4 ? 2.62f + 0.04f * k : YL[L - 4];
+      float ox = L < 4 ? 0.08f : 0, oy = L < 4 ? 0 : 0.06f;
+      int u0, v0, u1, v1, u2, v2;
+      if (!camProject(wx, wy, cp, sp, Q, cy_, sy_, u0, v0) || !camProject(wx - ox, wy - oy, cp, sp, Q, cy_, sy_, u1, v1) ||
+          !camProject(wx + ox, wy + oy, cp, sp, Q, cy_, sy_, u2, v2)) continue;
+      sc += bDark[v0][u0] - 0.5f * (bDark[v1][u1] + bDark[v2][u2]);
+    }
+  }
+  return sc;
+}
 static void boardCalibrate(CamPose &P, float &pitch) {
+  const float p0 = pitch;
   float best = -1e9f, bp = pitch, by = 0;
   for (int iy = -2; iy <= 2; iy++) {
     CamPose Q = P; Q.yaw += 0.02f * iy;
-    float cy_ = cosf(Q.yaw), sy_ = sinf(Q.yaw);
-    for (int i = 0; i <= 80; i++) {
-      float p = pitch - 0.08f + 0.002f * i, cp = cosf(p), sp = sinf(p), sc = 0;
-      for (int L = 0; L < 8; L++) {
-        int nk = L < 4 ? 22 : 30;
-        for (int k = 0; k < nk; k++) {
-          float wx = L < 4 ? XT[L] : 1.68f - 0.04f * k, wy = L < 4 ? 2.62f + 0.04f * k : YL[L - 4];
-          float ox = L < 4 ? 0.08f : 0, oy = L < 4 ? 0 : 0.06f;
-          int u0, v0, u1, v1, u2, v2;
-          if (!camProject(wx, wy, cp, sp, Q, cy_, sy_, u0, v0) || !camProject(wx - ox, wy - oy, cp, sp, Q, cy_, sy_, u1, v1) ||
-              !camProject(wx + ox, wy + oy, cp, sp, Q, cy_, sy_, u2, v2)) continue;
-          sc += bDark[v0][u0] - 0.5f * (bDark[v1][u1] + bDark[v2][u2]);
-        }
-      }
+    for (int i = 0; i <= 40; i++) {
+      float p = p0 - 0.20f + 0.01f * i, sc = boardScore(Q, p);
       if (sc > best) { best = sc; bp = p; by = 0.02f * iy; }
     }
   }
+  {
+    CamPose Q = P; Q.yaw += by;
+    const float pc = bp;
+    for (int i = 0; i <= 12; i++) {
+      float p = pc - 0.012f + 0.002f * i, sc = boardScore(Q, p);
+      if (sc > best) { best = sc; bp = p; }
+    }
+  }
+  if (fabsf(bp - p0) > 0.19f) logf_("[S3] board pitch fit at the search edge (%.1f deg, nominal %.1f): camera tilt off?", bp * 57.2958f, p0 * 57.2958f);
   pitch = bp; P.yaw += by;
 }
 // pieces in one frame -> votes[pos][0 blue, 1 green]
