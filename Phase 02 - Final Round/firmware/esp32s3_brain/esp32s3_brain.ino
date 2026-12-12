@@ -704,7 +704,55 @@ bool canSee(float cx, float cy, int tc, int tr) {
   return true;
 }
 
+// 12 Dec (team): camera tile CHECK for Section 2 - logs only, the floor colour sensor still decides every tile.
+// Per frame each visible cell middle within 0.47 m gets its mean colour (light grey wall pixels left out and used as
+// the white balance); 3 frames in a row of BLUE / GREEN -> "camera: BLUE at cX rY". Compare with the "(TCS)" lines.
+#define CAM_TILE_LOG 1
+static int8_t camLogClass[COLS][ROWS]; static uint8_t camLogN[COLS][ROWS]; static bool camLogInit = false;
+void camTileCheck() {
+  if (!camNew || nPix == 0 || fabsf(gyroZ()) > 0.4f) return;
+  if (!camLogInit) { memset(camLogClass, -1, sizeof(camLogClass)); memset(camLogN, 0, sizeof(camLogN)); camLogInit = true; }
+  const float c_ = cosf(yaw), s_ = sinf(yaw);
+  const float camx = px + c_ * CAM_X - s_ * CAM_Y, camy = py + s_ * CAM_X + c_ * CAM_Y;
+  static float sR[COLS][ROWS], sG[COLS][ROWS], sB[COLS][ROWS]; static int sN[COLS][ROWS];
+  memset(sR, 0, sizeof(sR)); memset(sG, 0, sizeof(sG)); memset(sB, 0, sizeof(sB)); memset(sN, 0, sizeof(sN));
+  int8_t ok[COLS][ROWS]; memset(ok, -1, sizeof(ok));
+  float wR = 0, wG = 0, wB = 0; int wn = 0;
+  for (int i = 0; i < nPix; i++) {
+    if (pixIdx[i] % CAM_W < 2) continue;
+    const float wx = px + c_ * pixGx[i] - s_ * pixGy[i], wy = py + s_ * pixGx[i] + c_ * pixGy[i];
+    float r, g, b; camRGB(camImg[pixIdx[i]], camGain, r, g, b);
+    const float mx = fmaxf(r, fmaxf(g, b)), mn = fminf(r, fminf(g, b));
+    if (mx >= 90 && mx - mn < 0.4f * mx) { wR += r; wG += g; wB += b; wn++; continue; }   // white wall pixel
+    const float fx = (wx - MX0) / CELL, fy = (wy - MY0) / CELL;
+    const int c = (int)floorf(fx), rr = (int)floorf(fy);
+    if (!inGrid(c, rr) || fabsf(fx - c - 0.5f) > 0.36f || fabsf(fy - rr - 0.5f) > 0.36f) continue;
+    if (ok[c][rr] < 0) ok[c][rr] = canSee(camx, camy, c, rr);
+    if (!ok[c][rr]) continue;
+    sR[c][rr] += r; sG[c][rr] += g; sB[c][rr] += b; sN[c][rr]++;
+  }
+  float kr = 1, kg = 1, kb = 1;
+  if (wn >= 20 && wR > 0 && wG > 0 && wB > 0) {
+    const float l = (wR + wG + wB) / 3;
+    kr = clampf(l / wR, 0.6f, 1.8f); kg = clampf(l / wG, 0.6f, 1.8f); kb = clampf(l / wB, 0.6f, 1.8f);
+  }
+  for (int c = 0; c < COLS; c++) for (int rr = 0; rr < ROWS; rr++) {
+    const int n = sN[c][rr];
+    if (n < CAM_CELL_MIN_PX) continue;
+    float tx, ty; centre(c, rr, tx, ty);
+    if (hypotf(tx - camx, ty - camy) > 0.47f) continue;
+    const float r = fminf(255, kr * sR[c][rr] / n), g = fminf(255, kg * sG[c][rr] / n), b = fminf(255, kb * sB[c][rr] / n);
+    const int k = classify(r, g, b);
+    if (k == JUNK) continue;
+    if (camLogClass[c][rr] == k) { if (camLogN[c][rr] < 255) camLogN[c][rr]++; }
+    else { camLogClass[c][rr] = (int8_t)k; camLogN[c][rr] = 1; }
+    if (camLogN[c][rr] == 3 && (k == BLUE || k == GREEN))
+      logf_("camera: %s at c%d r%d (mean %.0f %.0f %.0f, %d px)", k == BLUE ? "BLUE" : "GREEN", c + 1, rr + 1, r, g, b, n);
+  }
+}
+
 void look() {
+  camTileCheck();                                // 12 Dec: camera tile check (log only)
   if (CAM_TILES && camNew) lastMazeFrame = tSim;
   cameraExploration = CAM_TILES && tSim - lastMazeFrame < 0.6f;
   if (fabsf(gyroZ()) > 1.0f || !cameraExploration) camNew = false;
@@ -1186,6 +1234,12 @@ void mazeSteer(float v, float hd, float lat, bool walls) {
 }
 
 bool enterMaze() {
+#if !defined(SIL) && CAM_LOCK
+  if (sensor_t *cs = esp_camera_sensor_get()) {   // 12 Dec: fixed camera colour for the tile check (as the S3 board look)
+    SCCB_Write(cs->slv_addr, 0x13, 0xE0); SCCB_Write(cs->slv_addr, 0x10, 255); SCCB_Write(cs->slv_addr, 0x00, 101);
+    SCCB_Write(cs->slv_addr, 0x02, 0x38); SCCB_Write(cs->slv_addr, 0x01, 0x68);
+  }
+#endif
   senseHook = mazeSense;
   if (!turnTo(HP_F, 0.008f)) return false;
   float deadline = tSim + 12.0f;
