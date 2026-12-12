@@ -13,6 +13,19 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 - IMPORTANT: competition firmware baseline
+
+- The team selected the currently installed combined mission firmware as today's best competition build. Git tag: `competition-best-2026-12-12`. The source includes Claude's Section 1 with west-wall-only correction, our TCS-only Section 2 with the c4r1 wall and steering slider, and our current Section 3 pickup and placement. Local OTA image: `offline-build/2026-12-12-combined-9e4e23e-a11b10f/guardianbot-combined-ota.bin`. SHA-256: `618f34b1be070242cbd56798a7785d6ec1f72529274383c3bdb4e9296189a071`.
+
+## 12 Dec 2026 - Combined firmware uploaded over Wi-Fi
+
+- Uploaded the saved combined image after verifying its SHA-256. The first transfer was interrupted and the old image booted with a brownout reason. After retrying, the dashboard reported the gain slider, TCS-only maze sensing, 5-degree lift startup, and the fixed wall from both cells. The robot remained idle.
+
+## 12 Dec 2026 - Combined Section 1 and team-maze firmware
+
+- Integrated Section 1 from `9e4e23e` into `a11b10f`, including A* routing, west-wall localization and exit retries. Limited the new near-exit correction to the west wall after the divider correction stopped the first replay short of the opening. The second replay reached END and matched all four maze clues. Section 2 and 3 source remained identical to `a11b10f`.
+- Built the team-maze firmware and saved `offline-build/2026-12-12-combined-9e4e23e-a11b10f/guardianbot-combined-ota.bin` for Wi-Fi upload later. SHA-256: `618f34b1be070242cbd56798a7785d6ec1f72529274383c3bdb4e9296189a071`. No upload was performed.
+
 ## 12 Dec 2026 - Dashboard maze wall-steering gain
 
 - Team-designated preferred firmware: the `esp32s3_brain_web_floor_team_maze` build with the wall-gain slider. Local image: `offline-build/fieldkit/s1-sufficient-gap-034804/guardianbot-team-maze-wall-slider.bin`. SHA-256: `372d5dd592a76cf9550b2a4610b962bc730e67c285fd9424d238cad8907d43e0`. Build verified. Upload and physical validation of this exact image are pending.

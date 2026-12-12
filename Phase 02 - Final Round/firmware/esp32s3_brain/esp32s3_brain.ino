@@ -1523,8 +1523,7 @@ bool astar(float sx, float sy, float gx, float gy, float hard = R_HARD) {
       int k2 = b * NX + a;
       float cl = clearD[k2];
       if (cl < hard && (abs(a - si) > ESC || abs(b - sj) > ESC || cl < escMin)) continue;
-      // Once a cell meets normal clearance, rank it by travel distance.
-      float m = cl < R_INF ? 25.0f : 1.0f;
+      float m = cl < R_INF ? 25.0f : cl < R_SOFT ? 1.0f + 2.5f * (R_SOFT - cl) / (R_SOFT - R_INF) : 1.0f;
       float d2 = e.d + (q < 4 ? 1.0f : 1.41421356f) * m;
       if (d2 < bestA[k2]) {
         bestA[k2] = d2; prevA[k2] = e.k;
@@ -1690,40 +1689,161 @@ bool s1OpeningOffset(float &offset) {
   return true;
 }
 
-bool s1ParkAtOpening() {
-  senseHook = nullptr;
-  if (!turnTo(HP_F, 0.012f)) return false;
+// v4.6t (11 Dec): only one chamber wall in range. The ToF reports anything nearer than 30 mm as "nothing", so the
+// other side is too close: the robot is in the chamber but more than ~2.5 cm off centre. Offset from the wall seen.
+bool s1OpeningOffsetOne(float &offset) {
+  const float left = D[TOF_LF], right = D[TOF_RF];
+  const float angle = wrapA(yaw - HP_F), c = cosf(angle), half = 0.5f * (CELL - 0.012f);
+  const bool l = left > TOF_MIN && left < 0.12f, r = right > TOF_MIN && right < 0.12f;
+  if (fabsf(angle) > 0.15f || l == r) return false;
+  offset = l ? (SENS[TOF_LF].y + left) * c - half : half - (right - SENS[TOF_RF].y) * c;
+  return fabsf(offset) < 0.06f;
+}
+
+// v4.6t: facing +Y at the approach point (12 cm before the divider) the left pair sees the west arena wall
+// (x 0.006) about 15 cm away: an absolute x fix before entering. The physical K1 run (old build) hit the divider
+// left of the opening. Both sensors must agree (a box gives a short, different reading); fixes over 8 cm are refused.
+bool s1WestWallFix(float &dx) {
+  float sum = 0; int n = 0;
+  for (int i = 0; i < 12; i++) {
+    step();
+    float c[2]; int k = 0;
+    for (int s = TOF_LF; s <= TOF_LR; s++) {
+      const float d = D[s];
+      float ox, oy, a; ray(s, ox, oy, a);
+      if (d > TOF_MIN && d < 0.40f && cosf(a) < -0.95f) c[k++] = 0.006f - (ox + d * cosf(a));
+    }
+    if (k == 2 && fabsf(c[0] - c[1]) < 0.02f) { sum += 0.5f * (c[0] + c[1]); n++; }
+  }
+  if (n < 6) return false;
+  dx = sum / n;
+  return fabsf(dx) < 0.08f;
+}
+
+// Near the exit, correct lateral drift from two agreeing west-wall ranges.
+bool s1NearExitWallFix() {
 #ifdef PRACTICE_S1
-  return true;  // The carpet setup has no chamber or divider.
+  return false;
 #else
-  const float deadline = tSim + 8.0f;
+  if (px > 0.90f || py < 0.80f || !nearCardinal(0.06f)) return false;
+  fullStop();
+  float ranges[N_SENS] = {0};
+  for (int k = 0; k < 8; k++) {
+    step();
+    for (int n = 0; n < N_SENS; n++) ranges[n] += D[n] / 8.0f;
+  }
+  if (fabsf(gyroZ()) > 0.2f) return false;
+  float fixes[N_SENS];
+  int count = 0;
+  for (int n = 0; n < N_SENS; n++) {
+    if (n == US_BACK || ranges[n] <= TOF_MIN || ranges[n] > 0.70f) continue;
+    float ox, oy, a;
+    ray(n, ox, oy, a);
+    const float c = cosf(a);
+    if (c < -0.97f) fixes[count++] = 0.006f - (ox + ranges[n] * c);
+  }
+  for (int i = 0; i < count; i++) {
+    for (int j = i + 1; j < count; j++) {
+      if (fabsf(fixes[i] - fixes[j]) >= 0.03f || fabsf(fixes[i]) >= 0.30f || fabsf(fixes[j]) >= 0.30f) continue;
+      const float dx = 0.5f * (fixes[i] + fixes[j]);
+      if (fabsf(dx) < 0.01f || px + dx < R_BODY - 0.01f) return false;
+      logf_("S1 near-exit west-wall fix at %.3f %.3f: %+.0f mm", px, py, dx * 1000);
+      px += dx;
+      if (fabsf(dx) > 0.05f) forgetNear(0.60f);
+      return true;
+    }
+  }
+  return false;
+#endif
+}
+
+// v4.6t: straight move along hd holding the heading; dist < 0 = reverse. Stops on the front ToF (forward) or the
+// back ToF (reverse) and after 6 s. Used only for the short moves at the opening.
+bool s1Straight(float hd, float dist, float vmax) {
+  const float x0 = px, y0 = py, deadline = tSim + 6.0f, sg = dist >= 0 ? 1.0f : -1.0f, want = fabsf(dist);
   while (true) {
     step();
-    const float remaining = S1_EXIT_Y - py;
-    if (remaining <= 0.004f) break;
-    if (tSim >= deadline || D[TOF_FRONT] < 0.050f || D[US_FRONT] < 0.050f ||
-        D[TOF_FL] <= 0.037f || D[TOF_FR] <= 0.037f) {
-      fullStop();
-      logf_("S1 opening approach blocked or timed out at %.3f %.3f", px, py);
-      return false;
-    }
-    float lateral = px - S1_GX;
-    float sensed;
-    if (py >= S1_H - 0.016f && s1OpeningOffset(sensed)) lateral = sensed;
-    mazeSteer(fminf(0.10f, sqrtf(2 * fminf(ACC, 0.30f) * remaining)), HP_F, lateral, false);
+    const float rem = want - sg * ((px - x0) * cosf(hd) + (py - y0) * sinf(hd));
+    if (rem <= 0.004f) break;
+    if (tSim >= deadline || (sg > 0 ? D[TOF_FRONT] < 0.040f : D[TOF_BACK] < 0.050f)) { fullStop(); return false; }
+    mazeSteer(sg * fminf(vmax, sqrtf(2 * fminf(ACC, 0.30f) * rem) + 0.01f), hd, 0, false);
   }
   fullStop();
-  if (!turnTo(HP_F, 0.012f)) return false;
-  float offset;
-  const bool centred = s1OpeningOffset(offset) && fabsf(offset) <= 0.020f;
-  if (!centred || fabsf(wrapA(yaw - HP_F)) > 0.035f) {
-    logf_("S1 opening alignment not confirmed at %.3f %.3f heading %.1f", px, py, yaw * 57.2958f);
-    return false;
-  }
-  // Use the chamber wall measurement as the lateral fix handed to Section 2.
-  px = S1_GX + offset;
-  logf_("S1 opening centred: lateral %+.0f mm, heading %.1f deg, y %.3f", offset * 1000, yaw * 57.2958f, py);
   return true;
+}
+
+// A timed-out turn that still ended close to +Y is good enough (before v4.6t it stopped the whole run).
+bool s1FaceUp() { return turnTo(HP_F, 0.012f) || fabsf(wrapA(yaw - HP_F)) < 0.035f; }
+
+// v4.6t: up to 3 tries. Each: face +Y, x fix from the west wall, shift sideways onto the gap line, enter at
+// <= 0.10 m/s, check centring with both side ToFs. Blocked or off centre -> back out to the approach point (with
+// the chamber's offset as the new x when it was measured) and try again. Before v4.6t any failure ended the run.
+bool s1ParkAtOpening() {
+  senseHook = nullptr;
+#ifdef PRACTICE_S1
+  return turnTo(HP_F, 0.012f);  // The carpet setup has no chamber or divider.
+#else
+#ifdef SIL_S1_XERR
+  px += SIL_S1_XERR;  // SIL test only: odometry x error at the approach point (the physical K1 failure)
+  logf_("SIL test: x error %+.0f mm added at the approach point", SIL_S1_XERR * 1000);
+#endif
+  for (int attempt = 1; attempt <= 3; attempt++) {
+    if (!s1FaceUp()) { logf_("S1 opening: turn to +Y failed at %.3f %.3f", px, py); continue; }
+    float dx;
+    if (py < S1_H - 0.05f && s1WestWallFix(dx)) {
+      logf_("S1 opening: west wall puts x at %.3f (odometry %.3f)", px + dx, px);
+      px += dx;
+    }
+    const float shift = S1_GX - px;
+    // Under 2 cm the entry steering corrects it (Webots seed 1: an 11 mm shift cost 10 s of turning).
+    if (fabsf(shift) > 0.020f && py <= S1_H - 0.10f) {   // room to turn: body radius 8.5 cm + 1 cm to the divider
+      const float hd = shift > 0 ? 0.0f : PI_F;
+      logf_("S1 opening: shifting %+.0f mm in x before entering", shift * 1000);
+      if (turnTo(hd, 0.012f) || fabsf(wrapA(yaw - hd)) < 0.035f) s1Straight(hd, fabsf(shift), 0.08f);
+      if (!s1FaceUp()) continue;
+    }
+    const float deadline = tSim + 8.0f;
+    bool blocked = false;
+    while (true) {
+      step();
+      const float remaining = S1_EXIT_Y - py;
+      if (remaining <= 0.004f) break;
+      if (tSim >= deadline || D[TOF_FRONT] < 0.050f || D[US_FRONT] < 0.050f ||
+          D[TOF_FL] <= 0.037f || D[TOF_FR] <= 0.037f) { blocked = true; break; }
+      float lateral = px - S1_GX;
+      float sensed;
+      if (py >= S1_H - 0.016f && (s1OpeningOffset(sensed) || s1OpeningOffsetOne(sensed))) lateral = sensed;
+      mazeSteer(fminf(0.10f, sqrtf(2 * fminf(ACC, 0.30f) * remaining)), HP_F, lateral, false);
+    }
+    fullStop();
+    float offset = 0;
+    bool pair = false, one = false;
+    if (blocked) logf_("S1 opening approach %d blocked or timed out at %.3f %.3f", attempt, px, py);
+    else if (s1FaceUp()) {
+      pair = s1OpeningOffset(offset);
+      one = !pair && s1OpeningOffsetOne(offset);
+      if (pair && fabsf(offset) <= 0.020f) {
+        px = S1_GX + offset;   // the chamber wall measurement is the lateral fix handed to Section 2
+        logf_("S1 opening centred: lateral %+.0f mm, heading %.1f deg, y %.3f, try %d", offset * 1000, yaw * 57.2958f, py, attempt);
+        return true;
+      }
+      if (pair || one) px = S1_GX + offset;
+      logf_("S1 opening try %d not centred at %.3f %.3f heading %.1f (%s %+.0f mm)", attempt, px, py, yaw * 57.2958f,
+            pair ? "both walls" : one ? "one wall" : "no walls", offset * 1000);
+      // Last try: inside the chamber with a wall measured beside it - Section 2 centres on the walls itself;
+      // stopping here would lose the rest of the run.
+      if (attempt == 3 && (pair || one)) {
+        logf_("S1 opening accepted off centre: lateral %+.0f mm, heading %.1f deg", offset * 1000, yaw * 57.2958f);
+        return true;
+      }
+    }
+    if (attempt < 3 && py > S1_GY + 0.01f) {
+      s1FaceUp();
+      if (!s1Straight(HP_F, -(py - S1_GY), 0.10f)) logf_("S1 opening: back-out stopped early at %.3f %.3f", px, py);
+    }
+  }
+  logf_("S1 opening alignment not confirmed after 3 tries at %.3f %.3f heading %.1f", px, py, yaw * 57.2958f);
+  return false;
 #endif
 }
 // front range for the stuck check: front ToF if it sees something, else the sonar; which = sensor used
@@ -1760,6 +1880,7 @@ bool runS1() {
       if (s1ExitOk()) return s1ParkAtOpening();
       if (++exitFails >= 3) return false;
     }
+    s1NearExitWallFix();                             // Correct lateral drift before planning near the exit.
     if (clearDirty) rebuildClear();
     bool ok = astar(px, py, S1_GX, S1_GY);
     if (!ok || apathN == 0) ok = astar(px, py, S1_GX, S1_GY, R_BODY + 0.003f);   // squeeze: body radius + 3 mm
