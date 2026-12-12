@@ -9,6 +9,7 @@ All are no-Wi-Fi competition builds with no practice wall. Folder `firmware/rele
 
 | # | Image | Proven | Keys (idle OLED) |
 |---|---|---|---|
+| 0 | `G4_0b1d8be_map30_floor` | **did Section 1 on the arena layout** (G3 + 30 cm box mapping) | `1GO 2FAST 3CAL 4STOP` |
 | 0 | `A4_floor_qtr_slowstart` | on the robot ~10:15: floor sensor, no stuck check, shorter Section 1 loop, QTR on every Section 3 leg, slow Section 3 start (not run) | `1GO 2FAST 3CAL 4STOP` |
 | 0 | `A2_032dca4_floor_combos` | = A + test key combos (on the robot ~09:55, not run) | `1GO 2FAST 3CAL 4STOP` |
 | 1 | `G3_c2c1536_keys_floor` | full run went well (~09:00) | `1GO 2FAST 3CAL 4STOP` |

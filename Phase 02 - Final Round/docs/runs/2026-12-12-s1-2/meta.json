@@ -1,0 +1,25 @@
+{
+  "ip": "172.20.10.5",
+  "section": "s1",
+  "start_text": "GO",
+  "last_text": "SECTION 1",
+  "started": "2026-12-12T15:05:40",
+  "duration_s": 157.14,
+  "robot_t_end": 157.94,
+  "samples": 153,
+  "log_lines": 136,
+  "open": false,
+  "end_reason": "S3 restarted (clock went back)",
+  "image": null,
+  "source": "Field Kit Live run (practice web image)",
+  "ended": "2026-12-12T15:08:25",
+  "section2": {
+    "expected": null,
+    "detected": null,
+    "tiles_counted": [],
+    "reached_exit": null,
+    "duration_s": null,
+    "route_steps": null,
+    "matches": null
+  }
+}

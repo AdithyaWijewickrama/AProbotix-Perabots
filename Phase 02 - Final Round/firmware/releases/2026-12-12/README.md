@@ -6,6 +6,7 @@ Section 2 uses the **floor colour sensor** unless the folder says camera. The Me
 
 | Folder | Commit · git tag | Keys (idle OLED) | Proven on the robot | Use |
 |---|---|---|---|---|
+| `G4_0b1d8be_map30_floor` | `0b1d8be` (branch `claude/g4-map30`) | `1GO 2FAST 3CAL 4STOP` | **arena 12 Dec ~11:00: did Section 1** on the competition-style layout (web test build, same code); stopped only because that field has no maze entrance | **first choice for Section 1**: G3 + boxes mapped only within 30 cm |
 | `A4_floor_qtr_slowstart` | this commit (env `esp32s3_brain_floor_maze`) | `1GO 2FAST 3CAL 4STOP` | **on the robot ~10:15**, not run yet | A3 + Section 3 follows the QTR on every leg along a tape line (start up to 12 cm beside it, offset kept through 0.25 s losses), slow approach 0.08 / 0.10 m/s, soft speed-up |
 | `A3_floor_fixes` | built from the work before A4 (no own commit) | `1GO 2FAST 3CAL 4STOP` | not run | A2 + no Section 1 stuck check / refit, no turn-slip position reset, Section 1 forgets the map sooner (max 2 look-arounds), Section 3 gentle start |
 | `C_camera_fast_UNTESTED` | A3 source + `FAST_DEFAULT` (env `esp32s3_brain_cam_fast`) | `1FAST 2NORM 3CAL 4STP` | flashed ~10:03; **team: it revisits maze sections** – do not use | camera in Section 2 and 3, K1 fast |
