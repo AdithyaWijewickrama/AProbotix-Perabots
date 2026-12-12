@@ -525,6 +525,13 @@ void waitS(float sec) { for (int i = 0; i < (int)(sec / STEP_S); i++) { driveLR(
 // v4.6x2 (10 Dec 2026, real maze): the shiny green tiles often read grey to the covered TCS (42/48/41, 123/120/100), the
 // black floor reads ~15-20 and blue stays clearly blue. In the maze (the only user of floorColour) anything bright that is
 // not blue and not white is the green tile.
+// The red course markers (entrance / exit pads): same rule floorColour() uses to keep them out of the tile counts.
+bool floorIsRed() {
+  uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c));
+  if (!(c[0] || c[1] || c[2] || c[3])) return false;
+  float r, g, b; tcsRGB(c, whiteF, r, g, b);
+  return r > 65 && r > 1.6f * g && r > 1.6f * b;
+}
 int floorColour() {
   uint16_t c[4]; memcpy(c, (const void *)tele.tcsFloor, sizeof(c));
   if (!(c[0] || c[1] || c[2] || c[3])) return JUNK;
@@ -1241,15 +1248,30 @@ bool enterMaze() {
 #endif
   if (!turnTo(HP_F, 0.008f)) return false;
   float deadline = tSim + 12.0f;
+  // 12 Dec (team: "check the maze entrance with the colour sensor - it goes inside but comes back"): the red entrance
+  // pad (board 2 drawing: x 0.101-0.339, y 1.220-1.324) gives the y position exactly - when the floor sensor leaves the
+  // red, the sensor is at y 1.324. Through the throat the side walls (same 23.8 cm as a cell) centre the robot.
+  const float RED_PAD_END_Y = 1.324f;
+  int redN = 0; bool redFix = false;
   while (true) {
-    if (tSim >= deadline) { fullStop(); return false; }
+    if (tSim >= deadline) { fullStop(); logf_("maze entrance: not in c1 r1 after 12 s at %.3f %.3f", px, py); return false; }
     step(); mazeSense();
+    if (!redFix && (tele.flags & FLAG_TCS_NEW)) {
+      if (floorIsRed()) redN++;
+      else if (redN >= 2) {
+        const float sy = py + sinf(yaw) * TCS_FLOOR_X + cosf(yaw) * TCS_FLOOR_Y, dy = RED_PAD_END_Y - sy;
+        if (fabsf(dy) < 0.10f) { py += dy; logf_("maze entrance: floor sensor left the red pad - y %+.0f mm, now %.3f", dy * 1000, py); }
+        else logf_("maze entrance: red pad edge %.0f mm from the believed spot - not used", dy * 1000);
+        redFix = true;
+      }
+    }
     float rem = 1.455f - py;
     if (rem < 0.004f) break;
     float cx, cy; centre(0, 0, cx, cy);
-    mazeSteer(mazeSpeed(rem), HP_F, px - cx, false);   // heading +y: line to the left when cx < px
+    mazeSteer(mazeSpeed(rem), HP_F, px - cx, py > S1_H + 0.03f);   // heading +y: line to the left when cx < px
   }
   fullStop();
+  logf_("maze entrance: in c1 r1 at %.3f %.3f (red pad %s, %d red readings)", px, py, redFix ? "used" : "NOT seen", redN);
   return true;
 }
 
