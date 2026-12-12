@@ -6,6 +6,7 @@ Section 2 uses the **floor colour sensor** unless the folder says camera. The Me
 
 | Folder | Commit · git tag | Keys (idle OLED) | Proven on the robot | Use |
 |---|---|---|---|---|
+| `G8_840ab53_nocam_s2_floor` | `840ab53` (branch `claude/g7-g5-plus-a4`) | `1GO 2FAST 3CAL 4STOP` | not run yet | **G7 + team fixes:** camera fully off in Section 2 (floor sensor only), no boundary rescan while exploring the maze (it turned and stood at walls already done), Section 3 skips the board look + ToF check when the four clues place all pieces |
 | `G7_0647cc5_g5_a4_floor` | `0647cc5` (branch `claude/g7-g5-plus-a4`) | `1GO 2FAST 3CAL 4STOP` | **flashed by USB 12 Dec ~16:30**, not run yet | **G5 + A4 merged**: G5's Section 1 (boxes within 30 cm + camera box check) with A4's Section 3 on the QTR every leg + slow start, key combos, LED/beep, Section 1 stuck/slip code off. Team: G5 alone ran Sections 2 and 3 wrong |
 | `A4_floor_qtr_slowstart` | this commit (env `esp32s3_brain_floor_maze`) | `1GO 2FAST 3CAL 4STOP` | **on the robot ~10:15**, not run yet | A3 + Section 3 follows the QTR on every leg along a tape line (start up to 12 cm beside it, offset kept through 0.25 s losses), slow approach 0.08 / 0.10 m/s, soft speed-up |
 | `A3_floor_fixes` | built from the work before A4 (no own commit) | `1GO 2FAST 3CAL 4STOP` | not run | A2 + no Section 1 stuck check / refit, no turn-slip position reset, Section 1 forgets the map sooner (max 2 look-arounds), Section 3 gentle start |

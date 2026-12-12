@@ -13,6 +13,17 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 (~16:50) – G7 on the robot: team problems -> G8
+
+- **Team on G7:** (1) Section 1 -> 2: hits the wall of the maze opening; (2) Section 2 crashes into walls; (3) stops at walls for no
+  reason; (4) turns at walls it already did; asked: camera completely out of Section 2; Section 3: no checks when the clues give the order.
+- No log (no-Wi-Fi image). Maze driving code is the same as G1 (`1af045e`, Section 2 perfect on the team maze) apart from the A3
+  turn-slip removal. (3) + (4) fit the boundary rescan (`unreadBoundaryGoal`): during exploration it drove back to walls next to
+  unread cells, turned to each one and stood 0.5 s.
+- **G8 `840ab53`:** camera task grabs no frames during Section 2 and look() uses none (floor sensor still read); `MAZE_UNREAD_RESCAN 0`
+  (re-check of a wall that blocks the only way to the exit kept); Section 3 skips boardLook + inspectBoard when all four clues are
+  usable and give a winning move (not when the turn counts were clamped). (1) and (2) not explained yet: need a log (web build or USB serial).
+
 ## 12 Dec 2026 (~16:35) – G7 = G5 + A4 merged, flashed by USB
 
 - **Team: G5 (`ed22c65`) does not run Sections 2 and 3 correctly.** Cause: G4 / G5 were built from G3 (`c2c1536`), so they missed
