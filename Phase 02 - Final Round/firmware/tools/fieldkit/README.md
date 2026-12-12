@@ -115,6 +115,11 @@ load the updated uploader.
 4. Click **Scan ports** and choose the COM port. For an ESP in download mode,
    leave **ESP is in download mode** checked. Confirm the one-board USB setup,
    click **Verify and flash over USB**, and confirm the prompt.
+   Keep **ESP is in download mode** checked for the robot S3: automatic reset
+   did not work on it (11 Dec). After the flash the ESP restarts by itself
+   (watchdog reset) and its COM port number can change. The result shows the
+   chip MAC: the robot S3 is **68:9d:d2:c1:48:38**; any other MAC means another
+   board was flashed.
 5. Watch the uploader output and wait for the verified result. Use **Show latest upload log** to reopen the most recent job or open an older USB job from the Run library. Unplug USB, reconnect the ESP 5 V lead if
    disconnected, restore the robot battery, and power on.
 
@@ -180,6 +185,104 @@ the sensor. The run verifies the planner and clue pipeline, with physical
 lighting and traction still to be checked on the robot. In the same run,
 Section 3 reached END but placed the piece in cell 8 while the reference
 winning cell was 7. That board-reading error is separate from the maze clues.
+
+## Live run (practice web image only)
+
+Watch a real brain run on the PC. Practice web images only (`esp32s3_brain_web`,
+`_s1practice`): the competition image has Wi-Fi off (rule 4.2). Nothing changes
+on the robot. The PC only listens; the physical stop is the primary stop.
+
+1. Start the Field Kit, open **Live run**, enter the robot IP (home Wi-Fi
+   `192.168.1.24`, or join **GuardianBot-brain** and use `192.168.4.1`) and click
+   **Connect**. The header shows *Robot connected* while the brain answers.
+2. **Start Section 1** sends `/api/start?s1only=1` after a confirm (wheels in the
+   air for the first run of a new build). **STOP** (or Space) is always sent,
+   even when not connected.
+3. Recording starts by itself when the brain reports `running`, and stops when
+   the run ends or the robot clock goes back (S3 restart). Runs are saved in
+   `docs/runs/<date>-<section>-<n>/`: `.log`, `.track.csv` (same format as
+   `s1_run_logger.py`), `.map`, `.maze.json`, `.section2.json`, `meta.json`
+   (IP, start text, duration, end reason, last ESP image flashed from this PC)
+   and `raw.jsonl` (every reply). Every reply while connected also goes to
+   `offline-build/fieldkit/live/<time>-<ip>.jsonl`. **Saved runs → Replay**
+   plays a run back with the slider.
+
+How it talks to the robot: the browser only asks the local server
+(`/api/live/*`); `live.py` is the only thing that asks the robot, one request
+at a time.
+
+| Stream | Brain endpoint | When |
+| --- | --- | --- |
+| status, pose, log | `/api/s?since=<seq>` | every 1 s, always on (3 s while requests fail) |
+| range rays, planned path | same reply | draw toggles; the brain sends them only when idle |
+| S2 maze | `/api/maze` | every 2 s, toggle |
+| S1 box map | `/api/map` | every 5 s, toggle, idle only (plus once after a run) |
+| colour, camera | `/api/col`, `/api/camraw` | button only, idle only (camera during runs caused watchdog restarts, 10 Dec) |
+
+During a run only `/api/s` and `/api/maze` are asked. The request log in the
+tab shows each request with its result and time; the link widget shows the
+latency and failures of the last 30 s.
+
+**Coordinates.** The brain already reports its pose in the arena frame that the
+Arena lab draws (`config.h` arena section, `test/tools/gen.py`): origin = the
+south-west inside corner of Section 1, x east along the 2.44 m side, y north
+toward the maze, heading 0° = east, 90° = north. START = (2.315, 0.125) facing
+90°; maze grid x0 0.095, y0 1.33, 0.25 m cells; S1 map 122 × 68 cells of 20 mm
+from the origin. So the tab draws the pose as it comes (no transform).
+Physical check: robot on the START mark → its dot sits on the green START dot,
+heading line pointing up (north).
+
+**Without the robot:** `python fake_brain.py --port 8770 --speed 2` serves the
+same endpoints with a scripted Section 1 run (`--loss 0.3` drops 30 % of
+requests, `--restart-at 8` fakes an S3 restart). Connect the tab to
+`127.0.0.1:8770`. Set `FIELDKIT_LIVE_RUNS` to a scratch folder so test runs do
+not go into `docs/runs`.
+
+### Coordinates overlay (Arena lab and Live run)
+
+Tick **Coordinates** under either map (remembered by the browser). It draws the
+arena frame: origin and +X/+Y arrows at the Section 1 south-west inside corner,
+grid lines every 0.25 m (stronger every 0.5 m) with metre labels, section
+borders at y 1.22 and 2.44, maze cells c0r0..c8r3 (centre x 0.095 + (c + 0.5) ×
+0.25, y 1.33 + (r + 0.5) × 0.25), the Section 3 board positions (6 1 8 / 7 5 3 /
+2 9 4 on rows x 1.50 / 1.10 / 0.70, columns y 2.75 / 3.05 / 3.35) and a compass
+(0° = +X, 90° = +Y = the start heading). The pointer readout shows x, y and what
+is under it; in Live run also the distance and bearing from the robot. Click
+to pin a point (in Arena lab: Inspect tool, away from a box), click again for
+the distance and heading A → B; Esc clears the pins.
+
+### Sensor check (Live run, robot idle)
+
+1. Set the robot's true pose: type x, y, heading (tape, protractor), **= START
+   mark**, or **Click on map** and then fine-tune the numbers. The dashed orange
+   circle on the map is the true pose.
+2. Fill in what you measured; empty fields are skipped. The "Robot now" column
+   shows the brain's live value.
+3. For the gyro and wheels: **Mark before hand turn / push**, turn or push the
+   robot by hand, enter the angle or distance.
+4. **Capture and compare** takes 10 samples of `/api/s` and `/api/col` over 2 s,
+   uses the medians and checks each against the tolerances (defaults ToF and
+   sonar ±20 mm, heading ±3°, pose ±30 mm, battery ±0.2 V, colours must match).
+   The result goes to `docs/runs/sensor-checks/<date>-<n>.json` (or
+   `FIELDKIT_LIVE_RUNS`), with a paragraph to paste into the hw test log.
+
+What the brain compares: pose x / y / heading (`x`, `y`, `h`), the 8 ToFs and
+the front sonar (`d[]`, 2400 = no reading), battery (`vbat`), hand turn (change
+of `h` and of the Mega yaw `gr`), hand push (encoder change `eL`/`eR` with `cpr`
+and `rw`, and the pose change), floor colour (`tcs`), camera colour (`cam`) and
+the line array (`line[]` against the `lineW`/`lineB` midpoint). The colour
+classes only tell blue and green apart, so the expected answer is: blue → BLUE,
+green → GREEN, black → floor, white → junk, red → junk (floor TCS) or floor
+(camera). Any reading the firmware does not send shows "not reported by this
+firmware".
+
+**Measured end pose of a saved run:** in Saved runs → Replay, enter where the
+robot really stopped (x, y, heading) and **Compare and save**. The error against
+the brain's last estimate (x, y, distance, along and left of the heading) goes
+into the run folder as `end-pose-check.json`.
+
+For tests the fake brain also has `/fake/push?mm=150&deg=90` (fake only: moves
+its encoders, pose and gyro as if the robot was pushed or turned by hand).
 
 ## Local files
 
