@@ -61,6 +61,28 @@ label { user-select: none; }
 #dstop { width: 100%; background: var(--bad); color: #fff; border: 0; border-radius: 8px; font-weight: 700; padding: 8px; font-size: 14px; cursor: pointer; margin-top: 4px; }
 #dfab { display: none; position: fixed; right: 12px; bottom: 12px; z-index: 6; border: 0; border-radius: 99px; padding: 12px 18px;
   background: var(--accent); color: #fff; font: 600 14px system-ui, sans-serif; box-shadow: 0 6px 22px #0000002e; cursor: pointer; }
+#dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; user-select: none; touch-action: none; }
+#dpad button { height: 52px; font-size: 22px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; touch-action: none; }
+#dpad button.on { filter: brightness(1.35); transform: scale(.96); }
+#dpad button.dpstop { background: var(--bad); }
+.gwrap { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.gcenter { position: relative; padding: 6px; } #gcam { width: 100%; height: auto; display: block; border-radius: 8px; background: #000; image-rendering: pixelated; }
+#ghud { position: absolute; left: 50%; transform: translateX(-50%); top: 12px; background: #000a; color: #fff; padding: 4px 8px; border-radius: 6px; font: 600 13px system-ui; }
+.gov { position: absolute; top: 44px; bottom: 12px; width: 26%; max-width: 230px; background: #0008; color: #fff; border-radius: 8px; padding: 6px 8px; overflow: auto; font-size: 12px; }
+.gov.gl { left: 12px; } .gov.gr { right: 12px; } .gov .gt { font: 700 10px system-ui; opacity: .7; margin: 4px 0 2px; letter-spacing: .08em; }
+.gov .kv { color: #fff; } .gov .gbars i { background: #fff; } .gov .gbar i { background: #fff3; }
+.gctl { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.gpad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; user-select: none; touch-action: none; }
+.gpad button { height: 64px; font-size: 26px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; touch-action: none; cursor: pointer; }
+.gpad button.on, .gb.on { filter: brightness(1.35); transform: scale(.96); }
+.gpad button.dpstop { background: var(--bad); }
+.gbtns { display: grid; grid-template-columns: repeat(4, 120px); gap: 8px; }
+.gb { height: 58px; border: 0; border-radius: 12px; background: var(--soft); color: var(--text); font: 700 15px system-ui; cursor: pointer; touch-action: none; user-select: none; }
+.gb small { display: block; font: 400 10px system-ui; opacity: .7; } .gb.hot { background: #f59e0b; color: #000; } .gb.bad { background: var(--bad); color: #fff; }
+.gbar { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; } .gbar i { flex: 1; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.gbar i b { display: block; height: 100%; background: var(--good); } .gbars { display: flex; gap: 3px; height: 60px; align-items: flex-end; margin-bottom: 8px; }
+.gbars i { flex: 1; background: var(--text); border-radius: 2px; }
+@media (max-width: 900px) { .gov { position: static; width: auto; max-width: none; margin-top: 6px; } .gbtns { grid-template-columns: repeat(2, 1fr); } }
 body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
 @media (min-width: 760px) { body:not(.dmin) main { padding-right: 240px; } }
 @media (max-width: 759px) {
@@ -83,6 +105,35 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
 </header>
 <nav id="tabs"></nav>
 <main>
+<!-- ================= GAME (12 Dec) ================= -->
+<section class="tab" id="t-game">
+  <div class="gwrap">
+    <div class="card gcenter"><canvas id="gcam" width="480" height="360"></canvas>
+      <div id="ghud">-</div>
+      <div class="gov gl"><div class="gt">DISTANCE</div><div id="gdist"></div></div>
+      <div class="gov gr"><div class="gt">LINE</div><div class="gbars" id="gline"></div>
+        <div class="gt">FLOOR</div><div id="gfloor"></div><div class="gt">ROBOT</div><div class="kv" id="grobot"></div></div>
+    </div>
+    <div class="card gctl">
+      <div class="gpad">
+        <span></span><button type="button" data-k="w">&#9650;</button><span></span>
+        <button type="button" data-k="a">&#9664;</button><button type="button" data-k=" " class="dpstop">&#9632;</button><button type="button" data-k="d">&#9654;</button>
+        <span></span><button type="button" data-k="s">&#9660;</button><span></span>
+      </div>
+      <div class="gbtns">
+        <button type="button" id="gboost" class="gb hot">BOOST<small>hold · Shift</small></button>
+        <button type="button" id="gbrake" class="gb bad">BRAKE<small>Space</small></button>
+        <button type="button" id="gacc" class="gb">ACCEL +<small>speed +10 % · E</small></button>
+        <button type="button" id="gslow" class="gb">SLOW &minus;<small>speed &minus;10 % · Q</small></button>
+        <button type="button" id="gcamup" class="gb">CAM &#9650;<small>tilt up · R</small></button>
+        <button type="button" id="gcamdn" class="gb">CAM &#9660;<small>tilt down · F</small></button>
+        <button type="button" id="ggrab" class="gb">GRAB<small>open / close · G</small></button>
+        <button type="button" id="glift" class="gb">LIFT<small>up / down · L</small></button>
+      </div>
+      <div class="note" id="gmsg">Hold the arrows (or W A S D) to drive; two at once = drive and turn. Release = stop.</div>
+    </div>
+  </div>
+</section>
 <!-- ================= SENSORS ================= -->
 <section class="tab" id="t-sensors">
   <div class="grid">
@@ -302,6 +353,11 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
   <div class="dh"><b>Drive</b><span class="note">drag · WASD · Space = stop</span><button id="dmin" type="button" title="Hide the drive panel">–</button></div>
   <canvas id="joy" width="336" height="336"></canvas>
   <div class="row" style="margin:2px 0"><label>Speed <b id="vmaxv">30</b> %</label><input type="range" id="vmax" min="10" max="100" value="30"></div>
+  <div id="dpad">
+    <span></span><button type="button" data-k="w" title="Forward">&#9650;</button><span></span>
+    <button type="button" data-k="a" title="Turn left">&#9664;</button><button type="button" data-k=" " class="dpstop" title="Stop">&#9632;</button><button type="button" data-k="d" title="Turn right">&#9654;</button>
+    <span></span><button type="button" data-k="s" title="Back">&#9660;</button><span></span>
+  </div>
   <div id="dnow">-</div>
   <button id="dstop" type="button">STOP</button>
 </div>
@@ -309,8 +365,8 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
-const TABS = [["all", "All"], ["sensors", "Sensors"], ["drive", "Drive"], ["tests", "Tests"], ["gyro", "Gyro"], ["camera", "Camera"], ["cal", "Calibrate"], ["log", "Log"]];
-let tab = "all";                 // 12 Dec: one window with every sensor, the servos and the camera
+const TABS = [["game", "Game"], ["all", "All"], ["sensors", "Sensors"], ["drive", "Drive"], ["tests", "Tests"], ["gyro", "Gyro"], ["camera", "Camera"], ["cal", "Calibrate"], ["log", "Log"]];
+let tab = "game";                 // 12 Dec: one window with every sensor, the servos and the camera
 $("#tabs").innerHTML = TABS.map(([k, n]) => `<button type="button" data-t="${k}">${n}</button>`).join("");
 function setTab(k) {
   tab = k;
@@ -319,7 +375,7 @@ function setTab(k) {
   document.querySelectorAll(".tab").forEach(s => s.classList.toggle("on", k === "all" ? ALL.includes(s.id) : s.id === "t-" + k));
 }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => setTab(b.dataset.t));
-setTab("all");
+setTab("game");
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const api = (p) => fetch(p, { cache: "no-store" });
 
@@ -350,8 +406,9 @@ function render() {
   pill("#bat", `battery ${(s.vbat / 1000).toFixed(2)} V`, s.vbat > 10200);
   pill("#camst", s.cam.ok ? `camera ${s.cam.fps} fps` : "camera -", s.cam.ok);
   renderDock(s);
-  if (tab === "sensors") renderSensors(s);
-  if (tab === "drive") renderDrive(s);
+  if (tab === "sensors" || tab === "all") renderSensors(s);
+  if (tab === "game") renderGame(s);
+  if (tab === "drive" || tab === "all") renderDrive(s);
   if (tab === "cal") renderCal(s);
   if (tab === "tests") renderTests(s);
   gyroFeed(s);
@@ -451,6 +508,15 @@ jc.addEventListener("pointerup", joyEnd); jc.addEventListener("pointercancel", j
 const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== "checkbox";
 addEventListener("keydown", e => { if (typing(e) && e.key !== " ") return; if (["w", "a", "s", "d", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) { keysDown.add(e.key); if (e.key === " ") stopAll(); e.preventDefault(); } });
 addEventListener("keyup", e => keysDown.delete(e.key));
+// 12 Dec (team): game buttons - hold to drive (two at once = drive and turn), release to stop; the square = STOP
+document.querySelectorAll("#dpad button, .gpad button").forEach(b => {
+  const k = b.dataset.k;
+  const up = () => { keysDown.delete(k); b.classList.remove("on"); };
+  b.addEventListener("pointerdown", e => { e.preventDefault(); if (k === " ") { keysDown.clear(); stopAll(); return; }
+    keysDown.add(k); b.classList.add("on"); b.setPointerCapture(e.pointerId); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, up);
+  b.addEventListener("contextmenu", e => e.preventDefault());
+});
 function wanted() {
   let x = joy.x, y = joy.y;
   if (!joy.active && keysDown.size) {
@@ -468,7 +534,7 @@ async function sendCmd(force) {
   const sv = (on, id) => $(on).checked ? $(id).value : 255;      // 255 = servo off (limp)
   const q = `api/cmd?vl=${vl}&vr=${vr}&sl=${sv("#slon", "#sl")}&sr=${sv("#sron", "#sr")}&out=${outBits | tmpOut}&ctl=${ctl}` +
     `&tilt=${sv("#tilton", "#tilt")}&full=${$("#sfull").checked ? 1 : 0}&spd=${$("#sspd").value}`;
-  if (force || vl || vr || tab === "drive" || tab === "cal" || tab === "tests") { try { await api(q); } catch (e) { } }
+  if (force || vl || vr || tab === "drive" || tab === "all" || tab === "cal" || tab === "tests") { try { await api(q); } catch (e) { } }
 }
 setInterval(sendCmd, 100);                        // keeps the deadman alive while you hold the stick
 function stopAll() { joy.x = joy.y = 0; keysDown.clear(); drawJoy(); api("api/stop"); }
@@ -522,14 +588,14 @@ drawJoy();
 // ---------------- camera
 let fov = [];
 async function camLoop() {
-  if (tab === "camera" || tab === "all") {
+  if (tab === "camera" || tab === "all" || tab === "game") {
     try {
       const [fr, gr] = await Promise.all([api("api/frame"), api("api/grid")]);
       drawFrame(new DataView(await fr.arrayBuffer()));
       drawGrid(await gr.json());
     } catch (e) { $("#frameinfo").textContent = "no picture"; }
   }
-  setTimeout(camLoop, tab === "camera" ? 150 : tab === "all" ? 300 : 500);
+  setTimeout(camLoop, tab === "camera" || tab === "game" ? 150 : tab === "all" ? 300 : 500);
 }
 function rgb565(v) { return [((v >> 11) & 31) * 255 / 31, ((v >> 5) & 63) * 255 / 63, (v & 31) * 255 / 31]; }
 let FW = 160, FH = 120, lastImg = null;
@@ -539,6 +605,7 @@ function drawFrame(dv) {
   for (let i = 0; i < FW * FH; i++) { const [r, gg, b] = rgb565(dv.getUint16(4 + 2 * i, true)); img.data.set([r, gg, b, 255], i * 4); }
   lastImg = img; const t = document.createElement("canvas"); t.width = FW; t.height = FH; t.getContext("2d").putImageData(img, 0, 0);
   g.imageSmoothingEnabled = false; g.drawImage(t, 0, 0, c.width, c.height);
+  if (tab === "game") { const gc = $("#gcam"), gg = gc.getContext("2d"); gg.imageSmoothingEnabled = false; gg.drawImage(t, 0, 0, gc.width, gc.height); }
   g.fillStyle = "#ff3"; fov.forEach(([x, y]) => { g.beginPath(); g.arc(x * c.width, y * c.height, 5, 0, 7); g.fill(); });
   $("#frameinfo").textContent = `${FW} × ${FH} RGB565` + (S ? `, camera ID 0x${(S.cam.pid || 0).toString(16)}` : "");
 }
@@ -957,6 +1024,46 @@ $("#cprturn").onclick = async () => {
 
 // ---------------- log
 $("#logstart").onclick = () => api("api/log?secs=" + $("#logsecs").value);
+
+// ---------------- game controls (12 Dec)
+function renderGame(s) {
+  const vals = s.us.concat(s.tof);
+  $("#gdist").innerHTML = SENS.map(([n], i) => { const mx = i < 2 ? 2500 : 1200, v = vals[i], near = v < mx;
+    const pct = near ? Math.max(4, 100 - 100 * Math.min(v, 600) / 600) : 0;
+    return `<div class="gbar"><span style="width:62px;white-space:nowrap;overflow:hidden">${n.replace("sonar back (not fitted)","sonar back")}</span><i><b style="width:${pct}%;background:${v < 120 ? "var(--bad)" : v < 250 ? "#f59e0b" : "var(--good)"}"></b></i><span style="width:44px;text-align:right">${near ? v : "-"}</span></div>`; }).join("");
+  $("#gline").innerHTML = s.line.slice().reverse().map(v => `<i style="height:${Math.min(100, v / 25)}%"></i>`).join("");
+  const [r, g, b] = s.floorRGB || [0, 0, 0];
+  $("#gfloor").innerHTML = `<div class="row"><span class="swatch" style="background:rgb(${r},${g},${b});width:40px;height:24px"></span> ${r} ${g} ${b}</div>`;
+  $("#grobot").innerHTML = `<div>heading</div><b>${s.yaw.toFixed(1)}°</b><div>battery</div><b>${(s.vbat / 1000).toFixed(2)} V</b><div>wheels</div><b>${s.v[0]} / ${s.v[1]} mm/s</b><div>tilt</div><b>${$("#tilt").value}°</b><div>grip / lift</div><b>${$("#slon").checked ? $("#sl").value : "off"} / ${$("#sron").checked ? $("#sr").value : "off"}</b>`;
+  $("#ghud").textContent = `speed ${$("#vmax").value} %${boostOn ? " BOOST" : ""} · ${s.link.ok ? "link ok" : "NO LINK"}`;
+}
+let boostOn = false, boostPrev = 30;
+function setSpeed(v) { $("#vmax").value = Math.max(10, Math.min(100, v)); $("#vmaxv").textContent = $("#vmax").value; }
+function setSlider(id, v) { const e = $("#" + id); e.value = v; e.dispatchEvent(new Event("input")); }
+function boost(on) { if (on === boostOn) return; boostOn = on; if (on) { boostPrev = +$("#vmax").value; setSpeed(100); } else setSpeed(boostPrev); $("#gboost").classList.toggle("on", on); }
+function gmsg(t) { $("#gmsg").textContent = t; }
+function camTilt(d) { setSlider("tilt", Math.max(60, Math.min(115, +$("#tilt").value + d))); gmsg(`camera tilt ${$("#tilt").value}° (60 = up, 79 = level, 108 = maze view)`); }
+function grab() {
+  const open = !$("#slon").checked || +$("#sl").value < 15;      // closed or limp -> open it
+  if (open && +$("#sr").value > 0 && $("#sron").checked) { gmsg("Lower the lift first: the jaws open only with the lift down."); return; }
+  setSlider("sl", open ? 30 : 0); gmsg(open ? "claw OPEN (30°)" : "claw CLOSED (0°)");
+}
+function lift() { const up = !$("#sron").checked || +$("#sr").value < 10;
+  if (up && +$("#sl").value > 0 && $("#slon").checked && +$("#sl").value > 30) setSlider("sl", 30);
+  setSlider("sr", up ? 20 : 0); gmsg(up ? "lift UP (20°)" : "lift DOWN (0°)"); }
+const gbo = $("#gboost");
+gbo.addEventListener("pointerdown", e => { e.preventDefault(); gbo.setPointerCapture(e.pointerId); boost(true); });
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) gbo.addEventListener(ev, () => boost(false));
+$("#gbrake").onclick = () => { boost(false); stopAll(); gmsg("BRAKE: stopped"); };
+$("#gacc").onclick = () => { setSpeed(+$("#vmax").value + 10); gmsg(`speed ${$("#vmax").value} %`); };
+$("#gslow").onclick = () => { setSpeed(+$("#vmax").value - 10); gmsg(`speed ${$("#vmax").value} %`); };
+$("#gcamup").onclick = () => camTilt(-5); $("#gcamdn").onclick = () => camTilt(5);
+$("#ggrab").onclick = grab; $("#glift").onclick = lift;
+addEventListener("keydown", e => { if (typing(e) || e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (e.key === "Shift") boost(true); else if (k === "e") $("#gacc").click(); else if (k === "q") $("#gslow").click();
+  else if (k === "r") camTilt(-5); else if (k === "f") camTilt(5); else if (k === "g") grab(); else if (k === "l") lift(); });
+addEventListener("keyup", e => { if (e.key === "Shift") boost(false); });
 
 poll(); camLoop();
 setInterval(() => { if (Date.now() - lastOk > 1500) pill("#link", "NO CONNECTION to the robot", false); }, 500);
