@@ -352,7 +352,7 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
 <div id="dock" aria-label="Drive panel">
   <div class="dh"><b>Drive</b><span class="note">drag · WASD · Space = stop</span><button id="dmin" type="button" title="Hide the drive panel">–</button></div>
   <canvas id="joy" width="336" height="336"></canvas>
-  <div class="row" style="margin:2px 0"><label>Speed <b id="vmaxv">30</b> %</label><input type="range" id="vmax" min="10" max="100" value="30"></div>
+  <div class="row" style="margin:2px 0"><label>Speed <b id="vmaxv">60</b> %</label><input type="range" id="vmax" min="10" max="100" value="60"></div>
   <div id="dpad">
     <span></span><button type="button" data-k="w" title="Forward">&#9650;</button><span></span>
     <button type="button" data-k="a" title="Turn left">&#9664;</button><button type="button" data-k=" " class="dpstop" title="Stop">&#9632;</button><button type="button" data-k="d" title="Turn right">&#9654;</button>
@@ -590,12 +590,16 @@ let fov = [];
 async function camLoop() {
   if (tab === "camera" || tab === "all" || tab === "game") {
     try {
-      const [fr, gr] = await Promise.all([api("api/frame"), api("api/grid")]);
-      drawFrame(new DataView(await fr.arrayBuffer()));
-      drawGrid(await gr.json());
+      if (tab === "game") {                      // 12 Dec: picture only, and not while a drive key is held (commands first)
+        if (!(keysDown.size || joy.active)) drawFrame(new DataView(await (await api("api/frame")).arrayBuffer()));
+      } else {
+        const [fr, gr] = await Promise.all([api("api/frame"), api("api/grid")]);
+        drawFrame(new DataView(await fr.arrayBuffer()));
+        drawGrid(await gr.json());
+      }
     } catch (e) { $("#frameinfo").textContent = "no picture"; }
   }
-  setTimeout(camLoop, tab === "camera" || tab === "game" ? 150 : tab === "all" ? 300 : 500);
+  setTimeout(camLoop, tab === "camera" ? 150 : tab === "game" ? 400 : tab === "all" ? 400 : 500);
 }
 function rgb565(v) { return [((v >> 11) & 31) * 255 / 31, ((v >> 5) & 63) * 255 / 63, (v & 31) * 255 / 31]; }
 let FW = 160, FH = 120, lastImg = null;
