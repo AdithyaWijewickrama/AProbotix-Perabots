@@ -4,3 +4,4 @@
 - 2026-12-12 04:33:42 [pc1-s2] FLASHED esp32s3_brain_web_tcs @ df37e53 (= firmware of run 2026-12-12-s1-5, team request).
 - 2026-12-12 05:00:30 [pc1-s2] FLASHED esp32s3_brain_web @ df37e53 (same code as 7597f4f = firmware of run 2026-12-12-s1-4, team request). Robot shows BROWN-OUT restarts: check power.
 - 2026-12-12 05:33:36 [pc1-s2] FLASHED esp32s3_brain_web @ 9e4e23e (S1 near-exit wall fix: west wall / divider ToF, up to 30 cm). It replaced an unposted TCS-only image. Please post FLASHED when you flash.
+- 2026-12-12 06:49:31 [pc1-s2] FLASHED esp32s3_brain_web_floor_team_maze @ b672362 (branch claude/final = a47fd39 + S1 open-direction escape + S2 near side-wall fix + S3 board-look pitch fit widened). USB COM14, verified.
