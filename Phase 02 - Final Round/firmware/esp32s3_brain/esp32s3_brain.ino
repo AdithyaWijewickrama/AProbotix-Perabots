@@ -722,6 +722,7 @@ void look() {
     // a real tile keeps its colour. The 2 left-edge columns (purple stripe) are skipped.
     static float sR[COLS][ROWS], sG[COLS][ROWS], sB[COLS][ROWS]; static int sN[COLS][ROWS];
     memset(sR, 0, sizeof(sR)); memset(sG, 0, sizeof(sG)); memset(sB, 0, sizeof(sB)); memset(sN, 0, sizeof(sN));
+    float wR = 0, wG = 0, wB = 0; int wn = 0;          // wall pixels (MAZE_CAM_WALLBAL)
     for (int i = 0; i < nPix; i++) {
       if (pixIdx[i] % CAM_W < 2) continue;
       float wx = px + c_ * pixGx[i] - s_ * pixGy[i], wy = py + s_ * pixGx[i] + c_ * pixGy[i];
@@ -732,6 +733,12 @@ void look() {
       if (!ok[c][rr]) continue;
       float r, g, b;
       camRGB(camImg[pixIdx[i]], camGain, r, g, b);
+#ifdef MAZE_CAM_WALLBAL
+      {                                  // 12 Dec (same as the S3 board-look fix): light grey pixels are wall faces -
+        const float mx = fmaxf(r, fmaxf(g, b)), mn = fminf(r, fminf(g, b));   // they set the white balance and are
+        if (mx >= 90 && mx - mn < 0.4f * mx) { wR += r; wG += g; wB += b; wn++; continue; }   // kept out of the cell
+      }
+#endif
       sR[c][rr] += r; sG[c][rr] += g; sB[c][rr] += b; sN[c][rr]++;
     }
     // Grey-world per frame: the black floor has a colour cast that changes with the light (run 12: the whole floor
@@ -750,6 +757,12 @@ void look() {
       float l = (TR + TG + TB) / 3;
       kr = clampf(l / TR, 0.7f, 1.4f); kg = clampf(l / TG, 0.7f, 1.4f); kb = clampf(l / TB, 0.7f, 1.4f);
     }
+#ifdef MAZE_CAM_WALLBAL
+    if (wn >= 20 && wR > 0 && wG > 0 && wB > 0) {     // walls in view: make them neutral (works with the locked camera)
+      const float l = (wR + wG + wB) / 3;
+      kr = clampf(l / wR, 0.6f, 1.8f); kg = clampf(l / wG, 0.6f, 1.8f); kb = clampf(l / wB, 0.6f, 1.8f);
+    }
+#endif
     for (int c = 0; c < COLS; c++) for (int rr = 0; rr < ROWS; rr++) {
       int n = sN[c][rr];
       if (n < CAM_CELL_MIN_PX) continue;                     // too few pixels on this cell: no vote
@@ -1187,6 +1200,14 @@ void mazeSteer(float v, float hd, float lat, bool walls) {
 
 bool enterMaze() {
   senseHook = mazeSense;
+#if defined(MAZE_CAM_WALLBAL) && !defined(SIL) && CAM_LOCK
+  // 12 Dec (same technique as the S3 board look): fixed camera registers for the maze, independent of how the camera
+  // white balance froze at power-on: exposure 255, gain 101 (the maze lock), red 0x38, blue 0x68 (found at S3).
+  if (sensor_t *cs = esp_camera_sensor_get()) {
+    SCCB_Write(cs->slv_addr, 0x13, 0xE0); SCCB_Write(cs->slv_addr, 0x10, 255); SCCB_Write(cs->slv_addr, 0x00, 101);
+    SCCB_Write(cs->slv_addr, 0x02, 0x38); SCCB_Write(cs->slv_addr, 0x01, 0x68);
+  }
+#endif
   if (!turnTo(HP_F, 0.008f)) return false;
   float deadline = tSim + 12.0f;
   while (true) {
