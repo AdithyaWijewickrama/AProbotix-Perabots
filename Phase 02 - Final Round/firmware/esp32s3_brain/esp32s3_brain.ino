@@ -1949,6 +1949,54 @@ bool s1WestWallFix(float &dx) {
   return fabsf(dx) < 0.08f;
 }
 
+// 12 Dec (team, runs s1-14/s1-20): near the exit the pose was ~20 cm off in x. s1Sense() corrects only hits within
+// 3 cm of a wall, so the west wall was mapped 20 cm inside the field across the gap line -> "no path" loops.
+// In the top-left part of Section 1 (x < 0.90, y > 0.80) the robot stands still before each plan and looks for the
+// west arena wall (x 0.006, rays pointing -x) and the Section 1 / 2 divider (y 1.214, rays pointing +y, outside the
+// gap). Two sensors must agree within 3 cm (a box gives one short, different reading). Fixes up to 30 cm are taken;
+// after a fix over 5 cm the sensed map near the robot is dropped (it was drawn from the wrong pose).
+bool s1NearExitWallFix() {
+#ifdef PRACTICE_S1
+  return false;
+#else
+  if (px > 0.90f || py < 0.80f || !nearCardinal(0.06f)) return false;
+  fullStop();
+  float Dm[N_SENS] = {0};
+  for (int k = 0; k < 8; k++) { step(); for (int n = 0; n < N_SENS; n++) Dm[n] += D[n] / 8.0f; }
+  if (fabsf(gyroZ()) > 0.2f) return false;
+  float cx[N_SENS], cy[N_SENS]; int nx = 0, ny = 0;
+  const float T = S1_H - 0.006f;
+  for (int n = 0; n < N_SENS; n++) {
+    if (n == US_BACK) continue;
+    const float d = Dm[n];
+    if (d <= TOF_MIN || d > 0.70f) continue;
+    float ox, oy, a; ray(n, ox, oy, a);
+    const float c = cosf(a), s = sinf(a);
+    if (c < -0.97f) cx[nx++] = 0.006f - (ox + d * c);                       // west wall: x error
+    else if (s > 0.97f) {                                                    // divider: y error
+      const float hx = ox + d * c;
+      if (hx < 0.08f || hx > 0.36f) cy[ny++] = T - (oy + d * s);
+    }
+  }
+  auto agree = [](float *v, int k, float &out) {
+    for (int i = 0; i < k; i++) for (int j = i + 1; j < k; j++)
+      if (fabsf(v[i] - v[j]) < 0.03f && fabsf(v[i]) < 0.30f && fabsf(v[j]) < 0.30f) { out = 0.5f * (v[i] + v[j]); return true; }
+    return false;
+  };
+  float dx = 0, dy = 0;
+  const bool fx = agree(cx, nx, dx), fy = agree(cy, ny, dy);
+  if (!fx && !fy) return false;
+  if (fx && px + dx < R_BODY - 0.01f) return false;                          // would put the body in the wall
+  if (fy && py + dy > S1_H + 0.08f) return false;
+  if (fabsf(dx) < 0.01f && fabsf(dy) < 0.01f) return false;
+  logf_("S1 near-exit wall fix at %.3f %.3f: west wall %s %+.0f mm, divider %s %+.0f mm", px, py,
+        fx ? "x" : "-", dx * 1000, fy ? "y" : "-", dy * 1000);
+  px += dx; py += dy;
+  if (fabsf(dx) > 0.05f || fabsf(dy) > 0.05f) forgetNear(0.60f);
+  return true;
+#endif
+}
+
 // v4.6t: straight move along hd holding the heading; dist < 0 = reverse. Stops on the front ToF (forward) or the
 // back ToF (reverse) and after 6 s. Used only for the short moves at the opening.
 bool s1Straight(float hd, float dist, float vmax) {
@@ -2072,6 +2120,7 @@ bool runS1() {
       if (s1ExitOk()) return s1ParkAtOpening();
       if (++exitFails >= 3) return false;
     }
+    s1NearExitWallFix();                             // 12 Dec: big x / y errors near the exit (see the function)
     if (clearDirty) rebuildClear();
     bool ok = astar(px, py, S1_GX, S1_GY);
     if (!ok || apathN == 0) ok = astar(px, py, S1_GX, S1_GY, R_BODY + 0.003f);   // squeeze: body radius + 3 mm
