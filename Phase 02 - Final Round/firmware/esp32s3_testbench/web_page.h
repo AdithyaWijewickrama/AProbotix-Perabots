@@ -309,16 +309,17 @@ body.dmin #dock { display: none; } body.dmin #dfab { display: block; }
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
-const TABS = [["sensors", "Sensors"], ["drive", "Drive"], ["tests", "Tests"], ["gyro", "Gyro"], ["camera", "Camera"], ["cal", "Calibrate"], ["log", "Log"]];
-let tab = "sensors";
+const TABS = [["all", "All"], ["sensors", "Sensors"], ["drive", "Drive"], ["tests", "Tests"], ["gyro", "Gyro"], ["camera", "Camera"], ["cal", "Calibrate"], ["log", "Log"]];
+let tab = "all";                 // 12 Dec: one window with every sensor, the servos and the camera
 $("#tabs").innerHTML = TABS.map(([k, n]) => `<button type="button" data-t="${k}">${n}</button>`).join("");
 function setTab(k) {
   tab = k;
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === k));
-  document.querySelectorAll(".tab").forEach(s => s.classList.toggle("on", s.id === "t-" + k));
+  const ALL = ["t-sensors", "t-drive", "t-camera"];
+  document.querySelectorAll(".tab").forEach(s => s.classList.toggle("on", k === "all" ? ALL.includes(s.id) : s.id === "t-" + k));
 }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => setTab(b.dataset.t));
-setTab("sensors");
+setTab("all");
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const api = (p) => fetch(p, { cache: "no-store" });
 
@@ -521,14 +522,14 @@ drawJoy();
 // ---------------- camera
 let fov = [];
 async function camLoop() {
-  if (tab === "camera") {
+  if (tab === "camera" || tab === "all") {
     try {
       const [fr, gr] = await Promise.all([api("api/frame"), api("api/grid")]);
       drawFrame(new DataView(await fr.arrayBuffer()));
       drawGrid(await gr.json());
     } catch (e) { $("#frameinfo").textContent = "no picture"; }
   }
-  setTimeout(camLoop, tab === "camera" ? 150 : 500);
+  setTimeout(camLoop, tab === "camera" ? 150 : tab === "all" ? 300 : 500);
 }
 function rgb565(v) { return [((v >> 11) & 31) * 255 / 31, ((v >> 5) & 63) * 255 / 63, (v & 31) * 255 / 31]; }
 let FW = 160, FH = 120, lastImg = null;
