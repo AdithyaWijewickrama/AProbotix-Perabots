@@ -2266,7 +2266,8 @@ bool onSeg(P2 p, P2 a, P2 b, float tol = 0.006f) {
   return fabsf(p.y - a.y) < tol && p.x >= fminf(a.x, b.x) - tol && p.x <= fmaxf(a.x, b.x) + tol;
 }
 int segOf(P2 p, P2 q) {
-  for (int i = 0; i < nLines; i++) if (onSeg(p, LINES[i].a, LINES[i].b, 0.03f) && onSeg(q, LINES[i].a, LINES[i].b, 0.006f)) return i;
+  // 12 Dec (team: line sensors every time): start may be 6 cm off the tape (was 3) after a turn or a pick-up
+  for (int i = 0; i < nLines; i++) if (onSeg(p, LINES[i].a, LINES[i].b, 0.06f) && onSeg(q, LINES[i].a, LINES[i].b, 0.006f)) return i;
   return -1;
 }
 void stopDrive() { while (fabsf(lastL) > 0.002f || fabsf(lastR) > 0.002f) { driveLR(0, 0); step(); } driveLR(0, 0); step(); }
@@ -2302,7 +2303,7 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
     if (lineFollowS3 && sg >= 0 && !reverse) {
       lfAll++;
       float m; int nd;
-      if (fabsf(e) < 0.35f && lineReading(m, nd) && nd >= 1 && nd <= N_GS - 3) {
+      if (fabsf(e) < 0.50f && lineReading(m, nd) && nd >= 1 && nd <= N_GS - 3) {   // 12 Dec: 0.35 -> 0.50 rad
         lat = m - LINE_X * sinf(e);
         lfI = clampf(lfI + lat * STEP_S, -0.02f, 0.02f);
         wi = 15.0f * lfI;
@@ -2721,28 +2722,34 @@ int boardLook(int seen[10]) {
 #endif
   camHiReq = true;
   waitS(0.8f);                                   // servo move, settle and new camera settings
-  CamPose P = {px, py, yaw};
   int tally[10][2]; memset(tally, 0, sizeof(tally));
   float pitchFit = CAM_PITCH - TILT_LOOK;
   int frames = 0;
-  for (int i = 0; i < 40 && frames < 3; i++) {
+  // 12 Dec (team): one view missed pieces - look from 3 tilts x 3 headings (+-0.15 rad) and add up the votes
+  const float tilts[3] = {TILT_LOOK - 0.08f, TILT_LOOK, TILT_LOOK + 0.08f}, turns[3] = {-0.15f, 0.0f, 0.15f};
+  for (int ti = 0; ti < 3; ti++) for (int hi = 0; hi < 3; hi++) {
+    if (!turnTo(wrapA(PI_F + turns[hi]), 0.012f) && fabsf(wrapA(yaw - PI_F - turns[hi])) > 0.04f) continue;
+    tiltSet(tilts[ti]);
+    waitS(0.35f);
+    CamPose P = {px, py, yaw};
     camHiNew = false;
-    for (int j = 0; j < 10 && !camHiNew; j++) { driveLR(0, 0); step(); }
-    if (!camHiNew) break;
+    for (int j = 0; j < 15 && !camHiNew; j++) { driveLR(0, 0); step(); }
+    if (!camHiNew) continue;
     int votes[10][2] = {};
-    boardFrame(P, CAM_PITCH - TILT_LOOK, votes, pitchFit);
+    boardFrame(P, CAM_PITCH - tilts[ti], votes, pitchFit);
     for (int q = 1; q <= 9; q++) {
       if (votes[q][0] >= 2 && votes[q][0] > votes[q][1]) tally[q][0]++;
       if (votes[q][1] >= 2 && votes[q][1] > votes[q][0]) tally[q][1]++;
     }
     frames++;
   }
+  turnTo(PI_F, 0.012f);
   camHiReq = false;
   tiltSet(0);
   int nb = 0, ng = 0;
   for (int q = 1; q <= 9; q++) {
-    if (tally[q][0] < 2 && tally[q][1] < 2) continue;
-    seen[q] = tally[q][0] >= 2 ? BLUE : GREEN;
+    if (tally[q][0] < 3 && tally[q][1] < 3) continue;   // 12 Dec: 9 views now (was 3 frames, >= 2)
+    seen[q] = tally[q][0] >= tally[q][1] ? BLUE : GREEN;
     seen[q] == BLUE ? nb++ : ng++;
   }
   char txt[40]; int k = 0;
