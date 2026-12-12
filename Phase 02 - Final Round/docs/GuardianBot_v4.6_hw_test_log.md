@@ -13,6 +13,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 (~16:55) – G9 `ebf6954`: maze entrance from the red pad (flashed by USB)
+
+- Team: "check the maze entrance using the colour sensor - it goes inside but comes back". enterMaze() drove to the c1 r1 centre on
+  the believed y only. Now: when the floor TCS leaves the red entrance pad (arena drawing board 2: x 0.101-0.339, y 1.220-1.324;
+  red rule r > 65 and 1.6 x g, b, after CAL) the sensor is at y 1.324 -> py set (if within 10 cm); throat centring on the side walls.
+  Log lines "maze entrance: ..." (USB serial). Needs a CAL (white balance) for the red rule. Not run yet.
+
 ## 12 Dec 2026 (~16:50) – G7 on the robot: team problems -> G8
 
 - **Team on G7:** (1) Section 1 -> 2: hits the wall of the maze opening; (2) Section 2 crashes into walls; (3) stops at walls for no
