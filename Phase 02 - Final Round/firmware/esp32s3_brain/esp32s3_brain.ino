@@ -2624,12 +2624,44 @@ static void boardCalibrate(CamPose &P, float &pitch) {
 }
 // pieces in one frame -> votes[pos][0 blue, 1 green]
 static void boardFrame(CamPose P, float pitch, int votes[10][2], float &pitchFit) {
+  // 12 Dec (robot picture at S3): the locked camera made the white board pink (R and B high, G low) -> green pieces
+  // read blue or nothing. Balance every frame on its own bright pixels (the white board): white -> neutral grey.
+  float wR = 0, wG = 0, wB = 0; int wn = 0;
+  for (int i = 0; i < CAM_HI_W * CAM_HI_H; i++) {
+    float r, g, b; camRGB(camHi[i], camGain, r, g, b);
+    if (fmaxf(r, fmaxf(g, b)) > 110) { wR += r; wG += g; wB += b; wn++; }
+  }
+  float kR = 1, kG = 1, kB = 1;
+  if (wn > 200 && wR > 0 && wG > 0 && wB > 0) {
+    const float l = (wR + wG + wB) / 3;
+    kR = clampf(l / wR, 0.6f, 1.8f); kG = clampf(l / wG, 0.6f, 1.8f); kB = clampf(l / wB, 0.6f, 1.8f);
+  }
+  // 12 Dec (robot picture at S3, facing the board): overexposed - white 255, the black grid lines only 145-195, so the
+  // fixed 'dark < 90' found no lines and the pitch fit was random. Dark = below 78 % of this frame's median brightness.
+  static uint8_t mxv[CAM_HI_W * CAM_HI_H];
+  int hist[256] = {0};
+  for (int i = 0; i < CAM_HI_W * CAM_HI_H; i++) {
+    float r, g, b; camRGB(camHi[i], camGain, r, g, b);
+    int m = (int)fminf(255, fmaxf(r * kR, fmaxf(g * kG, b * kB)));
+    mxv[i] = (uint8_t)m; hist[m]++;
+  }
+  int med = 0;
+  for (int acc = 0; med < 255 && acc + hist[med] < CAM_HI_W * CAM_HI_H / 2; med++) acc += hist[med];
+  const float darkTh = fmaxf(60.0f, 0.78f * med);
   for (int v = 0; v < CAM_HI_H; v++)
     for (int u = 0; u < CAM_HI_W; u++) {
       float r, g, b; camRGB(camHi[v * CAM_HI_W + u], camGain, r, g, b);
-      int k = classify(r, g, b);
-      bLab[v][u] = (k == BLUE || k == GREEN) && u >= 2 ? k : 0;   // v4.6x8: left edge columns read false blue (test bench)
-      bDark[v][u] = fmaxf(r, fmaxf(g, b)) < 90 ? 1 : 0;
+      r = fminf(255, r * kR); g = fminf(255, g * kG); b = fminf(255, b * kB);
+      // board pieces (robot picture): blue ~ (145,145,231), green reads teal ~ (109,178,169) - G barely above B
+      const float mx = fmaxf(r, fmaxf(g, b)), mn = fminf(r, fminf(g, b));
+      int k = 0;
+      if (mx - mn > 40) {
+        // blue needs B >= 85 % of the white level: the bluish edges of the grid lines reach only B ~ 204 of 255
+        if (b > 1.3f * r && b > 1.2f * g && b >= 0.85f * med) k = BLUE;
+        else if (g > 1.15f * r && g >= 0.85f * b) k = GREEN;
+      }
+      bLab[v][u] = k && u >= 2 ? k : 0;   // v4.6x8: left edge columns read false blue (test bench)
+      bDark[v][u] = mxv[v * CAM_HI_W + u] < darkTh ? 1 : 0;
     }
   boardCalibrate(P, pitch);
   pitchFit = pitch;
