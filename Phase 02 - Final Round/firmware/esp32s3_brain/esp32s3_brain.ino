@@ -829,7 +829,9 @@ int nOpen(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += edge(c, r,
 bool sureOpen(int c, int r, int h) { const int *e = edgeRef(c, r, h); return e[0] >= 3 && e[0] > 2 * e[1]; }
 // Fix 3 (test plan): same rule for walls - a single stray 'wall' vote sealed off 8 cells once.
 bool sureWall(int c, int r, int h) { const int *e = edgeRef(c, r, h); return e[1] >= 3 && e[1] > 2 * e[0]; }
-int nSureOpen(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += sureOpen(c, r, h); return k; }
+// 12 Dec (final run 3): c7 r4 (real BLUE dead end) had a false 'open' east edge although the robot got stuck there
+// twice -> 2 openings -> the tile was ignored. An edge it could not drive through is not an opening here.
+int nSureOpen(int c, int r) { int k = 0; for (int h = 0; h < 4; h++) k += sureOpen(c, r, h) && !(stalledEdges[c][r] & (1u << h)); return k; }
 // Tiles are only in dead ends: a tile seen in a cell with 2+ sure openings is the camera spilling a neighbouring
 // tile into it - don't count it twice.
 bool tileCounts(int c, int r) {
@@ -2768,8 +2770,15 @@ void runPhase3(bool restart) {
   if (restart) {
     if (!loadClues(nb, ng, R, L)) return stopSection3("No restart clues");
     logf_("[S3] restart - clues from flash: blue=%d green=%d right=%d left=%d", nb, ng, R, L);
-  } else if (!mazeClues(nb, ng, R, L) || !usableClues(nb, ng, R, L)) {
+  } else if (!mazeClues(nb, ng, R, L)) {
     return stopSection3("Invalid maze clues");
+  } else if (!usableClues(nb, ng, R, L)) {
+    // 12 Dec (final run 3): exit reached, blue 2 green 1 but left turns 0 -> Section 3 did nothing. Play anyway:
+    // turn counts clamped to 1..9; a colour tie or a missing colour still stops it.
+    const int R0 = R, L0 = L;
+    R = R < 1 ? 1 : R > 9 ? 9 : R; L = L < 1 ? 1 : L > 9 ? 9 : L;
+    if (!usableClues(nb, ng, R, L)) return stopSection3("Invalid maze clues");
+    logf_("[S3] maze turn clues out of range (right %d left %d) - playing with right %d left %d", R0, L0, R, L);
   } else if (!completeClues(nb, ng, R, L)) {
     logf_("[S3] overlapping clues, inspecting board and retaining previous restart clues");
   } else if (!saveClues(nb, ng, R, L)) {
