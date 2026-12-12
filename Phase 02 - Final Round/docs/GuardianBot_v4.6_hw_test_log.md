@@ -13,6 +13,33 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 (06:45–09:40) – final phase on the team maze: what worked, five competition images
+
+- **Images:** `firmware/releases/2026-12-12/` on `claude/competition-keys` (`6b47cc5`), all no-Wi-Fi, no practice wall,
+  checked free of Wi-Fi names / passwords: A `9dc08b5` floor + LED/beep (not run), B `9dc08b5` camera (not run),
+  G1 `1af045e`, G2 `7bcb851`, G3 `c2c1536` (known good, tags `good-1af045e-mission-complete`,
+  `competition-final-2026-12-12`, `good-c2c1536-keys-full-run`). Flash: `flash.ps1`; order and keys in the checklist §0.
+- **Final run 2** (`b672362`, Wi-Fi practice build, floor sensor maze, c4r1 practice wall): blue c2r3, c4r1, green c5r3
+  right, false c3r1 dropped; gave the maze up at 239 s, "no reliable floor reading at c7 r4" → **retry then skip** (`0651456`).
+- **Final run 3** (`0651456`): **maze exited** 381 s; blue c2r3 c4r1 c7r4, green c9r1 right, no false. c7r4 dropped
+  (false open east edge where it was stuck twice), left turns 0 → S3 "Invalid maze clues" → **stuck edges are not
+  openings; S3 clamps turn clues 1..9** (`1af045e`). Stuck twice at c3r2, c4r3, c7r4 (~30 s lost).
+- **Final run 4** (`1af045e`): **MISSION COMPLETE 438.9 s.** Section 2 perfect: blue c2r3 c4r1 c7r4, green c5r3 c9r1,
+  false c8r1 dropped, exit 332 s, right 5 left 4. Section 3: camera board look "nothing" (fit 25.2°) → ToF inspection,
+  BLUE piece to position 7 (7-5-3), END; line following 1041 of 1286 drive steps on the tape. Log `docs/runs/2026-12-12-final-run-4`.
+- **Section 3 camera:** robot pictures at the board showed the maze camera lock (exposure 255, gain 101, frozen white
+  balance) clips red on the white board (pink) → board look sets exposure 140, gain 40, red 0x38, blue 0x68 (found live
+  with `/api/camreg`), relative line darkness, own colour rule, 9 views. **Worked on `7bcb851`** (team).
+- **K3 run on `e28397e`:** board look 8:B, then **all 8 ToFs read 1200** (bus hung) → "Board unresolved". Battery power
+  cycle fixed it. **`520f62c` (Wi-Fi build):** idle CRASH / WATCHDOG restarts – a 6 KB static buffer left the web server
+  too little internal RAM (largest block 7.6 KB) → buffer removed, competition images are no-Wi-Fi (RAM 60.8 %).
+- **Section 1:** the team saw a loop with the open-direction escape (`bb6cba3`) → max 2 escapes per run, look-around faces
+  the goal first (`c2c1536`): **full run went well**. Earlier s1 runs (`7597f4f` code): opening reached 6 of 13, best 38.9 s;
+  failures were "no path" loops from a ~20 cm x error → west-wall fix near the exit (`9e4e23e`, kept west wall only).
+- **Keys** (`bb6cba3` on): K1 full run, K2 full run FAST, K3 calibration, K4 STOP (no Section 3 restart key).
+- **Did not work / not used:** camera look-ahead maze at 104° (false tiles, full-3), divider y-fix near the exit, Wi-Fi
+  builds with the board look on the robot. QTR "follow every time" (`2610f45`) not run.
+
 ## 12 Dec 2026 - IMPORTANT: competition firmware baseline
 
 - The team selected the currently installed combined mission firmware as today's best competition build. Git tag: `competition-best-2026-12-12`. The source includes Claude's Section 1 with west-wall-only correction, our TCS-only Section 2 with the c4r1 wall and steering slider, and our current Section 3 pickup and placement. Local OTA image: `offline-build/2026-12-12-combined-9e4e23e-a11b10f/guardianbot-combined-ota.bin`. SHA-256: `618f34b1be070242cbd56798a7785d6ec1f72529274383c3bdb4e9296189a071`.
