@@ -59,7 +59,7 @@ volatile bool webStartReq = false, webStopReq = false;
 volatile int webTurnReq = 0;                   // v4.6g "Test turn" button: degrees to turn on the spot (0 = none)
 volatile int webDriveReq = 0;                  // v4.6s truth test: drive straight this many mm (- = back)
 volatile int webWheelMs = 0; volatile float webWheelL = 0, webWheelR = 0;   // v4.6s: wheel speed test (m/s, wheels in the air)
-bool webS1Only = true;                        // stop after Section 1 (do not go on into the maze)
+bool webS1Only = false;                        // stop after Section 1 (do not go on into the maze)
 #define WEB_LINK_OK() (millis() - lastTeleMs < 400)   // a macro, not a function: a function here would make the
                                                       // .ino converter put every prototype above the struct types
 #endif
@@ -580,7 +580,10 @@ bool practiceWallLocked(const int *e) {
 #endif
 }
 
+// A missing floor reading never becomes a fabricated floor vote. A later pass can still see it.
+static bool deferredTile[COLS][ROWS];
 void mazeInit() {
+  memset(deferredTile, 0, sizeof(deferredTile));
   memset(mazeVisited, 0, sizeof(mazeVisited));
   visitedCells = repeatEntries = 0;
   lastVisitC = lastVisitR = -1;
@@ -914,6 +917,7 @@ void tileTotals(int &nb, int &ng) {
   }
 }
 bool needed(int c, int r) {
+  if (deferredTile[c][r] && !MAZE_CAMERA_ONLY) return false;
   if (MAZE_CAMERA_ONLY) {
     return (!mazeVisited[c][r] && !cameraSurveyedDeadEnd(c, r)) ||
            (!evidence[c][r].cameraConfirmed && !evidence[c][r].floorConfirmed && nSureOpen(c, r) < 2);
@@ -1135,8 +1139,9 @@ void rescanBoundary(int c, int r, int h) {
   float cx, cy;
   centre(c, r, cx, cy);
   float boundary = CELL / 2 + (cx - px) * DC[h] + (cy - py) * DR[h];
-  for (int i = 0; i < 25; i++) {
-    step();
+  // Exit recovery only. Use the current sample immediately, then at most six more frames.
+  for (int i = 0; i <= 6; i++) {
+    if (i) step();
     if (fabsf(wrapA(yaw - HANG[h])) > 0.08f || fabsf(gyroZ()) > 0.15f) continue;
     for (int n : {TOF_FRONT, US_FRONT}) {
       float d = D[n];
@@ -1145,6 +1150,7 @@ void rescanBoundary(int c, int r, int h) {
       if (distance <= boundary + 0.035f) blocked++;
       else if (distance > boundary + 0.08f && d <= TOF_MAP_MAX) clear++;
     }
+    if (blocked || clear >= 3) break;
   }
   bool opened = confirmOpening(c, r, h, clear, blocked);
   logf_("rescan c%d r%d h%d: clear %d blocked %d -> %s", c+1, r+1, h, clear, blocked, opened ? "open" : "keep wall");
@@ -1343,18 +1349,28 @@ int reverseFromTile(int c, int r, int h) {
 }
 #endif
 
+// If driving out of a cell repeatedly hits the static brake threshold, try another route
+// without waiting for the six-second encoder recovery. Never convert a brake into a wall vote.
+bool blockedDeparture(int c, int r, int h) {
+  if (!inGrid(c,r) || !inGrid(c+DC[h],r+DR[h]) || fabsf(wrapA(yaw-HANG[h])) > 0.12f) return false;
+  float cx, cy; centre(c,r,cx,cy);
+  if (fabsf(px-cx)>0.075f || fabsf(py-cy)>0.075f) return false;
+  return (rangeFresh[TOF_FRONT] && D[TOF_FRONT] > 0 && D[TOF_FRONT] < TOF_STOP) ||
+         (rangeFresh[US_FRONT] && D[US_FRONT] > 0 && D[US_FRONT] < US_STOP);
+}
+
 bool runMaze() {
   const float deadline = tSim + 600.0f;
   int sc = -1, sr = -1, sh = -1, sn = 0;
   senseHook = mazeSense;
-  int h = 0, wait = 0;
+  int h = 0, wait = 0, closeC = -1, closeR = -1, closeH = -1;
   bool running = false;
   float lastMove = tSim, lx = px, ly = py;
   while (true) {
     step(); mazeSense();
     if (tSim >= deadline) { fullStop(); logf_("maze timeout"); return false; }
     int ax = DC[h], ay = DR[h];
-    if (hypotf(px - lx, py - ly) > 0.03f) { lastMove = tSim; lx = px; ly = py; }
+    if (hypotf(px - lx, py - ly) > 0.03f) { closeH = -1; lastMove = tSim; lx = px; ly = py; }
     if (running) {
       int cc, cr; cellOf(px, py, cc, cr);
       cc = max(0, min(COLS - 1, cc)); cr = max(0, min(ROWS - 1, cr));
@@ -1369,7 +1385,17 @@ bool runMaze() {
       float tx, ty; centre(dc + ax * k, dr + ay * k, tx, ty);
       float rem = (tx - px) * ax + (ty - py) * ay;
       if (rem > 0.004f) mazeSteer(mazeSpeed(rem), HANG[h], -(tx - px) * ay + (ty - py) * ax, py > MY0 + 0.05f);
-      if (rem <= 0.004f || frontBrakeNeeded()) { fullStop(); running = false; wait = 0; }
+      if (rem <= 0.004f || frontBrakeNeeded()) {
+        if (rem > 0.004f && blockedDeparture(cc,cr,h)) {
+          if (cc==closeC && cr==closeR && h==closeH) {
+            stalledEdges[cc][cr] |= 1u << h;
+            stalledEdges[cc+ax][cr+ay] |= 1u << ((h+2)%4);
+            logf_("close boundary c%d r%d h%d, replanning",cc+1,cr+1,h);
+            closeH = -1;
+          } else { closeC=cc; closeR=cr; closeH=h; }
+        } else if (rem <= 0.004f) closeH=-1;
+        fullStop(); running = false; wait = 0;
+      }
     } else {
       setVW(0, 0);
       int c, r; cellOf(px, py, c, r);
@@ -1399,24 +1425,12 @@ bool runMaze() {
             return false;
           }
         } else if (needed(c, r) && (!cameraExploration || evidence[c][r].visit)) {
-          if (wait > 75) {
-            // 12 Dec (final run 2): this gave up the whole maze at c7 r4 (a real BLUE) after 239 s. Now: back up
-            // ~3 cm and read again once; if it still fails, count the cell as floor and explore on.
-            static int8_t retryC = -1, retryR = -1;
-            if (retryC != c || retryR != r) {
-              retryC = c; retryR = r;
-              logf_("no reliable floor reading at c%d r%d - backing 3 cm, reading again", c + 1, r + 1);
-              for (int i = 0; i < 25; i++) { setVW(-0.06f, 0); step(); mazeSense(); }
-              fullStop();
-              wait = 0;
-              continue;
-            }
-            logf_("no reliable floor reading at c%d r%d - counted as floor, exploring on", c + 1, r + 1);
-            evidence[c][r].floorConfirmed = true;
-            seen[c][r] = FLOOR;
-            mapDirty = true;
+          // Floor colour is sampled in motion. At most 15 more frames (0.30 s)
+          // for the existing three agreeing samples. No stationary wall scan or blind reversal.
+          if (wait >= 15) {
+            deferredTile[c][r] = true;
+            logf_("no stable tile at c%d r%d, leaving unknown", c + 1, r + 1);
             wait = 0;
-            continue;
           }
         } else if (wait >= 25) {
           requestFloorVisit(c, r, h);
@@ -3245,13 +3259,14 @@ void setup() {
 void loop() {
   // idle: keep the Mega alive, wait for a key
   setVW(0, 0); step();
-  static uint8_t lastKeys = 0;
   static bool keepRunDisplay = false;
-  uint8_t k = tele.keys, rise = k & ~lastKeys;
-  lastKeys = k;
+  uint8_t k = tele.keys;
   // 12 Dec (team: key combos for quick section tests): K1-K3 act when RELEASED, with every key held during the press:
   //   K1 full run · K2 full run FAST · K3 calibration · K1+K2 Section 1 only · K2+K3 Section 2 only (entrance throat)
   //   K1+K3 Section 3 only (saved clues, robot in the exit cell) · K1+K2+K3 self-check.  K4 = STOP at once (step()).
+  // A key held through power-up or a stop must not launch a run on release.
+  static bool keypadReady = false;
+  if (!keypadReady) { keypadReady = (k == 0); return; }
   static uint8_t keysHeld = 0;
   uint8_t act = 0;
   if (k & (KEY_START | KEY_MAZE | KEY_S3)) {
@@ -3265,14 +3280,22 @@ void loop() {
   static bool camAlive = false;
   if (millis() - lastCheck > 1000) { camAlive = camFrames != lastFrames; lastFrames = camFrames; lastCheck = millis(); }
   snprintf(l2, sizeof(l2), "cam %s ToF %s", camAlive ? "ok" : "--", (tele.flags & FLAG_TOF_OK) ? "ok" : "CHECK");
+#ifdef WEB_DEBUG
+  if (!keepRunDisplay && (millis() / 3000) % 2) {
+    const String ip = webHomeWifi ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
+    snprintf(l2,sizeof(l2),"IP %s",ip.c_str());
+  }
+#endif
 #ifdef FAST_DEFAULT
   if (!keepRunDisplay) show("1FAST 2NORM 3CAL 4STP", l2);
 #else
   if (!keepRunDisplay) show("1GO 2FAST 3CAL 4STOP", l2);
 #endif   // combos: 1+2 S1, 2+3 S2, 1+3 S3, 1+2+3 check
+
   if (k & KEY_CAL) return;       // Ignore START or dashboard motion while K4 is held.
 #ifdef WEB_DEBUG
-  if (webStartReq) { webStartReq = false; act = KEY_START; }      // "Start Section 1" on the web page = K1
+  const bool dashboardStart = webStartReq;
+  if (dashboardStart) { webStartReq = false; act = KEY_START; }      // "Start Section 1" on the web page = K1
   if (webTurnReq) {                             // v4.6g: turn on the spot from where it stands; the report goes to the log
     float d = webTurnReq * (PI_F / 180.0f);
     webTurnReq = 0; webRunning = true;
@@ -3359,11 +3382,14 @@ void loop() {
       px = MX0 + (END_C + 0.5f) * CELL; py = MY0 + (END_R + 0.5f) * CELL;
       runPhase3(true);
     } else {
-      mazeInit(); gridInit(); exploring = true;
+      mazeInit(); gridInit(); pathN = apathN = 0; exploring = true;
       const bool mazeRequested = testOnly == 2;         // K1 / K2 find START or the entrance; K2+K3 needs the throat
       int sec = whereAmI(mazeRequested);
       if (testOnly == 1 && sec != 1) {                  // K1+K2 test needs the START mark
         fullStop(); senseHook = nullptr; out.out &= ~OUT_TCS_FLOOR;
+#ifdef WEB_DEBUG
+        webRunning = false;
+#endif
         show("TEST S1: not at", "START - place it"); ledSet(LED_RED, 3000, true); beep(3);
         return;
       }
@@ -3396,6 +3422,9 @@ void loop() {
         logf_("section 1 done t=%.1fs", tSim);
         if (testOnly == 1) {                            // K1+K2 test: stop at the maze opening
           fullStop(); senseHook = nullptr; out.out &= ~OUT_TCS_FLOOR;
+#ifdef WEB_DEBUG
+          webRunning = false;
+#endif
           char a[24], b[24]; snprintf(a, sizeof(a), "S1 DONE %.1f s", tSim); snprintf(b, sizeof(b), "at %.2f %.2f", px, py);
           show(a, b); ledSet(LED_WHITE, 2000, true); beep(2);
           return;
@@ -3407,7 +3436,7 @@ void loop() {
 #endif
       }
 #ifdef WEB_DEBUG
-      if (webS1Only && sec == 1) {
+      if (dashboardStart && webS1Only && sec == 1) {
         fullStop();
         char r1[24], r2[24];
         snprintf(r1, sizeof(r1), "S1 DONE %.1f s", tSim);

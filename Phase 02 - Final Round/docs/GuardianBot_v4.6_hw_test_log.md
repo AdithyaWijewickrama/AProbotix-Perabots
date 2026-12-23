@@ -1,5 +1,11 @@
 # GuardianBot v4.6 – hardware test log
 
+## 23 Dec 2026 - G9-live-1223 deployed over Wi-Fi
+
+- Based on G9 ebf6954. S1_STUCK_CHECK and MAZE_UNREAD_RESCAN are both 0. Added live obstacle and path updates, held-key startup protection, independent keypad runs and cleanup of Section 1 early returns. Bounded exit checks and inconclusive tile sampling. Replan after repeated close brakes.
+- Host compile checks, recorded maze replays, running snapshot tests and floor-configured regression passed. Updated a test that expected unread-wall scans even with that feature disabled.
+- OTA installed the ESP application only. SHA-256 0ee9283b57612ea80637cd86c9cbbf2281ad3511c8846211a77f834badd3e783. Checked /api/build, /api/s, /api/map (122 × 68), /api/maze (9 × 4) and page by IP and hostname. The browser received eight maze and two occupancy responses in 6.1 seconds and rendered both canvases. Mega linked, 11.79 V, 897 CPR. No physical course test or Webots run.
+
 Every test on the real robot, every error found, and the change that fixed it. Newest first, one entry per finding.
 
 **Rule (team, 8 Dec 2026):** every firmware change and every error found gets a line here, the related guide is updated, and both go into git in the same commit. The simulation logs work the same way (`docs/sample_*_log.txt`).

@@ -20,7 +20,7 @@ static char wlog[WLOG_N][120];
 static int wlogHead = 0, wlogCount = 0;
 static uint32_t wlogSeq = 0;
 // v4.6t (team 10 Dec): LIGHT web page during runs - the page and the logger read only new log lines (?since=seq),
-// no sensor rays, no path and no map while a section runs. webPollMaxUs = slowest page request in this run (us).
+// Use bounded paths and a map snapshot during runs. webPollMaxUs = slowest page request in this run (us).
 static std::atomic<uint32_t> webPollMaxUs{0};
 static std::atomic<bool> webServeRun{false}, webRunStop{false};
 static std::atomic<int> webOwner{0};  // 0 free, 1 control task, 2 HTTP task
@@ -60,11 +60,13 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 </style></head><body>
 <header><h1>GuardianBot brain</h1><span class="pill" id="st">-</span><span class="pill" id="link">-</span>
 <span class="pill" id="bat">-</span><button class="stop" id="stop">STOP</button></header>
-<nav><button class="on">Section 1</button></nav>
+<nav class="row"><a href="#map" style="color:#9cf">Obstacle map</a> &nbsp; <a href="#maze" style="color:#9cf">Maze</a> &nbsp; <span id="updated">Connecting</span></nav>
+<div style="padding:0 12px 12px">G9 LIVE &nbsp;·&nbsp; K1 full course &nbsp;·&nbsp; K2 fast &nbsp;·&nbsp; K3 white calibration &nbsp;·&nbsp; K4 STOP<br>
+Hold together, then release &nbsp; 1+2 field &nbsp;·&nbsp; 2+3 maze &nbsp;·&nbsp; 1+3 board &nbsp;·&nbsp; 1+2+3 self-check</div>
 <div class="grid">
  <div class="card" style="grid-column:1/-1"><h3>Section 1 map (top view, START bottom-right, exit top-left)</h3>
   <canvas id="map" width="1220" height="680"></canvas>
-  <div class="note">LIGHT mode (v4.6t): while a section runs the map, beams and path are not sent (they would slow the 20 ms control loop); the map updates when the run ends.</div>
+  <div class="note">Live occupancy and planned route. Sensor rays appear when idle.</div>
   <div class="note">Grey = arena walls (from the rulebook), orange = obstacles the robot has sensed, blue = its planned path,
    thin lines = the 8 ToF + sonar beams now (red end = a hit), green = exit gap. If orange appears where there is nothing,
    that sensor gives false readings; if a box never turns orange, its sensor does not see it (black boxes reflect little IR).</div></div>
@@ -78,8 +80,8 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
   <div class="note">Left: the camera picture after white balance. Right: what the colour rule makes of each pixel
    (blue / green = tile, grey = floor, black = unsure). Every 2 s while the robot is idle and the box is ticked.</div></div>
  <div class="card"><h3>Run</h3>
-  <div class="row"><button class="pri" id="go">Start Section 1</button></div>
-  <div class="row"><label><input type="checkbox" id="s1only" checked> stop after Section 1</label></div>
+  <div class="row"><button class="pri" id="go">Start run</button></div>
+  <div class="row"><label><input type="checkbox" id="s1only"> web start only — stop after Section 1</label></div>
   <div class="row">Cruise speed <input type="range" id="vmax" min="0.10" max="0.45" step="0.01"><b id="vmaxv">-</b> m/s</div>
   <div class="row">Acceleration <input type="range" id="acc" min="0.20" max="2.50" step="0.05"><b id="accv">-</b> m/s&sup2;</div>
   <div class="row">Braking <input type="range" id="brk" min="0.30" max="4.00" step="0.05"><b id="brkv">-</b> m/s&sup2;</div>
@@ -130,12 +132,20 @@ async function poll(){
   S=await (await api("api/s?since="+seq)).json();
   if(S.seq<seq)LOG=[];LOG=LOG.concat(S.log).slice(-300);seq=S.seq;
   if(wasRun&&!S.running)lastMap=0;wasRun=S.running;
-  if(!S.running&&Date.now()-lastMap>2500){lastMap=Date.now();const t=await (await api("api/map")).text();map=t;}
-  try{MZ=await (await api("api/maze")).json()}catch(e){}
+  if(wasRun && S.t<1.5)lastMap=0;
+  const mz=await api("api/maze");if(!mz.ok)throw Error("maze");MZ=await mz.json();
+  if(!map||Date.now()-lastMap>(S.running&&S.y<1.36?900:4000)){
+   const resp=await api("api/map");if(!resp.ok)throw Error("map");
+   const t=await resp.text(),[nx,ny,cells]=t.split(",");
+   if(!cells||cells.length!==nx*ny)throw Error("grid");
+   map=t;lastMap=Date.now();
+  }
+  $("#updated").textContent="Updated "+new Date().toLocaleTimeString();
+  $("#go").disabled=S.running||!S.link;
   if(false&&$("#camon").checked&&Date.now()-lastCam>2000){lastCam=Date.now();const q="&t="+Date.now();$("#camr").src="api/cam.bmp?cls=0"+q;$("#camc").src="api/cam.bmp?cls=1"+q;}
   render();
  }catch(e){$("#st").textContent="NO CONNECTION";$("#st").className="pill bad"}
- setTimeout(poll,S&&S.running?1000:250);
+ setTimeout(poll,document.hidden?2500:700);
 }
 function render(){
  $("#st").textContent=S.state+(S.running?" "+S.t.toFixed(1)+" s":"");$("#st").className="pill "+(S.running?"ok":"");
@@ -215,9 +225,10 @@ String webStatusJson(uint32_t since) {
     s += b; first = false;
   }
   s += "],\"path\":[";
-  int step = apathN > 60 ? apathN / 60 + 1 : 1;
+  const int limit = webRunning ? 20 : 60;
+  int step = max(1,(apathN+limit-1)/limit);
   first = true;
-  if (!webRunning) for (int k = 0; k < apathN; k += step) {   // v4.6t: path only when idle (the last plan)
+  for (int k = 0; k < apathN; k += step) {
     snprintf(b, sizeof(b), "%s[%.3f,%.3f]", first ? "" : ",", cellX(apath[k]), cellY(apath[k]));
     s += b; first = false;
   }
@@ -304,7 +315,7 @@ String webMazeJson() {
 // The control task publishes snapshots while driving. HTTP never owns live
 // motion state and never holds a lock needed by the control loop during I/O.
 struct RunSnapshot {
-  char status[1500], maze[1600];
+  char status[2048], maze[2048];
   char map[NX * NY + 24];
   char log[WLOG_N][120];
   uint32_t seq;
@@ -352,7 +363,7 @@ void sendRunStatus() {
   uint32_t since = bweb.hasArg("since") ? (uint32_t)bweb.arg("since").toInt() : 0;
   if (since > s.seq) since = 0;
   // Keep the response buffer in PSRAM too. A new polling client may request the entire log.
-  static char *status = (char *)heap_caps_malloc(1500 + WLOG_N * 244, MALLOC_CAP_SPIRAM);
+  static char *status = (char *)heap_caps_malloc(2048 + WLOG_N * 244, MALLOC_CAP_SPIRAM);
   if (!status || strlen(s.status) < 2) {
     releaseRunSnapshot();
     bweb.send(503, "text/plain", "status unavailable");
@@ -542,6 +553,14 @@ void webBegin() {
     if (webRunning) { bweb.send(409, "text/plain", "running"); return; }
     tiltSet(bweb.arg("up").toFloat()); bweb.send(200, "text/plain", "ok");
   });
+  auto buildInfo = []() {
+    char info[192];
+    snprintf(info,sizeof(info),"{\"build\":\"G9-live-1223\",\"S1_STUCK_CHECK\":%d,\"MAZE_UNREAD_RESCAN\":%d,\"liveMaps\":%s,\"floorOnly\":%s}",
+             S1_STUCK_CHECK, MAZE_UNREAD_RESCAN, webTaskReady ? "true":"false",
+             (!CAM_TILES && !MAZE_CAMERA_ONLY) ? "true":"false");
+    bweb.send(200,"application/json",info);
+  };
+  webRoute("/api/build", buildInfo, buildInfo);
   webRoute("/api/s", webStatus, sendRunStatus);
   webRoute("/api/map", webMap, sendRunMap);
   auto camText = []() {               // v4.6x15: the 48 x 32 camera picture as text, for the terminal live view
@@ -715,7 +734,7 @@ void webPoll() {
   if (webRunning && webTaskReady) {
     static uint32_t publishedAt = 0;
     uint32_t now = millis();
-    if (!webServeRun.load() || now - publishedAt >= 1000) {
+    if (!webServeRun.load() || now - publishedAt >= 650) {
       publishRunSnapshot();
       publishedAt = now;
       webServeRun.store(true);

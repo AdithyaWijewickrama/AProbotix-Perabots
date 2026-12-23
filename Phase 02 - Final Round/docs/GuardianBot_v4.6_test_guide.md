@@ -1,5 +1,24 @@
 # GuardianBot v4.6 – full test guide (everything connected)
 
+## G9 Live · 23 December 2026
+
+Use the **guardian_live** PlatformIO environment for full-course Wi-Fi practice. The project calls for radio-off firmware at the event. The network settings come from the ignored local header. The idle OLED shows the address. On the same Wi-Fi, open [GuardianBot](http://guardianbot-brain.local/) or [the verified address](http://192.168.1.34/). Refresh an old test bench tab. Quick Drive belongs to the previous firmware.
+
+Press the listed keys together, then release them. Keep the robot still for 1.4 seconds at start. K4 acts immediately.
+
+| Keys | Action |
+|---|---|
+| K1 | Normal full run from START |
+| K2 | Faster full run |
+| K3 | Save white balance with white paper underneath and in front |
+| K4 | Stop and restart the ESP |
+| K1 + K2 | Obstacle field only, from START |
+| K2 + K3 | Maze only, from the entrance throat facing into the maze |
+| K1 + K3 | Board only, from the maze exit cell with saved clues |
+| K1 + K2 + K3 | Stationary self-check and saved clue display |
+
+The two maps show the obstacle field and the 9 × 4 maze. Click Maze to jump to it. During runs, updates use snapshots. The Section 1 checkbox applies only to browser starts. The floor sensor reads tiles during travel. If three agreeing readings are unavailable after 15 more frames, the cell remains unknown. Exploration skips wall-only visits. If every exit route is blocked, recovery can check a disputed edge for up to six more frames. The camera is used in Sections 1 and 3 and paused in the maze.
+
 Use this after the deck, the S3 carrier and every module are wired (`docs/GuardianBot_v4.6_electronics_guide.md`).
 It replaces the v4.5 test guide for v4.6. What changed since v4.5:
 

@@ -191,10 +191,23 @@ int main() {
     evidence[c][r].floorConfirmed = c != 1 || r != 0;
     for (int h = 0; h < 4; ++h) edgeRef(c, r, h)[1] = 5;
   }
-  // Make a two-cell pocket. The reachable side has to scan before leaving the maze.
+  // An isolated unread pocket must not trigger a wall visit when exploration rescans are off.
   edgeRef(1, 0, 1)[0] = 8;
   edgeRef(1, 0, 1)[1] = 0;
+#if MAZE_UNREAD_RESCAN
   assert(nextPlan(0, 0, 1) && rechecking && pathN == 1);
+#else
+  assert(!nextPlan(0, 0, 1) && !exploring && !rechecking);
+  centre(0,0,px,py); yaw = HANG[1];
+  D[TOF_FRONT] = TOF_STOP - 0.005f; rangeFresh[TOF_FRONT] = true;
+  assert(blockedDeparture(0,0,1) && !blockedDeparture(0,0,3));
+  rangeFresh[TOF_FRONT] = rangeFresh[US_FRONT] = false;
+  assert(!blockedDeparture(0,0,1));
+  deferredTile[1][0] = true;
+  assert(!needed(1,0) && !evidence[1][0].floorConfirmed);
+  for (int i=0;i<3;i++) recordTile(1,0,BLUE,true);
+  assert(evidence[1][0].floorConfirmed && seen[1][0]==BLUE);
+#endif
   assert(!confirmOpening(0, 0, 1, 3, 1));
   assert(edge(0, 0, 1) == WALL);
   stalledEdges[0][0] = 1u << 1;
@@ -229,13 +242,24 @@ int main() {
   runSnapshots = snapshots;
   webRunning = true;
   px = 0.2;
+  apathN = 90;
+  for(int k=0;k<apathN;k++) apath[k] = 2*NX+k;
   publishRunSnapshot();
   RunSnapshot &reader = takeRunSnapshot();
   std::string initial = reader.status;
+  assert(initial.find("\"path\":[[") != std::string::npos);
+  assert(initial.size() < sizeof(reader.status)-1 && initial.back()=='}');
+  assert(strlen(reader.map)==strlen("122,68,")+NX*NY);
+  assert(std::string(reader.maze).back()=='}');
+  const std::string originalGrid=reader.map, originalMaze=reader.maze;
+  const int spot=NX*15+20;
+  occ[spot]=1; seen[0][0]=(seen[0][0]==GREEN?BLUE:GREEN);
   px = 1.4;
   publishRunSnapshot();
   publishRunSnapshot();
-  assert(initial == reader.status);
+  assert(initial == reader.status && originalGrid==reader.map && originalMaze==reader.maze);
+  assert(originalGrid!=snapshots[publishedSnapshot].map && originalMaze!=snapshots[publishedSnapshot].maze);
+  apathN=0;
   releaseRunSnapshot();
   assert(std::string(takeRunSnapshot().status).find("\"x\":1.4000") != std::string::npos);
   releaseRunSnapshot();

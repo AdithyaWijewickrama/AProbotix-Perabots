@@ -1,5 +1,10 @@
 # GuardianBot v4.6 – open errors tracker
 
+## G9 Live follow-up · 23 December 2026
+
+- Fixed the stale obstacle map and the Section 1 checkbox affecting keypad runs. Verified the live endpoints at idle and snapshots offline.
+- Physical movement, tile counts and supply stability still need checking during a run. Watch for repeated close boundaries and unknown tiles.
+
 One line per robot / firmware error, most dangerous first. Kept by the "errors" Claude session (branch `claude/errors-9039e6`).
 Details of every test are in [GuardianBot_v4.6_hw_test_log.md](GuardianBot_v4.6_hw_test_log.md). Last updated: 10 Dec 2026.
 
