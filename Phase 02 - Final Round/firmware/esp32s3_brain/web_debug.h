@@ -61,7 +61,7 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 <header><h1>GuardianBot brain</h1><span class="pill" id="st">-</span><span class="pill" id="link">-</span>
 <span class="pill" id="bat">-</span><button class="stop" id="stop">STOP</button></header>
 <nav class="row"><a href="#map" style="color:#9cf">Obstacle map</a> &nbsp; <a href="#maze" style="color:#9cf">Maze</a> &nbsp; <span id="updated">Connecting</span></nav>
-<div style="padding:0 12px 12px">G9 LIVE &nbsp;·&nbsp; K1 full course &nbsp;·&nbsp; K2 fast &nbsp;·&nbsp; K3 white calibration &nbsp;·&nbsp; K4 STOP<br>
+<div style="padding:0 12px 12px">G9 LIVE R2 &nbsp;·&nbsp; K1 full course &nbsp;·&nbsp; K2 fast &nbsp;·&nbsp; K3 white calibration &nbsp;·&nbsp; K4 STOP<br>
 Hold together, then release &nbsp; 1+2 field &nbsp;·&nbsp; 2+3 maze &nbsp;·&nbsp; 1+3 board &nbsp;·&nbsp; 1+2+3 self-check</div>
 <div class="grid">
  <div class="card" style="grid-column:1/-1"><h3>Section 1 map (top view, START bottom-right, exit top-left)</h3>
@@ -73,7 +73,7 @@ Hold together, then release &nbsp; 1+2 field &nbsp;·&nbsp; 2+3 maze &nbsp;·&nb
  <div class="card" style="grid-column:1/-1"><h3>Section 2 maze (live, like the simulation)</h3>
   <canvas id="maze" width="1220" height="560"></canvas>
   <div class="note">Live during the run (1 update a second). Thick black = wall the robot is sure of, thin grey = open,
-   dotted = not known yet. Cell fill = tile it decided (blue / green / light = floor, white = not decided). Orange = its planned route,
+   dotted = not known yet. Dashed red = blocked during travel, wall unverified. Cell fill = tile it decided (blue / green / light = floor, white = not decided). Orange = its planned route,
    blue circle = the robot. Red square = END.</div></div>
  <div class="card" style="grid-column:1/-1;display:none"><h3>Camera (what the brain uses, 48 x 32)</h3><label><input type="checkbox" id="camon"> show (idle only: during a run the pictures ran the S3 out of memory)</label>
   <div class="row"><img id="camr" style="width:47%;image-rendering:pixelated;border-radius:6px"><img id="camc" style="width:47%;image-rendering:pixelated;border-radius:6px"></div>
@@ -175,7 +175,7 @@ function drawMaze(){
   // edges N E S W
   const P=[[x,y,x+cs,y],[x+cs,y,x+cs,y+cs],[x,y+cs,x+cs,y+cs],[x,y,x,y+cs]];
   for(let k=0;k<4;k++){const s=e[1+k],[a,b,cx,d]=P[k];g.beginPath();g.moveTo(a,b);g.lineTo(cx,d);
-   if(s==="#"){g.setLineDash([]);g.strokeStyle="#111";g.lineWidth=6}else if(s==="o"){g.setLineDash([]);g.strokeStyle="#ccc";g.lineWidth=1}
+   if(s==="!"){g.setLineDash([10,4]);g.strokeStyle="#d33129";g.lineWidth=6}else if(s==="#"){g.setLineDash([]);g.strokeStyle="#111";g.lineWidth=6}else if(s==="o"){g.setLineDash([]);g.strokeStyle="#ccc";g.lineWidth=1}
    else{g.setLineDash([4,6]);g.strokeStyle="#bbb";g.lineWidth=1}g.stroke()}
   g.setLineDash([])}
  if(MZ.path.length){g.strokeStyle="#f08a24";g.lineWidth=4;g.beginPath();g.moveTo(X(S.x),Y(S.y));
@@ -293,8 +293,7 @@ String webMazeJson() {
     char e[6];
     e[0] = seen[c][r] == BLUE ? 'B' : seen[c][r] == GREEN ? 'G' : seen[c][r] == FLOOR ? '.' : '?';
     for (int h = 0; h < 4; h++) {
-      int state = edge(c, r, h);
-      e[1 + h] = state == WALL ? '#' : state == OPEN ? 'o' : '-';
+      e[1 + h] = edgeSymbol(c, r, h);
     }
     e[5] = 0;
     m += (r || c) ? ",\"" : "\""; m += e; m += "\"";
@@ -555,7 +554,7 @@ void webBegin() {
   });
   auto buildInfo = []() {
     char info[192];
-    snprintf(info,sizeof(info),"{\"build\":\"G9-live-1223\",\"S1_STUCK_CHECK\":%d,\"MAZE_UNREAD_RESCAN\":%d,\"liveMaps\":%s,\"floorOnly\":%s}",
+    snprintf(info,sizeof(info),"{\"build\":\"G9-live-1224-r2\",\"S1_STUCK_CHECK\":%d,\"MAZE_UNREAD_RESCAN\":%d,\"liveMaps\":%s,\"floorOnly\":%s}",
              S1_STUCK_CHECK, MAZE_UNREAD_RESCAN, webTaskReady ? "true":"false",
              (!CAM_TILES && !MAZE_CAMERA_ONLY) ? "true":"false");
     bweb.send(200,"application/json",info);

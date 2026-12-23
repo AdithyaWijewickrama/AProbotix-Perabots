@@ -1,5 +1,11 @@
 # GuardianBot v4.6 – open errors tracker
 
+## G9 Live R2 · 24 December 2026
+
+- **FIXED-CODE** Excessive revisits and skipped junctions. R2 covered all 36 cells in 114 offline cases. The effect on repeat count depends on the layout. Check actual coverage and repeats on the uncoloured practice maze.
+- **FIXED-CODE** Earlier false openings at H2–H3 and I3–I4 affected turn counts. R2 distinguishes blocked travel from a confirmed wall and excludes blocked openings from clues. Check both edges and turn counts during the next real run.
+- **VERIFIED** R2 boots idle with the Mega linked. Both live maps refreshed over Wi-Fi while stationary.
+
 ## G9 Live follow-up · 23 December 2026
 
 - Fixed the stale obstacle map and the Section 1 checkbox affecting keypad runs. Verified the live endpoints at idle and snapshots offline.

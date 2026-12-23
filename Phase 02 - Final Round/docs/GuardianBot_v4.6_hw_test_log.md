@@ -1,5 +1,11 @@
 # GuardianBot v4.6 – hardware test log
 
+## 24 Dec 2026 - G9-live-1224-r2 installed on the ESP32-S3
+
+- The recorded 36-cell run took 248.4 s with 42 repeats. An earlier map showed H2–H3 and I3–I4 open despite blocked travel. R2 gives priority to local branches, reduces the exit-distance bias, samples unconfirmed junctions and leaves the exit for the final approach when possible. Blocked edges with uncertain wall evidence now appear as dashed red lines and are excluded from turn clues until confirmed open.
+- Host regressions passed. With ideal wall readings at one, two and three cells, repeat counts on the supplied layout changed from 48/42/42 to 30/16/16. R2 covered all 36 cells in 114 cases across 38 layouts. Of the 111 cases where both builds covered all cells, repeats fell in 24, stayed equal in 58 and rose in 29. The old planner missed a cell in the three w17 cases. Replaying the earlier disputed edges changed the 17-step route clues from 4 right and 3 left to 5 right and 4 left.
+- Uploaded only the guardian_live application by OTA at 11.697 V. SHA-256 f7cb3095cb0e45dc94700613fc137394724d4e48e6d299722c5f4bb382cd40e5. Verified the new build over Wi-Fi, S1_STUCK_CHECK=0, MAZE_UNREAD_RESCAN=0, liveMaps=true, floorOnly=true, idle keypad screen and Mega link at 897 CPR. Both maps rendered. The first 6.1 s check saw one obstacle response. A 20 s check received 13 maze and 4 obstacle responses with HTTP 200 and no page errors. No motor commands or physical maze run.
+
 ## 23 Dec 2026 - G9-live-1223 deployed over Wi-Fi
 
 - Based on G9 ebf6954. S1_STUCK_CHECK and MAZE_UNREAD_RESCAN are both 0. Added live obstacle and path updates, held-key startup protection, independent keypad runs and cleanup of Section 1 early returns. Bounded exit checks and inconclusive tile sampling. Replan after repeated close brakes.

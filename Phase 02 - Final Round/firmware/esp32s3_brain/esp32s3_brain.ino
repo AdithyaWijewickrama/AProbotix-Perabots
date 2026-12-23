@@ -609,6 +609,16 @@ int *edgeRef(int c, int r, int h) {
   return vt[c][r];
 }
 int edge(int c, int r, int h) { return st_(edgeRef(c, r, h)); }
+// Keep range votes for later recovery. A blocked passage is not proof of a wall.
+bool blockedPassage(int c, int r, int h) {
+  return (stalledEdges[c][r] & (1u << h)) != 0;
+}
+char edgeSymbol(int c, int r, int h) {
+  int state = edge(c,r,h);
+  if (state == WALL) return '#';
+  if (blockedPassage(c,r,h)) return '!';
+  return state == OPEN ? 'o' : '-';
+}
 bool inGrid(int c, int r) { return c >= 0 && c < COLS && r >= 0 && r < ROWS; }
 void cellOf(float x, float y, int &c, int &r) { c = (int)floorf((x - MX0) / CELL); r = (int)floorf((y - MY0) / CELL); }
 void centre(int c, int r, float &x, float &y) { x = MX0 + (c + 0.5f) * CELL; y = MY0 + (r + 0.5f) * CELL; }
@@ -923,7 +933,8 @@ bool needed(int c, int r) {
            (!evidence[c][r].cameraConfirmed && !evidence[c][r].floorConfirmed && nSureOpen(c, r) < 2);
   }
   // Inspect ambiguous two-opening cells too. A third confirmed opening rules out a dead end.
-  if (evidence[c][r].floorConfirmed || nSureOpen(c, r) >= 3) return false;
+  // A three-way junction may still hide an unmapped fourth edge.
+  if (evidence[c][r].floorConfirmed) return false;
   for (int h = 0; h < 4; h++) if (!sureWall(c, r, h)) return true;
   return false;
 }
@@ -960,7 +971,9 @@ void endBonus() {
   bonusMax = 0;
   for (int c = 0; c < COLS; c++) for (int r = 0; r < ROWS; r++) {
     connectsToExit[c][r] = dist[c][r] >= 0;
-    bonusArr[c][r] = dist[c][r] < 0 ? 0 : dist[c][r];
+    // One step farther from the exit should not cancel the cost of an entire move.
+    const float weight = (!MAZE_CAMERA_ONLY && !cameraExploration) ? 0.30f : 1.0f;
+    bonusArr[c][r] = dist[c][r] < 0 ? 0 : weight * dist[c][r];
     bonusMax = fmaxf(bonusMax, bonusArr[c][r]);
   }
 }
@@ -973,6 +986,10 @@ bool plan(int c0, int r0, int h0, bool (*goal)(int, int, int), bool allowUnk, bo
   int s0 = sid(c0, r0, h0);
   best[s0] = 0;
   int pick = -1; float pickSc = 1e9f;
+  // During floor exploration, finish a nearby branch with one observed way out.
+  // Keep the current sample and the exit planner independent of the preference.
+  const float branchBonus = bonus && !MAZE_CAMERA_ONLY && !cameraExploration &&
+      !needed(c0,r0) ? 1.0f : 0.0f;
   while (true) {                       // simple O(N^2) Dijkstra, 144 states
     int s = -1; float bd = 1e9f;
     for (int i = 0; i < NST; i++) if (!done[i] && best[i] < bd) { bd = best[i]; s = i; }
@@ -981,10 +998,13 @@ bool plan(int c0, int r0, int h0, bool (*goal)(int, int, int), bool allowUnk, bo
     int h = s % 4, r = (s / 4) % ROWS, c = s / 4 / ROWS;
     if (goal(c, r, h)) {
       float sc = bd - (bonus ? bonusArr[c][r] : 0);
+      if (branchBonus && bd <= 2.0f && !mazeVisited[c][r] &&
+          abs(c-c0) + abs(r-r0) == 1 && nSureOpen(c,r) == 1)
+        sc -= branchBonus;
       if (sc < pickSc) { pick = s; pickSc = sc; }
       if (!bonus) break;
     }
-    if (pick >= 0 && bonus && bd > pickSc + bonusMax) break;
+    if (pick >= 0 && bonus && bd > pickSc + bonusMax + branchBonus) break;
     int nx[4]; float nk[4]; int nn = 0;
     nx[nn] = sid(c, r, (h + 1) % 4); nk[nn++] = 0.7f;
     nx[nn] = sid(c, r, (h + 3) % 4); nk[nn++] = 0.7f;
@@ -1013,6 +1033,8 @@ bool needsView(int c, int r) {
   return needed(c, r) && !evidence[c][r].visit;
 }
 bool exploreGoal(int c, int r, int h) {
+  // The exit is visited by the final leg. It remains traversable if it leads to other cells.
+  if (!MAZE_CAMERA_ONLY && !cameraExploration && c == END_C && r == END_R) return false;
   if (MAZE_CAMERA_ONLY) {
     if (!mazeVisited[c][r]) return needed(c, r);
     if (MAZE_TCS_ON_DEMAND && evidence[c][r].visit && needed(c, r)) return true;
@@ -1061,7 +1083,7 @@ void showMajority() {
     for (int c = 0; c < COLS; c++) {
       const int hs[4] = {0, 1, 2, 3};          // N E S W = heading indices (DC/DR: 0 +r, 1 +c, 2 -r, 3 -c)
       ln[n++] = seen[c][r] == BLUE ? 'B' : seen[c][r] == GREEN ? 'G' : seen[c][r] == FLOOR ? '.' : '?';
-      for (int k = 0; k < 4; k++) { int e = edge(c, r, hs[k]); ln[n++] = e == WALL ? '#' : e == OPEN ? 'o' : '-'; }
+      for (int k = 0; k < 4; k++) { ln[n++] = edgeSymbol(c, r, hs[k]); }
       ln[n++] = ' ';
     }
     ln[n] = 0; logf_("%s", ln);
@@ -1156,11 +1178,35 @@ void rescanBoundary(int c, int r, int h) {
   logf_("rescan c%d r%d h%d: clear %d blocked %d -> %s", c+1, r+1, h, clear, blocked, opened ? "open" : "keep wall");
 }
 
+// When only one path leads out of a branch, explore it before leaving this junction.
+// Unknown edges remain possible in this flood. It never marks or opens a wall.
+void branchPriority(int c, int r) {
+  if (MAZE_CAMERA_ONLY || cameraExploration || needed(c,r) || (c==END_C && r==END_R)) return;
+  bool toExit[COLS][ROWS] = {};
+  int q[COLS*ROWS], head=0, tail=0;
+  q[tail++]=END_C*ROWS+END_R; toExit[END_C][END_R]=true;
+  while(head<tail) {
+    const int id=q[head++], a=id/ROWS,b=id%ROWS;
+    for(int d=0;d<4;d++) {
+      int x=a+DC[d], y=b+DR[d];
+      if(!inGrid(x,y) || (x==c && y==r) || toExit[x][y] ||
+          sureWall(a,b,d) || blockedPassage(a,b,d)) continue;
+      toExit[x][y]=true; q[tail++]=x*ROWS+y;
+    }
+  }
+  for(int x=0;x<COLS;x++) for(int y=0;y<ROWS;y++) {
+    if((x!=c || y!=r) && !toExit[x][y] && connectsToExit[x][y]) {
+      bonusArr[x][y]+=7.2f;
+      bonusMax=fmaxf(bonusMax,bonusArr[x][y]);
+    }
+  }
+}
 bool nextPlan(int c, int r, int h) {
   rechecking = false;
   if (!inGrid(c, r)) { pathN = 0; return false; }
   if (exploring) {
     endBonus();
+    branchPriority(c,r);
     if (plan(c, r, h, exploreGoal, false, true)) return true;
     // Fix 3 (test plan): a possible dead end can lie behind openings not mapped yet. "No route through known
     // openings" is not "explored": try through unknown edges too (walls get found on the way).
@@ -2621,7 +2667,7 @@ bool mazeClues(int &nb, int &ng, int &R, int &L, int *steps = nullptr) {
     int h = s % 4, r = (s / 4) % ROWS, c = s / 4 / ROWS;
     if (c == END_C && r == END_R) { res = s; break; }
     for (int h2 = 0; h2 < 4; h2++) {
-      if (edge(c, r, h2) != OPEN || h2 == (h + 2) % 4) continue;
+      if (edge(c, r, h2) != OPEN || blockedPassage(c, r, h2) || h2 == (h + 2) % 4) continue;
       int nc = c + DC[h2], nr = r + DR[h2];
       if (!inGrid(nc, nr)) continue;
       int t = sid(nc, nr, h2), cells = bc[s] + 1, turns = bt[s] + (h2 != h);

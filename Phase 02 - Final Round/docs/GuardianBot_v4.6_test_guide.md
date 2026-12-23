@@ -1,6 +1,10 @@
 # GuardianBot v4.6 – full test guide (everything connected)
 
-## G9 Live · 23 December 2026
+## G9 Live R2 · 24 December 2026
+
+The [build status](http://192.168.1.34/api/build) should show `G9-live-1224-r2`, `liveMaps=true`, `floorOnly=true`, `S1_STUCK_CHECK=0` and `MAZE_UNREAD_RESCAN=0`. Refresh the [live maze](http://192.168.1.34/#maze) with Ctrl+F5 if the previous page is still open. The obstacle map refreshes at intervals of at least four seconds while idle. Allow 20 seconds to check multiple updates.
+
+For the uncoloured practice maze, start at the entrance using K2 + K3. Record distinct cells, repeat entries and elapsed time. Compare all 36 cells and the walls at H2–H3 and I3–I4 with the physical layout. A dashed red edge means travel was blocked but the wall is unconfirmed. It does not count as an opening for turn clues. Ignore tile counts for this layout.
 
 Use the **guardian_live** PlatformIO environment for full-course Wi-Fi practice. The project calls for radio-off firmware at the event. The network settings come from the ignored local header. The idle OLED shows the address. On the same Wi-Fi, open [GuardianBot](http://guardianbot-brain.local/) or [the verified address](http://192.168.1.34/). Refresh an old test bench tab. Quick Drive belongs to the previous firmware.
 
