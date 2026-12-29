@@ -1,6 +1,15 @@
 # GuardianBot v4.6 – hardware test log
 
-## 30 Dec 2026 - brain G9-live-1230-r7: no drive back to an opening that is already certain (uploaded, not run yet)
+## 30 Dec 2026 - full run 2 (G9-live-1230-r7, K1): Sections 1 and 2 right, Section 3 stopped at the clues
+
+- Files: `runs/2026-12-30-g9r7-full2/`. No restart during the run.
+- **Section 1:** done in 56.8 s, 18 legs, opening centred on try 1, 9 mm off, heading 90.6 deg.
+- **Section 2:** exit in 185.1 s (r6 maze run: 248.9 s). Right 5, left 4, 17 steps = the real maze. 36 cells, 16 repeat entries (r6: 34). The opening c4 r4 - c4 r3 was trusted (674 open votes, 3 wall), no drive back.
+- **Section 3: stopped with "Invalid maze clues" at 241.9 s.** All 36 cells read as floor, blue 0, green 0. White calibration was the default 300/300/300 just before the start, and with that every tile reads as floor. Which tiles were placed is not reported.
+- **OPEN: K3 did not stick.** The team did K3 before this run, but no white values were saved. About 2.5 s before the first check the S3 had restarted with reason WATCHDOG (5); its last log line was "GuardianBot ready", nothing from a calibration. So either K3 did not run, or the restart hit during it. Cause not known. The same reason was seen once on 10 Dec (Section 1 run 1).
+- No brown-out in this run, after the team's power work.
+
+## 30 Dec 2026 - brain G9-live-1230-r7: no drive back to an opening that is already certain (uploaded; full run: next entry above)
 
 - **Team: "when the robot visited all the cells why does this return to C4r3".** It was the r6 route check: the opening c4 r4 - c4 r3 lies on the counted route but was never driven through. It had 774 open votes against 2, so the check (about 64 s) was not needed.
 - **Change 1:** an opening with 200 or more open votes and at most 2 % wall votes is trusted and not checked (log: `route opening .. is sure`). Weaker ones are still checked.
