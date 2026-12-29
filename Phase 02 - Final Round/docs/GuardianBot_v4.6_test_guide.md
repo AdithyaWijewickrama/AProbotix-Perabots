@@ -4,7 +4,7 @@
 
 Wi-Fi: the robot and the PC both use `SLT-Fiber-2.4G_0af8` (not the 5G name). Page: http://guardianbot-brain.local, or the IP on the OLED (192.168.1.32 on 29 Dec; it can change). A battery reading of exactly 11.79 V means "11.79 V or more": it is the top of the Mega's scale.
 
-First robot run, 30 December: Section 1 (K1 + K2) finished in 49.0 s, opening entered on the second try. First maze run (K2 + K3): exit in 212.8 s. No blue or green tiles were placed; the red pad was missed because the white calibration was missing. First Section 3 run (R4, K1 + K3): END reached in 72.0 s, but only 64 % of the drive steps were on the tape. R5 steers on the tape; not run on the robot yet. After a run the log line "line following: N of M drive steps on the tape" should be about 90 % or more.
+First robot run, 30 December: Section 1 (K1 + K2) finished in 49.0 s, opening entered on the second try. First maze run (K2 + K3): exit in 212.8 s. No blue or green tiles were placed; the red pad was missed because the white calibration was missing. First Section 3 run (R4, K1 + K3): END reached in 72.0 s, but only 64 % of the drive steps were on the tape. R5 steers on the tape: 98 % of the drive steps, END in 73.0 s. After a run the log line "line following: N of M drive steps on the tape" should be about 90 % or more.
 
 **Before every maze run:** do K3 on white paper, then open http://guardianbot-brain.local/api/col. `white` must be about 85 / 80 / 99. If it shows 300 / 300 / 300, the robot has no white calibration and reads every tile as floor.
 

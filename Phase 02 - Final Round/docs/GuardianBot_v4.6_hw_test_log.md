@@ -1,6 +1,13 @@
 # GuardianBot v4.6 – hardware test log
 
-## 30 Dec 2026 - brain G9-live-1230-r5: Section 3 steers on the tape (uploaded over Wi-Fi, not run yet)
+## 30 Dec 2026 - Section 3 run 2 (G9-live-1230-r5, K1+K3): 98 % on the tape, MISSION COMPLETE in 73.0 s
+
+- Files: `runs/2026-12-30-g9r5-s3-run2/`. Same clues (2/3/5/4, green, position 8). **Line following 1221 of 1244 drive steps (98 %); r4 had 803 of 1247 (64 %).** No tape search was needed, no timeout, no stop.
+- Believed x on the first tape (map x 2.210): 2.210 and 2.211 (r4: 2.225 and 2.223). These are the robot's own positions, not measured by hand. Whether the cube ended on position 8 is not reported yet.
+- FOUND, not fixed: after the pickup the robot turned 90 deg away and then 180 deg back at the collect junction (33.8-37.1 s). Likely cause: it was a few mm past the junction and the route sent it back to the exact point. r4 did a similar extra turn (+148 / -63 deg). Costs about 5 s.
+- Lowest free memory 10,100 B, no restart.
+
+## 30 Dec 2026 - brain G9-live-1230-r5: Section 3 steers on the tape (uploaded over Wi-Fi, run once: next entry above)
 
 - **Team, after the first R4 Section 3 run: "it is not using its line arrays in Section 3".** The array was read (803 of 1247 drive steps, 64 %; 89-90 % on 10 Dec), but the steering from it was wrong.
 - **Cause 1:** a tape leg aimed from its start point to its end point, not along the tape. Since R3 the maze exit is 36 mm beside the tape, so that aim was tilted and pulled against the line sensors. In the run the robot stayed 12-15 mm beside the first tape for its whole length.
