@@ -1,0 +1,253 @@
+{
+  "start": "full",
+  "seed": 0,
+  "firmware": {
+    "release": "A4_floor_qtr_slowstart",
+    "git_commit": "98f356d0ff65288c295b0dd7dd9b95abf5d77476",
+    "release_environment": "esp32s3_brain_floor_maze",
+    "esp32s3_image_sha256": "085fe0ebc34558bfea1096a8e2d75ec8d6346c404a2bbfaa52888607ce24ca48",
+    "webots_brain_sha256": "0b5f7e94c233eb2db484a3812467778e90ac29a2d19434ebe50a048675ce08dd",
+    "sil_flags": ["-DSIL_ROBOT", "-DCAM_TILES=0", "-DMAZE_CAMERA_ONLY=0"],
+    "start_key": "Single normal K1 press, held for 13 controller steps after boot. The firmware starts on release.",
+    "motion_profile": "Repository Field Kit saved calibration. See scenario.json for parameter values."
+  },
+  "layout": {
+    "obstacles": [
+      [
+        0.41,
+        0.056
+      ],
+      [
+        0.51,
+        0.056
+      ],
+      [
+        0.46,
+        0.156
+      ],
+      [
+        0.05,
+        0.43
+      ],
+      [
+        0.15,
+        0.43
+      ],
+      [
+        0.05,
+        0.53
+      ],
+      [
+        0.89,
+        0.355
+      ],
+      [
+        0.575,
+        0.735
+      ],
+      [
+        0.575,
+        0.835
+      ],
+      [
+        0.575,
+        0.935
+      ],
+      [
+        0.54,
+        1.035
+      ],
+      [
+        0.478,
+        1.135
+      ],
+      [
+        0.675,
+        0.865
+      ],
+      [
+        1.268,
+        0.05
+      ],
+      [
+        1.31,
+        0.15
+      ],
+      [
+        1.359,
+        0.25
+      ],
+      [
+        1.407,
+        0.35
+      ],
+      [
+        1.375,
+        0.45
+      ],
+      [
+        1.375,
+        0.55
+      ],
+      [
+        1.35,
+        0.65
+      ],
+      [
+        1.3,
+        0.75
+      ],
+      [
+        1.475,
+        0.45
+      ],
+      [
+        1.475,
+        0.55
+      ],
+      [
+        1.575,
+        0.48
+      ],
+      [
+        1.675,
+        0.515
+      ],
+      [
+        1.775,
+        0.535
+      ],
+      [
+        1.735,
+        1.16
+      ],
+      [
+        1.835,
+        1.16
+      ],
+      [
+        2.38,
+        0.63
+      ],
+      [
+        2.38,
+        1.16
+      ]
+    ],
+    "v_walls": [
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        3,
+        0
+      ],
+      [
+        3,
+        1
+      ],
+      [
+        4,
+        2
+      ],
+      [
+        5,
+        2
+      ],
+      [
+        6,
+        1
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        7,
+        1
+      ],
+      [
+        7,
+        3
+      ],
+      [
+        8,
+        0
+      ],
+      [
+        8,
+        1
+      ]
+    ],
+    "h_walls": [
+      [
+        1,
+        1
+      ],
+      [
+        3,
+        1
+      ],
+      [
+        5,
+        1
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        4,
+        2
+      ],
+      [
+        7,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        6,
+        3
+      ],
+      [
+        8,
+        3
+      ]
+    ],
+    "tiles": {
+      "1,1": "GREEN",
+      "4,2": "GREEN",
+      "8,0": "GREEN",
+      "3,0": "BLUE",
+      "6,3": "BLUE"
+    },
+    "board": {
+      "2": "BLUE",
+      "3": "GREEN",
+      "4": "GREEN",
+      "5": "BLUE"
+    }
+  },
+  "reconstruction": {
+    "source": "Four competition photographs supplied on 12 December 2026. Distances use the team's arena dimensions.",
+    "obstacles": "Estimated centres of 30 nominal 100 mm cubes, in metres from the Section 1 corner opposite START along the same outside rail.",
+    "maze": "Wall and tile indices are zero-based. At C4R1 the floor is occluded and blue is inferred from reflections on the white walls.",
+    "board": "Numbers are the competition magic-square positions. The two pickup pieces occupy the standard pickup marks."
+  }
+}

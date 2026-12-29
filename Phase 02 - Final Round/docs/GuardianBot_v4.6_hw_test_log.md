@@ -1,5 +1,23 @@
 # GuardianBot v4.6 – hardware test log
 
+## 29 Dec 2026 - guardian-live-1223 merged into hwlog/left-vnh-short (code only, nothing flashed)
+
+- Merged `ee3a208` (G9 Live R2 website and maze code, new tools). Motor settings are build 52: PWM_MAX 255 on the regulated 6 V motor supply, PWM_MIN 54, KFF 0.22, 897 CPR. The PWM 120 cap from build 51 is dropped. Never connect the 6 V motors to the 3S pack directly with this build.
+- Kept the 11 Dec left VNH5019 OUTA-OUTB short entry and the driver check in the test guide. `mega_selftest/pins.h` is again a copy of the `mega_body` one (build 52).
+- Checked on the PC: host compile checks, both offline regression runs, and PlatformIO builds of `mega_body`, `mega_selftest`, `guardian_live` and `esp32s3_testbench` all passed. Not tested on the robot.
+
+## 24 Dec 2026 - G9-live-1224-r2 installed on the ESP32-S3
+
+- The recorded 36-cell run took 248.4 s with 42 repeats. An earlier map showed H2–H3 and I3–I4 open despite blocked travel. R2 gives priority to local branches, reduces the exit-distance bias, samples unconfirmed junctions and leaves the exit for the final approach when possible. Blocked edges with uncertain wall evidence now appear as dashed red lines and are excluded from turn clues until confirmed open.
+- Host regressions passed. With ideal wall readings at one, two and three cells, repeat counts on the supplied layout changed from 48/42/42 to 30/16/16. R2 covered all 36 cells in 114 cases across 38 layouts. Of the 111 cases where both builds covered all cells, repeats fell in 24, stayed equal in 58 and rose in 29. The old planner missed a cell in the three w17 cases. Replaying the earlier disputed edges changed the 17-step route clues from 4 right and 3 left to 5 right and 4 left.
+- Uploaded only the guardian_live application by OTA at 11.697 V. SHA-256 f7cb3095cb0e45dc94700613fc137394724d4e48e6d299722c5f4bb382cd40e5. Verified the new build over Wi-Fi, S1_STUCK_CHECK=0, MAZE_UNREAD_RESCAN=0, liveMaps=true, floorOnly=true, idle keypad screen and Mega link at 897 CPR. Both maps rendered. The first 6.1 s check saw one obstacle response. A 20 s check received 13 maze and 4 obstacle responses with HTTP 200 and no page errors. No motor commands or physical maze run.
+
+## 23 Dec 2026 - G9-live-1223 deployed over Wi-Fi
+
+- Based on G9 ebf6954. S1_STUCK_CHECK and MAZE_UNREAD_RESCAN are both 0. Added live obstacle and path updates, held-key startup protection, independent keypad runs and cleanup of Section 1 early returns. Bounded exit checks and inconclusive tile sampling. Replan after repeated close brakes.
+- Host compile checks, recorded maze replays, running snapshot tests and floor-configured regression passed. Updated a test that expected unread-wall scans even with that feature disabled.
+- OTA installed the ESP application only. SHA-256 0ee9283b57612ea80637cd86c9cbbf2281ad3511c8846211a77f834badd3e783. Checked /api/build, /api/s, /api/map (122 × 68), /api/maze (9 × 4) and page by IP and hostname. The browser received eight maze and two occupancy responses in 6.1 seconds and rendered both canvases. Mega linked, 11.79 V, 897 CPR. No physical course test or Webots run.
+
 Every test on the real robot, every error found, and the change that fixed it. Newest first, one entry per finding.
 
 **Rule (team, 8 Dec 2026):** every firmware change and every error found gets a line here, the related guide is updated, and both go into git in the same commit. The simulation logs work the same way (`docs/sample_*_log.txt`).
@@ -13,6 +31,335 @@ Every test on the real robot, every error found, and the change that fixed it. N
 
 ---
 
+## 12 Dec 2026 (~16:55) – G9 `ebf6954`: maze entrance from the red pad (flashed by USB)
+
+- Team: "check the maze entrance using the colour sensor - it goes inside but comes back". enterMaze() drove to the c1 r1 centre on
+  the believed y only. Now: when the floor TCS leaves the red entrance pad (arena drawing board 2: x 0.101-0.339, y 1.220-1.324;
+  red rule r > 65 and 1.6 x g, b, after CAL) the sensor is at y 1.324 -> py set (if within 10 cm); throat centring on the side walls.
+  Log lines "maze entrance: ..." (USB serial). Needs a CAL (white balance) for the red rule. Not run yet.
+
+## 12 Dec 2026 (~16:50) – G7 on the robot: team problems -> G8
+
+- **Team on G7:** (1) Section 1 -> 2: hits the wall of the maze opening; (2) Section 2 crashes into walls; (3) stops at walls for no
+  reason; (4) turns at walls it already did; asked: camera completely out of Section 2; Section 3: no checks when the clues give the order.
+- No log (no-Wi-Fi image). Maze driving code is the same as G1 (`1af045e`, Section 2 perfect on the team maze) apart from the A3
+  turn-slip removal. (3) + (4) fit the boundary rescan (`unreadBoundaryGoal`): during exploration it drove back to walls next to
+  unread cells, turned to each one and stood 0.5 s.
+- **G8 `840ab53`:** camera task grabs no frames during Section 2 and look() uses none (floor sensor still read); `MAZE_UNREAD_RESCAN 0`
+  (re-check of a wall that blocks the only way to the exit kept); Section 3 skips boardLook + inspectBoard when all four clues are
+  usable and give a winning move (not when the turn counts were clamped). (1) and (2) not explained yet: need a log (web build or USB serial).
+
+## 12 Dec 2026 (~16:35) – G7 = G5 + A4 merged, flashed by USB
+
+- **Team: G5 (`ed22c65`) does not run Sections 2 and 3 correctly.** Cause: G4 / G5 were built from G3 (`c2c1536`), so they missed
+  this morning's A-series fixes (A `9dc08b5` → A2 `032dca4` → A4 `98f356d`): Section 3 follows the QTR on every leg + slow start / slow
+  board approach, key combos, LED / beep signals, Section 1 stuck / slip code off and fewer loops.
+- **G7 `0647cc5`** (branch `claude/g7-g5-plus-a4`) = G5 merged with A4, no conflicts. G5's Section 1 (boxes mapped within 30 cm +
+  camera box check, Section 1 only) kept. Built `esp32s3_brain_floor_maze` (no Wi-Fi, RAM 60.9 %), **flashed app-only by USB (COM12),
+  hash verified**. Image `firmware/releases/2026-12-12/G7_0647cc5_g5_a4_floor`. Not run yet.
+
+## 12 Dec 2026 (09:45–10:20) – key combos, stuck code removed, Section 3 on the QTR
+
+- **A2** (`032dca4`): key combos, act on release – K1+K2 Section 1 only, K2+K3 Section 2 only, K1+K3 Section 3 only, K1+K2+K3 self-check.
+- **Team: Section 3 jumped at the start** → speed-up limited (was acc + 0.01 m/s a step ≈ 1.7 m/s²). **Team: Section 1 loops too much** →
+  forget 35 cm / 80 cm / whole map from the 3rd no-path in a row (or after 10 in a run), look around at most twice.
+  **Team: remove the stuck / slip code** → Section 1 STUCK check + refit compiled out (`S1_STUCK_CHECK 0`), "turn slipped – position
+  put back" removed. Maze wiggle recovery kept (it freed the robot in runs 3 and 4). = image **A3**.
+- **C** (camera in Section 2 + 3, K1 fast) flashed: **team: the robot revisits maze sections** → back to the floor sensor.
+- **Team: Section 3 does not use the QTR** → follow the tape on every leg along a line (segOfFollow, 12 cm), keep the offset through
+  0.25 s losses, approach 0.08 / 0.10 m/s, soft speed-up = image **A4, on the robot** (this commit).
+- **Team: it passes the first L** (EXIT_JUNC 2.21, 3.05). Cause: a leg ends on wheel odometry only; the QTR only steers, and the crossing
+  correction needs a + / T (all sensors dark), not an L; the Section 3-only start assumes the maze exit cell centre. Corner detection with
+  the QTR written but **cancelled by the team before flashing**: kept on branch `claude/s3-corner-detect`, not in any image.
+
+## 12 Dec 2026 (06:45–09:40) – final phase on the team maze: what worked, five competition images
+
+- **Images:** `firmware/releases/2026-12-12/` on `claude/competition-keys` (`6b47cc5`), all no-Wi-Fi, no practice wall,
+  checked free of Wi-Fi names / passwords: A `9dc08b5` floor + LED/beep (not run), B `9dc08b5` camera (not run),
+  G1 `1af045e`, G2 `7bcb851`, G3 `c2c1536` (known good, tags `good-1af045e-mission-complete`,
+  `competition-final-2026-12-12`, `good-c2c1536-keys-full-run`). Flash: `flash.ps1`; order and keys in the checklist §0.
+- **Final run 2** (`b672362`, Wi-Fi practice build, floor sensor maze, c4r1 practice wall): blue c2r3, c4r1, green c5r3
+  right, false c3r1 dropped; gave the maze up at 239 s, "no reliable floor reading at c7 r4" → **retry then skip** (`0651456`).
+- **Final run 3** (`0651456`): **maze exited** 381 s; blue c2r3 c4r1 c7r4, green c9r1 right, no false. c7r4 dropped
+  (false open east edge where it was stuck twice), left turns 0 → S3 "Invalid maze clues" → **stuck edges are not
+  openings; S3 clamps turn clues 1..9** (`1af045e`). Stuck twice at c3r2, c4r3, c7r4 (~30 s lost).
+- **Final run 4** (`1af045e`): **MISSION COMPLETE 438.9 s.** Section 2 perfect: blue c2r3 c4r1 c7r4, green c5r3 c9r1,
+  false c8r1 dropped, exit 332 s, right 5 left 4. Section 3: camera board look "nothing" (fit 25.2°) → ToF inspection,
+  BLUE piece to position 7 (7-5-3), END; line following 1041 of 1286 drive steps on the tape. Log `docs/runs/2026-12-12-final-run-4`.
+- **Section 3 camera:** robot pictures at the board showed the maze camera lock (exposure 255, gain 101, frozen white
+  balance) clips red on the white board (pink) → board look sets exposure 140, gain 40, red 0x38, blue 0x68 (found live
+  with `/api/camreg`), relative line darkness, own colour rule, 9 views. **Worked on `7bcb851`** (team).
+- **K3 run on `e28397e`:** board look 8:B, then **all 8 ToFs read 1200** (bus hung) → "Board unresolved". Battery power
+  cycle fixed it. **`520f62c` (Wi-Fi build):** idle CRASH / WATCHDOG restarts – a 6 KB static buffer left the web server
+  too little internal RAM (largest block 7.6 KB) → buffer removed, competition images are no-Wi-Fi (RAM 60.8 %).
+- **Section 1:** the team saw a loop with the open-direction escape (`bb6cba3`) → max 2 escapes per run, look-around faces
+  the goal first (`c2c1536`): **full run went well**. Earlier s1 runs (`7597f4f` code): opening reached 6 of 13, best 38.9 s;
+  failures were "no path" loops from a ~20 cm x error → west-wall fix near the exit (`9e4e23e`, kept west wall only).
+- **Keys** (`bb6cba3` on): K1 full run, K2 full run FAST, K3 calibration, K4 STOP (no Section 3 restart key).
+- **Did not work / not used:** camera look-ahead maze at 104° (false tiles, full-3), divider y-fix near the exit, Wi-Fi
+  builds with the board look on the robot. QTR "follow every time" (`2610f45`) not run.
+
+## 12 Dec 2026 - IMPORTANT: competition firmware baseline
+
+- The team selected the currently installed combined mission firmware as today's best competition build. Git tag: `competition-best-2026-12-12`. The source includes Claude's Section 1 with west-wall-only correction, our TCS-only Section 2 with the c4r1 wall and steering slider, and our current Section 3 pickup and placement. Local OTA image: `offline-build/2026-12-12-combined-9e4e23e-a11b10f/guardianbot-combined-ota.bin`. SHA-256: `618f34b1be070242cbd56798a7785d6ec1f72529274383c3bdb4e9296189a071`.
+
+## 12 Dec 2026 - Combined firmware uploaded over Wi-Fi
+
+- Uploaded the saved combined image after verifying its SHA-256. The first transfer was interrupted and the old image booted with a brownout reason. After retrying, the dashboard reported the gain slider, TCS-only maze sensing, 5-degree lift startup, and the fixed wall from both cells. The robot remained idle.
+
+## 12 Dec 2026 - Combined Section 1 and team-maze firmware
+
+- Integrated Section 1 from `9e4e23e` into `a11b10f`, including A* routing, west-wall localization and exit retries. Limited the new near-exit correction to the west wall after the divider correction stopped the first replay short of the opening. The second replay reached END and matched all four maze clues. Section 2 and 3 source remained identical to `a11b10f`.
+- Built the team-maze firmware and saved `offline-build/2026-12-12-combined-9e4e23e-a11b10f/guardianbot-combined-ota.bin` for Wi-Fi upload later. SHA-256: `618f34b1be070242cbd56798a7785d6ec1f72529274383c3bdb4e9296189a071`. No upload was performed.
+
+## 12 Dec 2026 - Dashboard maze wall-steering gain
+
+- Team-designated preferred firmware: the `esp32s3_brain_web_floor_team_maze` build with the wall-gain slider. Local image: `offline-build/fieldkit/s1-sufficient-gap-034804/guardianbot-team-maze-wall-slider.bin`. SHA-256: `372d5dd592a76cf9550b2a4610b962bc730e67c285fd9424d238cad8907d43e0`. Build verified. Upload and physical validation of this exact image are pending.
+
+- Added an idle-only dashboard slider for the Section 2 side-wall ToF steering gain. It saves 3.0 to 6.0 in 0.1 steps, starting from 3.5 without a saved setting. The map-only controller and the steering cap stay as before. Built the team-maze ESP32-S3 image and checked the dashboard JavaScript syntax. The ESP32-S3 did not respond over Wi-Fi, so this build was not uploaded.
+
+## 12 Dec 2026 - Mission firmware restored; K2 attempt interrupted by brownout
+
+- Restored the team-maze build over Wi-Fi. Verified TCS-only tile sensing, the c4r1-c5r1 wall on both sides, and the 5-degree lift startup command. The dashboard recorded one brownout before K2 and another while the OLED state was GO. The robot returned to idle before entering Section 2. Battery input during GO was 11.65-11.69 V. Section 3 did not start.
+
+## 12 Dec 2026 - Test bench uploaded over Wi-Fi
+
+- Built and uploaded `esp32s3_testbench` to the ESP32-S3. The uploader warned about its final reply. After reboot, the test bench dashboard and its status endpoint responded, and the Mega link reported 50 frames/s. No actuator tests were started.
+
+## 12 Dec 2026 - Lift startup and pickup grip
+
+- The brain sets the startup lift 5 degrees above calibrated down, within the lift limit. On pickup it opens the grip to the measured 50-degree limit with the lift raised, then narrows to 30 degrees before lowering. The combined build was uploaded over Wi-Fi and the startup lift angle was confirmed in the dashboard. Physical pickup remains unverified.
+
+## 12 Dec 2026 - Prefer shorter Section 1 routes with normal clearance
+
+- Removed the extra A* preference for wider gaps once normal clearance is met. Kept wall and obstacle clearance thresholds, the tight-route cost, braking, and steering constants. The full Webots run on the supplied maze finished Section 1 in 61.3 s with no recorded Section 1 contacts, matched all four maze clues, and reached END. The judge recorded one contact near pickup.
+- Built and uploaded the team-maze profile with both fixes over Wi-Fi. The uploader warned about its final reply. The brain reported a software/upload restart, and live telemetry confirmed the c4r1-c5r1 boundary marked as a wall from both cells.
+
+## 12 Dec 2026 - Section 2 replay on the team's practice map
+
+- The optional `esp32s3_brain_web_floor_team_maze` build treats the known c4r1-c5r1 boundary as a wall and prevents range votes or a rescan from reopening it. One Section 2-only Webots run on the supplied layout reached the exit in 184.2 s with no recorded body contacts. All five TCS tile positions and clues 3 blue, 2 green, 5 right, 4 left matched the layout. No board was flashed.
+
+## 12 Dec 2026 - Physical Section 2 run with gain 3.5
+
+- Dashboard recorded three power-on/RST boots before the successful K2 start. The maze reached its exit in 328.6 s and logged 4,250 ToF-centred steps. The TCS read three blue and two green tiles, but the maze discarded blue c4r1 as unconfirmed or not a dead end. The final result was blue 2, green 2, right 3, left 2. Section 3 stopped on invalid maze clues. Dashboard battery readings during the attempt were 11.54-11.72 V. Wall clearance was not measured.
+
+## 12 Dec 2026 - Maze side-wall steering gain
+
+- Increased the lateral gain from 3.0 to 3.5 when Section 2 has valid side-wall ToF readings. The map-only gain stays at 3.0 and the heading correction remains capped at 0.21 rad. Uploaded the TCS3200-only maze image via Wi-Fi. The uploader warned about its final reply, then the dashboard returned with a software/upload restart, TCS floor sensor only, and a live Mega link. Physical steering verification is pending.
+
+## 12 Dec 2026 - TCS3200-only maze firmware flashed with dashboard fix
+
+- Ported Wi-Fi station mode and AP fallback from 9d3faa3 and Wi-Fi-before-camera startup, camera buffer in PSRAM and idle camera polling from 4b1582b. Kept the TCS3200 as the sole Section 2 tile colour source. USB flash on COM12 wrote and verified 1,353,712 bytes at 0x10000. The home IP and mDNS hostname both returned HTTP 200 for the dashboard and live colour endpoint. No physical course run was started.
+
+## 12 Dec 2026 - TCS3200-only maze practice firmware
+
+- Added the PlatformIO environment `esp32s3_brain_web_floor_maze`. Section 2 uses the downward TCS3200 for tile colours. The dashboard and Section 3 camera support remain enabled. The ESP32-S3 startup log identifies the active maze colour source.
+
+- One rendered Webots run (seed 8, 897 CPR) counted all five tiles with TCS, matched all four maze clues, placed the blue cylinder 2 mm from winning cell 7 and reached END at 274.3 simulated seconds. One contact was recorded at pickup. The ESP32-S3 application and four-region USB package were built under `offline-build/2026-12-12-floor-maze-r1`. Physical verification is pending.
+
+## 12 Dec 2026 - Reset reported after pressing K1
+
+- Team reported a reset after pressing K1. Source review found K1 starts the run; K4 and dashboard STOP intentionally restart the ESP32-S3. The latest verified dashboard application contains both STOP paths. The archived startup log shows only the post-flash RST. The team then reported WIFI joining on the OLED after K1. The firmware shows that message only during ESP32-S3 setup, confirming a restart. A post-incident boot log is still needed to identify its cause.
+
+## 11 Dec 2026 – K4 stop and earlier wall braking
+
+- K4 now sends zero wheel commands before restarting the ESP32-S3, so the previous mission does not resume. K4 calibration is no longer available from the run keypad. The Mega source also updates the static display legend for its next upload.
+- Sections 1 and 2 add a speed-dependent front braking margin. Maze legs also slow when wall-based centring reports a large lateral offset. A rendered Seed 8 run with on-demand TCS enabled completed all three sections, matched all five tile locations and four clues, and placed the blue cylinder 2.6 mm from winning cell 7. Physical wall clearance and K4 timing still require a bench run.
+- The web-practice image verified all four USB flash regions on COM12 after manual download mode. On 12 Dec, the dashboard returned HTTP 200 at both the home IP and mDNS hostname, and the camera page and status API also responded. Local firmware and logs are indexed in `offline-build/2026-12-11-web-k4-wall/FILE-LOCATIONS.txt`.
+
+## 11 Dec 2026 – Web practice with camera-first maze sensing
+
+- The web-practice build retains the OLED and uses the camera first for maze colour. If a visited candidate cell cannot be read from a confirmed neighbouring opening, the planner requests a direct sample. The TCS illuminator turns on at the cell, allows the reading to settle, and turns off once colour is confirmed. Ambiguous readings do not count as tiles.
+- The offline regression passed both camera confirmation and the on-demand sensor's settling and shutoff. The web ESP32-S3 build and its four USB regions verified. The file index is in `offline-build/2026-12-11-web-camera-fallback/FILE-LOCATIONS.txt`. The locally configured Wi-Fi image stays off Git.
+
+## 11 Dec 2026 – OLED update and USB upload
+
+- Mega build 52 restores the OLED and writes at most one changed character per telemetry tick to avoid the previous full-screen I²C stall. The brain displays the current maze cell, Section 3 pickup and winning cell, and keeps the mission's final status visible on the OLED.
+- The Arduino Mega on COM6 verified 26,840 bytes of flash. Its USB-power startup found eight ToF sensors and the gyro. The OLED did not respond at either 0x3C or 0x3D. The Mega still reported 897 encoder counts per revolution from EEPROM.
+- The ESP32-S3 on COM12 verified all four USB flash regions. The upload wrote only the bootloader, partition table, boot app and application, leaving the calibration partition outside the write regions. OLED rendering on the powered robot and an on-robot mission remain unverified.
+- Firmware copies, checksums and USB logs are indexed in `offline-build/2026-12-11-oled-upload/FILE-LOCATIONS.txt`.
+
+## 11 Dec 2026 – Reading dead-end tiles without entering
+
+- A coloured dead end is complete once the camera has confirmed its colour and range evidence confirms three walls and one opening. The entrance and exit still require a visit. If the geometry or colour is uncertain the planner keeps investigating.
+- In the rendered Seed 8 Section 2 rerun, the camera correctly read all five tiles and the chassis centre stayed outside all five tile cells. All four clues and the 15-step shortest route matched. Visited cells fell from 36 to 31 and repeat entries from 14 to 9. Maze time fell from 199.3 to 175.3 simulated seconds.
+
+## 11 Dec 2026 – Camera-only maze tiles
+
+- Section 2 now turns off the TCS floor illuminator and accepts tile evidence from the camera alone. The brain needs four consistent observations from a nearby view and stops if an unresolved candidate could hide a tile. Section 1, Section 3 and the K4 calibration retain their existing sensor behaviour.
+- With rendered camera frames and one GuardianBot, Seed 8 matched all five tile coordinates and all four clues in both the maze-only and full-course runs. The full run used no TCS tile readings, passed the board-camera check, placed the cylinder 1.6 mm from winning cell 7, and reached END at 405.5 simulated seconds.
+
+## 11 Dec 2026 – Full-course Webots verification
+
+- A Webots-saved arena had lost the comment that separates the original pieces and robot from the arena template. The generator kept those nodes and added new ones. The generator now handles a comment-free saved arena. A generation check found exactly one GuardianBot and six distinct pieces.
+- The clean, single-robot Seed 8 run used the committed arena physics. Section 1 finished in 49.6 s, with the robot 6 mm from the opening centre and facing 91.2°. Section 2 took 216.9 s and produced 3 blue, 2 green, 5 right and 4 left. Section 3 received three camera frames, used the ToF-confirmed clue layout, placed the blue cylinder within 1 mm of winning cell 7 and reached END at 429.4 simulated seconds. The robot's supervisor recorded final positions without adding a separate judge.
+
+## 11 Dec 2026 – Continuous Section 2 and 3 Webots run
+
+- The old Webots controller stalled immediately after turning to look at the board. Its first large camera packet could fill the pipe while the brain was waiting for the next telemetry packet. The camera writer now has a one-frame queue and writes on a separate thread, leaving the Webots step loop free to send telemetry. The same Section 3 setup then delivered all three board-look frames and continued to the winning-move decision.
+- Added a maze-start run that keeps corridor reversing enabled and continues into the board stage with the clues earned in the maze. The integrated judge records camera frames, the actual collection piece position and the END result.
+- Two generated worlds exposed maze-restart localization errors. K2 now accepts a corroborated entrance width when both side walls are close and rejects unreliable south-sonar estimates that would place the robot far from the entrance.
+- Seeds 8, 13 and 37 handed off the exact maze clues, received three board-look frames each and logged zero link losses. All three stopped at `Board unresolved` after partial camera colours conflicted with a complete clue layout whose occupancy the ToF scan had corroborated. The resolver now preserves that complete clue layout when the camera scan is incomplete. A focused offline board check passed and the updated combined firmware compiled. Placement and END remain unverified with this final fix.
+- Follow-up on the final build, visible Seed 8. All maze clues matched, and the camera delivered three board-look frames without a link drop. ToF corroborated the clue positions. The judge measured the blue cylinder at (1.097, 2.747) m, about 4 mm from winning cell 7's centre. The robot finished at (0.118, 3.047) m and reported MISSION COMPLETE at 392.7 simulated seconds. The single contact was recorded at the collection point during pickup.
+- A second visible run on the same layout reproduced the placement, END result and camera frame count. Both runs paused at completion. The replay windows were later no longer present.
+
+## 11 Dec 2026 – Section 2 reversing through straight corridors
+
+- The optional corridor reverse follows the planned leg through visited cells with confirmed openings and side walls, using the same continuous rear-clearance, alignment and braking checks as the one-cell reverse. The controller does not start a reverse that would merely postpone a U-turn.
+- Compared with the one-cell reverse build, the official layout took 368.9 s instead of 373.1 s, with three two-cell reverses. Seed 2 took 192.2 s instead of 198.4 s, reversing from c4 r4 to c4 r2. Seed 16 took 251.3 s instead of 251.6 s and still used only one-cell reverses. All three Section 2-only runs reached the exit with zero recorded contacts and exact tile locations, clues and shortest-route length.
+- The visible Seed 2 replay repeated the two-cell reverse and passed in 191.7 s. It was left paused in Webots with 3 blue, 0 green, 4 right and 4 left on the console. The visible Seed 16 replay also passed. Host compilation and offline regression checks passed.
+
+## 11 Dec 2026 – Section 2 reversing from coloured dead ends
+
+- The SIL-only trial reverses one cell after confirming the tile, three walls and the previously used opening. It keeps the original heading, checks fresh rear range during motion, and skips reversing if the next leg continues straight back. An early clearance guard stopped two runs short of the exit without contact. The final guard accounts for braking speed when approaching the previous cell.
+- Paired Section 2-only results with contact detection above 6 mm. Seed 0 took 393.4 s with turning and 373.1 s with one reverse exit. Seed 16 took 264.4 s with turning and 251.6 s with two reverse exits. Seed 2 took 198.1 s with turning and 198.4 s with the reverse option enabled, without using it. All final runs reached the exit with zero recorded contacts, exact tile locations and all four correct clues.
+- The visible seed 16 replay finished in 251.3 s, also with two reverse exits and zero contacts. Webots paused at the exit with the cell log, tile locations and clue totals in the console. Logs are under `offline-build/fieldkit/section2-reverse-open`. The reverse option is compiled only for the maze-only simulator.
+
+## 11 Dec 2026 – Section 2 cell visits and repeat trips
+
+- The brain tracks distinct cell-centre arrivals and repeat entries in each maze run. The Webots report counts the same events independently from the judge's true chassis position. The previous seven runs totalled 136 repeat entries.
+- The first exploration trial reduced the bias toward cells far from the exit and added a revisit penalty. It preserved all tiles and clues, but repeat entries rose to 174. Keeping the original exit bias and reducing the penalty brought the tally back to 136.
+- Increasing the original exit bias by 15% with the smaller penalty also produced 136 repeat entries. Each of the three variants passed seven Section 2-only runs with exact tiles, clues and shortest-route length. The firmware retains the original route selection and adds visit tracking.
+- With visit tracking alone, the official-layout run and seed 16 at −12° passed. The firmware matched the judge on both traces, counting 36 distinct cells with 38 and 22 repeats respectively. The run summaries are in `offline-build/fieldkit/section2-visits-final-*`.
+- Reversing from a confirmed dead end could save turn time. The official-layout baseline spent about 30 simulated seconds rotating at five coloured dead ends. That is observed turn time. The net saving from reversing needs its own run because the robot may still need to turn at the junction.
+
+## 11 Dec 2026 – Section 2-only Webots
+
+- In the seed 16 control run, a +12° start was measured correctly by the side ToFs, then rejected by the ±4° startup guard. True heading was still 9.0° off at the first maze-cell boundary. With the K2 maze-start correction it was 0.2° off. In a separate Webots check, pressing K2 on the Section 1 START mark reported an entrance error and stayed within 2 cm of the placement.
+- The maze-only SIL runner starts on K2 and ends at the Section 2 result. The judge checks the true stop, body contacts above 55 mm, all four clues, shortest-route length and exact tile cells and colours. The first tuned suite passed all seven maze cases at 897 simulated CPR, including starts at ±12°.
+- Two runs in that suite recovered from brief link timeouts under concurrent Webots load. The SIL telemetry wait now accommodates host scheduling delays between lockstep frames. The hardware link still uses its normal timeout.
+- The final build passed all seven reruns, with correct exit pose, route length, clues and tile locations, zero recorded body contacts and zero link losses. Straight starts on seeds 0–3 took 378.9, 262.5, 197.8 and 253.5 simulated seconds. Tilted starts on seed 16 (+12°, −12°) and seed 30 (−12°) took 264.5, 264.1 and 265.6 seconds. Logs are in `offline-build/fieldkit/section2-final-*`. The physical robot was not tested.
+
+## 11 Dec 2026 – Web practice camera connection
+
+- The prior USB startup capture identified the OV7670 (PID 0x76) and the ESP's home address of 192.168.1.24. HTTP still timed out from the PC and phone. The router-side cause remains unverified.
+- The new web practice ESP image keeps the direct GuardianBot-brain AP available alongside home Wi-Fi and shows live camera and floor RGB/classification with sequential, bounded requests. The web ESP build, host compilation, and offline browser checks passed. Staged for Field Kit USB. No board received this build yet.
+
+## 11 Dec 2026 – Section 1 physical practice report
+
+- The team reported a successful physical Section 1 run after installing the web practice image. No run trace was found on the PC, and the live ESP status request timed out. The axle offset, heading, route and run time remain unverified.
+
+## 11 Dec 2026 – Competition ESP upload and browser output
+
+- The 13:52 USB job on COM12 verified all four flash regions for the Section 1 exit competition ESP image. The 692,416-byte application write took 3.1 s. Manual download mode left the ESP in the bootloader until reset or power cycle.
+- Field Kit now displays the uploader output during a flash and can reopen recorded logs without writing the board again.
+
+## 11 Dec 2026 – Section 1 exit packages in the Field Kit USB tab
+
+- Staged the verified 897 CPR Section 1 exit images for autonomous competition and web practice. The USB tab can select manual ESP download mode for the BOOT/RST sequence used successfully on this robot. Bluetooth COM entries are excluded from the USB board check.
+- The Mega package is the existing 6 V image. The browser controls the PC's USB uploader. No board was flashed during this setup.
+- An older Field Kit process showed the new competition package from the shared manifest but rejected it on COM12 before opening the port. The USB tab now disables the two Section 1 exit packages on older processes. The current `/usb` page on port 8771 detected the ESP on COM12.
+
+## 11 Dec 2026 – Section 1 parking centred at the maze opening
+
+- Section 1 now plans to an approach point inside the divider, turns to +Y, then enters the transition chamber at up to 0.10 m/s. Front and diagonal ranges can stop the approach. Before reporting success it confirms the chamber width and lateral offset from both side ToFs. Failed alignment stops the routine before the maze.
+- The wheels, Mega body settings and physical 897 CPR calibration were preserved. The Field Kit simulation now sets both the emulated Mega encoder count and the simulated ESP calibration to 897.
+- Webots judged the settled pose after at least 1.25 s at rest. All three 897-CPR stop-after-Section-1 trials had zero body contacts. Seed 1 stopped 7 mm left of centre at 89.40° in 104.06 s. Seed 2 stopped 6 mm right of centre at 90.94° in 61.63 s. Seed 3 stopped 2 mm right of centre at 90.32° in 67.12 s. These are simulated seconds and include the settling check.
+- In the separate 897-CPR full replay of seed 0, Webots recorded the Section 1 and Section 2 crossings at 97.87 s and 491.26 s. All four maze clues matched (3 blue, 2 green, 3 right, 3 left). The Section 3 controller picked cell 8 while the layout's winning cell was 7. The judge reached its 600 s limit before END.
+- The host regressions and both ESP builds passed offline. Arena Lab uses the updated full-route SIL brain. No firmware was uploaded.
+
+## 11 Dec 2026 – Verified USB updates for the physical Section 1 test
+
+- Flashed the calibrated 6 V Mega image to COM6. AVRDUDE identified the ATmega2560 and verified all 26,344 programmed bytes. The team then reported build 51 with ToF and gyro OK on the Mega OLED.
+- Flashed the Section 1 ESP32-S3 web logging build in manual download mode on COM12. The first write stopped on a Windows progress-output encoding error. The UTF-8 retry verified the bootloader, partition table, boot selection and application. The boot trace showed camera PID 0x76 and the home Wi-Fi address `192.168.1.24`. The PC could not reach its dashboard.
+- The team confirmed a regulated 6 V motor supply and ran Section 1 using the onboard K1 button. The robot reached the end of Section 1, hit the wall to the left of the Section 2 opening and stopped facing −X. The axle stayed in Section 1. The team measured the left wheel about 10 mm on the Section 1 side of the opening. The PC could not record run telemetry over Wi-Fi, and no stopwatch time was reported.
+- USB logs, image hashes, startup trace and the exact repeat upload commands are in `offline-build/physical-section1-20261211-125046`.
+
+## 11 Dec 2026 – Section 1 START alignment and Webots seeds 1–3
+
+- Team baseline runs used the same 41-box layouts later replayed for this check. The old brain ignored corrections over 4° and started these layouts with actual angles of −5.30°, +6.69° and −10.56° from straight. Seed 1 crossed the Section 1 exit in 118.66 simulated seconds. Seeds 2 and 3 never crossed in the saved paths and logged 82 and 57 no-path events.
+- The brain now uses the east-wall right ToF pair for larger heading corrections when the rear range also places it near the START mark. In the replays the measured offsets were −5.5°, +6.4° and −10.4°. The judge measured Section 1 crossings at 120.51, 41.62 and 70.83 s respectively. All three had zero no-path events and zero judged body contacts. The straight-start seed 0 also passed in 66.74 s. Seed 1 crossed in 85.62 s in the first replay, so its timing varied.
+- Arena Lab saves the estimated path as the simulator runs and records the exact brain checksum in each new result. The original run IDs, layout checksums, replays and comparison are in `offline-build/fieldkit/section1-study`. The regression check and both ESP32-S3 builds passed. No firmware was uploaded.
+
+## 11 Dec 2026 – ESP update availability and competition build comparison
+
+- A read-only web check reached the ESP test bench v4.6 at `192.168.1.24` with saved 897 CPR. The ESP advertised the Arduino OTA service on port 3232. The bench reported no Mega telemetry, so the battery voltage and Mega build could not be confirmed. No OTA session, test routine or firmware upload was started.
+- The Field Kit Competition firmware tab lists the checksummed 897 CPR Section 2 recovery and earlier autonomous USB packages. It links GitHub commits, archived tracks and Webots replays and records physical practice results by image and layout. Current-hardware comparison requires a verified clue, placement and END result to count as a clean finish.
+- Offline browser and HTTP checks verified both USB ZIPs against their staged parts, opened a saved maze replay, and used temporary observations to check that incorrect and stopped runs could not win the clean-time comparison. The practice log has no test fixtures.
+- Archived run 11 (v4.6x11 floor sensor) reached END at 436.6 s with five of six relevant tiles and no false tiles. Run 10 (v4.6x10 camera) reached END at 421 s with incorrect tile counts. Both were on the earlier motor/encoder setup. No physical qualification run for either current autonomous package is recorded.
+
+## 11 Dec 2026 – Section 2 brain and maze editor checked offline
+
+- Added internal wall editing, saved layouts, build dimensions, a Calibration tab and a Section 2 clue export to the Field Kit. Browser checks confirmed a wall could be removed, saved and restored with the tile positions preserved.
+- The brain consumes each telemetry packet once for maze evidence. It distinguishes a stalled traversal from a physical wall, rescans reachable boundaries that could hide unread cells, rejects missing floor data and excludes red markers from tile counts. Maze approaches are speed-limited and clue results include the counted positions and exit status.
+- Both ESP32-S3 builds and offline regressions passed. The Section 2 Webots run used the hardware-style motion profile and a modeled floor reflectance fallback. It reached the exit in 393.7 s and matched the reference clues (3 blue, 2 green, 3 right, 3 left). In the same run the board inspection led to placement in cell 8 instead of the layout's winning cell 7. Physical validation remains pending. No firmware was uploaded.
+
+## 11 Dec 2026 – Competition practice tools and USB images staged
+
+- Added a local Field Kit for range, colour and camera evidence, QTR, gyro, motion, servo checks, run comparisons and USB flashing. A read-only camera capture used the current ESP test bench. No physical motion or firmware upload was performed as part of this setup.
+- Built the Wi-Fi-disabled autonomous ESP candidate with 897 CPR as the hardware default. The existing saved calibration still takes precedence. Staged the verified practice ESP image and the already-installed 6 V Mega image as separate USB choices.
+- The Webots rulebook layout cleared Section 1 without a recorded contact. The brain counted zero blue and green tiles after exploring the maze, then stopped Section 3 on invalid clues. A separate Section 3 restart from valid clues found winning position 7 and picked up the blue piece, then stopped after a placement turn timeout. Prioritize real venue colour/camera and placement checks before selecting the competition image.
+
+## 11 Dec 2026 – Bidirectional taped one-metre comparison at 897 CPR
+
+- Same forward-ramp firmware, regulated 6 V rail and both chassis marks aligned. The first three A→B runs all stopped on the 1 m mark. The team measured 5 mm left, 20 mm left, then reported the third run exactly on the mark and centred.
+- The onboard recorder saved 800 frames per run in `offline-build/drive1m-bidirectional-2026-12-11-033206/`. In B→A run 1 the team observed an immediate drift about 20 mm left in the robot’s frame and a 1000 mm stop. The onboard gyro reached 14.1° during launch and finished 0.1° from its starting heading. The final lateral offset and the two remaining B→A passes are pending. No firmware was uploaded.
+
+## 11 Dec 2026 – Onboard trace of the forward-ramp test
+
+- At 897 CPR the bench reported 1001 mm (left 1004 mm, right 998 mm) and +0.3° final heading. The team measured the stop at 1 m and about 30 mm left, up from 15 mm left on the previous run.
+- Saved 900 onboard frames. The capture has 26 samples in the first 500 ms with a maximum startup gap of 21 ms. The gyro registered 1.10° at 400 ms, 1.35° maximum within the first second and 1.41° maximum across the run. Both motors stopped. No calibration was changed and no firmware was uploaded.
+
+## 11 Dec 2026 – Forward-only ramp flashed and tested on the floor
+
+- Flashed the forward-only ramp to the ESP32-S3 on COM12 and verified the written regions. The Mega was not flashed. The test bench read 897 CPR after startup.
+- The drive completed at 1000 mm by the encoders (left 1010 mm, right 990 mm), with −0.3° final heading. The team measured the stop at the 1 m mark and 15 mm left, versus about 20 mm left with either earlier launch. Peak heading deviation in the captured samples was 1.2°, versus 4.1° without a ramp and 10.2° with the original ramp. A telemetry gap crossed the end of startup, so the true peak was not established. The completed result was recovered from the bench after an HTTP timeout. Both wheel speeds and motor outputs were zero.
+
+## 11 Dec 2026 – Forward-only startup ramp built offline
+
+- The 1 m test applies the 0.5 s ramp to forward speed and then adds the full gyro correction. The correction is capped at the current forward target so both wheel targets stay at or above zero. The 4 mm/s per degree gain, 897 CPR, KFF 0.22 and wheel radius are unchanged.
+- Built the ESP32-S3 test bench and checked the ramp, heading correction in both directions, forward-only cap and stop offline. The loaded comparison is pending. No firmware was uploaded.
+
+## 11 Dec 2026 – ESP ramp flashed and one-metre floor test run
+
+- Wi-Fi upload received no response. Flashed the ramp image to the ESP32-S3 on COM12 and verified all written flash regions using esptool. The Mega was not flashed.
+- The 897 CPR drive trace confirmed the startup targets rising from 32 to 200 mm/s. The bench reported 1000 mm (left 1019 mm, right 981 mm) and −0.3° final heading drift. The largest sampled heading departure was 10.2°, compared with 4.1° before the ramp. Both PWM outputs and wheel speeds reached zero. The team measured the bumper on the 1 m mark and about 20 mm left. The prior run with the same Mega firmware and no ramp measured 1010 mm forward and 20 mm left.
+
+## 11 Dec 2026 – One-metre startup ramp built offline
+
+- The 1 m test now ramps both wheel-speed targets over 0.5 s after the gyro settles, reaching the normal 200 mm/s target on a full-length run. The bench keeps 897 CPR as its default and reads any saved calibration on boot. Mega KFF and the wheel radius are unchanged.
+- Carried over the running bench’s 6 V test levels (40/65/90/120) and its ±120 raw PWM slider range. The ESP32-S3 firmware compiled offline. An offline check of the drive routine verified startup, scaled steering, approach and stop. Reused the robot’s existing home Wi-Fi configuration through the ignored local header. No network credentials were added to git. No firmware was uploaded.
+
+## 11 Dec 2026 – Loaded one-metre drive with the new Mega firmware
+
+- Team lined up the robot on a clear floor at the 1 m tape mark. At 897 CPR the bench reported 1001 mm (left 1010 mm, right 992 mm) and −0.2° final heading drift. The largest sampled heading change was 4.1°, compared with 4.6° on the previous run. The team measured 1010 mm forward and 20 mm left of the centreline. The bumper finished 10 mm past the target and the encoder estimate was 9 mm below the measured distance.
+- Both motor outputs and wheel speeds were verified at zero after the run. No firmware was uploaded and no calibration values were changed.
+
+## 11 Dec 2026 – 6 V Mega calibration flashed and speed step tested
+
+- Flashed the verified 6 V Mega image to COM6 and AVRDUDE verified all 26,344 bytes. The bench reported 897 CPR after power-on. The ESP32-S3 was not flashed.
+- With both wheels lifted and the regulated 6 V rail, the 250 mm/s step passed the bench criteria. Both wheels reached 90% in 112 ms. Peak speeds were 351 mm/s left and 372 mm/s right (40.4% and 48.8% overshoot). The final half-second averaged 253.36 and 250.36 mm/s and ranged 224–280 and 242–256 mm/s, respectively.
+- After the stop command, both PWM outputs and measured speeds were zero. The chart had 111 samples. Loaded speed-control behaviour remains to be measured.
+
+## 11 Dec 2026 – Mega build with 6 V motor calibration prepared offline
+
+- Set the Mega's default CPR to 897, PWM_MIN to 54 and KFF to 0.22. A valid EEPROM calibration still takes precedence over the CPR default. The motor PWM range assumes the regulated 6 V motor rail.
+- Built the Arduino Mega 2560 target offline and verified the copied Intel HEX in `offline-release/guardianbot-mega-6v-897cpr.hex`. No firmware was uploaded. Loaded speed-control behaviour with the new constants remains to be measured.
+
+## 11 Dec 2026 – PWM_MIN and KFF measured for the 6 V drive motors
+
+- Both drive wheels lifted, regulated 6 V motor supply, 897 CPR. The test bench measured breakaway PWM 54 left and 47 right and recommends a shared PWM_MIN of 54. The deployed bench swept PWM 40, 65, 90 and 120. Left speeds were 0, 123, 225 and 363 mm/s. Right speeds were 35, 150, 266 and 407 mm/s.
+- Fitted KFF was 0.228 left and 0.215 right, with a mean of 0.221 PWM per mm/s. The running fit offset was about 35 PWM. The bench recommends KFF = 0.22f. At PWM 120 the no-load speed mismatch was about 12%. Both outputs returned to PWM 0. No firmware was uploaded and neither value was applied.
+
+## 11 Dec 2026 – One-metre drive confirmed at 897 CPR
+
+- Team marked a 1 m path on a clear floor. With Mega build 51 and 897 CPR, the test bench reported 1000 mm (left 1010 mm, right 990 mm) and 0.2° final heading drift. The largest sampled heading change was 4.6° shortly after starting. The team confirmed that the centre of the front bumper stopped on the 1 m tape mark and was centred.
+- Confirmed both motor outputs stopped at PWM 0. No firmware was uploaded and no calibration values were changed.
+
+## 11 Dec 2026 – 90° turn check passes at 897 CPR
+
+- Team confirmed a clear floor and a regulated 6 V motor supply. Ran the test bench’s 90° left turn and return with Mega build 51 and 897 CPR. Outbound gyro 89.641°, encoder 88.963° (ratio 0.9924). Return heading relative to start: gyro −0.439°, encoder −0.401°. Previous test at 613 CPR read 89.9° by gyro and 129.2° by encoder.
+- Captured 183 samples and confirmed both motor outputs stopped at PWM 0. No firmware was uploaded.
+
+## 11 Dec 2026 – New 6 V N20 pair calibrated to 897 CPR
+
+- Team zeroed the encoders and turned each wheel forward one full revolution by hand. Live counts were 894 left and 900 right. Saved their average of 897 in the test bench with Mega build 51 connected. The bench readback showed 897 CPR and both PWM outputs at 0. No firmware was uploaded.
+
+## 11 Dec 2026 – Both drive wheels give zero counts during the web motor test
+
+- Team confirmed both wheels were lifted. Test bench v4.6 with Mega build 50 at `192.168.1.24`. Each 0.7 s direction pulse applied PWM 90 to one channel, with 0 encoder counts on both channels. The dead-zone routine found no wheel movement in its ramp to PWM 160. Peak sampled PWM was 156 on each channel, and both encoder deltas were still 0.
+- The Mega link stayed up during both completed tests. Minimum reported battery voltage was 11.59 V on the ramp. Physical wheel motion and driver output voltage were not measured by the web tests. The stop command was confirmed with both PWM outputs at 0. No firmware was uploaded.
+
 ## 11 Dec 2026 – new 6 V N20 pair: PWM capped at 120 (mega_body build 51 + test bench)
 - Team: the robot now has a new **6 V** N20 pair. The VNH5019s still get the full 3S pack (12.6 V full), and mega_body allowed PWM 255
   (12 V motors), so the old firmware could put about twice the rated voltage on the new motors.
@@ -24,6 +371,7 @@ Every test on the real robot, every error found, and the change that fixed it. N
   speed step (KP / KI), brain top speeds. KFF 0.15 / PWM_MIN 30 / ENC_CPR 613 are the OLD 12 V motor values.
 - Left VNH5019 after the OUTA–OUTB short fix: Find PWM_MIN (build 50, before this change) gave 0 mA and 0 mm/s up to PWM 160;
   right wheel started at PWM 63. Check the left driver before calibrating the left wheel.
+- **Later (same day):** the motors moved to a regulated 6 V supply, so build 52 (PWM_MAX 255, PWM_MIN 54, KFF 0.22, 897 CPR) replaces this cap.
 
 ## 11 Dec 2026 (~00:00) – left motor did not turn: OUTA–OUTB short on the left VNH5019, FIXED (team)
 - Test bench v4.6 at 192.168.1.24 (PC on 192.168.1.21), wheels in the air.
@@ -39,6 +387,29 @@ Every test on the real robot, every error found, and the change that fixed it. N
 - Guide: v4.6 test guide "When something fails" now has the VNH5019 driver check (motor not turning but CS reads amps).
 - Not yet re-tested after the fix: speed step, PWM_MIN, KFF, the right encoder count jump.
 
+## 10 Dec 2026 – Spare Uno N20 tester flashed
+
+- Flashed the bench tester to the spare Arduino Uno R3 on COM9. AVRDUDE verified the flash. A USB serial check confirmed the firmware help, encoder zero and CPR commands, and a locked motor output with the bench wiring disconnected. The hand-turn measurement is pending. The [bench guide](../firmware/selftest/n20_uno_vnh5019/README.md) includes wiring and serial test illustrations.
+
+## 10 Dec 2026 – Uno N20 bench tester, offline only
+
+- Added a separate Uno R3 build for one Pololu VNH5019 carrier and the Uno driver profile in the shared N20 tester GUI. The [bench wiring and encoder test guide](../firmware/selftest/n20_uno_vnh5019/README.md) covers the USB-only hand-turn test, powered bench wiring and the Uno upload command.
+- Compiled for Uno. Offline tests with mocked pin inputs and serial frames checked quadrature counts, CPR, driver locking, watchdog stops and desktop handling of Uno and Mega telemetry. No device was flashed and no hardware measurements were taken.
+
+## 10 Dec 2026 – ChatGPT firmware candidate, offline only
+
+- Isolated checkout `Final/chatgpt`, branch `chatgpt/offline-fixes`, based on handoff commit `0d84677`.
+- Section 2 floor readings can correct camera readings and confirm all counted tiles. Uncertain or missing camera views trigger a direct visit. No timeout creates a colour reading.
+- Mega build 51 flags fresh range conversions using an optional extension within the existing packet size. The brain ignores out-of-range values when mapping and scans disputed boundaries from the reachable side.
+- Failed maze navigation stops the mission and retains saved clues. Section 3 clears maze sensing and checks board evidence, movement results and arrival before reporting completion.
+- The web build sends run snapshots from a separate HTTP task. The control task handles the stop request. Dashboard tuning, test commands and OTA are available while idle. Startup reads the previous RTC log before producing new messages.
+- Offline regression checks in `offline-tests/` cover sensor evidence, saved maps from runs 11 and 16, clue retention, board decisions, failed motion, snapshot isolation, restart evidence and three mocked Section 3 runs. Build and test logs are in `offline-build/`. USB instructions and binaries are in `offline-release/`.
+
+## 10 Dec 2026 (~22:00) – ERROR: wheels do not move at all (runs 17-19); run 19 stopped by Claude after 20 s
+- Runs 17 / 18 (camera session) and 19 (`--start --full`, brain v4.6x18 + floor < 60, 1f710cd): the start turn runs 12 s with PWM L -196 R +196 (runs 17/18: +-208), gyro peak 1-8 deg/s, encoders stay at eL -4 eR 0. Run 16's Section 3 turn (PWM 208, 5 deg/s) was the first sign.
+- Link true, battery 11.37 V read by the Mega, so the Mega and its battery sense are alive; BOTH motors get no drive -> a shared cause: VBAT to the two VNH5019 carriers (fuse / switch / plug / VNHP wires), the shared GND, or the carriers themselves. Not a code change (same brain drove fine in run 16's maze).
+- Next: wheels in the air, check VIN on both VNH5019s with a multimeter while /api/wheels drives them; re-seat the battery plug and the motor power wires.
+
 ## 10 Dec 2026 (~21:15) – camera run 16 (v4.6x18, locked camera, CAM_TILES 1): 0 tiles, maze cut off at c6, watchdog restart in Section 3
 - Log `docs/runs/2026-12-10_v46x18_cam_run16.*`. 159 s exploring c1-c6 only; the map closed every c6/c7 edge, so "no path?? stuck at c6 r4" -> Section 2 ended at 160 s with blue=0 green=0 (no tile at all, the floor TCS gave none either) -> all Section 3 clues unusable.
 - Camera means per cell (last screen): hues all over, saturation 0-27 %, one cell 40 % (c4 r1 = a real blue tile, but under 12 votes?). The locked camera made the floor dark but the cell means still do not separate the tiles.
@@ -48,6 +419,13 @@ Every test on the real robot, every error found, and the change that fixed it. N
 ## 10 Dec 2026 (~21:00) – v4.6x18 uploaded: camera tiles ON again with the camera session's locked camera (v4.6x17, f30362a)
 - Team choice: "Camera tiles on". CAM_TILES 1 + CAM_LOCK 1 (auto exposure / gain / WB off after 1.5 s; bright 5, contrast 0x40, exposure 255, gain 101) + new hue limits (blue 195-290 sat >= 15 %, green 95-170 sat >= 25 %, max < 40 = floor). OTA upload OK, host check OK.
 - Parked check through /api/camtxt after boot: the floor is dark ('.'), a few single 'G' pixels (cell means should remove them). Not yet run. (The version text still says "maze tiles from the floor sensor again" from v4.6x16: wrong, fix at the next upload.)
+
+## 10 Dec 2026 (~22:30) – camera run 17 (v4.6x18 + camraw): stopped at 62 s (team power-cycled); floor limit raised to 60
+- Log `docs/runs/2026-12-10_v46x18_cam_run17.log` (17 lines). Started with s1_run_logger --start --full --live.
+- The +180 turn at the start took 12 s with PWM +-208 but gyro peak 1 deg/s: the robot did not turn ("link lost - waiting for
+  the Mega" logged before the run). Then the team switched the robot off and on (restart reason "power on").
+- One camera tile: GREEN at c1 r3 = false: black floor mean 26/39/25 (green-tinted under the locked camera; brighter frames voted green).
+- Fix: colour.h classify() floor below max 60 (was 40). Tiles measured max 89-149, floor 26-45. cam_live.html same rule. Uploaded OTA.
 
 ## 10 Dec 2026 (~22:00) – PC camera live view (brain v4.6x18 + /api/camraw), uploaded by USB (team)
 - Team's request: no picture stream on the robot page; watch what the robot sees on the PC instead.

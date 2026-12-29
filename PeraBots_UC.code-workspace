@@ -2,6 +2,10 @@
 	"folders": [
 		{
 			"path": "."
+		},
+		{
+			"name": "esp32s3_brain",
+			"path": "Phase 02 - Final Round/firmware/esp32s3_brain"
 		}
 	],
 	"settings": {}

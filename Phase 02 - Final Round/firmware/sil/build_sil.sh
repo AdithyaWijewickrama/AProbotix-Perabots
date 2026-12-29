@@ -9,7 +9,7 @@ CXX=g++
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
     WEBOTS="$(cygpath -u "${WEBOTS_HOME:-C:/Program Files/Webots}")"
-    PATH="$WEBOTS/msys64/mingw64/bin:$PATH"; export PATH
+    PATH="$WEBOTS/msys64/mingw64/bin:$WEBOTS/msys64/mingw64/bin/cpp:$PATH"; export PATH
     OUT=$OUT.exe; EXTRA=-static ;;
 esac
 $CXX -O2 -std=gnu++17 -Wall -Wno-unused-parameter -Wno-unused-variable -DSIL -DSTEP_S=0.016f -DTCS_WHITE_DEFAULT=255.0f "$@" \

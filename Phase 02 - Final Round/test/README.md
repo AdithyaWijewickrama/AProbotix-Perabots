@@ -47,3 +47,24 @@ None of this is needed to run the robot. It tests the robot code on many random 
 | `bash tools/camera_study/capture.sh <world> <tilt rad>` + `python tools/camera_study/detect.py <pitch>` | Fix 4 camera study: one board-look frame from a still robot, then the board detector on it (`results/fix4_camera_study.md`) |
 
 `tools/judge.py` is the supervisor that `run.sh` adds to its throwaway copy of the world. It is never in the test worlds themselves.
+
+## Section 2 only on Windows
+
+From the Final Round directory in Git Bash, build and run the maze-only brain:
+
+```bash
+SIL_OUT=brain_sil_section2 bash firmware/sil/build_sil.sh -DSIL_ROBOT -DSIL_S2_ONLY
+python -B test/tools/run_section2.py offline-build/section2-straight 0 1 2 3 --brain firmware/sil/brain_sil_section2.exe
+CROOK=12 python -B test/tools/run_section2.py offline-build/section2-plus12 16 --brain firmware/sil/brain_sil_section2.exe
+CROOK=-12 python -B test/tools/run_section2.py offline-build/section2-minus12 16 30 --brain firmware/sil/brain_sil_section2.exe
+```
+
+Each command takes a new output directory and writes a `summary.json` alongside the run logs and true pose traces. The Section 2 judge checks the exit pose, contacts above 6 mm to exclude floor contact, the shortest route length, all four clues, and the location and colour of every tile. The Field Kit uses rendered floor RGB when available and simulated floor-sensor readings otherwise.
+
+The summary includes visit counts from the firmware and the judge's true chassis position. A visit is an arrival within 60 mm of the cell centre on both axes. Consecutive samples in the same cell count once. Returning after another cell-centre arrival counts as a repeat entry.
+
+Add `-DSIL_REVERSE_DEAD_ENDS` to the Section 2 build to test backing out after confirming a coloured dead end. Pass `--leave-open` to the runner with one seed to show Webots and pause at the result. The Webots console prints each cell arrival, any reverse manoeuvre, the four clue totals and the individual tile locations.
+
+Add `-DSIL_REVERSE_CORRIDOR` as well to extend a reverse along the planned straight corridor. The controller requires visited cells, confirmed openings and two confirmed side walls at every intermediate cell. It stops at the planned turn and checks fresh rear clearance throughout. The run summary reports the longest completed reverse in cells.
+
+For a continuous Section 2 and 3 run, build with the reverse flags and omit `-DSIL_S2_ONLY`. Pass `--include-section3` to the runner. It starts at the maze entrance, checks the maze clues and board-look frame count, and verifies the collected piece's final position against the winning board cells and the robot's arrival at END.

@@ -1,5 +1,16 @@
 # GuardianBot v4.6 – open errors tracker
 
+## G9 Live R2 · 24 December 2026
+
+- **FIXED-CODE** Excessive revisits and skipped junctions. R2 covered all 36 cells in 114 offline cases. The effect on repeat count depends on the layout. Check actual coverage and repeats on the uncoloured practice maze.
+- **FIXED-CODE** Earlier false openings at H2–H3 and I3–I4 affected turn counts. R2 distinguishes blocked travel from a confirmed wall and excludes blocked openings from clues. Check both edges and turn counts during the next real run.
+- **VERIFIED** R2 boots idle with the Mega linked. Both live maps refreshed over Wi-Fi while stationary.
+
+## G9 Live follow-up · 23 December 2026
+
+- Fixed the stale obstacle map and the Section 1 checkbox affecting keypad runs. Verified the live endpoints at idle and snapshots offline.
+- Physical movement, tile counts and supply stability still need checking during a run. Watch for repeated close boundaries and unknown tiles.
+
 One line per robot / firmware error, most dangerous first. Kept by the "errors" Claude session (branch `claude/errors-9039e6`).
 Details of every test are in [GuardianBot_v4.6_hw_test_log.md](GuardianBot_v4.6_hw_test_log.md). Last updated: 10 Dec 2026.
 
@@ -17,6 +28,31 @@ Status: **OPEN** (cause not found), **CAUSE** (cause found, fix not done), **FIX
 | E8 | Two brain builds in parallel (v4.6s2 truth-test, v4.6t/u errors) | branches | — | **CLOSED** – merged into `handoff/errors-2026-12-10` as **v4.6v** (10 Dec ~10:00); builds, not on the robot | — |
 | E9 | Host check failed on Windows (MinGW `strnlen_s` clash); test bench WiFi stub | `check.sh` | Stub redefined a MinGW function | **OPEN again** – MinGW clash fixed, but `check.sh` fails when a local `wifi_secrets.h` exists: the test bench home-Wi-Fi code needs WiFi.mode/begin/status/setHostname/setSleep/disconnect, WIFI_STA, WL_CONNECTED in `hostcheck/Arduino.h` | errors |
 | E10 | After a USB flash the S3 stays silent until RST; Wi-Fi uploads sometimes time out | robot-truth-test, 10 Dec | Not known (USB auto-reset / Wi-Fi with low 5 V, see E1) | **OPEN** – OTA worked twice on 10 Dec at 11.79 V | — |
+
+| E11 | Reset reported after pressing K1 | Team saw WIFI joining after K1. Firmware shows it only in ESP32-S3 setup. | Unknown. Check S3 start reason and preceding K4 STOP or web STOP diagnostics | **OPEN** | team |
+
+| E12 | False opening between c4r1 and c5r1 | Physical run counted blue at c4r1 then excluded it from the clues because the map showed two openings | The optional team-maze profile keeps this known wall closed. The supplied-map Webots run counted the tile and matched all clues. | **FIXED-CODE** | team |
+
+## ChatGPT offline candidate
+
+| Finding | Status in this copy |
+|---|---|
+| Section 2 entrance rejected a valid crooked start | K2 uses the measured side ToF angle at the entrance and stops if it cannot identify the maze. On seed 16, true entrance heading error fell from 9.0° to 0.2° at a +12° placement. Hardware verification pending. |
+| Section 2 SIL link timeouts during concurrent runs | The simulated link now allows host scheduling delays between lockstep frames. The hardware watchdog keeps its configured deadline. |
+| Section 1 rejected valid crooked starts | Fixed in code. The right pair and rear ToF must agree with the START corner before a larger correction is accepted. Updated Webots replays crossed the exit on seeds 0–3 without a recorded body contact. Physical alignment remains to be checked. |
+| Physical Section 1 exit alignment | Fixed in code and passed Webots seeds 1–3 at 897 simulated CPR. The brain turns to +Y before entering the opening and checks centring before reporting success. The physical K1 run with the earlier build had hit the wall left of the opening and stopped facing −X. Physical verification of the new exit routine remains pending. |
+| ESP web link during physical practice | The USB startup trace reported `192.168.1.24`. The PC could not reach the page, so the physical K1 run had no streamed telemetry. |
+| Web practice camera HTTP | Camera detected and home Wi-Fi reported at startup. HTTP timed out on PC and phone. Direct practice AP and paced camera requests are built and staged for USB. Hardware verification pending. |
+| Latest ESP USB choice | Field Kit stages both Section 1 exit images and offers explicit BOOT/RST download mode. Older server processes rejected the new targets before opening the port. The USB tab now disables those choices on older processes and displays the uploader output. The 13:52 competition ESP flash verified on COM12. |
+| Permanent camera tile decision and missing camera fallback | Fixed in code. Offline tests cover false camera colour, camera-only empty readings, and direct sampling. |
+| Stale range votes and false walls | Build 51 tags fresh conversions. The brain processes each packet once for maze evidence, records a stalled traversal separately and rescans boundaries that may hide unread cells. Host regression and the Section 2 reference simulation passed. Hardware validation remains pending. |
+| Maze failure advancing into the board | Fixed in code. Route failure or unusable maze clues stops the run. Previous saved clues survive. |
+| Section 3 sensing and placement | Fixed in code. Maze sensing is cleared and failed movement or unresolved board evidence aborts placement. Mocked successful placement and END checks pass. |
+| E3 control loop and watchdog evidence | HTTP servicing during motion runs in its own task with snapshots. RTC diagnostics run at boot before other logs. Physical Wi-Fi timing and the underlying watchdog cause remain to be verified. |
+| E9 host-check stubs | Host check covers web and non-web firmware. The stubs now support the Wi-Fi calls used by the optional home-network configuration. |
+| Venue testing | [Field Kit](../firmware/tools/fieldkit/README.md) and an autonomous 897 CPR USB candidate are staged. Full Webots had zero recognised maze tiles. A Section 3 restart found the winning cell, then timed out during placement. Confirm colour and placement in practice. |
+| Competition firmware selection | The Field Kit records comparable physical results against the exact 897 CPR USB image. Section 2 recovery matched the reference Webots clues and placed in the wrong board cell. A clean physical full run is still needed. The connected ESP advertised OTA, with no Mega telemetry during the read-only check. |
+| Replacement 6 V N20 calibration | Team confirmed 897 CPR. The Mega build with PWM_MIN 54 and KFF 0.22 compiled offline. Test the new speed-control constants under load after flashing. |
 
 ## E1 – hardware steps (brown-outs): find the bad joint, then add a capacitor
 

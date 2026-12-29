@@ -64,7 +64,11 @@ static const float HALF_TRACK = 0.062f;    // 124 mm track (v4.6 design, Webots 
 #else
 static const float HALF_TRACK = 0.0645f;   // 9 Dec 2026 as built: wheel outer edges 147 (user) - 18 mm wheel width (assumed) = 129
 #endif
-static float ENC_CPR          = 613.0f;    // ticks per wheel revolution (must match mega_body; test bench "cpr"). 9 Dec 2026: team's calibration (1 m drive ~1000 mm, no wobble)
+#ifdef SIL
+static float ENC_CPR          = 613.0f;    // Matches the encoder model in mega_sil.py.
+#else
+static float ENC_CPR          = 897.0f;    // 6 V N20 pair. A saved test-bench CPR takes precedence.
+#endif
 #ifdef PRACTICE_S1
 static float V_MAX            = 0.20f;     // practice build: slower cruising for the first runs
 #else
@@ -159,7 +163,7 @@ static const float GYRO_K_CCW = 1.0141f, GYRO_K_CW = 1.0011f;
 static const float TOF_MIN = 0.031f;       // VL53L0X reads 30 mm for anything nearer
 static const float TOF_MAP_MAX = 0.80f;    // map only the first 80 cm (noise grows with range)
 static const float US_MAP_MAX = 0.40f;
-static const float S1_TOF_MAP = 0.45f;     // v4.6d Section 1 map ranges: wide beams put far hits into gaps
+static const float S1_TOF_MAP = 0.30f;   // 12 Dec arena: was 0.45 - far, wide beams closed narrow gaps (G3 then did Section 1 on the arena layout)     // v4.6d Section 1 map ranges: wide beams put far hits into gaps
 static const float S1_US_MAP = 0.25f;
 static const float US_STOP = 0.035f;       // front bumper distances
 static const float TOF_STOP = 0.036f;
@@ -223,7 +227,15 @@ static const float S1_W = 2.44f, S1_H = 1.22f;
 #endif
 static const float START_X = S1_W - 0.125f, START_Y = 0.125f;
 static const float CELL = 0.25f, MX0 = 0.095f, MY0 = 1.33f;
-#define CAM_TILES 1   // v4.6x2 (10 Dec 2026): 0 = maze tiles from the floor TCS only (camera saw blue on green tiles); 1 = camera votes too. v4.6x10: back to 1 (hue classify works on the test bench); the robot looks into cells from 1-2 cells away. v4.6x11: 0 again - run 10 camera made 14 false tiles. v4.6x12: 1 for a watched camera run (live camera on the web page). v4.6x16: 0 - camera runs 12-15 gave no usable tile signal (camera session works on it)
+#ifndef CAM_TILES
+#define CAM_TILES 1   // process fresh camera frames for maze tile detection
+#endif
+#ifndef MAZE_CAMERA_ONLY
+#define MAZE_CAMERA_ONLY 1   // confirm maze tiles from the camera; 0 restores the legacy TCS fallback
+#endif
+#ifndef MAZE_TCS_ON_DEMAND
+#define MAZE_TCS_ON_DEMAND 0
+#endif
 #define CAM_CELL_MIN_PX 6   // v4.6x13: a cell needs at least this many camera pixels (of the every-2nd-pixel table) to get a vote
 #define COLS 9
 #define ROWS 4

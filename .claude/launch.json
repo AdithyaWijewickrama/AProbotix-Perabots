@@ -4,7 +4,7 @@
     {
       "name": "sim-lab",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["D:/PeraBots/PeraBots_UC/test/tools/lab/lab.py"],
+      "runtimeArgs": ["Phase 01 - Online Round/test/tools/lab/lab.py"],
       "port": 8765
     }
   ]

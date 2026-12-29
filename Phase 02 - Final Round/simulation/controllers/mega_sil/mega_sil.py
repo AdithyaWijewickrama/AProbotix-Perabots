@@ -19,10 +19,13 @@ Section 1 study (9 Dec 2026), controllerArgs (robot node with supervisor TRUE, s
   wslip=<f>   wheels report f x the real turn (f > 1 = slipping/pinned wheels that spin faster than the robot moves)
   brain=<exe> brain binary in firmware/sil (default brain_sil[.exe]; e.g. brain_sil_robot.exe = -DSIL_ROBOT build)
   acc= brk= tacc= tw=   motion prefs for the brain (as the web page sliders save them), written to sil_runs/<tag>.prefs
+  cpr=                encoder counts per wheel turn for both the emulated Mega and brain prefs (requires tag)
 Works on Linux and on Windows (brain_sil.exe from Webots' MinGW; the camera pipe goes over an inherited handle).
 """
+import json
 import math
 import os
+import queue
 import struct
 import subprocess
 import sys
@@ -57,7 +60,16 @@ TAG = ARGS.get('tag')
 WSLIP = float(ARGS.get('wslip', '1'))
 if 'brain' in ARGS:
     BRAIN = os.path.join(os.path.dirname(BRAIN), ARGS['brain'])
-PREFS = {k: float(ARGS[k]) for k in ('acc', 'brk', 'tacc', 'tw') if k in ARGS}
+PREFS = {k: float(ARGS[k]) for k in ('acc', 'brk', 'tacc', 'tw', 'cpr') if k in ARGS}
+if 'cpr' in PREFS:
+    if not TAG or not 100 < PREFS['cpr'] <= 20000:
+        raise ValueError("Choose a valid encoder CPR and a tag for the shared brain preferences.")
+    ENC_CPR = PREFS['cpr']
+# Field Kit headless layout proxy for the 4x4 floor camera when Webots returns a zero frame.
+MAZE_TILES = None
+if "floor-layout" in ARGS:
+    with open(ARGS["floor-layout"], encoding="utf-8") as layout_stream:
+        MAZE_TILES = json.load(layout_stream)["maze"]["tiles"]
 TS = int(robot.getBasicTimeStep())
 dev = robot.getDevice
 lm, rm = dev('left_wheel_motor'), dev('right_wheel_motor')
@@ -85,7 +97,8 @@ RUNS = os.path.join(HERE, 'sil_runs')
 if TAG:
     os.makedirs(RUNS, exist_ok=True)
 log = open(os.path.join(RUNS, TAG + '.log') if TAG else os.path.join(HERE, 'sil_log.txt'), 'w')
-trace = open(os.path.join(RUNS, TAG + '.csv'), 'w') if TAG else None
+# The judge can end Webots before this controller closes its trace.
+trace = open(os.path.join(RUNS, TAG + '.csv'), 'w', buffering=1) if TAG else None
 benv = dict(os.environ)
 if TAG:                                      # fresh prefs per run (sil_prefs.bin format of firmware/sil/Preferences.h)
     benv['SIL_MAP'] = os.path.join(RUNS, TAG + '.map')
@@ -118,6 +131,8 @@ def brain_log():
         line = raw.decode('ascii', 'replace').rstrip()
         log.write(line + '\n')
         log.flush()
+        if 'maze-console' in ARGS and ('S2_' in line or 'section 2 maze done' in line or 'maze incomplete' in line or '[S3]' in line):
+            print(line, flush=True)
         if 'section 1 done' in line or 'SECTION 1 finished' in line:
             s1done[0] = line
 
@@ -144,6 +159,24 @@ def trace_row():
     return err
 cam_seq = 0
 cam_pending = None
+camera_out = queue.Queue(maxsize=1)
+
+
+def write_camera():
+    # A board-look packet can exceed an OS pipe buffer. Keep pipe backpressure
+    # off the Webots step loop, which must keep sending telemetry to the brain.
+    try:
+        while True:
+            remaining = memoryview(camera_out.get())
+            while remaining:
+                remaining = remaining[os.write(cam_w, remaining):]
+    except OSError:
+        pass  # The brain closed the pipe.
+    finally:
+        os.close(cam_w)
+
+
+threading.Thread(target=write_camera, daemon=True).start()
 
 
 def cam_frame(c=None, kind='V'):
@@ -175,6 +208,28 @@ def rgb(cam):
     n = w * h
     r, g, b = r // n, g // n, b // n
     return [r, g, b, r + g + b]
+
+
+def floor_sample():
+    values = rgb(tf)
+    if values[-1] or MAZE_TILES is None:
+        return values
+    pose = true_pose()
+    if pose is None:
+        return values
+    x, y, a = pose
+    # Sensor position in the robot frame. Return RGBC only; no cell labels go to the brain.
+    x += .021 * math.cos(a) + .001 * math.sin(a)
+    y += .021 * math.sin(a) - .001 * math.cos(a)
+    c, r = math.floor((x - .095) / .25), math.floor((y - 1.33) / .25)
+    if not (0 <= c < 9 and 0 <= r < 4):
+        return values
+    colour = MAZE_TILES.get(f"{c},{r}", "FLOOR")
+    if (c, r) == (8, 3):
+        colour = "RED"
+    red, green, blue = {"BLUE": (38, 53, 127), "GREEN": (55, 111, 43),
+                        "FLOOR": (18, 21, 23), "RED": (160, 34, 22)}[colour]
+    return [red, green, blue, red + green + blue]
 
 
 def frame(t, payload):
@@ -267,15 +322,16 @@ while robot.step(TS) != -1:
     tof = [max(30, min(1200, int(d.getValue()))) for d in TOF]
     # QTR-8RC: decay time in us, short on white, long (2500) on black; the model reads 0..1023 white-high
     line = [int(2500 - 2.2 * max(0, min(1023, d.getValue()))) for d in GS]
-    flags = 0x02 | 0x08 | (0x04 if k % 2 == 0 else 0)
+    floor_period = 3 if MAZE_TILES is not None else 2
+    flags = 0x02 | 0x08 | (0x04 if k % floor_period == 0 else 0)
     p = TELE.pack(k * TS, ticks[0], ticks[1], yaw_unwrapped - yaw0, gyro.getValues()[2],
-                  *us, *tof, *line, *rgb(tf), 0, 0, 0, 0, 12000, btn, flags, k & 0xFF)
+                  *us, *tof, *line, *floor_sample(), 0, 0, 0, 0, 12000, btn, flags, k & 0xFF)
     if k % 4 == 0:
         if cam_pending:
             try:
-                os.write(cam_w, cam_pending)
-            except OSError:
-                pass
+                camera_out.put_nowait(cam_pending)
+            except queue.Full:
+                pass  # Drop a whole frame rather than delaying motor telemetry.
         cam_pending = cam_frame()
         if tilt_up and cam_hi:                        # the camera task makes a 96x64 grid while the board look asks
             cam_pending += cam_frame(cam_hi, 'W')

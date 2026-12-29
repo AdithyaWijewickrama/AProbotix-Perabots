@@ -1,5 +1,28 @@
 # GuardianBot v4.6 – full test guide (everything connected)
 
+## G9 Live R2 · 24 December 2026
+
+The [build status](http://192.168.1.34/api/build) should show `G9-live-1224-r2`, `liveMaps=true`, `floorOnly=true`, `S1_STUCK_CHECK=0` and `MAZE_UNREAD_RESCAN=0`. Refresh the [live maze](http://192.168.1.34/#maze) with Ctrl+F5 if the previous page is still open. The obstacle map refreshes at intervals of at least four seconds while idle. Allow 20 seconds to check multiple updates.
+
+For the uncoloured practice maze, start at the entrance using K2 + K3. Record distinct cells, repeat entries and elapsed time. Compare all 36 cells and the walls at H2–H3 and I3–I4 with the physical layout. A dashed red edge means travel was blocked but the wall is unconfirmed. It does not count as an opening for turn clues. Ignore tile counts for this layout.
+
+Use the **guardian_live** PlatformIO environment for full-course Wi-Fi practice. The project calls for radio-off firmware at the event. The network settings come from the ignored local header. The idle OLED shows the address. On the same Wi-Fi, open [GuardianBot](http://guardianbot-brain.local/) or [the verified address](http://192.168.1.34/). Refresh an old test bench tab. Quick Drive belongs to the previous firmware.
+
+Press the listed keys together, then release them. Keep the robot still for 1.4 seconds at start. K4 acts immediately.
+
+| Keys | Action |
+|---|---|
+| K1 | Normal full run from START |
+| K2 | Faster full run |
+| K3 | Save white balance with white paper underneath and in front |
+| K4 | Stop and restart the ESP |
+| K1 + K2 | Obstacle field only, from START |
+| K2 + K3 | Maze only, from the entrance throat facing into the maze |
+| K1 + K3 | Board only, from the maze exit cell with saved clues |
+| K1 + K2 + K3 | Stationary self-check and saved clue display |
+
+The two maps show the obstacle field and the 9 × 4 maze. Click Maze to jump to it. During runs, updates use snapshots. The Section 1 checkbox applies only to browser starts. The floor sensor reads tiles during travel. If three agreeing readings are unavailable after 15 more frames, the cell remains unknown. Exploration skips wall-only visits. If every exit route is blocked, recovery can check a disputed edge for up to six more frames. The camera is used in Sections 1 and 3 and paused in the maze.
+
 Use this after the deck, the S3 carrier and every module are wired (`docs/GuardianBot_v4.6_electronics_guide.md`).
 It replaces the v4.5 test guide for v4.6. What changed since v4.5:
 
@@ -119,10 +142,10 @@ Upload `mega_selftest` or `mega_body` again afterwards.
 
 ## 5. Motor numbers (`ENC_CPR`, `KFF`, `PWM_MIN`)
 
-> **11 Dec 2026: the robot now has a 6 V N20 pair, still on the 3S pack.** `mega_body` build 51 caps every motor
-> command at **PWM 120 / 255** (`PWM_MAX`, about 6 V average at 12.6 V). The test bench (Hold to run slider ±120,
-> Find PWM_MIN up to 120, Measure KFF at PWM 40/65/90/120) stays inside the cap. Never raise `PWM_MAX` with these motors.
-> All motor numbers (wheel directions, ENC_CPR, PWM_MIN, KFF, KP/KI) must be measured again for the 6 V pair.
+> **The robot has a 6 V N20 pair on a regulated 6 V motor supply.** `mega_body` build 52 allows full PWM (`PWM_MAX` 255),
+> so check the motor supply reads 6 V with a multimeter first. Never feed these motors from the 3S pack directly.
+> Test bench calibration (Hold to run ±120, Find PWM_MIN, Measure KFF at PWM 40/65/90/120) stays at PWM 120 or below.
+> Values in use, measured 11 Dec 2026: 897 CPR, PWM_MIN 54, KFF 0.22.
 
 `firmware/mega_body/mega_body.ino` still has the old motors' values (`ENC_CPR 2800`, `KFF 0.33`, `PWM_MIN 18`), and `firmware/esp32s3_brain/config.h` has `ENC_CPR 2800`. **Measure them; don't guess them.**
 
@@ -198,7 +221,7 @@ Then the other tabs:
 | Sensors → status | S3 last start, Mega restarts seen, link drops | after a servo stall: "BROWN-OUT" = the S3 supply dipped; Mega restarts > 0 = the Mega reset. Note which one and the rail voltages in the log |
 
 Then **on the floor**, Calibrate tab, in this order:
-1. **Drive 1 m:** mark the floor, Run, measure the real distance, type it, **Compute + save**. Put the new `ENC_CPR` in `mega_body.ino` and `config.h` too.
+1. **Drive 1 m:** mark the floor and click **Run 1 m**. The forward-ramp build brings the forward target up over 0.5 s after the gyro settles. It applies full gyro correction within a limit that keeps both wheel targets forward or zero. Measure the forward distance and sideways offset from the marks. For a ramp comparison with the confirmed 6 V pair, keep the saved 897 CPR. **Compute + save** changes the calibration.
 2. **Spin 360°:** it should end within ±5° of the start.
 3. **Claw angles:** check open / closed / down / up with a real piece.
 4. **ToF offsets:** box at a known distance in front of each sensor.

@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 set -e
 g++ -std=gnu++17 -Wall -Wextra -Wno-unused-parameter -I. -I../mega_body -include Arduino.h -x c++ ../mega_body/mega_body.ino -c -o /dev/null
 g++ -std=gnu++17 -Wall -Wextra -Wno-unused-parameter -I. -I../esp32s3_brain -include Arduino.h -x c++ ../esp32s3_brain/esp32s3_brain.ino -c -o /dev/null
+g++ -std=gnu++17 -Wall -Wextra -Wno-unused-parameter -DWEB_DEBUG -I. -I../esp32s3_brain -include Arduino.h -x c++ ../esp32s3_brain/esp32s3_brain.ino -c -o /dev/null
 if [ -d ../esp32s3_testbench ]; then
   g++ -std=gnu++17 -Wall -Wextra -Wno-unused-parameter -I. -I../esp32s3_testbench -include Arduino.h -x c++ ../esp32s3_testbench/esp32s3_testbench.ino -c -o /dev/null
 fi

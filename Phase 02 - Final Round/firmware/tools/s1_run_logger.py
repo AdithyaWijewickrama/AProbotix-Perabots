@@ -13,6 +13,7 @@ or after 10 min. Writes <out>.log (all log lines in order), <out>.map (last map 
 <out>.track.csv (t, x, y, heading, lowest free stack / heap from the status). --start also starts Section 1 (s1only=1)."""
 import argparse
 import json
+from section2_clues import extract
 import time
 import urllib.request
 
@@ -146,7 +147,10 @@ def main():
         m = get(base + '/api/map', 8)
         if m:
             open(o.out + '.map', 'w').write(m)
-    open(o.out + '.log', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+    text = '\n'.join(lines) + '\n'
+    open(o.out + '.log', 'w', encoding='utf-8').write(text)
+    with open(o.out + '.section2.json', 'w', encoding='utf-8') as clues:
+        json.dump(extract(text), clues, indent=2)
     with open(o.out + '.track.csv', 'w') as f:
         f.write('t,x,y,h,stack_free,heap_free_min,heap_block,web_max_us\n' + ''.join('%s,%s,%s,%s,%s,%s,%s,%s\n' % p for p in track))
     print('%s after %.0f s: %d log lines -> %s.log' % (end, time.time() - t0, len(lines), o.out))

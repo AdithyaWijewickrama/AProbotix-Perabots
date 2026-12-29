@@ -28,7 +28,7 @@ function hsv(r, g, b) {
 }
 function classify(r, g, b) {
   const [h, , m, d] = hsv(r, g, b);
-  if (m < 40) return FLOOR;
+  if (m < 60) return FLOOR;
   if (d >= 0.15 * m) {
     if (h >= 195 && h <= 290) return BLUE;
     if (h >= 95 && h <= 170 && d >= 0.25 * m) return GREEN;

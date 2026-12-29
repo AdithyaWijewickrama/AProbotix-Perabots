@@ -1,0 +1,99 @@
+# K3 Section 3 restart @ e28397e (web): camera board look 8:B, then all 8 ToFs hung (1200) -> Board unresolved; then 520f62c idle crash/watchdog (6 KB buffer)
+[   0.0] before the restart: lowest free stack 13472 B, heap 10016 B (largest block 7668 B); last log: [   0.0] Guardia
+[   0.0] Lift startup angle: 5 deg
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] S3 start reason: BROWN-OUT: supply dipped (9)
+[   0.0] GuardianBot ready (maze colour: TCS floor sensor only)
+[  52.7] link lost - waiting for the Mega
+[   0.0] ========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========
+[   0.0] [S3] restart - clues from flash: blue=3 green=2 right=5 left=4
+[   0.0] [S3] robot plays for the Blue Sentinels (cylinder)
+[   0.0] [S3] clue 1 -> position 3
+[   0.0] [S3] clue 2 -> position 2
+[   0.0] [S3] clue 3 -> position 5
+[   0.0] [S3] clue 4 -> position 4
+[   0.1] turn -0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end -0.0 deg, 0.04 s
+[   0.1]   data age max 0 ms, skipped 1, peak PWM L 0 R 0
+[   3.1] turn +20 deg [1.5/0.60 new]: peak 40 deg/s, past 0.0 deg, end +0.9 deg, 1.24 s
+[   3.1]   data age max 0 ms, skipped 0, peak PWM L -74 R 68
+[   5.1] turn -39 deg [1.5/0.60 new]: peak 46 deg/s, past 0.0 deg, end -1.0 deg, 1.90 s
+[   5.1]   data age max 0 ms, skipped 0, peak PWM L 80 R -74
+[   6.3] turn +19 deg [1.5/0.60 new]: peak 40 deg/s, past 0.0 deg, end +1.1 deg, 1.18 s
+[   6.3]   data age max 0 ms, skipped 0, peak PWM L -66 R 66
+[   6.4] [S3] line sensors calibrated: white=2424 black=0
+[  13.0] turn +88 deg [1.5/0.60 new]: peak 53 deg/s, past 0.2 deg, end -0.1 deg, 3.40 s
+[  13.0]   data age max 0 ms, skipped 0, peak PWM L -76 R 84
+[  14.4] [S3] camera board look (3 frames, fitted pitch 8.8 deg): 8:B 
+[  14.4] [S3] camera board look incomplete -> the ToF inspection decides
+[  21.2] turn +94 deg [1.5/0.60 new]: peak 47 deg/s, past 0.1 deg, end -0.3 deg, 3.46 s
+[  21.2]   data age max 0 ms, skipped 0, peak PWM L -70 R 66
+[  26.1] turn -96 deg [1.5/0.60 new]: peak 52 deg/s, past 0.0 deg, end -0.4 deg, 3.46 s
+[  26.1]   data age max 0 ms, skipped 0, peak PWM L 72 R -74
+[  32.6] [S3] inspection pass y=2.90 (pose y 2.901): 317 steps; side ToF < 20 cm: 0/0/0/0, min 1200/1200/1200/1200 mm (
+[  39.0] turn -180 deg [1.5/0.60 new]: peak 61 deg/s, past 1.4 deg, end +0.2 deg, 6.44 s
+[  39.0]   data age max 0 ms, skipped 0, peak PWM L 84 R -84
+[  48.1] turn +91 deg [1.5/0.60 new]: peak 46 deg/s, past 0.0 deg, end +0.3 deg, 3.28 s
+[  48.1]   data age max 0 ms, skipped 0, peak PWM L -70 R 70
+[  53.4] turn +88 deg [1.5/0.60 new]: peak 48 deg/s, past 0.2 deg, end -0.3 deg, 3.28 s
+[  53.4]   data age max 0 ms, skipped 0, peak PWM L -78 R 82
+[  59.9] [S3] inspection pass y=3.20 (pose y 3.210): 316 steps; side ToF < 20 cm: 0/0/0/0, min 1200/1200/1200/1200 mm (
+[  59.9] [S3] inspection hits per position 1-9: 0 0 0 0 0 0 0 0 0
+[  59.9] [S3] inspection: 0 occupied positions
+[  59.9] [S3] stopped: Board unresolved
+### RESTART seen (t 118.17 -> 0.28)
+[   0.0] before the restart: lowest free stack 12996 B, heap 11116 B (largest block 7668 B); last log: [   0.0] Guardia
+[   0.0] Lift startup angle: 5 deg
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] S3 start reason: WATCHDOG (5)
+[   0.0] GuardianBot ready (maze colour: TCS floor sensor only)
+### RESTART seen (t 5.34 -> 0.32)
+### RESTART seen (t 5.38 -> 0.32)
+### RESTART seen (t 105.75 -> 1.46)
+[   0.0] Lift startup angle: 5 deg
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] S3 start reason: software / upload (3)
+[   0.0] GuardianBot ready (maze colour: TCS floor sensor only)
+--- 520f62c ---
+[   0.0] Lift startup angle: 5 deg
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] S3 start reason: software / upload (3)
+[   0.0] GuardianBot ready (maze colour: TCS floor sensor only)
+[  66.8] link lost - waiting for the Mega
+[   0.0] ========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========
+[   0.0] [S3] restart - clues from flash: blue=3 green=2 right=5 left=4
+[   0.0] [S3] robot plays for the Blue Sentinels (cylinder)
+[   0.0] [S3] clue 1 -> position 3
+[   0.0] [S3] clue 2 -> position 2
+[   0.0] [S3] clue 3 -> position 5
+[   0.0] [S3] clue 4 -> position 4
+[   0.0] turn +0 deg [1.5/0.60 new]: peak 0 deg/s, past 0.0 deg, end +0.0 deg, 0.02 s
+[   0.0]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+### RESTART seen (t 2.58 -> 0.26)
+[   0.0] before the restart: lowest free stack 12756 B, heap 8200 B (largest block 7668 B); last log: [   5.2]   data a
+[   0.0] Lift startup angle: 5 deg
+[   0.0] calibration: acceleration 0.20 m/s^2, braking 0.90 m/s^2, turn spin-up 1.5 rad/s^2, turn speed 0.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 35/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.24 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] S3 start reason: CRASH (panic) (4)
+[   0.0] GuardianBot ready (maze colour: TCS floor sensor only)
+### RESTART seen (t 16.82 -> 0.3)
+### RESTART seen (t 5.34 -> 0.26)
+### RESTART seen (t 8.78 -> 0.32)

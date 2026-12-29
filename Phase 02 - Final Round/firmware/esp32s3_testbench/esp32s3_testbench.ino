@@ -32,7 +32,6 @@
 #if __has_include("../esp32s3_brain/wifi_secrets.h")
 #include "../esp32s3_brain/wifi_secrets.h"      // home Wi-Fi (git-ignored), see wifi_secrets.example.h
 #endif
-static const int TB_PWM_MAX = 120;    // 11 Dec 2026: 6 V N20 pair on 3S, same cap as mega_body PWM_MAX
 #include "web_page.h"           // index.html, made by tools/make_page_h.py from web/index.html
 
 // ---------------------------------------------------------------- settings
@@ -43,7 +42,8 @@ static const char *AP_PASS = "aprobotix26";       // at least 8 characters
 #define LINK_BAUD 250000UL
 static const float R_WHEEL = 0.0215f, HALF_TRACK = 0.0645f;   // 9 Dec 2026 as built (user: wheel edges 147, wheel 18 assumed); R_WHEEL = effective
 static const int V_LIMIT = 600;                   // mm/s, hard cap on anything the page asks for
-static const int PWM_LIMIT = 255;                 // raw PWM test cap
+static const int PWM_LIMIT = 255;                 // raw PWM command range
+static const int TB_PWM_MAX = 120;                // 6 V motor calibration test ceiling
 #define TILT_PIN 21                               // camera tilt SG90 (deck TILT header, signal via T21)
 static const int TILT_MIN = 60, TILT_MAX = 115;   // 9 Dec 2026 (team): 60 = up stop, 115 = down stop, 79 = level
 static const int TILT_MAZE = 108;                 // maze view = 28.6 deg down = 79 + 29 (brain config.h TILT_DEG_MAZE)
@@ -64,7 +64,7 @@ Preferences prefs;
 
 // ---------------------------------------------------------------- calibration (shared with the brain)
 struct Cal {
-  float cpr = 613, lens = 0.90f;      // 9 Dec 2026: team's calibration ENC_CPR 613
+  float cpr = 897, lens = 0.90f;      // Counts per output revolution for the current 6 V pair
   uint8_t grip[4] = {35, 0, 0, 20};      // claw: grip open, grip closed, lift down, lift up (7 Dec 2026 limits)
   int16_t tofo[8] = {-5, -32, -10, -10, -38, -19, -10, -63};   // robot values 10 Dec 2026 (brain config.h TOF_OFF_MM)
   float whiteF[3] = {300, 300, 300}, whiteX[3] = {300, 300, 300};   // whiteX: old front sensor, kept for the flash layout
@@ -304,8 +304,12 @@ void routineStep() {
       snprintf(rMsg, sizeof(rMsg), "STOPPED: heading ran away to %.0f deg while driving straight. Wheels and gyro disagree (see Turn 90).", dyaw);
       finish(false); return;
     }
-    float steer = -dyaw * 4;                        // hold the heading on the gyro (mm/s per degree)
-    cmd.vL = (int16_t)(v - steer); cmd.vR = (int16_t)(v + steer);
+    // t starts after the stationary gyro settle. Ramp the forward speed over 500 ms.
+    const float forward = v * fminf(1.0f, t / 500.0f);
+    // Keep the 4 mm/s per degree gyro gain and limit steering to forward wheel targets.
+    const float steer = constrain(-dyaw * 4.0f, -forward, forward);
+    cmd.vL = (int16_t)(forward - steer);
+    cmd.vR = (int16_t)(forward + steer);
     snprintf(rMsg, sizeof(rMsg), "driving... %.0f mm", d);
   } else if (routine == R_SPIN360) {
     if (dyaw < -20 || (t > 3000 && fabsf(dyaw) < 5)) {   // v4.6: turning the wrong way (or not at all) -> stop
@@ -379,12 +383,12 @@ void routineStep() {
       if (rVal[0] < 0 || rVal[1] < 0)
         snprintf(rMsg, sizeof(rMsg), "A wheel did not turn up to PWM %d (left %.0f, right %.0f; -1 = never). Check VIN, the motor wires and the encoder.", TB_PWM_MAX, rVal[0], rVal[1]);
       else
-        snprintf(rMsg, sizeof(rMsg), "Wheels start turning at PWM left %.0f, right %.0f. In mega_body.ino set PWM_MIN = %d (now 30, old 12 V motors).", rVal[0], rVal[1], m);
+        snprintf(rMsg, sizeof(rMsg), "Wheels start turning at PWM left %.0f, right %.0f. In mega_body.ino set PWM_MIN = %d.", rVal[0], rVal[1], m);
       rVal[2] = m;
       finish(rVal[0] >= 0 && rVal[1] >= 0);
     }
   } else if (routine == R_KFF) {
-    // both wheels at raw PWM 40, 65, 90, 120 for 1.5 s each (6 V pair, Mega cap 120); mean speed over the last 0.7 s -> PWM per mm/s
+    // 6 V calibration sweep: each PWM is held 1.5 s and averaged over the last 0.7 s.
     static const int LV[4] = {40, 65, 90, TB_PWM_MAX};
     static float sumL[4], sumR[4];
     static int cntK[4];
@@ -406,7 +410,7 @@ void routineStep() {
       float mis = (vl[3] + vr[3]) > 0 ? 200.0f * fabsf(vl[3] - vr[3]) / (vl[3] + vr[3]) : 0;
       rVal[4] = mis;
       snprintf(rMsg, sizeof(rMsg), "Speeds at PWM 40/65/90/120: L %.0f/%.0f/%.0f/%.0f, R %.0f/%.0f/%.0f/%.0f mm/s. "
-               "KFF %.3f (L %.3f, R %.3f), offset %.0f PWM, L/R differ %.0f %%. In mega_body.ino set KFF = %.2ff (now 0.15, old 12 V motors).",
+               "KFF %.3f (L %.3f, R %.3f), offset %.0f PWM, L/R differ %.0f %%. In mega_body.ino set KFF = %.2ff.",
                vl[0], vl[1], vl[2], vl[3], vr[0], vr[1], vr[2], vr[3], km, k[0], k[1], (a[0] + a[1]) / 2, mis, km);
       finish(k[0] > 0 && k[1] > 0);
       return;

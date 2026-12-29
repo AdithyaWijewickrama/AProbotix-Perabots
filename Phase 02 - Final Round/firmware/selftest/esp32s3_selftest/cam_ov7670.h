@@ -31,13 +31,20 @@
 #define CAM_SWAP_BYTES 0        // 0: bytes already in order (S3 capture + our camSetup). 1 gave rainbow bands on the test page
 #endif
 #ifndef CAM_VFLIP
-#define CAM_VFLIP 0             // set so the floor is at the BOTTOM of the picture (check on the test page)
+#define CAM_VFLIP 0             // v4.6: camera UPRIGHT on the hand-drawn plate (header through its window); check on the test page
 #endif
+#ifndef CAM_LOCK              // v4.6x17: fixed camera settings (team, test bench on the maze, 10 Dec 2026)
+#define CAM_LOCK 1              // 0 = old behaviour: auto gain / exposure / white balance stay on
+#endif
+#define CAM_LOCK_BRIGHT 5       // reg 0x55 (test bench brightness slider 5)
+#define CAM_LOCK_CONTRAST 0x40  // reg 0x56 (slider 64)
+#define CAM_LOCK_EXPOSURE 255   // reg 0x10 AECH (slider 255)
+#define CAM_LOCK_GAIN 101       // reg 0x00 GAIN (slider 101)
 #ifndef CAM_SPEED
 #define CAM_SPEED 2             // 1: ~12 frames/s (PCLK 2.5 MHz)  2: ~24 (5 MHz, OK on 20 cm jumpers)  3: faster (10 MHz, needs the short ribbon)
 #endif
 #ifndef CAM_HMIRROR
-#define CAM_HMIRROR 0           // set so the robot's left is on the LEFT of the picture
+#define CAM_HMIRROR 0           // v4.6: upright mount; set so the robot's left is on the LEFT of the picture
 #endif
 
 static uint16_t camPID = 0;     // 0x76 for the OV7670 (VER 0x73)
@@ -88,11 +95,26 @@ inline void camSetup(uint8_t a) {
   for (auto &r : R) SCCB_Write(a, r[0], r[1]);
   camSpeed(a, CAM_SPEED);
   delay(300);                   // let the new settings settle before the first frame
+#if CAM_LOCK
+  // v4.6x17 (10 Dec 2026, team + test bench on the real maze): auto exposure lifted the black floor to ~50 % and it
+  // read green. With the auto loops OFF and these values the floor stays at ~10 % and the tiles separate cleanly
+  // (green hue 108-136 sat >= 35 %, dark blue 200-285 sat >= 17 %). Auto white balance runs ~1.5 s first so the
+  // red/blue gains settle, then everything is frozen (the bus is write-only, so the gains cannot be read back).
+  delay(1500);
+  SCCB_Write(a, 0x13, 0xE0);    // COM8: AGC, AWB and AEC off (fast AEC + banding bits kept)
+  SCCB_Write(a, 0x3D, 0x00);    // COM13: auto UV saturation off
+  SCCB_Write(a, 0x55, CAM_LOCK_BRIGHT);
+  SCCB_Write(a, 0x56, CAM_LOCK_CONTRAST);
+  SCCB_Write(a, 0x10, CAM_LOCK_EXPOSURE);   // AECH
+  SCCB_Write(a, 0x00, CAM_LOCK_GAIN);       // GAIN
+  delay(200);
+#endif
 }
 
 inline bool camBegin() {
   camera_config_t c = {};
-  c.ledc_channel = LEDC_CHANNEL_0; c.ledc_timer = LEDC_TIMER_0;
+  // Arduino assigns the tilt servo channel 0 / timer 0. Reserve a separate pair for XCLK.
+  c.ledc_channel = LEDC_CHANNEL_2; c.ledc_timer = LEDC_TIMER_1;
   c.pin_d0 = CAM_PIN_D0; c.pin_d1 = CAM_PIN_D1; c.pin_d2 = CAM_PIN_D2; c.pin_d3 = CAM_PIN_D3;
   c.pin_d4 = CAM_PIN_D4; c.pin_d5 = CAM_PIN_D5; c.pin_d6 = CAM_PIN_D6; c.pin_d7 = CAM_PIN_D7;
   c.pin_xclk = CAM_PIN_XCLK; c.pin_pclk = CAM_PIN_PCLK; c.pin_vsync = CAM_PIN_VSYNC; c.pin_href = CAM_PIN_HREF;

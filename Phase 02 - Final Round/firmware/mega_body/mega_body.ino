@@ -4,7 +4,7 @@
 //
 // Job: everything that must be on time, every time.
 //   * 4x quadrature decoding of both N20 hall encoders (interrupts)
-//   * 100 Hz wheel speed PI + feed-forward on 2 x VNH5019 (19.6 kHz PWM, 12 V N20s on 3S), slew limit,
+//   * 100 Hz wheel speed PI + feed-forward on 2 x VNH5019 (19.6 kHz PWM, 6 V N20s on a regulated 6 V motor rail), slew limit,
 //     250 ms command watchdog (both motors brake if the brain goes quiet)
 //   * L3G4200D gyro Z at 200 Hz -> yaw (bias learned at boot and whenever the wheels are still)
 //   * 8 x VL53L0X time-of-flight in continuous mode, polled without blocking
@@ -28,9 +28,8 @@
 #include "protocol.h"
 
 // ----------------------------------------------------------------- tuning
-// Encoder counts per WHEEL revolution = 7 pulses x 4 edges x gear ratio.
-// v4.5: 12 V N20s. Measure: n20_tester_gui.py test 1 (or turn a wheel 10 times by hand, read "enc" on USB, / 10).
-static const float ENC_CPR_DEFAULT = 613.0f;  // 9 Dec 2026 team calibration; the EEPROM value (test bench) still wins
+// 11 Dec 2026: one output revolution measured 894 counts left and 900 right on the 6 V pair.
+static const float ENC_CPR_DEFAULT = 897.0f;  // The test bench's saved EEPROM value takes precedence.
 float encCpr = ENC_CPR_DEFAULT;               // counts per wheel turn in use (EEPROM addr 2-3, from the test bench)
 static const float WHEEL_D_MM  = 43.0f;
 // The right motor is mounted mirrored, so its encoder turns the other way; isrEncR() reads A/B in swapped
@@ -44,16 +43,12 @@ uint8_t dirBits = DIR_BITS_DEFAULT;
 bool dirFromEeprom = false;
 bool swapLR = false;                         // DIR_SWAP: the "left" driver / encoder plugs are on the right wheel
 float gyroSign = 1.0f;                       // DIR_GYRO: -1 = gyro mounted upside down
-// 11 Dec 2026 (build 51): new 6 V N20 pair, still on 3S (12.6 V full) -> cap PWM at 120/255 (~5.9 V average at 12.6 V).
-// Every motor command (speed loop, test bench raw PWM) goes through this cap. Was 255 for the 12 V N20s.
-static const int   PWM_MAX = 120;
-// OLD 12 V motors - re-measure KFF / PWM_MIN / KP / KI / ENC_CPR for the 6 V pair.
-// 8 Dec 2026, test bench on the robot (ENC_CPR 613): PWM 60/110/160/210 -> about 210/555/912/1205 mm/s, fit KFF 0.150
-// + offset 27; wheels start at PWM 30 (L) / 44 (R). KP / KI scaled down with KFF (the old 0.60 / 6.0 overshot 58-122 %).
-static const float KFF = 0.15f;    // PWM per (mm/s)   (was 0.33)
+static const int   PWM_MAX = 255;  // Full PWM requires the regulated 6 V motor rail for this pair.
+// 11 Dec 2026, wheels lifted at 897 CPR: fitted slopes were 0.228 left and 0.215 right.
+static const float KFF = 0.22f;    // PWM per (mm/s)
 static const float KP  = 0.35f;    // PWM per (mm/s) error   (was 0.60; 0.27 felt sluggish on the robot)
 static const float KI  = 4.0f;     // PWM per (mm/s * s)     (was 6.0; 2.7 felt sluggish)
-static const int   PWM_MIN = 30;   // running offset (fit 27; was 18)
+static const int   PWM_MIN = 54;   // Bench breakaway PWM was 54 left and 47 right.
 static const int   PWM_SLEW = 30;  // max PWM change per 10 ms
 static const uint16_t VBAT_LOW_MV = 10200;   // 3S: 3.4 V/cell under load
 // 8 Dec 2026: the A0 divider reads high - page 14.5 V while a good meter read 11.4 V on the pack (x 0.786).
@@ -103,6 +98,8 @@ uint32_t usT0 = 0;
 uint16_t tofMm[8] = {1200, 1200, 1200, 1200, 1200, 1200, 1200, 1200};
 bool tofOk[8];
 uint8_t tofIdx = 0;
+uint32_t lastRangeMs[8] = {};
+uint16_t freshRanges = 0;
 
 // line
 uint16_t lineUs[8];
@@ -140,7 +137,7 @@ uint16_t vbat = 8000;
 uint8_t keys = 0, seq = 0;
 uint32_t lowBatSince = 0, teleT = 0;
 char oledText[2][22];
-bool oledDirty = true;
+bool oledPresent = false;
 
 // ================================================================ interrupts
 void isrEncL() {
@@ -245,8 +242,10 @@ void tofPoll() {
   if ((tof[i].readReg(0x13) & 0x07) == 0) return;          // RESULT_INTERRUPT_STATUS: nothing new yet
   uint16_t mm = tof[i].readReg16Bit(0x14 + 10);            // RESULT_RANGE_STATUS + 10
   tof[i].writeReg(0x0B, 0x01);                             // SYSTEM_INTERRUPT_CLEAR
-  if (mm >= 8190 || mm > 1200) mm = 1200;                  // out of range
+  if (mm == 0 || mm > 1200) mm = 1200;
   if (mm < 30) mm = 30;
+  lastRangeMs[i] = millis();
+  freshRanges |= (1u << i);
   tofMm[i] = mm;
 }
 
@@ -277,18 +276,29 @@ void tcsSetFilter(uint8_t ph) {
   digitalWrite(PIN_TCS_S3, S3[ph]);
 }
 
-// Build 50 (9 Dec 2026, team: "for the test no need the OLED screen"): build 47 with the OLED redraw switched off.
-// One redraw is about 55 ms of I2C; it ran every 500 ms (battery line) and stalled the speed loop and the gyro.
-// The OLED shows the start-up result once and then stays as it is. 1 = OLED on again (exactly build 47).
-#define OLED_ON 0
-void oledShow() {
-  if (!oledDirty) return;
-  oledDirty = false;
-  if (!OLED_ON) return;
-  oled.setCursor(0, 0); oled.print(oledText[0]); oled.clearToEOL();
-  oled.setCursor(0, 1); oled.print(oledText[1]); oled.clearToEOL();
-  oled.setCursor(0, 2); oled.print(F("bat ")); oled.print(vbat / 1000.0f, 2); oled.print(F(" V ")); oled.clearToEOL();
-  oled.setCursor(0, 3); oled.print(F("1:GO 2:MAZE 3:S3 4:CAL")); oled.clearToEOL();
+// A full OLED redraw blocked the gyro and wheel loop. Update at most one
+// changed glyph per telemetry tick, after sending motor and sensor telemetry.
+void oledShow(uint32_t now) {
+  if (!oledPresent) return;
+  static char drawn[3][21], battery[22];
+  static uint32_t lastBattery = 0;
+  if (!battery[0] || now - lastBattery >= 500) {
+    const unsigned centivolts = (vbat + 5u) / 10u;
+    snprintf(battery, sizeof(battery), "BAT %u.%02u V", centivolts / 100, centivolts % 100);
+    lastBattery = now;
+  }
+  for (uint8_t row = 0; row < 3; ++row) {
+    const char *wanted = row < 2 ? oledText[row] : battery;
+    const size_t length = strlen(wanted);
+    for (uint8_t col = 0; col < 21; ++col) {
+      const char glyph = col < length ? wanted[col] : ' ';
+      if (drawn[row][col] == glyph) continue;
+      oled.setCursor(6 * col, row);  // System5x7 is six columns including spacing.
+      oled.print(glyph);
+      drawn[row][col] = glyph;
+      return;
+    }
+  }
 }
 
 // ================================================================ link
@@ -335,7 +345,6 @@ void linkPoll() {
           }
         } else if (s == b && rxType == PKT_TEXT && rxLen == sizeof(TextMsg)) {
           for (uint8_t l = 0; l < 2; l++) { memcpy(oledText[l], rxBuf + 21 * l, 21); oledText[l][21] = 0; }
-          oledDirty = true;
         }
         rxState = RX_H1;
       } break;
@@ -356,7 +365,12 @@ void sendTelemetry() {
   { int32_t l, r; encLogical(l, r); t.encL = l; t.encR = r; }
   t.yaw = yaw; t.gz = gz;
   for (uint8_t i = 0; i < 2; i++) t.us[i] = usMm[i];
-  for (uint8_t i = 0; i < 8; i++) { t.tof[i] = tofMm[i]; t.line[i] = lineUs[i]; }
+  for (uint8_t i = 0; i < 8; i++) {
+    t.tof[i] = (uint32_t)(t.ms - lastRangeMs[i]) > 120 ? 1200 : tofMm[i];
+    t.line[i] = lineUs[i];
+  }
+  if (cmd.ctl & CTL_RANGE_FRESH) t.us[1] = RANGE_TAG | freshRanges;
+  freshRanges = 0;
   for (uint8_t i = 0; i < 4; i++) t.tcsFloor[i] = tcsFloor[i];
   t.diag[0] = (dirBits & 0x0F) | (swapLR ? DIAG_SWAP : 0) | (gyroSign < 0 ? DIAG_GYROFLIP : 0) | (runawayL ? DIAG_RUNAWAY_L : 0) | (runawayR ? DIAG_RUNAWAY_R : 0) | (rawNow ? DIAG_RAW : 0) |
               (dirFromEeprom ? DIAG_EEPROM : 0) | ((uint16_t)BODY_FW_VERSION << 8);
@@ -421,11 +435,21 @@ void setup() {
   Wire.begin();
   Wire.setClock(400000);
   Wire.setWireTimeout(3000, true);
-  oled.begin(&Adafruit128x32, 0x3C);
-  oled.setFont(System5x7);
-  oled.clear();
-  oled.println(F("GuardianBot v4.6"));
-  oled.println(F("starting - keep still"));
+  uint8_t oledAddress = 0x3C;
+  Wire.beginTransmission(oledAddress);
+  oledPresent = Wire.endTransmission() == 0;
+  if (!oledPresent) {
+    oledAddress = 0x3D;
+    Wire.beginTransmission(oledAddress);
+    oledPresent = Wire.endTransmission() == 0;
+  }
+  if (oledPresent) {
+    oled.begin(&Adafruit128x32, oledAddress);
+    oled.setFont(System5x7);
+    oled.clear();
+    oled.println(F("GuardianBot v4.6"));
+    oled.println(F("starting - keep still"));
+  }
   digitalWrite(PIN_LED_BLUE, HIGH); digitalWrite(PIN_LED_GREEN, HIGH);
   tofInit();
   gyroInit();                                   // robot still for ~1.5 s after power-on
@@ -435,12 +459,17 @@ void setup() {
   for (uint8_t i = 0; i < 8; i++) nt += tofOk[i];
   snprintf(oledText[0], 22, "ToF %u/8 gyro %s", nt, gyroOk ? "ok" : "MISSING");
   snprintf(oledText[1], 22, "waiting for brain...");
-  if (!OLED_ON) {                               // build 50: draw the start-up result once, then the OLED is left alone
+  if (oledPresent) {
     oled.clear();
-    oled.println(oledText[0]);
-    oled.print(F("OLED off (build ")); oled.print(BODY_FW_VERSION); oled.println(F(")"));
+    oled.setCursor(0, 3);
+    oled.print(F("1:GO 2:MAZE 4:STOP"));
   }
-  oledDirty = true;
+  if (oledPresent) {
+    Serial.print(F("OLED connected at 0x"));
+    Serial.println(oledAddress, HEX);
+  } else {
+    Serial.println(F("OLED not detected at 0x3C or 0x3D"));
+  }
   Serial.println(oledText[0]);
   Serial.print(F("wheel direction bits 0x")); Serial.print(dirBits, HEX);
   Serial.println(dirFromEeprom ? F(" (EEPROM, from the test bench)") : F(" (pins.h default)"));
@@ -492,7 +521,6 @@ void wheelPid() {
     guard(tL, vMeasL, outL, runCntL, runawayL, iL, 'L');
     guard(tR, vMeasR, outR, runCntR, runawayR, iR, 'R');
   }
-  outL = constrain(outL, -PWM_MAX, PWM_MAX); outR = constrain(outR, -PWM_MAX, PWM_MAX);
   pwmL = constrain(outL, pwmL - PWM_SLEW, pwmL + PWM_SLEW);
   pwmR = constrain(outR, pwmR - PWM_SLEW, pwmR + PWM_SLEW);
   if (runawayL) pwmL = 0;
@@ -544,6 +572,7 @@ void loop() {
   if (nowUs - usT0 >= 40000) {
     if (usDone) { float mm = usWidth / 5.83f; usMm[0] = (uint16_t)(mm > 2500 ? 2500 : mm); usDone = 0; }
     else usMm[0] = 2500;
+    freshRanges |= RANGE_SONAR;
     usT0 = nowUs;
     digitalWrite(PIN_US_F_TRIG, HIGH); delayMicroseconds(10); digitalWrite(PIN_US_F_TRIG, LOW);
   }
@@ -580,8 +609,7 @@ void loop() {
     servoWrite(PIN_SERVO_L, gripDeg(cmd.servoL));
     servoWrite(PIN_SERVO_R, liftDeg(cmd.servoR));
     sendTelemetry();
-    if (nowMs % 500 < 20) oledDirty = true;        // refresh the battery line twice a second
-    oledShow();
+    oledShow(nowMs);
     if (!alive && nowMs % 1000 < 20) {             // 1 Hz USB status when no brain
       Serial.print(F("no brain | us ")); Serial.print(usMm[0]); Serial.print(' '); Serial.print(usMm[1]);
       Serial.print(F(" tof ")); for (uint8_t i = 0; i < 8; i++) { Serial.print(tofMm[i]); Serial.print(' '); }

@@ -1,0 +1,720 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const wait = t => new Promise(resolve => setTimeout(resolve, t));
+const enc = encodeURIComponent;
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, x => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[x]); }
+let connected = false, activeBench = false, activeArena = false, activeUsb = false;
+let benchId = null, grid = null, whiteLine = null, blackLine = null, lastTrajectory = null;
+let scene = null, paths = {}, selectedBox = -1;
+let loadedTargetInfo = {};
+let competitionData = null;
+const headers = {practice:["PRACTICE BENCH","Practice tests"],calibration:["CALIBRATION","Sensor calibration"],arena:["SIMULATION","Arena lab"],
+  library:["TELEMETRY","Run library"],competition:["FIRMWARE TEST RESULTS","Competition firmware"],usb:["LOCAL FLASHING","USB firmware"]};
+const definition = {
+  range:["Static","Place a flat target at a measured distance from the sensor face. Capture a near and a far result for each direction."],
+  colour:["Static","Position the chosen swatch under the floor sensor. Capture all five swatches under venue light."],
+  camera:["Static","Frame the labelled tile, background or board piece. Check focus, shadows, exposure and the classified overlay."],
+  white:["Static","Place white paper under the floor sensor and in front of the camera. This action saves the bench white balance."],
+  "line-sample":["Static","Place all eight QTR sensors over clean white, then black tape or a wide black reference."],
+  stationary:["Static","Record an idle electrical and gyro baseline with the robot still."],
+  drift:["Static","Keep the robot still for the gyro drift measurement."],
+  turn90:["Floor","Clear the floor around the robot. The bench commands a 90° left turn and return."],
+  drive1m:["Floor","Align both chassis centre marks. Allow 2 m clear and mark 1 m from the front bumper."],
+  slip:["Floor","Use at least 2 m of clear floor. Measure actual braking distance with tape and observe wheel slip. Compare profiles using the same payload."],
+  line:["Floor","Capture all eight sensors on white and black first. Place the robot over straight tape and confirm QTR channel orientation."],
+  step:["Stand","Lift both wheels. The bench applies a speed step and records response."],
+  dirspin:["Stand","Lift both wheels. Watch the selected wheel and record its actual direction in the notes."],
+  deadzone:["Stand","Lift both wheels for 6 V breakaway PWM measurement."],
+  kff:["Stand","Lift both wheels for the 6 V raw PWM sweep."],
+  servo:["Static","Support the claw and clear the servo motion range. Move to a single pose, verify physically and record observations."],
+};
+const colourOptions = ["blue","white","green","red","black"];
+async function api(name, data) {
+  const res = await fetch(name, data === undefined ? {} : {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  const value = await res.json();
+  if (!res.ok) throw new Error(value.error || res.statusText);
+  return value;
+}
+function showNotice(message, error=false) {
+  $("notice").textContent = message;
+  $("notice").classList.toggle("error",error);
+  $("notice").hidden = !message;
+}
+function action(id, callback) {
+  $(id).addEventListener("click", () => Promise.resolve().then(callback).catch(e => showNotice(e.message,true)));
+}
+function view(name) {
+  const calibration = name === "calibration";
+  for (const key of Object.keys(headers)) {
+    if (key !== "calibration") $(key).hidden = key !== (calibration ? "practice" : name);
+  }
+  if (name === "practice" || calibration) {
+    const check = $("check");
+    const groups = [...check.querySelectorAll("optgroup")];
+    const visible = groups[calibration ? 0 : 1];
+    groups.forEach(group => {group.hidden = group !== visible; group.disabled = group !== visible;});
+    if (!visible.contains(check.selectedOptions[0])) check.value = visible.querySelector("option").value;
+    testFields();
+  }
+  for (const button of document.querySelectorAll("[data-view]")) {
+    if (button.dataset.view === name) button.setAttribute("aria-current","page");
+    else button.removeAttribute("aria-current");
+  }
+  $("section-name").textContent = headers[name][0];
+  $("heading").textContent = headers[name][1];
+  if (name === "arena" && !scene) generate().catch(e => showNotice(e.message,true));
+  if (name === "library") library().catch(e => showNotice(e.message,true));
+  if (name === "competition") loadCompetition().catch(e => showNotice(e.message,true));
+  if (name === "usb") scan().catch(e => showNotice(e.message,true));
+}
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click",()=>view(b.dataset.view)));
+
+function currentIp() { return $("robot-ip").value.trim(); }
+function checkButtons() {
+  $("run-test").disabled = !connected || activeBench || activeUsb || (!$("ready-row").hidden && !$("ready").checked);
+  $("stop").disabled = !connected || activeUsb;
+  $("usb-boot-row").hidden = $("image").value === "mega";
+  $("usb-latest").disabled = activeUsb;
+  $("flash").disabled = activeBench || activeUsb || !$("usb-ready").checked || !$("port").value || !loadedTargetInfo[$("image").value];
+}
+$("ready").onchange = $("usb-ready").onchange = $("port").onchange = checkButtons;
+$("robot-ip").oninput = () => {
+  connected = false;
+  $("connection").textContent = "Robot disconnected";
+  $("connection").classList.remove("live");
+  $("native").hidden = true;
+  checkButtons();
+};
+action("connect",async () => {
+  const robot = await api("/api/state?ip="+enc(currentIp()));
+  connected = robot.link?.ok && robot.fw?.startsWith("test bench");
+  if (!connected) throw new Error("The ESP test bench or Mega connection is unavailable.");
+  $("connection").textContent = "Robot connected";
+  $("connection").classList.add("live");
+  $("bench-detail").textContent = "CPR "+robot.cal.cpr+" · Mega build "+robot.diag.ver+" · "+(robot.vbat/1000).toFixed(2)+" V battery · "+robot.link.fps+" frames/s";
+  $("native").href = "http://"+currentIp()+"/";
+  $("native").hidden = false;
+  if (robot.cam?.ok) {
+    const camera = await api("/api/grid?ip="+enc(currentIp()));
+    drawCamera(camera);
+  }
+  checkButtons();
+});
+action("stop",async () => {
+  await api("/api/stop",{ip:currentIp()});
+  showNotice("Practice stop sent.");
+});
+
+function number(label,id,v,min,max,step=1) {
+  return '<label>'+label+'<input id="'+id+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'"></label>';
+}
+function select(label,id,options) {
+  return '<label>'+label+'<select id="'+id+'">'+options.map(([key,text])=>'<option value="'+key+'">'+text+'</option>').join("")+'</select></label>';
+}
+function testFields() {
+  const kind=$("check").value;
+  const [arrangement,hint]=definition[kind];
+  $("test-hint").textContent=hint;
+  $("test-location").textContent=arrangement;
+  $("ready").checked=false;
+  $("ready-row").hidden=["range","colour","camera","line-sample"].includes(kind);
+  $("ready-text").textContent=kind==="white"?"White target in place and permission to save white balance."
+    : arrangement==="Floor"?"6 V supply confirmed. Robot on the floor, clear to move."
+    : arrangement==="Stand"?"6 V supply confirmed. Robot secured with both wheels clear."
+    :"Robot still and test area clear.";
+  const colors=colourOptions.map(c=>[c,c[0].toUpperCase()+c.slice(1)]);
+  const fields={
+    range:select("Reference stage","label-option",[["near","Near"],["far","Far"]])+number("Reference (mm)","distance",100,30,2000)+
+      select("Sensor facing target","range-index",["ToF front","ToF front-left","ToF front-right","ToF left-front","ToF left-rear","ToF right-front","ToF right-rear","ToF back","Sonar front","Sonar back"].map((name,i)=>[i,name])),
+    colour:select("Swatch","label-option",colors),
+    camera:select("Frame label","label-option",[...colors,["blue cylinder","Blue cylinder"],["green cube","Green cube"],["board","Board overview"],["floor","Arena floor"]]),
+    "line-sample":select("Surface","label-option",[["white","White surface"],["black","Black reference"]]),
+    slip:number("Acceleration (m/s²)","accel",0.4,0.2,1.5,0.05)+number("Braking (m/s²)","brake",0.7,0.25,1.5,0.05)+number("Top speed (mm/s)","speed",160,80,200),
+    servo:number("Grip (°)","grip",15,0,30)+number("Lift (°)","lift",8,0,34)+number("Tilt (°)","tilt",108,60,115),
+    line:select("QTR 1 physically on","line-order",[["","Select side"],["left","Robot left"],["right","Robot right"]]),
+    dirspin:select("Wheel","side",[[0,"Left"],[1,"Right"]]),
+  };
+  $("test-fields").innerHTML=fields[kind] || "";
+  checkButtons();
+}
+$("check").onchange=testFields;
+testFields();
+
+async function job(id, status, max=390, onUpdate) {
+  for (let count=0;count<max;count++) {
+    const response=await api("/api/job?id="+enc(id));
+    status.textContent=response.state;
+    if(onUpdate)await onUpdate(response);
+    if (response.state!=="running") return response;
+    await wait(900);
+  }
+  throw new Error("The operation is still running. Reopen its log from the library.");
+}
+function files(id,list,parent) {
+  parent.innerHTML=list.map(f=>'<a download="'+esc(f)+'" href="/api/file?id='+enc(id)+'&amp;name='+enc(f)+'">'+esc(f)+'</a>').join("");
+}
+function statGrid(entries) {
+  return '<div class="stat-grid">'+entries.map(([k,v])=>"<div><b>"+esc(v)+"</b><span>"+esc(k)+"</span></div>").join("")+"</div>";
+}
+function showResult(run,id) {
+  benchId=id;
+  $("result-title").textContent="Practice result";
+  $("measure-card").hidden=!id || !run.frames;
+  $("charts").hidden=!run.series?.length;
+  $("result").classList.remove("muted");
+  const observations=run.readings ? '<div class="table-wrap"><table><thead><tr><th>Sensor</th><th>Median</th><th>Spread</th><th>Valid</th><th>Error</th></tr></thead><tbody>'+
+    run.readings.map(r=>'<tr><td>'+esc(r.label)+'</td><td>'+esc(r.median??"—")+'</td><td>'+esc(r.spread??"—")+'</td><td>'+esc(r.valid)+'</td><td>'+esc(r.error??"—")+'</td></tr>').join("")+"</tbody></table></div>" : "";
+  const visual=run.camera_rgb ? statGrid([["Floor RGB",run.floor_rgb?.join(" / ")],["Camera centre RGB",run.camera_rgb.join(" / ")],["Camera frames/s",run.camera_fps]])+
+    "<p>Centre classes "+esc(JSON.stringify(run.camera_classes))+"</p>" : "";
+  const serial=run.frames ? statGrid([["Onboard frames",run.frames],["Peak L/R current",(run.peak_current_ma||[]).join(" / ")+" mA"],
+    ["Minimum battery",(run.battery_min_mv/1000).toFixed(2)+" V"],["Startup yaw",run.startup_peak_deg+"°"],["Measured by wheels",run.distance_mm+" mm"],
+    ["Largest sample gap",run.max_gap_ms+" ms"]]) : "";
+  $("result").innerHTML="<p><strong>"+esc(run.label||run.type||"Recorded trace")+"</strong> "+esc(run.routine?.msg||run.reason||"")+"</p>"+
+    observations+visual+serial+(run.profile_mm ? "<p>Commanded profile "+esc(run.profile_mm)+" mm · acceleration "+esc(run.accel_m_s2)+" m/s² · braking "+esc(run.brake_m_s2)+" m/s²</p>":"");
+  if (id && connected && run.type==="range" && run.range_index<8 && run.readings[run.range_index].valid) {
+    const button=document.createElement("button");
+    button.textContent="Apply this ToF reference";
+    $("result").append(button);
+    button.onclick=async()=>{
+      if(!window.confirm("Keep the reference target in the same position. Save the ToF offset now?"))return;
+      try {
+        const r=await api("/api/tof-offset",{id,ip:currentIp(),confirmed:true});
+        showNotice("ToF offset saved at "+r.saved_offset+" mm.");
+      } catch(e) {showNotice(e.message,true);}
+    };
+  }
+  if (run.series?.length) drawTrace(run.series);
+  lastTrajectory=run.type==="turn90"||run.type==="step"||run.type==="kff" ? null : run.trajectory;
+  $("floor-path").hidden=!lastTrajectory?.length;
+  if(lastTrajectory?.length) drawFloorPath(lastTrajectory);
+  if (run.type==="line-sample") {
+    if (run.label.startsWith("black")) blackLine=run.values;
+    else if (run.label.startsWith("white")) whiteLine=run.values;
+  }
+  if (id) {
+    for (const el of ["actual-distance","actual-left","load","slip","brake-distance","measurement-notes"]) $(el).value="";
+  }
+}
+action("run-test",async () => {
+  showNotice("");
+  const kind=$("check").value, selection=$("label-option")?.value;
+  const input=(id)=>$(id)?.value;
+  const form={kind,ip:currentIp(),confirmed:$("ready").checked,label:[selection,$("run-name").value.trim()].filter(Boolean).join(" · ") || $("check").selectedOptions[0].text,
+    distance:input("distance"),range_index:input("range-index"),accel:input("accel"),brake:input("brake"),speed:input("speed"),grip:input("grip"),lift:input("lift"),tilt:input("tilt"),
+    white:whiteLine,black:blackLine,line_order:input("line-order"),side:Number(input("side")||0)};
+  if (kind==="line" && (!whiteLine || !blackLine || !form.line_order)) throw new Error("Capture both QTR references and select the sensor orientation.");
+  if (kind==="white" && !window.confirm("Save this white balance to the robot’s practice calibration?")) return;
+  activeBench=true; checkButtons(); $("record-status").textContent="Recording";
+  try {
+    const {id}=await api("/api/practice",form);
+    const result=await job(id,$("record-status"));
+    if (result.result) showResult(result.result,id);
+    files(id,result.files,$("result-files"));
+    if (result.state==="error") throw new Error(result.message);
+    if (kind==="camera" || kind==="colour") {
+      const res=await fetch("/api/file?id="+enc(id)+"&name=camera-grid.json");
+      if (res.ok) drawCamera((await res.json()).at(-1));
+    }
+  } finally {activeBench=false; $("ready").checked=false; checkButtons();}
+});
+action("save-notes",async () => {
+  await api("/api/measurement",{id:benchId,distance:$("actual-distance").value,left:$("actual-left").value,load:$("load").value,slip:$("slip").value,braking_distance:$("brake-distance").value,notes:$("measurement-notes").value});
+  if(lastTrajectory && $("actual-distance").value && $("actual-left").value)
+    drawFloorPath(lastTrajectory,[Number($("actual-distance").value),Number($("actual-left").value)]);
+  showNotice("Tape and setup observations saved with this trace.");
+});
+
+function drawCamera(data) {
+  grid=data;
+  $("camera-view").hidden=false;
+  const c=$("camera"), ctx=c.getContext("2d");
+  const sx=c.width/data.w, sy=c.height/data.h;
+  const colours={B:"#3f83f8",G:"#29a366",F:"#bdae9f"};
+  data.px.forEach((p,i)=>{
+    const red=(p>>>11)*255/31, green=((p>>>5)&63)*255/63, blue=(p&31)*255/31;
+    ctx.fillStyle=$("overlay").checked&&colours[data.cls[i]] || 'rgb('+red+','+green+','+blue+')';
+    ctx.fillRect((i%data.w)*sx,Math.floor(i/data.w)*sy,Math.ceil(sx),Math.ceil(sy));
+  });
+}
+$("overlay").onchange=()=>{if(grid) drawCamera(grid);};
+
+function drawTrace(series) {
+  const c=$("telemetry"), ctx=c.getContext("2d");
+  const ts=series[0].ms, width=c.width-105, span=Math.max(1,series.at(-1).ms-ts);
+  const blocks=[
+    ["Current (mA)",[["#0b9283",r=>r.mA_L||0],["#8059b0",r=>r.mA_R||0]]],
+    ["Heading (°)",[["#46823a",r=>r.yaw_deg-series[0].yaw_deg]]],
+    ["PWM", [["#b46d22",r=>((r.pwm_LR&255)-128)*2],["#fb7f34",r=>(((r.pwm_LR>>>8)&255)-128)*2]]],
+  ];
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.font="13px Segoe UI";
+  blocks.forEach(([label, keys],i)=>{
+    const y=12+i*83;
+    const sets=keys.map(([col,fn])=>[col,series.map(fn)]);
+    const all=sets.flatMap(s=>s[1]);
+    const low=Math.min(0,...all), high=Math.max(1,...all);
+    ctx.fillStyle="#506765"; ctx.fillText(label,8,y+14);
+    ctx.fillText(Math.round(high),8,y+31); ctx.fillText(Math.round(low),8,y+65);
+    ctx.strokeStyle="#ccdcd1";
+    for(let j=0;j<=5;j++){const px=94+j*width/5;ctx.beginPath();ctx.moveTo(px,y);ctx.lineTo(px,y+68);ctx.stroke();}
+    for(const [col, values] of sets) {
+      ctx.beginPath(); ctx.strokeStyle=col; ctx.lineWidth=1.8;
+      values.forEach((v,k)=>{const px=94+(series[k].ms-ts)*width/span, py=y+65-(v-low)*62/(high-low);if(k)ctx.lineTo(px,py);else ctx.moveTo(px,py);});
+      ctx.stroke();
+    }
+  });
+  ctx.fillStyle="#506765";ctx.fillText("0 s",94,270);ctx.fillText((span/1000).toFixed(1)+" s",c.width-47,270);
+}
+
+function drawFloorPath(path, actual) {
+  const c=$("floor-trace"), ctx=c.getContext("2d");
+  const span=Math.max(1100,actual?.[0]||0,...path.map(v=>Math.abs(v[0])));
+  const offset=Math.max(35,Math.abs(actual?.[1]||0),...path.map(v=>Math.abs(v[1])));
+  const x=p=>64+p*(c.width-88)/span, y=o=>c.height/2-o*65/offset;
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.strokeStyle="#aac5b8";ctx.beginPath();ctx.moveTo(x(0),y(0));ctx.lineTo(x(span),y(0));ctx.stroke();
+  ctx.strokeStyle="#0b9283";ctx.lineWidth=2;ctx.beginPath();
+  path.forEach(([px,py],i)=>{if(i)ctx.lineTo(x(px),y(py));else ctx.moveTo(x(px),y(py));});ctx.stroke();
+  ctx.fillStyle="#506765";ctx.font="13px Segoe UI";
+  ctx.fillText("+"+Math.round(offset)+" mm",5,y(offset)+5);
+  ctx.fillText("centre",7,y(0)+5);
+  ctx.fillText("−"+Math.round(offset)+" mm",5,y(-offset)+5);
+  ctx.fillText("0 mm",x(0),c.height-12);ctx.fillText("1 m",x(1000)-12,c.height-12);
+  if (actual) {
+    ctx.strokeStyle="#a33338";const px=x(actual[0]),py=y(actual[1]);
+    ctx.beginPath();ctx.moveTo(px-5,py-5);ctx.lineTo(px+5,py+5);ctx.moveTo(px-5,py+5);ctx.lineTo(px+5,py-5);ctx.stroke();
+  }
+}
+
+function settings(includeLayout) {
+  const form={seed:Number($("seed").value), start:$("start").value};
+  if (includeLayout && scene) form.layout={obstacles:scene.obstacles,tiles:scene.maze.tiles,board:scene.board,
+    v_walls:scene.maze.v_walls,h_walls:scene.maze.h_walls};
+  const clues=["blue","green","right","left"].map(k=>$("clue-"+k).value);
+  if(form.start==="s3"&&clues.some(Boolean))form.restart_clues=clues.map(Number);
+  return form;
+}
+async function generate() {
+  const r=await api("/api/preview",settings(false));
+  scene=r.scenario; paths={}; selectedBox=-1; $("timeline").value=100; $("timeline").disabled=true;
+  const clues=["blue","green","right","left"].map(k=>scene.clues[k]);
+  $("arena-result").textContent=scene.start==="s3"&&new Set(clues).size!==4
+    ? "Generated restart clues overlap. Enter four distinct clues for a valid Section 3 restart."
+    : "Scenario ready for edits or a Webots run.";
+  $("arena-files").innerHTML="";
+  $("section2-report").hidden=true;
+  $("simulate").disabled=false;
+  $("save-layout").disabled=false;
+  drawArena();
+}
+action("generate",generate);
+action("save-layout",async()=>{
+  const result=await api("/api/preview",{...settings(true),save:true,label:"Saved arena layout"});
+  scene=result.scenario;
+  drawArena();
+  files(result.id,["scenario.json"],$("arena-files"));
+  $("arena-result").textContent="Saved to the run library.";
+});
+$("start").onchange=()=>{$("restart-clues").hidden=$("start").value!=="s3";};
+const m=$("map"), mc=m.getContext("2d"), scale=205, mapLeft=42,mapTop=30, mapHeight=3.66;
+const xMap=x=>mapLeft+x*scale, yMap=y=>mapTop+(mapHeight-y)*scale;
+function box(x,y,w,h,fill) {mc.fillStyle=fill;mc.fillRect(xMap(x),yMap(y+h),w*scale,h*scale);}
+function line(x1,y1,x2,y2,col,width=1) {
+  mc.strokeStyle=col;mc.lineWidth=width;mc.beginPath();mc.moveTo(xMap(x1),yMap(y1));mc.lineTo(xMap(x2),yMap(y2));mc.stroke();
+}
+function dot(x,y,r,col) {mc.fillStyle=col;mc.beginPath();mc.arc(xMap(x),yMap(y),r,0,2*Math.PI);mc.fill();}
+function drawArena() {
+  if(!scene) return;
+  mc.clearRect(0,0,m.width,m.height);
+  box(0,0,2.44,3.66,"#fafdf8");
+  box(0,1.22,2.44,1.22,"#e8efe9");
+  box(0,2.44,2.44,1.22,"#f4f7ea");
+  mc.strokeStyle="#73928a";mc.lineWidth=2;mc.strokeRect(xMap(0),yMap(3.66),2.44*scale,3.66*scale);
+  line(0,1.22,2.44,1.22,"#71968b",2);
+  line(0,2.44,2.44,2.44,"#71968b",2);
+  for(let i=0;i<=9;i++)line(.095+i*.25,1.33,.095+i*.25,2.33,"#cbdad0");
+  for(let j=0;j<=4;j++)line(.095,1.33+j*.25,2.345,1.33+j*.25,"#cbdad0");
+  Object.entries(scene.maze.tiles).forEach(([p,colour])=>{
+    const [a,b]=p.split(",").map(Number);box(.095+a*.25,1.33+b*.25,.25,.25,colour==="BLUE"?"#a7bff5":"#a8d5a6");
+  });
+  scene.maze.v_walls.forEach(([a,b])=>line(.095+a*.25,1.33+b*.25,.095+a*.25,1.58+b*.25,"#586f66",3));
+  scene.maze.h_walls.forEach(([a,b])=>line(.095+a*.25,1.33+b*.25,.345+a*.25,1.33+b*.25,"#586f66",3));
+  scene.obstacles.forEach(([x,y],i)=>box(x-.05,y-.05,.1,.1,i===selectedBox?"#0b9283":"#394b46"));
+  line(2.21,2.44,2.21,3.05,"#556b63",3);line(.13,3.05,2.21,3.05,"#556b63",3);
+  line(2.006,2.70,2.006,3.40,"#556b63",3);
+  for(const xx of [.5,.9,1.3,1.7])line(xx,2.60,xx,3.50,"#556b63",2);
+  for(const yy of [2.60,2.90,3.20,3.50])line(.5,yy,1.7,yy,"#556b63",2);
+  for(const [cell,[x,y]] of Object.entries(scene.board_xy)) {
+    const color=scene.board[cell];
+    if(color==="BLUE")dot(x,y,13,"#87aef2");
+    else if(color==="GREEN")box(x-.06,y-.06,.12,.12,"#68a477");
+    mc.font="bold 13px Segoe UI";mc.fillStyle="#193730";mc.fillText(cell,xMap(x)-4,yMap(y)+5);
+  }
+  dot(...scene.start_pose.slice(0,2),5,"#086e64");
+  dot(.13,3.05,6,"#963439");
+  mc.font="bold 13px Segoe UI";mc.fillStyle="#4c6c62";
+  for(const [name,y] of [["S1",.6],["S2",1.83],["S3",3.05]])mc.fillText(name,14,yMap(y));
+  $("save-map").disabled=false;
+  const tail=Math.max(paths.truth?.at(-1)?.[0]||0,paths.estimate?.at(-1)?.[0]||0);
+  const t=tail*Number($("timeline").value)/100;
+  for(const [key,color] of [["estimate","#bd7925"],["truth","#07988d"]]) {
+    const track=paths[key]||[];
+    mc.beginPath();mc.strokeStyle=color;mc.lineWidth=2.25;
+    track.some(([stamp,x,y],i)=>{if(stamp>t)return true;if(i)mc.lineTo(xMap(x),yMap(y));else mc.moveTo(xMap(x),yMap(y));return false;});mc.stroke();
+  }
+  (paths.judge?.collisions||[]).forEach(([stamp,x,y])=>{if(stamp<=t)dot(x,y,3,"#b13d41");});
+  $("time-readout").textContent=tail?t.toFixed(1)+" s":"Preview";
+  $("layout-details").textContent=scene.obstacles.length+" boxes · "+Object.keys(scene.maze.tiles).length+" colour tiles · "+Object.keys(scene.board).length+" board pieces.";
+  $("board-keys").innerHTML=[6,1,8,7,5,3,2,9,4].map(n=>'<button data-cell="'+n+'" class="'+esc(scene.board[n]||"")+'">'+n+'</button>').join("");
+}
+function cycle(target,k) {
+  if(!target[k])target[k]="BLUE";else if(target[k]==="BLUE")target[k]="GREEN";else delete target[k];
+}
+function position(event) {
+  const r=m.getBoundingClientRect(), s=Math.min(r.width/m.width,r.height/m.height);
+  const px=(event.clientX-r.x-(r.width-s*m.width)/2)/s;
+  const py=(event.clientY-r.y-(r.height-s*m.height)/2)/s;
+  return [(px-mapLeft)/scale,mapHeight-(py-mapTop)/scale];
+}
+function mazeEdgeAt(x,y) {
+  const c=(x-.095)/.25, r=(y-1.33)/.25;
+  if(c<0||c>9||r<0||r>4)return null;
+  const column=Math.round(c), row=Math.round(r);
+  const dx=column>0&&column<9 ? Math.abs(c-column):Infinity;
+  const dy=row>0&&row<4 ? Math.abs(r-row):Infinity;
+  if(Math.min(dx,dy)>.24)return null;
+  return dx<=dy ? ["v_walls",column,Math.min(3,Math.floor(r))] : ["h_walls",Math.min(8,Math.floor(c)),row];
+}
+let drag=null;
+m.onpointerdown=e=>{
+  if(!scene||activeArena)return;
+  const [x,y]=position(e);
+  if(x<0||x>2.44||y<0||y>3.66)return;
+  const tool=$("tool").value, nearest=scene.obstacles.findIndex(p=>Math.abs(x-p[0])<.065&&Math.abs(y-p[1])<.065);
+  paths={};$("timeline").disabled=true;
+  if(tool==="box"&&y<1.22&&scene.obstacles.length<43)scene.obstacles.push([Math.max(.05,Math.min(2.39,x)),Math.max(.05,Math.min(1.17,y))]);
+  if(tool==="remove"&&nearest>=0)scene.obstacles.splice(nearest,1);
+  if(tool==="select"){selectedBox=nearest;if(nearest>=0){drag=nearest;m.setPointerCapture(e.pointerId);}}
+  if(tool==="tile"){
+    const a=Math.floor((x-.095)/.25),b=Math.floor((y-1.33)/.25);
+    if(a>=0&&a<9&&b>=0&&b<4)cycle(scene.maze.tiles,a+","+b);
+  }
+  if(tool==="wall"){
+    const selected=mazeEdgeAt(x,y);
+    if(selected) {
+      const [key,a,b]=selected;
+      const walls=scene.maze[key], index=walls.findIndex(([i,j])=>i===a && j===b);
+      if(index<0) walls.push([a,b]); else walls.splice(index,1);
+      $("arena-result").textContent="Maze wall edited. Run Webots to recalculate the route and clues.";
+      $("section2-report").hidden=true;
+    }
+  }
+  if(tool==="piece"){
+    const match=Object.entries(scene.board_xy).find(([,p])=>Math.abs(x-p[0])<.19&&Math.abs(y-p[1])<.145);
+    if(match)cycle(scene.board,match[0]);
+  }
+  drawArena();
+};
+m.onpointermove=e=>{
+  if(drag===null)return;
+  const [x,y]=position(e);scene.obstacles[drag]=[Math.max(.05,Math.min(2.39,x)),Math.max(.05,Math.min(1.17,y))];drawArena();
+};
+m.onpointerup=m.onpointercancel=()=>{drag=null;};
+$("board-keys").onclick=e=>{if(scene&&e.target.dataset.cell&&!activeArena){cycle(scene.board,e.target.dataset.cell);paths={};drawArena();}};
+$("tool").onchange=()=>{
+  if($("tool").value==="wall") $("arena-result").textContent="Click near an internal grid edge to add or remove its wall.";
+};
+$("timeline").oninput=drawArena;
+function arenaOutcome(data,id,info) {
+  scene=data.scenario;paths=data.paths;
+  $("seed").value=scene.seed;
+  $("start").value=scene.start;
+  $("start").onchange();
+  $("save-layout").disabled=false;
+  $("simulate").disabled=activeArena;
+  $("timeline").disabled=!paths.truth?.length;
+  $("timeline").value=100;
+  drawArena();
+  const j=paths.judge;
+  $("arena-result").textContent=j
+    ? "Stop reason: "+j.reason+" · Section crossings "+Object.entries(j.marks).map(([k,v])=>k+" "+v+" s").join(", ")+" · Contacts "+j.collisions.length
+    : info.state==="ready" ? "Saved layout. Run Webots to see the route and recorded clues." : "Webots did not return a judge result.";
+  const clues=data.section2;
+  const report=$("section2-report");
+  report.hidden=!clues?.expected;
+  if(clues?.expected) {
+    const cells=["blue","green","right","left"].map(k=>"<tr><td>"+k+"</td><td>"+esc(clues.expected[k])+"</td><td>"+
+      esc(clues.detected?.[k]??"—")+"</td></tr>").join("");
+    report.innerHTML="<h3>Section 2 clues</h3><table><thead><tr><th>Clue</th><th>Layout</th><th>Robot</th></tr></thead><tbody>"+cells+"</tbody></table>"+
+      "<p class='muted'>"+(clues.restart?"Section 3 restart uses supplied clues.":clues.reached_exit===true?"Maze exit reached.":
+      clues.reached_exit===false?"Maze exit was not reached.":"Clue capture is incomplete.")+"</p>";
+  }
+  files(id,info.files,$("arena-files"));
+}
+action("save-map",()=>{
+  const link=document.createElement("a");
+  link.download="guardianbot-arena.png";
+  link.href=m.toDataURL("image/png");
+  link.click();
+});
+async function openArenaRun(id) {
+  if(activeArena)return;
+  const [data,info]=await Promise.all([api("/api/arena-path?id="+enc(id)),api("/api/job?id="+enc(id))]);
+  if (!data.scenario) throw new Error("This replay has no saved arena layout.");
+  scene=data.scenario;
+  view("arena");
+  arenaOutcome(data,id,info);
+}
+action("reference-run",()=>openArenaRun("arena-verification"));
+action("simulate",async()=>{
+  if(activeArena)return;
+  activeArena=true;$("simulate").disabled=true;$("generate").disabled=true;$("save-layout").disabled=true;
+  try {
+    const prepared=await api("/api/preview",settings(true));
+    if(!prepared.scenario.legal_20cm_route&&!window.confirm("The boxes block the 20 cm route check. Run this stress scenario anyway?")) return;
+    await api("/api/simulate",{id:prepared.id});
+    $("arena-result").textContent="Webots is running the local SIL brain.";
+    const info=await job(prepared.id,$("arena-status"));
+    arenaOutcome(await api("/api/arena-path?id="+enc(prepared.id)),prepared.id,info);
+    if(info.state==="error")throw new Error(info.message);
+  }finally{activeArena=false;$("simulate").disabled=false;$("generate").disabled=false;$("save-layout").disabled=false;}
+});
+
+async function library() {
+  const {jobs,archives}=await api("/api/history");
+  $("archive").innerHTML=archives.map(a=>'<option>'+esc(a)+'</option>').join("");
+  $("runs").innerHTML=jobs.map(run=>{
+    const stats=run.stats, note=run.measure;
+    return "<tr><td>"+esc(run.label)+"</td><td>"+esc(run.state)+"</td><td>"+esc(stats.peak_current_ma?.join(" / ")||"—")+"</td><td>"+
+      (stats.battery_min_mv?(stats.battery_min_mv/1000).toFixed(2):"—")+"</td><td>"+esc(stats.startup_peak_deg==null?"—":stats.startup_peak_deg+"°")+
+      "</td><td>"+esc(note.left==null||note.left===""?"—":note.left+" mm")+"</td><td>"+esc(note.slip||"—")+
+      '</td><td><button data-id="'+esc(run.id)+'" data-mode="'+esc(run.mode)+'">Open</button></td></tr>';
+  }).join("");
+}
+action("refresh-library",library);
+$("runs").onclick=async e=>{
+  const id=e.target.dataset.id;
+  if(!id)return;
+  try {
+    const info=await api("/api/job?id="+enc(id));
+    if(e.target.dataset.mode==="arena"){
+      const data=await api("/api/arena-path?id="+enc(id));
+      scene=data.scenario;view("arena");arenaOutcome(data,id,info);
+    }else if(e.target.dataset.mode==="bench"&&info.result){
+      view("practice");showResult(info.result,id);files(id,info.files,$("result-files"));
+      for(const [field,input] of Object.entries({distance:"actual-distance",left:"actual-left",load:"load",slip:"slip",braking_distance:"brake-distance",notes:"measurement-notes"}))$(input).value=info.measure?.[field]??"";
+      if(lastTrajectory && info.measure?.distance && info.measure?.left)drawFloorPath(lastTrajectory,[Number(info.measure.distance),Number(info.measure.left)]);
+    }else if(e.target.dataset.mode==="usb" && !activeUsb){
+      view("usb");await showUsbLog(id,info);
+    }
+  }catch(error){showNotice(error.message,true);}
+};
+action("open-archive",async()=>{
+  const name=$("archive").value;
+  if(!name)return;
+  const run=await api("/api/replay?name="+enc(name));
+  view("practice");showResult({...run,label:name},null);
+  $("result-files").innerHTML='<a download="onboard.csv" href="/api/replay?view=csv&amp;name='+enc(name)+'">Original CSV</a>';
+});
+
+const evidenceSettings = {physical:"Current robot",historical:"Earlier robot",webots:"Webots"};
+const layoutKey = label => label.trim().toLowerCase();
+const seconds = value => value.toLocaleString("en",{maximumFractionDigits:2})+" s";
+
+async function loadCompetition(preferredLayout) {
+  competitionData = await api("/api/competition");
+  const layout = $("competition-layout");
+  const previous = preferredLayout ?? layout.value;
+  const layouts = new Map(competitionData.runs.filter(r=>r.same_image).map(r=>[layoutKey(r.layout),r.layout]));
+  layout.innerHTML = layouts.size
+    ? [...layouts].map(([key,label])=>'<option value="'+esc(key)+'">'+esc(label)+'</option>').join("")
+    : '<option value="">No physical attempts recorded</option>';
+  layout.disabled = layouts.size === 0;
+  if (layouts.has(previous)) layout.value = previous;
+  const entries = Object.entries(competitionData.builds);
+  const choices = $("competition-build");
+  const choice = choices.value;
+  choices.innerHTML = entries.filter(([,b])=>b.download).map(([key,b])=>
+    '<option value="'+esc(key)+'">'+esc(b.name)+'</option>').join("");
+  if ([...choices.options].some(o=>o.value===choice)) choices.value = choice;
+  $("record-competition").disabled = !choices.value;
+  $("competition-archive").innerHTML = entries.filter(([,b])=>b.source_url).map(([,b])=>
+    '<li><a href="'+esc(b.source_url)+'" target="_blank" rel="noopener">'+esc(b.name)+
+    '</a> <code>'+esc(b.commit.slice(0,7))+'</code><p class="muted">'+esc(b.notes)+'</p></li>').join("");
+  renderCompetition();
+}
+
+function renderCompetition() {
+  if (!competitionData) return;
+  const {builds,runs} = competitionData;
+  const layout = $("competition-layout").value;
+  const matched = runs.filter(r=>r.same_image && layoutKey(r.layout)===layout);
+  const physical = Object.entries(builds).filter(([,b])=>b.target).map(([key,build])=>{
+    const attempts = matched.filter(r=>r.build===key);
+    const clean = attempts.filter(r=>r.outcome==="pass");
+    return {key,build,attempts:attempts.length,clean:clean.length,
+      best:clean.length ? Math.min(...clean.map(r=>r.elapsed_s)) : null};
+  });
+  const qualified = physical.filter(r=>r.clean);
+  const byRate = [...qualified].sort((a,b)=>b.clean/b.attempts-a.clean/a.attempts || b.attempts-a.attempts);
+  const bySpeed = [...qualified].sort((a,b)=>a.best-b.best);
+  const bestRate = byRate[0], fastest = bySpeed[0];
+  const tiedRate = bestRate && byRate.filter(r=>r.clean*bestRate.attempts===bestRate.clean*r.attempts &&
+    r.attempts===bestRate.attempts).map(r=>r.build.name).join(" / ");
+  const tiedSpeed = fastest && bySpeed.filter(r=>r.best===fastest.best).map(r=>r.build.name).join(" / ");
+  $("competition-summary").innerHTML =
+    '<div><span class="muted">Highest observed clean-finish rate</span><b>'+
+    (bestRate ? esc(tiedRate+" · "+bestRate.clean+"/"+bestRate.attempts) : "No verified clean finish")+
+    '</b></div><div><span class="muted">Fastest clean finish</span><b>'+
+    (fastest ? esc(tiedSpeed+" · "+seconds(fastest.best)) : "Waiting for a verified time")+'</b></div>';
+  $("competition-packages").innerHTML = physical.map(({key,build,attempts,clean,best})=>{
+    const readiness = build.staged ? "USB staged" : build.download ? "Download available" : "Image unavailable";
+    const download = build.download ? '<a href="/api/competition-package?build='+enc(key)+'">Download USB ZIP</a>' : "";
+    const selection = build.staged ? '<button type="button" data-firmware-target="'+esc(build.target)+'">Open USB firmware</button>' : "";
+    const summary = attempts ? clean+" of "+attempts+" clean · "+(best===null ? "No clean time" : seconds(best)+" best") :
+      "No physical attempts for this layout";
+    return '<div class="competition-package"><div class="row"><h3>'+esc(build.name)+
+      '</h3><span class="status">'+readiness+'</span></div><small class="muted">Commit <code>'+esc(build.commit.slice(0,7))+
+      '</code> · Image SHA-256 <code>'+esc(build.sha256.slice(0,12))+'…</code></small><p>'+esc(build.notes)+'</p>'+
+      '<p><b>'+esc(summary)+'</b></p><div class="row">'+download+selection+'</div></div>';
+  }).join("");
+  const filter = $("competition-filter").value;
+  const visible = runs.filter(r=>filter==="all" || r.setting===filter);
+  $("competition-runs").innerHTML = visible.map(r=>{
+    const local = (r.local_files || []).map(kind=>'<a href="/api/competition-evidence?run='+enc(r.id)+'&amp;kind='+enc(kind)+'">'+
+      (kind==="log" ? "Run log" : "Track CSV")+'</a>').join("");
+    const replay = r.replay ? '<a href="/arena?run='+enc(r.replay)+'">Replay path</a>' : "";
+    const source = r.source_url ? '<a href="'+esc(r.source_url)+'" target="_blank" rel="noopener">GitHub evidence</a>' : "";
+    const name = r.build_name || builds[r.build].name;
+    const time = r.elapsed_s == null ? "—" : esc(seconds(r.elapsed_s))+'<small>'+esc(r.clock)+'</small>';
+    const previous = r.same_image === false ? '<small class="muted">Earlier image checksum</small>' : "";
+    return '<tr><td><b>'+esc(name)+'</b><small>'+esc(r.label)+'</small>'+previous+'</td><td>'+
+      esc(evidenceSettings[r.setting])+'<small>'+esc(r.scope)+'</small></td><td>'+time+'</td><td>'+
+      esc(r.result)+'<small>'+esc(r.notes)+'</small></td><td><div class="evidence-links">'+
+      (local+replay+source || "Team observation")+'</div></td></tr>';
+  }).join("") || '<tr><td colspan="5">No runs in this view.</td></tr>';
+}
+$("competition-filter").onchange = $("competition-layout").onchange = renderCompetition;
+$("competition-packages").onclick = event=>{
+  const target = event.target.dataset.firmwareTarget;
+  if (!target) return;
+  $("image").value = target;
+  $("usb-ready").checked = false;
+  view("usb");
+};
+$("competition-form").onsubmit = async event=>{
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = $("record-competition");
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const values = Object.fromEntries(new FormData(form));
+    values.sha256 = competitionData.builds[values.build].sha256;
+    const saved = await api("/api/competition-run",values);
+    form.elements.elapsed_s.value = "";
+    form.elements.outcome.value = "";
+    form.elements.notes.value = "";
+    $("competition-filter").value = "physical";
+    await loadCompetition(layoutKey(saved.layout));
+    showNotice("Saved the physical practice result.");
+  } catch (error) {
+    showNotice(error.message,true);
+  } finally {
+    button.disabled = !$("competition-build").value;
+  }
+};
+action("read-installed",async()=>{
+  const result = $("installed-esp");
+  result.hidden = false;
+  result.textContent = "Reading the ESP at "+currentIp()+"…";
+  try {
+    const state = await api("/api/state?ip="+enc(currentIp()));
+    const link = state.link?.ok ? "Mega build "+state.diag.ver : "No Mega telemetry";
+    const battery = state.link?.ok && state.vbat > 0 ? (state.vbat/1000).toFixed(2)+" V battery" : "Battery reading unavailable";
+    result.textContent = [state.fw,state.cal?.cpr != null && "Saved "+state.cal.cpr+" CPR",link,battery]
+      .filter(Boolean).join(" · ");
+  } catch (error) {
+    result.textContent = "ESP web status unavailable at "+currentIp()+".";
+    throw error;
+  }
+});
+
+async function scan(){
+  loadedTargetInfo={};
+  checkButtons();
+  const [{ports,staged},usbPage]=await Promise.all([api("/api/ports"),fetch("/usb",{cache:"no-store"})]);
+  loadedTargetInfo=staged;
+  // Older server processes can see the shared manifest but only serve USB through the root page.
+  if(!usbPage.ok){
+    delete loadedTargetInfo["esp-exit-autonomous"];
+    delete loadedTargetInfo["esp-exit-web"];
+  }
+  const image=$("image");
+  const selectedTarget=image.value;
+  for(const option of image.options)option.disabled=!loadedTargetInfo[option.value];
+  if(!loadedTargetInfo[selectedTarget])image.selectedIndex=-1;
+  $("port").innerHTML='<option value="">Select a port</option>'+ports.map(p=>'<option value="'+esc(p.port)+'">'+esc(p.port+" · "+p.description)+'</option>').join("");
+  $("usb-description").textContent=usbPage.ok
+    ? Object.keys(loadedTargetInfo).length+" packages staged. The competition image runs with Wi-Fi off. The web practice image keeps the robot dashboard."
+    : "This Field Kit server is too old for the Section 1 exit packages. Open the updated USB firmware page to select them.";
+  checkButtons();
+}
+action("ports",scan);
+$("image").onchange=checkButtons;
+async function showUsbLog(id,info) {
+  const status=$("usb-status"), output=$("usb-console");
+  status.hidden=false;
+  status.textContent=info.result?.verified
+    ? "USB flash verified · "+info.result.port+" · "+info.result.target
+    : info.message || (info.state==="running" ? "USB uploader running…" : info.state);
+  if(!info.files.includes("usb.log")){
+    output.hidden=true;
+    output.textContent="";
+  }else{
+    try {
+      const response=await fetch("/api/file?id="+enc(id)+"&name=usb.log",{cache:"no-store"});
+      if(!response.ok)throw new Error("Uploader log unavailable. Use the download link to try again.");
+      const stdout=(await response.text()).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"")
+        .replace(/\r\n?/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+      const follow=output.hidden || output.scrollHeight-output.scrollTop-output.clientHeight<24;
+      output.hidden=false;
+      output.textContent=stdout || "Waiting for uploader output…";
+      if(follow)output.scrollTop=output.scrollHeight;
+    }catch(error){
+      output.hidden=false;
+      output.textContent=error.message;
+    }
+  }
+  if(info.state!=="running")files(id,info.files,$("usb-result"));
+}
+action("usb-latest",async()=>{
+  const {jobs}=await api("/api/history");
+  const latest=jobs.find(run=>run.mode==="usb");
+  if(!latest)throw new Error("No USB upload jobs have been recorded.");
+  const info=await api("/api/job?id="+enc(latest.id));
+  if(!activeUsb)await showUsbLog(latest.id,info);
+});
+action("flash",async()=>{
+  if(!window.confirm("Write the selected firmware to the single attached USB board now?"))return;
+  activeUsb=true;checkButtons();
+  try {
+    const {id}=await api("/api/usb",{target:$("image").value,port:$("port").value,confirmed:$("usb-ready").checked,
+      manual_boot:!$("usb-boot-row").hidden && $("usb-manual-boot").checked});
+    $("usb-result").replaceChildren();
+    $("usb-console").hidden=true;
+    const status=$("usb-status");
+    status.hidden=false;
+    const result=await job(id,status,150,info=>showUsbLog(id,info));
+    if(result.state!=="done")throw new Error(result.message||"USB verification did not complete.");
+    showNotice("USB flash verified on "+result.result.port+".");
+  }finally{activeUsb=false;$("usb-ready").checked=false;checkButtons();}
+});
+
+const entry = {"/arena":"arena","/calibration":"calibration","/competition":"competition","/usb":"usb"}[location.pathname];
+const replayId = new URLSearchParams(location.search).get("run");
+if (entry === "arena" && replayId) {
+  openArenaRun(replayId).catch(error=>{view("arena");showNotice(error.message,true);});
+} else {
+  view(entry || "practice");
+}

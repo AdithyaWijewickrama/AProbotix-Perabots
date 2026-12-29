@@ -91,7 +91,7 @@ It is **mapping plus path planning on a grid**, not wall following. The robot do
 
 1. **Start:**
    - zero the gyro;
-   - get the start angle from the two side ToF pairs (ignored if > 4°);
+   - at START use the right ToF pair for heading corrections up to about 20° when the right and rear ranges place the robot within 6 cm of the mark. Without that corner confirmation, the side-pair fallback accepts corrections up to 4°.
    - get the start position from the wall distances (`start walls: …` in the log). It's used only if within 6 cm of START; otherwise the mark is used.
 2. **Map:**
    - Section 1 is a grid of 2 cm cells, 122 × 68.
