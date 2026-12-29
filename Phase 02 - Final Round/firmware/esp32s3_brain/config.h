@@ -212,7 +212,7 @@ static const float POCKET_OFF = 0.0475f;   // held piece centre behind the axle 
 
 // ---------------------------------------------------------------- arena (world frame, metres)
 // Section 1 field (the brain's map frame: x along the 2.44 m side, y across it, START at the right, exit gap
-// top-left at x 0.101..0.339). v4.6c PRACTICE_S1 build (env esp32s3_brain_s1practice): the team's carpet with no
+// top-left at x S1_GAP_L..S1_GAP_R). v4.6c PRACTICE_S1 build (env esp32s3_brain_s1practice): the team's carpet with no
 // walls - same frame, width PRAC_W, walls only on the map (virtual), no wall position fixes, stops after Section 1.
 #ifdef PRACTICE_S1
 #ifndef PRAC_W
@@ -226,7 +226,16 @@ static const float S1_W = PRAC_W, S1_H = PRAC_H;
 static const float S1_W = 2.44f, S1_H = 1.22f;
 #endif
 static const float START_X = S1_W - 0.125f, START_Y = 0.125f;
-static const float CELL = 0.25f, MX0 = 0.095f, MY0 = 1.33f;
+// Exit opening in the divider = maze entrance throat (inner faces). 29 Dec 2026 map (team): 48 mm from the left wall,
+// 240 mm wide, 2140 mm to the right wall. The whole maze moved with it. SIL / Webots keeps the old arena (95 mm left piece).
+#ifdef SIL
+static const float S1_GAP_L = 0.101f, S1_GAP_R = 0.339f;
+static const float S3_EXIT_X = 2.21f;      // x of the drive out of the maze to the Section 3 tape
+#else
+static const float S1_GAP_L = 0.054f, S1_GAP_R = 0.294f;
+static const float S3_EXIT_X = 2.174f;     // centre of the shifted exit corridor (c9); the tape map stays at x 2.21
+#endif
+static const float CELL = 0.25f, MX0 = 0.5f * (S1_GAP_L + S1_GAP_R) - 0.5f * CELL, MY0 = 1.33f;
 #ifndef CAM_TILES
 #define CAM_TILES 1   // process fresh camera frames for maze tile detection
 #endif

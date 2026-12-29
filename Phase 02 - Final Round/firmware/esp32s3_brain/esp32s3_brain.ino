@@ -1301,7 +1301,7 @@ bool enterMaze() {
   if (!turnTo(HP_F, 0.008f)) return false;
   float deadline = tSim + 12.0f;
   // 12 Dec (team: "check the maze entrance with the colour sensor - it goes inside but comes back"): the red entrance
-  // pad (board 2 drawing: x 0.101-0.339, y 1.220-1.324) gives the y position exactly - when the floor sensor leaves the
+  // pad (board 2 drawing: x = the opening, y 1.220-1.324) gives the y position exactly - when the floor sensor leaves the
   // red, the sensor is at y 1.324. Through the throat the side walls (same 23.8 cm as a cell) centre the robot.
   const float RED_PAD_END_Y = 1.324f;
   int redN = 0; bool redFix = false;
@@ -1586,7 +1586,7 @@ void gridInit() {
     if (dd <= R_SOFT + 1e-6f && nOff < 300) offs[nOff++] = {(int8_t)di, (int8_t)dj, dd};
   }
   markRect(0, 0, S1_W, 0.006f); markRect(0, 0, 0.006f, S1_H); markRect(S1_W - 0.006f, 0, S1_W, S1_H);
-  markRect(0, S1_H - 0.006f, 0.101f, S1_H + 0.14f); markRect(0.339f, S1_H - 0.006f, S1_W, S1_H + 0.14f);
+  markRect(0, S1_H - 0.006f, S1_GAP_L, S1_H + 0.14f); markRect(S1_GAP_R, S1_H - 0.006f, S1_W, S1_H + 0.14f);
   memcpy(wallCell, occ, sizeof(occ));
 }
 
@@ -1799,7 +1799,7 @@ void pickSeg(float &hd, float &dist) {
   dist = hypotf(cellY(apath[k]) - py, cellX(apath[k]) - px);
 }
 
-const float S1_GX = 0.22f, S1_EXIT_Y = S1_H + 0.055f;
+const float S1_GX = 0.5f * (S1_GAP_L + S1_GAP_R), S1_EXIT_Y = S1_H + 0.055f;
 #ifdef PRACTICE_S1
 const float S1_GY = S1_H + 0.05f;
 bool s1AtApproach() { return py > S1_H - 0.10f && fabsf(px - S1_GX) < 0.03f; }
@@ -1822,7 +1822,7 @@ float s1WallDist(float ox, float oy, float a) {
   if (c > 1e-4f) tx = (R - ox) / c; else if (c < -1e-4f) tx = (L - ox) / c;
   if (s > 1e-4f) ty = (T - oy) / s; else if (s < -1e-4f) ty = (B - oy) / s;
   if (ty < tx) {
-    if (s > 0) { float hx = ox + ty * c; if (hx > 0.101f && hx < 0.339f) return 9; }
+    if (s > 0) { float hx = ox + ty * c; if (hx > S1_GAP_L && hx < S1_GAP_R) return 9; }
     return ty;
   }
   return tx;
@@ -1896,7 +1896,7 @@ bool s1ExitOk() {
   // reading matched a wall, so a 3-match fit 12 cm south "won" - and the robot really was in the gap (the team saw it
   // stop at the Section 2 entrance). In the last 15 cm before the gap the walls the ToFs can see are few: with no
   // impossible reading, trust the pose. A real loss (v4.6i: 35 cm off) shows up as impossible readings (> 0.04 m).
-  if (bad < 0.04f && py > S1_H - 0.15f && px > 0.101f && px < 0.339f) better = false;
+  if (bad < 0.04f && py > S1_H - 0.15f && px > S1_GAP_L && px < S1_GAP_R) better = false;
   if (bad < 0.08f && !better) return true;
   logf_("S1 exit check: ToF do NOT fit the walls at %.3f %.3f (%d match, %.2f m off) - lost; best fit %.3f %.3f (%d match, %.2f m off): moved there, box map cleared",
         px, py, good, bad, bx, by, g2, b2);
@@ -2368,13 +2368,14 @@ int whereAmI(bool mazeStart = false) {
   }
   float e = wd[0], w = wd[2], so = wd[3];
   const float sideWidth = e + w + wox[0] - wox[2];
-  const bool mazeThroat = mazeStart && so > 0.15f && fabsf(sideWidth - (0.339f - 0.101f)) < 0.035f;
+  const bool mazeThroat = mazeStart && so > 0.15f && fabsf(sideWidth - (S1_GAP_R - S1_GAP_L)) < 0.035f;
   if ((mazeThroat || !(e < 0.3f && so < 0.3f)) && w < 0.3f) {
-    // v4.6s3 (10 Dec 2026): the left ToF sees either the gap / maze left wall (x 0.101) or, where that wall is
+    // v4.6s3 (10 Dec 2026): the left ToF sees either the gap / maze left wall (S1_GAP_L) or, where that wall is
     // not beside it, the arena wall (x 0.006) - maze run 1 took the wrong one and started 9 cm off. Take the one
-    // that puts the centre nearest the middle of the 0.101-0.339 gap.
-    float xa = 0.101f + w - wox[2], xb = 0.006f + w - wox[2];
-    px = fabsf(xa - 0.22f) <= fabsf(xb - 0.22f) ? xa : xb;
+    // that puts the centre nearest the middle of the gap. With both throat walls
+    // measured it is the gap wall for sure (29 Dec map: the two walls are only 48 mm apart, too close to guess).
+    float xa = S1_GAP_L + w - wox[2], xb = 0.006f + w - wox[2];
+    px = mazeThroat || fabsf(xa - S1_GX) <= fabsf(xb - S1_GX) ? xa : xb;
     logf_("maze entrance x: left ToF %.3f -> %.3f (gap wall) or %.3f (arena wall): using %.3f", w, xa, xb, px);
     turnTo(-HP_F, 0.01f); stopNow(3);
     const float southY = 1.214f + D[US_FRONT] + SENS[US_FRONT].x;
@@ -3118,7 +3119,7 @@ void runPhase3(bool restart) {
   }
 
   out.out &= ~OUT_TCS_FLOOR;
-  if (!turnTo(HP_F, 0.01f) || !driveLine(EXIT_JUNC.x, 2.44f, 0.08f, false, false) ||
+  if (!turnTo(HP_F, 0.01f) || !driveLine(S3_EXIT_X, 2.44f, 0.08f, false, false) ||
       !calibrateLine()) return stopSection3("Board approach failed");
   lineFollowS3 = true; lfSteps = lfAll = 0;      // v4.6x8: steer on the tape from here to the END
   if (!driveLine(EXIT_JUNC.x, EXIT_JUNC.y, 0.10f)) return stopSection3("Board approach failed");   // 12 Dec: slow, on the tape

@@ -61,7 +61,7 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 <header><h1>GuardianBot brain</h1><span class="pill" id="st">-</span><span class="pill" id="link">-</span>
 <span class="pill" id="bat">-</span><button class="stop" id="stop">STOP</button></header>
 <nav class="row"><a href="#map" style="color:#9cf">Obstacle map</a> &nbsp; <a href="#maze" style="color:#9cf">Maze</a> &nbsp; <span id="updated">Connecting</span></nav>
-<div style="padding:0 12px 12px">G9 LIVE R2 &nbsp;·&nbsp; K1 full course &nbsp;·&nbsp; K2 fast &nbsp;·&nbsp; K3 white calibration &nbsp;·&nbsp; K4 STOP<br>
+<div style="padding:0 12px 12px">G9 LIVE R3 &nbsp;·&nbsp; K1 full course &nbsp;·&nbsp; K2 fast &nbsp;·&nbsp; K3 white calibration &nbsp;·&nbsp; K4 STOP<br>
 Hold together, then release &nbsp; 1+2 field &nbsp;·&nbsp; 2+3 maze &nbsp;·&nbsp; 1+3 board &nbsp;·&nbsp; 1+2+3 self-check</div>
 <div class="grid">
  <div class="card" style="grid-column:1/-1"><h3>Section 1 map (top view, START bottom-right, exit top-left)</h3>
@@ -190,7 +190,7 @@ function draw(){
  if(map){const [nx,ny,cells]=map.split(",");const cw=W/+nx;
   for(let j=0;j<+ny;j++)for(let i=0;i<+nx;i++){const v=cells.charCodeAt(j*nx+i)-48;if(!v)continue;
    g.fillStyle=v===1?"#9aa0a6":"#f08a24";g.fillRect(i*cw,H-(j+1)*cw,cw+.5,cw+.5)}}
- g.strokeStyle="#2e9d57";g.lineWidth=6;g.beginPath();g.moveTo(X(.101),Y(1.22));g.lineTo(X(.339),Y(1.22));g.stroke();
+ g.strokeStyle="#2e9d57";g.lineWidth=6;g.beginPath();g.moveTo(X(.054),Y(1.22));g.lineTo(X(.294),Y(1.22));g.stroke();
  g.lineWidth=1;for(const r of S.rays){g.strokeStyle="rgba(80,80,80,.5)";g.beginPath();g.moveTo(X(r[0]),Y(r[1]));g.lineTo(X(r[2]),Y(r[3]));g.stroke();
   if(r[4]){g.fillStyle="#e33";g.beginPath();g.arc(X(r[2]),Y(r[3]),4,0,7);g.fill()}}
  if(S.path.length){g.strokeStyle="#2a78d6";g.lineWidth=3;g.beginPath();g.moveTo(X(S.x),Y(S.y));for(const p of S.path)g.lineTo(X(p[0]),Y(p[1]));g.stroke()}
@@ -554,7 +554,7 @@ void webBegin() {
   });
   auto buildInfo = []() {
     char info[192];
-    snprintf(info,sizeof(info),"{\"build\":\"G9-live-1224-r2\",\"S1_STUCK_CHECK\":%d,\"MAZE_UNREAD_RESCAN\":%d,\"liveMaps\":%s,\"floorOnly\":%s}",
+    snprintf(info,sizeof(info),"{\"build\":\"G9-live-1229-r3\",\"S1_STUCK_CHECK\":%d,\"MAZE_UNREAD_RESCAN\":%d,\"liveMaps\":%s,\"floorOnly\":%s}",
              S1_STUCK_CHECK, MAZE_UNREAD_RESCAN, webTaskReady ? "true":"false",
              (!CAM_TILES && !MAZE_CAMERA_ONLY) ? "true":"false");
     bweb.send(200,"application/json",info);

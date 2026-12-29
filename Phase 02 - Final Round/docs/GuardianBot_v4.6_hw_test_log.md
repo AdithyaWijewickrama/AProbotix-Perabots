@@ -1,5 +1,14 @@
 # GuardianBot v4.6 – hardware test log
 
+## 29 Dec 2026 - brain G9-live-1229-r3: new Section 1 map (built, not flashed, not run)
+
+- Team map: opening 24 cm wide, 214 cm from its right edge to the right wall, left wall piece about 4.8 cm (was 9.5 cm). Field still 2.44 x 1.22 m, START and the 30 boxes as before.
+- Brain (`config.h`): opening x 0.054-0.294 (was 0.101-0.339), centre 0.174. The maze moved with it: `MX0` 0.049 (was 0.095), so c1 is at x 0.174 and c9 at 2.174. SIL / Webots keeps the old arena.
+- Maze start (K2+K3): when both throat walls are measured, the left one is always taken as the opening wall. The arena wall is now only 48 mm away, too close to tell apart by distance.
+- Section 3: the drive out of the maze follows the shifted corridor centre (x 2.174) to y 2.44, then the tape. The tape and board positions in the brain are unchanged (exit tape x 2.21). **Measure whether the exit tape moved too.**
+- The boxes are not stored in the brain; it still finds them with the sensors. Key combinations unchanged.
+- PlatformIO builds passed: `guardian_live` (Wi-Fi) and `esp32s3_brain_floor_maze` (no Wi-Fi). PC checks passed: host compile, three offline regression variants, simulator brain compile, and a route search with all 30 boxes (3.20 m route, at least 144 mm from box or outer wall to the robot centre).
+
 ## 29 Dec 2026 - guardian-live-1223 merged into hwlog/left-vnh-short (code only, nothing flashed)
 
 - Merged `ee3a208` (G9 Live R2 website and maze code, new tools). Motor settings are build 52: PWM_MAX 255 on the regulated 6 V motor supply, PWM_MIN 54, KFF 0.22, 897 CPR. The PWM 120 cap from build 51 is dropped. Never connect the 6 V motors to the 3S pack directly with this build.

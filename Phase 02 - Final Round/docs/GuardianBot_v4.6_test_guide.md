@@ -1,8 +1,10 @@
 # GuardianBot v4.6 – full test guide (everything connected)
 
-## G9 Live R2 · 24 December 2026
+## G9 Live R3 · 29 December 2026
 
-The [build status](http://192.168.1.34/api/build) should show `G9-live-1224-r2`, `liveMaps=true`, `floorOnly=true`, `S1_STUCK_CHECK=0` and `MAZE_UNREAD_RESCAN=0`. Refresh the [live maze](http://192.168.1.34/#maze) with Ctrl+F5 if the previous page is still open. The obstacle map refreshes at intervals of at least four seconds while idle. Allow 20 seconds to check multiple updates.
+New Section 1 map: the opening is 24 cm wide and starts 4.8 cm from the left wall (x 5.4 to 29.4 cm). The maze moved left with it. Before the first run, measure the left wall piece and the exit tape position. First test: K1 + K2 (field only), then K2 + K3 (maze only).
+
+The [build status](http://192.168.1.34/api/build) should show `G9-live-1229-r3`, `liveMaps=true`, `floorOnly=true`, `S1_STUCK_CHECK=0` and `MAZE_UNREAD_RESCAN=0`. Refresh the [live maze](http://192.168.1.34/#maze) with Ctrl+F5 if the previous page is still open. The obstacle map refreshes at intervals of at least four seconds while idle. Allow 20 seconds to check multiple updates.
 
 For the uncoloured practice maze, start at the entrance using K2 + K3. Record distinct cells, repeat entries and elapsed time. Compare all 36 cells and the walls at H2–H3 and I3–I4 with the physical layout. A dashed red edge means travel was blocked but the wall is unconfirmed. It does not count as an opening for turn clues. Ignore tile counts for this layout.
 
