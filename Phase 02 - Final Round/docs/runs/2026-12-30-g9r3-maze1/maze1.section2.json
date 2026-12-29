@@ -1,0 +1,14 @@
+{
+  "expected": null,
+  "detected": {
+    "blue": 0,
+    "green": 0,
+    "right": 3,
+    "left": 2
+  },
+  "tiles_counted": [],
+  "reached_exit": true,
+  "duration_s": 212.8,
+  "route_steps": 13,
+  "matches": null
+}
