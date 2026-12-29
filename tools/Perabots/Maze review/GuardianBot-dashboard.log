@@ -1,0 +1,300 @@
+[  19.8]   data age max 0 ms, skipped 0, peak PWM L -94 R 92
+[  23.7] turn +90 deg [5.0/1.60 new]: peak 100 deg/s, past 0.0 deg, end +0.8 deg, 2.24 s
+[  23.7]   data age max 0 ms, skipped 0, peak PWM L -90 R 90
+[  24.6] tile floor at c2 r3 (TCS)
+[  27.4] turn +86 deg [5.0/1.60 new]: peak 111 deg/s, past 0.0 deg, end +0.1 deg, 2.24 s
+[  27.4]   data age max 0 ms, skipped 0, peak PWM L -100 R 96
+[  29.6] turn +90 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end +0.5 deg, 2.14 s
+[  29.6]   data age max 0 ms, skipped 0, peak PWM L -88 R 90
+[  33.5] turn +90 deg [5.0/1.60 new]: peak 103 deg/s, past 0.0 deg, end +0.3 deg, 2.26 s
+[  33.5]   data age max 0 ms, skipped 0, peak PWM L -94 R 90
+[  37.3] turn +90 deg [5.0/1.60 new]: peak 100 deg/s, past 0.0 deg, end -0.0 deg, 2.22 s
+[  37.3]   data age max 0 ms, skipped 0, peak PWM L -92 R 92
+[  42.4] turn +92 deg [5.0/1.60 new]: peak 103 deg/s, past 0.0 deg, end +0.4 deg, 2.18 s
+[  42.4]   data age max 0 ms, skipped 0, peak PWM L -90 R 84
+[  43.4] tile floor at c2 r2 (TCS)
+[  46.2] turn -92 deg [5.0/1.60 new]: peak 108 deg/s, past 0.0 deg, end +0.0 deg, 2.20 s
+[  46.2]   data age max 0 ms, skipped 0, peak PWM L 90 R -92
+[  48.6] turn -90 deg [5.0/1.60 new]: peak 101 deg/s, past 0.4 deg, end +0.4 deg, 2.30 s
+[  48.6]   data age max 0 ms, skipped 0, peak PWM L 90 R -100
+[  52.4] turn -91 deg [5.0/1.60 new]: peak 108 deg/s, past 0.0 deg, end -0.2 deg, 2.20 s
+[  52.4]   data age max 0 ms, skipped 0, peak PWM L 90 R -96
+[  57.6] turn -90 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end -0.0 deg, 2.30 s
+[  57.6]   data age max 0 ms, skipped 0, peak PWM L 88 R -94
+[  61.3] tile floor at c4 r4 (TCS)
+[  64.2] turn -88 deg [5.0/1.60 new]: peak 101 deg/s, past 0.0 deg, end -0.2 deg, 2.14 s
+[  64.2]   data age max 0 ms, skipped 0, peak PWM L 92 R -102
+[  65.2] tile floor at c4 r3 (TCS)
+[  68.3] turn -90 deg [5.0/1.60 new]: peak 105 deg/s, past 0.2 deg, end +0.2 deg, 2.32 s
+[  68.3]   data age max 0 ms, skipped 0, peak PWM L 88 R -94
+[  69.3] tile floor at c3 r3 (TCS)
+[  72.3] turn +92 deg [5.0/1.60 new]: peak 106 deg/s, past 0.0 deg, end +0.0 deg, 2.36 s
+[  72.3]   data age max 0 ms, skipped 0, peak PWM L -90 R 88
+[  73.3] tile floor at c3 r2 (TCS)
+[  74.7] tile floor at c3 r1 (TCS)
+[  77.6] turn -89 deg [5.0/1.60 new]: peak 100 deg/s, past 0.0 deg, end -0.8 deg, 2.24 s
+[  77.6]   data age max 0 ms, skipped 0, peak PWM L 88 R -98
+[  78.6] tile floor at c2 r1 (TCS)
+[  82.4] turn -180 deg [5.0/1.60 new]: peak 106 deg/s, past 0.0 deg, end -0.3 deg, 3.18 s
+[  82.4]   data age max 0 ms, skipped 0, peak PWM L 92 R -94
+[  86.3] turn +90 deg [5.0/1.60 new]: peak 106 deg/s, past 0.0 deg, end +0.7 deg, 2.16 s
+[  86.3]   data age max 0 ms, skipped 0, peak PWM L -98 R 96
+[  91.5] turn -89 deg [5.0/1.60 new]: peak 100 deg/s, past 0.0 deg, end -0.1 deg, 2.26 s
+[  91.5]   data age max 0 ms, skipped 0, peak PWM L 82 R -90
+[  95.4] turn -92 deg [5.0/1.60 new]: peak 104 deg/s, past 0.0 deg, end -0.5 deg, 2.22 s
+[  95.4]   data age max 0 ms, skipped 0, peak PWM L 94 R -100
+[  96.4] tile floor at c4 r2 (TCS)
+[  99.3] turn +89 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end +0.3 deg, 2.24 s
+[  99.3]   data age max 0 ms, skipped 0, peak PWM L -94 R 88
+[ 100.3] tile floor at c5 r2 (TCS)
+[ 103.2] turn -90 deg [5.0/1.60 new]: peak 103 deg/s, past 0.2 deg, end +0.2 deg, 2.28 s
+[ 103.2]   data age max 0 ms, skipped 0, peak PWM L 92 R -94
+[ 104.3] tile floor at c5 r1 (TCS)
+[ 107.1] turn -89 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end -0.5 deg, 2.18 s
+[ 107.1]   data age max 0 ms, skipped 0, peak PWM L 88 R -94
+[ 108.2] tile floor at c4 r1 (TCS)
+[ 112.0] turn -179 deg [5.0/1.60 new]: peak 101 deg/s, past 0.0 deg, end -0.2 deg, 3.16 s
+[ 112.0]   data age max 0 ms, skipped 0, peak PWM L 98 R -94
+[ 114.2] tile floor at c6 r1 (TCS)
+[ 115.6] tile floor at c7 r1 (TCS)
+[ 119.5] turn -178 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end -0.2 deg, 3.12 s
+[ 119.5]   data age max 0 ms, skipped 0, peak PWM L 84 R -94
+[ 124.8] turn -90 deg [5.0/1.60 new]: peak 98 deg/s, past 0.0 deg, end -0.2 deg, 2.16 s
+[ 124.8]   data age max 0 ms, skipped 0, peak PWM L 86 R -102
+[ 128.6] turn -88 deg [5.0/1.60 new]: peak 110 deg/s, past 0.0 deg, end -0.5 deg, 2.18 s
+[ 128.6]   data age max 0 ms, skipped 0, peak PWM L 90 R -96
+[ 130.1] tile floor at c6 r2 (TCS)
+[ 132.8] turn +88 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end +0.0 deg, 2.14 s
+[ 132.8]   data age max 0 ms, skipped 0, peak PWM L -98 R 90
+[ 133.9] tile floor at c6 r3 (TCS)
+[ 135.2] tile floor at c6 r4 (TCS)
+[ 138.2] turn +94 deg [5.0/1.60 new]: peak 108 deg/s, past 0.1 deg, end -0.1 deg, 2.28 s
+[ 138.2]   data age max 0 ms, skipped 0, peak PWM L -94 R 98
+[ 139.0] tile floor at c5 r4 (TCS)
+[ 141.9] turn +91 deg [5.0/1.60 new]: peak 110 deg/s, past 0.0 deg, end +0.6 deg, 2.24 s
+[ 141.9]   data age max 0 ms, skipped 0, peak PWM L -92 R 94
+[ 142.8] tile floor at c5 r3 (TCS)
+[ 147.0] turn -175 deg [5.0/1.60 new]: peak 109 deg/s, past 0.1 deg, end +0.1 deg, 3.16 s
+[ 147.0]   data age max 0 ms, skipped 0, peak PWM L 92 R -96
+[ 150.7] turn -91 deg [5.0/1.60 new]: peak 103 deg/s, past 0.0 deg, end -0.9 deg, 2.14 s
+[ 150.7]   data age max 0 ms, skipped 0, peak PWM L 96 R -98
+[ 153.1] tile floor at c7 r4 (TCS)
+[ 156.9] turn +180 deg [5.0/1.60 new]: peak 103 deg/s, past 180.0 deg, end -0.3 deg, 3.20 s
+[ 156.9]   data age max 0 ms, skipped 0, peak PWM L 90 R -92
+[ 160.6] turn +89 deg [5.0/1.60 new]: peak 101 deg/s, past 0.0 deg, end +0.1 deg, 2.10 s
+[ 160.6]   data age max 0 ms, skipped 0, peak PWM L -98 R 92
+[ 165.8] turn -87 deg [5.0/1.60 new]: peak 109 deg/s, past 0.0 deg, end -0.3 deg, 2.14 s
+[ 165.8]   data age max 0 ms, skipped 0, peak PWM L 86 R -92
+[ 169.7] turn +92 deg [5.0/1.60 new]: peak 117 deg/s, past 0.0 deg, end +0.9 deg, 2.14 s
+[ 169.7]   data age max 0 ms, skipped 0, peak PWM L -92 R 88
+[ 173.6] turn +91 deg [5.0/1.60 new]: peak 102 deg/s, past 0.0 deg, end +0.8 deg, 2.18 s
+[ 173.6]   data age max 0 ms, skipped 0, peak PWM L -86 R 88
+[ 177.3] tile floor at c8 r1 (TCS)
+[ 178.2] turn +1 deg [5.0/1.60 new]: peak 11 deg/s, past 0.0 deg, end +0.7 deg, 0.14 s
+[ 178.2]   data age max 0 ms, skipped 0, peak PWM L -58 R 58
+[ 178.6] turn +1 deg [5.0/1.60 new]: peak 14 deg/s, past 0.0 deg, end +0.4 deg, 0.18 s
+[ 178.6]   data age max 0 ms, skipped 0, peak PWM L -60 R 58
+[ 178.7] close boundary c8 r1 h1, replanning
+[ 181.0] turn +91 deg [5.0/1.60 new]: peak 108 deg/s, past 0.0 deg, end +0.3 deg, 2.20 s
+[ 181.0]   data age max 0 ms, skipped 0, peak PWM L -88 R 92
+[ 181.9] tile floor at c8 r2 (TCS)
+[ 185.9] turn +179 deg [5.0/1.60 new]: peak 104 deg/s, past 0.2 deg, end -0.2 deg, 3.40 s
+[ 185.9]   data age max 0 ms, skipped 0, peak PWM L -100 R 96
+[ 189.3] turn +178 deg [5.0/1.60 new]: peak 110 deg/s, past 0.0 deg, end -0.0 deg, 3.12 s
+[ 189.3]   data age max 0 ms, skipped 0, peak PWM L -96 R 92
+[ 190.1] close boundary c8 r2 h0, replanning
+[ 193.2] turn -179 deg [5.0/1.60 new]: peak 108 deg/s, past 0.1 deg, end +0.1 deg, 3.14 s
+[ 193.2]   data age max 0 ms, skipped 0, peak PWM L 94 R -96
+[ 197.3] turn -90 deg [5.0/1.60 new]: peak 104 deg/s, past 0.0 deg, end -0.1 deg, 2.20 s
+[ 197.3]   data age max 0 ms, skipped 0, peak PWM L 86 R -92
+[ 201.2] turn -89 deg [5.0/1.60 new]: peak 108 deg/s, past 0.0 deg, end +0.0 deg, 2.22 s
+[ 201.2]   data age max 0 ms, skipped 0, peak PWM L 88 R -94
+[ 202.1] tile floor at c7 r2 (TCS)
+[ 203.4] tile floor at c7 r3 (TCS)
+[ 206.3] turn -93 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end -0.4 deg, 2.20 s
+[ 206.3]   data age max 0 ms, skipped 0, peak PWM L 82 R -92
+[ 207.9] tile floor at c8 r3 (TCS)
+[ 209.4] tile floor at c9 r3 (TCS)
+[ 212.2] turn -91 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end -0.1 deg, 2.20 s
+[ 212.2]   data age max 0 ms, skipped 0, peak PWM L 88 R -94
+[ 213.5] tile floor at c9 r2 (TCS)
+[ 214.8] tile floor at c9 r1 (TCS)
+[ 218.6] turn -178 deg [5.0/1.60 new]: peak 102 deg/s, past 0.0 deg, end -0.1 deg, 3.14 s
+[ 218.6]   data age max 0 ms, skipped 0, peak PWM L 90 R -100
+[ 222.8] turn +6 deg [5.0/1.60 new]: peak 16 deg/s, past 0.0 deg, end +0.5 deg, 0.62 s
+[ 222.8]   data age max 0 ms, skipped 0, peak PWM L -66 R 62
+[ 223.4] close boundary c9 r3 h0, replanning
+[ 225.5] turn +91 deg [5.0/1.60 new]: peak 111 deg/s, past 0.0 deg, end +0.8 deg, 2.14 s
+[ 225.5]   data age max 0 ms, skipped 0, peak PWM L -94 R 92
+[ 229.1] turn -89 deg [5.0/1.60 new]: peak 101 deg/s, past 0.0 deg, end -0.3 deg, 2.10 s
+[ 229.1]   data age max 0 ms, skipped 0, peak PWM L 88 R -90
+[ 229.9] tile floor at c8 r4 (TCS)
+[ 232.8] turn -94 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end -0.0 deg, 2.22 s
+[ 232.8]   data age max 0 ms, skipped 0, peak PWM L 86 R -90
+[ 234.4] tile floor at c9 r4 (TCS)
+[ 234.4] explored. blue=0 green=0 -> no majority (ToF-centred steps 8518)
+[ 234.4] r4 .#oo# .#ooo .#o#o .#ooo .#ooo .#ooo .###o .#oo# .##oo 
+[ 234.4] r3 .o#o# .o### .#oo# .o#oo .o### .o#o# .#oo# .oooo .o#oo 
+[ 234.4] r2 .ooo# .###o .o#o# .oo## .#ooo .o##o .o#o# .o#o# .o#o# 
+[ 234.4] r1 .o### .#o## .o##o .#o## .oo#o .#o#o .oo#o .o##o .o### 
+[ 235.0] S2_RESULT blue=0 green=0 right=4 left=3 steps=17 exit=1 seconds=232.1
+[ 235.0] S2_VISITS unique=36 repeat_entries=32
+[ 235.0] section 2 maze done t=235.0s
+[ 337.6] link lost - waiting for the Mega
+[   0.4] start heading: placed -1.1 deg off straight (side ToF pairs)
+[   0.5] turn +1 deg [5.0/1.60 new]: peak 0 deg/s, past 0.0 deg, end +1.1 deg, 0.02 s
+[   0.5]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   0.5] maze entrance x: left ToF 0.053 -> 0.215 (gap wall) or 0.120 (arena wall): using 0.215
+[   2.8] turn -179 deg [5.0/1.60 new]: peak 573 deg/s, past 0.0 deg, end -0.2 deg, 2.24 s
+[   2.8]   data age max 0 ms, skipped 0, peak PWM L 250 R -252
+[   2.8] starting at the maze entrance y~1.275
+[   6.0] turn +180 deg [5.0/1.60 new]: peak 109 deg/s, past 180.0 deg, end +0.4 deg, 3.20 s
+[   6.0]   data age max 0 ms, skipped 0, peak PWM L 94 R -100
+[   6.7] tile floor at c1 r1 (TCS)
+[   7.2] maze entrance: in c1 r1 at 0.220 1.468 (red pad NOT seen, 0 red readings)
+[   8.1] tile floor at c1 r2 (TCS)
+[   9.6] tile floor at c1 r3 (TCS)
+[  10.9] tile floor at c1 r4 (TCS)
+[  13.7] turn -90 deg [5.0/1.60 new]: peak 106 deg/s, past 0.0 deg, end -0.4 deg, 2.22 s
+[  13.7]   data age max 0 ms, skipped 0, peak PWM L 86 R -92
+[  14.7] tile floor at c2 r4 (TCS)
+[  16.0] tile floor at c3 r4 (TCS)
+[  19.8] turn +179 deg [5.0/1.60 new]: peak 106 deg/s, past 0.0 deg, end +0.9 deg, 3.10 s
+[  19.8]   data age max 0 ms, skipped 0, peak PWM L -96 R 88
+[  23.7] turn +90 deg [5.0/1.60 new]: peak 98 deg/s, past 0.0 deg, end +0.7 deg, 2.18 s
+[  23.7]   data age max 0 ms, skipped 0, peak PWM L -90 R 88
+[  24.6] tile floor at c2 r3 (TCS)
+[  27.3] turn +87 deg [5.0/1.60 new]: peak 110 deg/s, past 0.0 deg, end +0.3 deg, 2.16 s
+[  27.3]   data age max 0 ms, skipped 0, peak PWM L -100 R 96
+[  29.5] turn +90 deg [5.0/1.60 new]: peak 104 deg/s, past 0.0 deg, end +0.5 deg, 2.16 s
+[  29.5]   data age max 0 ms, skipped 0, peak PWM L -92 R 94
+[  33.4] turn +90 deg [5.0/1.60 new]: peak 99 deg/s, past 0.0 deg, end +0.4 deg, 2.34 s
+[  33.4]   data age max 0 ms, skipped 0, peak PWM L -90 R 90
+[  37.3] turn +90 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end +0.4 deg, 2.20 s
+[  37.3]   data age max 0 ms, skipped 0, peak PWM L -94 R 92
+[  42.5] turn +91 deg [5.0/1.60 new]: peak 106 deg/s, past 0.0 deg, end +0.4 deg, 2.28 s
+[  42.5]   data age max 0 ms, skipped 0, peak PWM L -94 R 92
+[  43.5] tile floor at c2 r2 (TCS)
+[  47.3] turn +177 deg [5.0/1.60 new]: peak 113 deg/s, past 0.2 deg, end -0.2 deg, 3.24 s
+[  47.3]   data age max 0 ms, skipped 0, peak PWM L -102 R 92
+[  51.3] turn -91 deg [5.0/1.60 new]: peak 104 deg/s, past 0.0 deg, end -0.4 deg, 2.30 s
+[  51.3]   data age max 0 ms, skipped 0, peak PWM L 90 R -98
+[  56.5] turn -90 deg [5.0/1.60 new]: peak 103 deg/s, past 0.0 deg, end -0.3 deg, 2.26 s
+[  56.5]   data age max 0 ms, skipped 0, peak PWM L 86 R -88
+[  60.1] tile floor at c4 r4 (TCS)
+[  61.7] tile floor at c5 r4 (TCS)
+[  64.5] turn -90 deg [5.0/1.60 new]: peak 101 deg/s, past 0.0 deg, end -1.0 deg, 2.12 s
+[  64.5]   data age max 0 ms, skipped 0, peak PWM L 86 R -92
+[  65.5] tile floor at c5 r3 (TCS)
+[  69.2] turn -176 deg [5.0/1.60 new]: peak 104 deg/s, past 0.0 deg, end -0.6 deg, 3.10 s
+[  69.2]   data age max 0 ms, skipped 0, peak PWM L 88 R -88
+[  73.1] turn +90 deg [5.0/1.60 new]: peak 113 deg/s, past 0.2 deg, end -0.2 deg, 2.32 s
+[  73.1]   data age max 0 ms, skipped 0, peak PWM L -92 R 98
+[  76.9] turn +90 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end +0.4 deg, 2.12 s
+[  76.9]   data age max 0 ms, skipped 0, peak PWM L -100 R 94
+[  77.9] tile floor at c4 r3 (TCS)
+[  80.7] turn -89 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end -0.3 deg, 2.14 s
+[  80.7]   data age max 0 ms, skipped 0, peak PWM L 90 R -92
+[  81.7] tile floor at c3 r3 (TCS)
+[  84.6] turn +91 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end +0.1 deg, 2.24 s
+[  84.6]   data age max 0 ms, skipped 0, peak PWM L -90 R 86
+[  85.6] tile floor at c3 r2 (TCS)
+[  87.0] tile floor at c3 r1 (TCS)
+[  89.8] turn -90 deg [5.0/1.60 new]: peak 104 deg/s, past 0.0 deg, end -0.9 deg, 2.20 s
+[  89.8]   data age max 0 ms, skipped 0, peak PWM L 90 R -100
+[  90.7] tile floor at c2 r1 (TCS)
+[  94.5] turn +179 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end +0.3 deg, 3.14 s
+[  94.5]   data age max 0 ms, skipped 0, peak PWM L -90 R 92
+[  98.3] turn +91 deg [5.0/1.60 new]: peak 115 deg/s, past 0.0 deg, end +0.3 deg, 2.18 s
+[  98.3]   data age max 0 ms, skipped 0, peak PWM L -98 R 94
+[ 103.4] turn -89 deg [5.0/1.60 new]: peak 102 deg/s, past 0.1 deg, end +0.1 deg, 2.20 s
+[ 103.4]   data age max 0 ms, skipped 0, peak PWM L 84 R -88
+[ 107.3] turn -92 deg [5.0/1.60 new]: peak 103 deg/s, past 0.0 deg, end -0.8 deg, 2.18 s
+[ 107.3]   data age max 0 ms, skipped 0, peak PWM L 90 R -96
+[ 108.3] tile floor at c4 r2 (TCS)
+[ 111.2] turn +89 deg [5.0/1.60 new]: peak 106 deg/s, past 0.0 deg, end +0.3 deg, 2.24 s
+[ 111.2]   data age max 0 ms, skipped 0, peak PWM L -90 R 84
+[ 112.2] tile floor at c5 r2 (TCS)
+[ 113.6] tile floor at c6 r2 (TCS)
+[ 117.4] turn -180 deg [5.0/1.60 new]: peak 112 deg/s, past 0.0 deg, end -0.5 deg, 3.16 s
+[ 117.4]   data age max 0 ms, skipped 0, peak PWM L 88 R -92
+[ 121.1] turn +91 deg [5.0/1.60 new]: peak 116 deg/s, past 0.0 deg, end +0.6 deg, 2.12 s
+[ 121.1]   data age max 0 ms, skipped 0, peak PWM L -96 R 92
+[ 122.1] tile floor at c5 r1 (TCS)
+[ 125.0] turn -89 deg [5.0/1.60 new]: peak 109 deg/s, past 0.0 deg, end -0.6 deg, 2.32 s
+[ 125.0]   data age max 0 ms, skipped 0, peak PWM L 84 R -96
+[ 126.2] tile floor at c4 r1 (TCS)
+[ 129.8] turn +179 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end +0.3 deg, 3.10 s
+[ 129.8]   data age max 0 ms, skipped 0, peak PWM L -92 R 88
+[ 132.1] tile floor at c6 r1 (TCS)
+[ 133.5] tile floor at c7 r1 (TCS)
+[ 134.9] tile floor at c8 r1 (TCS)
+[ 135.9] close boundary c8 r1 h1, replanning
+[ 139.2] turn -180 deg [5.0/1.60 new]: peak 105 deg/s, past 0.0 deg, end -0.4 deg, 3.24 s
+[ 139.2]   data age max 0 ms, skipped 0, peak PWM L 88 R -98
+[ 145.9] turn -89 deg [5.0/1.60 new]: peak 102 deg/s, past 0.0 deg, end -0.9 deg, 2.08 s
+[ 145.9]   data age max 0 ms, skipped 0, peak PWM L 86 R -96
+[ 149.8] turn -88 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end -0.5 deg, 2.14 s
+[ 149.8]   data age max 0 ms, skipped 0, peak PWM L 88 R -92
+[ 153.6] turn +90 deg [5.0/1.60 new]: peak 104 deg/s, past 0.0 deg, end +0.1 deg, 2.08 s
+[ 153.6]   data age max 0 ms, skipped 0, peak PWM L -90 R 84
+[ 154.6] tile floor at c6 r3 (TCS)
+[ 155.9] tile floor at c6 r4 (TCS)
+[ 158.7] turn -87 deg [5.0/1.60 new]: peak 110 deg/s, past 0.0 deg, end -0.5 deg, 2.10 s
+[ 158.7]   data age max 0 ms, skipped 0, peak PWM L 88 R -88
+[ 159.7] tile floor at c7 r4 (TCS)
+[ 163.4] turn +179 deg [5.0/1.60 new]: peak 106 deg/s, past 0.0 deg, end +0.7 deg, 3.14 s
+[ 163.4]   data age max 0 ms, skipped 0, peak PWM L -94 R 88
+[ 167.1] turn +91 deg [5.0/1.60 new]: peak 100 deg/s, past 0.0 deg, end +0.6 deg, 2.10 s
+[ 167.1]   data age max 0 ms, skipped 0, peak PWM L -100 R 86
+[ 172.6] turn -86 deg [5.0/1.60 new]: peak 106 deg/s, past 0.1 deg, end +0.1 deg, 2.12 s
+[ 172.6]   data age max 0 ms, skipped 0, peak PWM L 90 R -92
+[ 176.4] turn +92 deg [5.0/1.60 new]: peak 113 deg/s, past 0.0 deg, end +0.6 deg, 2.10 s
+[ 176.4]   data age max 0 ms, skipped 0, peak PWM L -90 R 80
+[ 180.2] turn +92 deg [5.0/1.60 new]: peak 109 deg/s, past 0.0 deg, end +0.7 deg, 2.24 s
+[ 180.2]   data age max 0 ms, skipped 0, peak PWM L -86 R 86
+[ 186.0] turn +92 deg [5.0/1.60 new]: peak 106 deg/s, past 0.5 deg, end -0.5 deg, 2.36 s
+[ 186.0]   data age max 0 ms, skipped 0, peak PWM L -96 R 84
+[ 187.1] tile floor at c7 r2 (TCS)
+[ 188.4] tile floor at c7 r3 (TCS)
+[ 191.2] turn -90 deg [5.0/1.60 new]: peak 116 deg/s, past 0.0 deg, end -0.4 deg, 2.16 s
+[ 191.2]   data age max 0 ms, skipped 0, peak PWM L 98 R -102
+[ 192.1] tile floor at c8 r3 (TCS)
+[ 193.4] tile floor at c9 r3 (TCS)
+[ 196.3] turn -91 deg [5.0/1.60 new]: peak 114 deg/s, past 0.0 deg, end -0.3 deg, 2.22 s
+[ 196.3]   data age max 0 ms, skipped 0, peak PWM L 90 R -92
+[ 197.9] tile floor at c9 r2 (TCS)
+[ 199.3] tile floor at c9 r1 (TCS)
+[ 203.2] turn -179 deg [5.0/1.60 new]: peak 103 deg/s, past 0.0 deg, end -0.4 deg, 3.10 s
+[ 203.2]   data age max 0 ms, skipped 0, peak PWM L 92 R -96
+[ 208.5] turn +93 deg [5.0/1.60 new]: peak 104 deg/s, past 0.0 deg, end +0.7 deg, 2.22 s
+[ 208.5]   data age max 0 ms, skipped 0, peak PWM L -90 R 86
+[ 213.9] turn +90 deg [5.0/1.60 new]: peak 103 deg/s, past 0.0 deg, end +0.9 deg, 2.16 s
+[ 213.9]   data age max 0 ms, skipped 0, peak PWM L -96 R 84
+[ 218.8] turn +88 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end +0.6 deg, 2.06 s
+[ 218.8]   data age max 0 ms, skipped 0, peak PWM L -90 R 84
+[ 223.3] turn +94 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end +0.5 deg, 2.22 s
+[ 223.3]   data age max 0 ms, skipped 0, peak PWM L -94 R 82
+[ 224.4] tile floor at c8 r2 (TCS)
+[ 228.1] turn -179 deg [5.0/1.60 new]: peak 108 deg/s, past 0.0 deg, end -0.7 deg, 3.10 s
+[ 228.1]   data age max 0 ms, skipped 0, peak PWM L 88 R -94
+[ 231.9] turn -90 deg [5.0/1.60 new]: peak 112 deg/s, past 0.0 deg, end -0.7 deg, 2.20 s
+[ 231.9]   data age max 0 ms, skipped 0, peak PWM L 90 R -94
+[ 236.4] turn -93 deg [5.0/1.60 new]: peak 106 deg/s, past 0.0 deg, end -0.5 deg, 2.28 s
+[ 236.4]   data age max 0 ms, skipped 0, peak PWM L 90 R -96
+[ 241.8] turn -92 deg [5.0/1.60 new]: peak 107 deg/s, past 0.1 deg, end +0.1 deg, 2.22 s
+[ 241.8]   data age max 0 ms, skipped 0, peak PWM L 90 R -88
+[ 245.8] turn +91 deg [5.0/1.60 new]: peak 108 deg/s, past 0.0 deg, end +0.5 deg, 2.12 s
+[ 245.8]   data age max 0 ms, skipped 0, peak PWM L -96 R 82
+[ 246.7] tile floor at c8 r4 (TCS)
+[ 249.8] turn -96 deg [5.0/1.60 new]: peak 100 deg/s, past 0.0 deg, end -0.3 deg, 2.24 s
+[ 249.8]   data age max 0 ms, skipped 0, peak PWM L 90 R -90
+[ 250.6] tile floor at c9 r4 (TCS)
+[ 250.6] explored. blue=0 green=0 -> no majority (ToF-centred steps 13187)
+[ 250.6] r4 .#oo# .#ooo .#o#o .#ooo .#ooo .#ooo .###o .#oo# .###o 
+[ 250.6] r3 .o#o# .o### .#oo# .o#oo .o### .o#o# .#oo# .oo#o .##oo 
+[ 250.6] r2 .ooo# .###o .o#o# .oo## .#ooo .o##o .o#o# .##o# .o#o# 
+[ 250.6] r1 .o### .#o## .o##o .#o## .oo#o .#o#o .oo#o .o##o .o### 
+[ 251.2] S2_RESULT blue=0 green=0 right=5 left=4 steps=17 exit=1 seconds=248.4
+[ 251.2] S2_VISITS unique=36 repeat_entries=42
+[ 251.2] section 2 maze done t=251.2s

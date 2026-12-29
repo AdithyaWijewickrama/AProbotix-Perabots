@@ -1,0 +1,142 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GuardianBot · Quick Drive</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1319;color:#ebf2f7;font:16px "Segoe UI",sans-serif;user-select:none}
+main{max-width:860px;margin:auto;padding:clamp(12px,4vw,36px)}
+header,.row,.stats{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding-bottom:16px;border-bottom:1px solid #36434e}h1{font-weight:620;letter-spacing:-1.2px;font-size:clamp(24px,4vw,35px);margin:5px 0}
+small,.tag{color:#9eb1bf;font:600 12px Consolas,monospace;letter-spacing:1.4px;text-transform:uppercase}
+.tag{color:#71eed3}#status{display:flex;gap:8px;align-items:center;color:#ffc97f;font-weight:600;text-align:right;font-size:14px}
+#status:before{content:"";height:9px;width:9px;flex-shrink:0;border-radius:50%;background:currentColor}
+#status.ok{color:#76eed1}.stats{padding:18px 0 24px;gap:5px}.stats div{flex:1}.stats b{display:block;margin-top:4px;font:600 clamp(15px,3vw,22px) Consolas,monospace}
+section{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;touch-action:none}
+button{appearance:none;cursor:pointer;font-family:inherit;font-weight:650;font-size:16px;color:#ecf6fa;background:#243341;border:1px solid #425564;border-radius:15px;touch-action:none;transition:background .07s;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.43;cursor:default}button:focus-visible{outline:3px solid #a5d0ff}
+.pad button{display:grid;place-content:center;justify-items:center;gap:3px;height:clamp(82px,13vh,120px)}
+.pad button:first-child{grid-area:1/2}.pad button:nth-child(2){grid-area:2/1}#stop{grid-area:2/2}.pad button:nth-child(4){grid-area:2/3}.pad button:last-child{grid-area:3/2}
+.pad svg{width:33px;height:33px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.2}
+.pad button.on{background:#65ebcf;color:#092f2a}.pad button.on small{color:#092f2a}
+#stop{background:#f85653;color:#200808;border-color:#ff8b7d;font-size:18px}
+#stop small{color:#451c1a}#stop:active{background:#ffc3b5}
+aside{background:#15212b;border:1px solid #2c3d49;padding:22px;border-radius:20px}
+#arm{width:100%;padding:14px 8px;background:#75ebd0;color:#0c2823;border:none;margin-bottom:22px}
+#arm.live{background:#263b42;color:#8defd4;box-shadow:inset 0 0 0 1px #437168}
+input{width:100%;accent-color:#6fe8ce;margin:16px 0 22px;cursor:pointer}
+output{color:#7ee9d2;font-weight:bold;font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:45px 1fr 45px;align-items:center;gap:10px;font-size:14px;margin-top:12px;color:#b4c5cf}
+.track{height:8px;border-radius:6px;background:#30414e;position:relative}.track:after{content:"";background:#9db1bb;position:absolute;width:1px;top:-3px;bottom:-3px;left:50%}
+.track i{position:absolute;height:100%;background:#6de6d0;border-radius:5px}.bars b{font:16px Consolas;text-align:right;color:#deedf1}
+footer{border-top:1px solid #36434e;margin-top:22px;padding-top:14px;font-size:14px;line-height:1.6;color:#afc3d0}
+footer strong{color:#fff}#note{color:#fdc281;font-size:14px;margin-top:8px}
+@media(max-width:620px){section{grid-template-columns:1fr;gap:15px}.pad{max-width:325px;width:100%;margin:auto}.pad button{height:77px}.stats{padding:12px 0}small{font-size:11px}aside{padding:13px 16px}#arm{margin-bottom:12px}input{margin:9px 0}.bars{margin-top:7px}footer{margin-top:12px}#status{max-width:130px}}
+</style></head><body><main>
+<header><div><div class="tag">GuardianBot &nbsp; / &nbsp; 01</div><h1>Quick Drive</h1></div><div id="status" role="status">Connecting</div></header>
+<div class="stats">
+<div><small>Response</small><b id="ms">—</b></div><div><small>Mega</small><b id="fps">—</b></div>
+<div><small>Battery</small><b id="battery">—</b></div><div><small>Camera</small><b id="cam">—</b></div>
+</div>
+<section><div class="pad">
+<button disabled data-dir="w" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M12 6v14"/></svg><small>W</small></button>
+<button disabled data-dir="a" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M12 5l-7 7 7 7M5 12h15"/></svg><small>A</small></button>
+<button id="stop">STOP<small>Space</small></button>
+<button disabled data-dir="d" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M12 5l7 7-7 7M19 12H4"/></svg><small>D</small></button>
+<button disabled data-dir="s" aria-label="Reverse"><svg viewBox="0 0 24 24"><path d="M5 11l7 7 7-7M12 18V4"/></svg><small>S</small></button>
+</div><aside>
+<button id="arm" disabled>Enable drive</button>
+<div class="row"><label for="speed">Speed limit</label><output id="limit">40%</output></div>
+<input type="range" min="15" max="60" step="5" value="40" id="speed">
+<small>Wheel targets · mm/s</small>
+<div class="bars"><span>Left</span><div class="track"><i id="barL"></i></div><b id="L">0</b>
+<span>Right</span><div class="track"><i id="barR"></i></div><b id="R">0</b></div>
+</aside></section>
+<footer><strong>Hold to drive.</strong> Use WASD, arrow keys or the buttons. Release to stop. Press Space to brake.<br>
+Keep the original test bench closed while driving. Switching windows disables drive.</footer>
+<div id="note"></div></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),pad=[...document.querySelectorAll('[data-dir]')];
+const sock=new WebSocket('ws://'+location.host+'/drive'),held=new Map();
+let armed=false,ready=false,last=0,occupied=false;
+const keys={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'};
+function tx(type,data={}){
+ if(sock.readyState===1) sock.send(JSON.stringify({type,at:Date.now(),...data}));
+}
+function reset(){held.clear();pad.forEach(b=>b.classList.remove('on'))}
+function wheels(l,r){
+ for(const [k,n] of [['L',l],['R',r]]){
+  el(k).textContent=n;
+  const b=el('bar'+k),v=n/7.2;
+  b.style.width=Math.abs(v)+'%';b.style.left=(50+Math.min(v,0))+'%';
+ }
+}
+function lock(reason){
+ armed=ready=false;reset();wheels(0,0);pad.forEach(b=>b.disabled=true);
+ el('arm').disabled=true;el('arm').textContent='Enable drive';el('arm').className='';
+ el('status').textContent=reason;el('status').className='';
+}
+function pause(){
+ if(armed)tx('off');
+ lock('Controls paused');
+}
+function stop(){
+ reset();tx('stop');wheels(0,0)
+}
+function drive(){
+ if(!armed)return;
+ if(document.hidden||!document.hasFocus()||performance.now()-last>1500){pause();return}
+ let s=new Set(held.values());
+ pad.forEach(b=>b.classList.toggle('on',s.has(b.dataset.dir)));
+ const y=Number(s.has('w'))-Number(s.has('s')),x=Number(s.has('d'))-Number(s.has('a'));
+ if(!x&&!y){tx('drive',{l:0,r:0});return}
+ const v=el('speed').value*6, turn=x*(y ? .42 : .55),scale=v/(1+Math.abs(y*turn));
+ tx('drive',{l:Math.round((y+turn)*scale),r:Math.round((y-turn)*scale)})
+}
+function down(id,key){
+ if(!armed||held.has(id))return;
+ held.set(id,key);drive()
+}
+function up(id){if(held.delete(id))drive()}
+for(const b of pad){
+ b.onpointerdown=e=>{if(e.button!==0||!armed)return;e.preventDefault();b.setPointerCapture(e.pointerId);down(e.pointerId,b.dataset.dir)};
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>up(e.pointerId));
+ b.oncontextmenu=e=>e.preventDefault()
+}
+el('stop').onpointerdown=e=>{e.preventDefault();stop()};el('stop').onclick=e=>{if(!e.detail)stop()};
+el('arm').onclick=()=>{if(armed)pause();else if(ready&&document.hasFocus())tx('arm');el('arm').blur()};
+el('speed').oninput=()=>{el('limit').textContent=el('speed').value+'%';if(held.size)drive()};
+addEventListener('keydown',e=>{
+ if(e.code==='Space'||e.code==='Escape'){e.preventDefault();if(!e.repeat)stop();return}
+ if(e.altKey||e.ctrlKey||e.metaKey||!keys[e.code])return;
+ if(e.target===el('speed')&&e.code.startsWith('Arrow'))return;
+ e.preventDefault();if(!e.repeat)down(e.code,keys[e.code])
+});
+addEventListener('keyup',e=>up(e.code));
+addEventListener('blur',pause);addEventListener('pagehide',pause);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+sock.onmessage=e=>{
+ const r=JSON.parse(e.data);last=performance.now();
+ if(r.ms!=null){
+  el('ms').textContent=r.ms+' ms';el('battery').textContent=r.battery.toFixed(2)+' V';
+  el('fps').textContent=r.fps+' Hz';el('cam').textContent=r.camera?'Active':'Idle'
+ }
+ el('note').textContent=r.camera?'The sensor is active. Quick Drive does not request images.':'';
+ if(!r.ready){occupied=r.reason.includes('Another');lock(r.reason);return}
+ if(r.armed&&(!document.hasFocus()||document.hidden)){tx('off');lock('Controls paused');return}
+ ready=true;armed=r.armed;
+ if(!armed)reset();
+ el('arm').disabled=false;el('arm').className=armed?'live':'';
+ el('arm').textContent=armed?'Disable drive':'Enable drive';
+ pad.forEach(b=>b.disabled=!armed);
+ el('status').textContent=armed?'Drive enabled':'Connected';el('status').className='ok';
+ wheels(r.left,r.right)
+};
+sock.onclose=()=>lock(occupied?'Another drive tab is open':'Disconnected · reload to retry');
+setInterval(()=>{
+ if(held.size)drive();
+ if(ready&&performance.now()-last>1700){pause();lock('No response')}
+},45);
+</script></body></html>
+
+
