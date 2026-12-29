@@ -63,7 +63,7 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 <header><h1>GuardianBot brain</h1><span class="pill" id="st">-</span><span class="pill" id="link">-</span>
 <span class="pill" id="bat">-</span><button class="stop" id="stop">STOP</button></header>
 <nav class="row"><a href="#map" style="color:#9cf">Obstacle map</a> &nbsp; <a href="#maze" style="color:#9cf">Maze</a> &nbsp; <span id="updated">Connecting</span></nav>
-<div style="padding:0 12px 12px">G9 LIVE R5 &nbsp;·&nbsp; K1 full course &nbsp;·&nbsp; K2 fast &nbsp;·&nbsp; K3 white calibration &nbsp;·&nbsp; K4 STOP<br>
+<div style="padding:0 12px 12px">G9 LIVE R6 &nbsp;·&nbsp; K1 full course &nbsp;·&nbsp; K2 fast &nbsp;·&nbsp; K3 white calibration &nbsp;·&nbsp; K4 STOP<br>
 Hold together, then release &nbsp; 1+2 field &nbsp;·&nbsp; 2+3 maze &nbsp;·&nbsp; 1+3 board &nbsp;·&nbsp; 1+2+3 self-check</div>
 <div class="grid">
  <div class="card" style="grid-column:1/-1"><h3>Section 1 map (top view, START bottom-right, exit top-left)</h3>
@@ -556,7 +556,7 @@ void webBegin() {
   });
   auto buildInfo = []() {
     char info[192];
-    snprintf(info,sizeof(info),"{\"build\":\"G9-live-1230-r5\",\"S1_STUCK_CHECK\":%d,\"MAZE_UNREAD_RESCAN\":%d,\"liveMaps\":%s,\"floorOnly\":%s}",
+    snprintf(info,sizeof(info),"{\"build\":\"G9-live-1230-r6\",\"S1_STUCK_CHECK\":%d,\"MAZE_UNREAD_RESCAN\":%d,\"liveMaps\":%s,\"floorOnly\":%s}",
              S1_STUCK_CHECK, MAZE_UNREAD_RESCAN, webTaskReady ? "true":"false",
              (!CAM_TILES && !MAZE_CAMERA_ONLY) ? "true":"false");
     bweb.send(200,"application/json",info);

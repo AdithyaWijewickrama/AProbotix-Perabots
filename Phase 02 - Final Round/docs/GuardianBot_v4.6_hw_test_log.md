@@ -1,5 +1,16 @@
 # GuardianBot v4.6 – hardware test log
 
+## 30 Dec 2026 - brain G9-live-1230-r6: wider release, missed-wall fix, no turn-back after the pickup (uploaded, not run yet)
+
+- **Team after the r5 Section 3 run: "okay thats good but release the grip more when releasing the box".** The grip opened to 30 deg, the limit with the lift down (9 Dec rule). Now `placePiece` sets the piece down, opens to 30, raises the lift to 20, opens to 50 (the grip limit), then drives away; it closes the grip before lowering the lift. About 1.5 s longer.
+- **Missed wall c6 r3 - c7 r3, likely cause found:** a reading only 2 cm past a wall line voted "open", so a sensor that reads a little long turns walls into openings. In the 30 Dec maze run three more edges were mapped open although the robot was stopped at them (c8 r1 east, c8 r2 north and east). The robot did not save its vote counts, so this is reproduced in simulation, not proven on the robot; a gap or loose panel at that wall is still possible.
+- **Change 1 (`mazeRay`):** an open vote needs 12 cm past the wall line for straight rays, 8 cm for diagonal ones; 2 cm up to that limit gives no vote. Wall votes are unchanged.
+- **Change 2 (route check):** after exploring, every opening on the counted shortest route that the robot has not driven through is measured from the front with ToF + sonar (3 agreeing readings change the map, at most 6 checks) before the clues are counted. Log line `route check c.. r.. h..: clear N blocked N, was .. (votes open N wall N) -> ..`. In simulation one check was made in 4 of 12 runs, about 60 s with the detour.
+- **Change 3 (`go`):** a first route point closer than 2 cm is skipped (the 90 + 180 deg turn after the pickup in r4 / r5).
+- New PC test `offline-tests/maze_walls.cpp` (in `run.sh`): the real maze code in a simulated copy of the practice maze (30 Dec map + the corrected walls), 4 sensor error levels x 3. r5: 4 of 12 runs wrong, 122 false openings. r6: 0 of 12 wrong (right 5, left 4, 17 steps), 9 false openings, all at the largest error. The error levels are assumed. `line_follow.cpp` now also checks the release angle (50) and the claw rule in all 54 cases.
+- Also passed: three offline regression variants, Section 3 tape test, host compile, simulator brain compile, both ESP32 builds.
+- Uploaded the ESP32 application by Wi-Fi (192.168.1.32), SHA-256 e8b58d3ce1eedb146845572ac6bd4492f94d8d06e15f8e706a3f55da71aff944. espota ended with "Unexpected response from device: '288'", but the robot reports r6, 897 CPR, braking 0.50, Mega link up, clues 2/3/5/4 kept. Mega not touched.
+
 ## 30 Dec 2026 - Section 3 run 2 (G9-live-1230-r5, K1+K3): 98 % on the tape, MISSION COMPLETE in 73.0 s
 
 - Files: `runs/2026-12-30-g9r5-s3-run2/`. Same clues (2/3/5/4, green, position 8). **Line following 1221 of 1244 drive steps (98 %); r4 had 803 of 1247 (64 %).** No tape search was needed, no timeout, no stop.

@@ -18,3 +18,7 @@ g++ -std=gnu++17 -O2 -DGUARDIAN_OFFLINE_TEST -DWEB_DEBUG -DCAM_TILES=0 -DMAZE_CA
     -Ifirmware/hostcheck -Ifirmware/esp32s3_brain \
     offline-tests/line_follow.cpp firmware/hostcheck/stubs.cpp -static -o offline-build/line-follow.exe
 ./offline-build/line-follow.exe
+g++ -std=gnu++17 -O2 -DGUARDIAN_OFFLINE_TEST -DWEB_DEBUG -DCAM_TILES=0 -DMAZE_CAMERA_ONLY=0 -DS1_STUCK_CHECK=0 -DMAZE_UNREAD_RESCAN=0 \
+    -Ifirmware/hostcheck -Ifirmware/esp32s3_brain \
+    offline-tests/maze_walls.cpp firmware/hostcheck/stubs.cpp -static -o offline-build/maze-walls.exe
+./offline-build/maze-walls.exe

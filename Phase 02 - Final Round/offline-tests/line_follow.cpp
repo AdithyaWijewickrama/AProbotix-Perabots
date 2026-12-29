@@ -12,7 +12,7 @@ static std::deque<uint8_t> incoming;
 static double tx, ty, th, thLast, gyro, encL_, encR_, wl, wr, gain = 1;
 static float tapeHalf = 0.010f;
 static std::vector<float> off; static long seenSteps, fwdSteps;
-static float releaseErr;
+static float releaseErr; static int clawBad, releaseGrip; static bool wasCarrying;
 int hostSerialAvailable() { return incoming.size(); }
 int hostSerialRead() { int b = incoming.front(); incoming.pop_front(); return b; }
 static float tapeDark(float x, float y) {
@@ -27,6 +27,10 @@ static float tapeDark(float x, float y) {
 size_t hostSerialWrite(const uint8_t *f, size_t n) {
   if (f[2] != PKT_COMMAND) return n;
   Command d; memcpy(&d, f + 4, sizeof(d));
+  // claw rule (team, 9 Dec): grip 50 at most, and past 30 only with the lift at 11 or higher
+  if (d.servoL > 50 || (d.servoL > 30 && d.servoR < 11)) clawBad++;
+  if (wasCarrying && !carrying) releaseGrip = d.servoL;
+  wasCarrying = carrying;
   Telemetry s{}; s.ms = hostMillis += 20;
   const double k = STEP_S / (0.12 + STEP_S);
   wl += (d.vL * 0.001 - wl) * k; wr += (d.vR * 0.001 - wr) * k;
@@ -69,14 +73,14 @@ int main(int argc, char **argv) {
     tapeHalf = half; gain = gn;
     centre(END_C, END_R, px, py); yaw = yawOff = HP_F; firstStep = true; carrying = false; lineFollowS3 = false;
     tx = px + dx; ty = py; th = HP_F + dh * PI_F / 180; thLast = th; gyro = 0; encL_ = encR_ = wl = wr = 0; lastL = lastR = 0;
-    off.clear(); seenSteps = fwdSteps = 0; releaseErr = -1; GS_WHITE = 350; GS_BLACK = 0; const float t0 = tSim;
+    off.clear(); seenSteps = fwdSteps = 0; releaseErr = -1; releaseGrip = clawBad = 0; GS_WHITE = 350; GS_BLACK = 0; const float t0 = tSim;
     runPhase3(true);
     std::sort(off.begin(), off.end()); float mean = 0; for (float v : off) mean += v; mean /= fmaxf(1, off.size());
     const float p95 = off.empty() ? -1 : off[off.size() * 95 / 100], end = hypotf(tx - END_PT.x, ty - END_PT.y) * 1000, share = lfAll ? 100.f * lfSteps / lfAll : 0;
-    printf("RESULT tape %2.0f start %+3.0f mm %+2.0f deg wheels %.2f | off tape mean %4.1f p95 %4.1f mm | on tape %3.0f %% | release %4.0f mm | END %4.0f mm | %.0f s\n",
-           half * 2000, dx * 1000, dh, gn, mean, p95, share, releaseErr, end, tSim - t0);
+    printf("RESULT tape %2.0f start %+3.0f mm %+2.0f deg wheels %.2f | off tape mean %4.1f p95 %4.1f mm | on tape %3.0f %% | release %4.0f mm | END %4.0f mm | grip %d claw rule broken %d | %.0f s\n",
+           half * 2000, dx * 1000, dh, gn, mean, p95, share, releaseErr, end, releaseGrip, clawBad, tSim - t0);
     worstMean = fmaxf(worstMean, mean); worstEnd = fmaxf(worstEnd, end); worstRel = fmaxf(worstRel, releaseErr); worstShare = fminf(worstShare, share);
-    ok = ok && releaseErr >= 0 && releaseErr < 30 && end < 50 && mean < 12 && share > 88;
+    ok = ok && releaseErr >= 0 && releaseErr < 30 && end < 50 && mean < 12 && share > 88 && releaseGrip == 50 && !clawBad;
   }
   printf("WORST mean off tape %.1f mm, on tape %.0f %%, release %.0f mm, END %.0f mm\n", worstMean, worstShare, worstRel, worstEnd);
   if (check && !ok) { puts("FAIL Section 3 line following"); return 1; }

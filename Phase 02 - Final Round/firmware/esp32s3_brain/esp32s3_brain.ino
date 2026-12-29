@@ -568,6 +568,8 @@ bool rechecking = false;
 uint8_t checkedWalls[COLS][ROWS], stalledEdges[COLS][ROWS];
 bool connectsToExit[COLS][ROWS], unreadBeyond[COLS][ROWS];
 bool mazeVisited[COLS][ROWS];
+uint8_t drivenEdges[COLS][ROWS], routeChecked[COLS][ROWS];   // bit h: driven through / measured from the front
+int routeChecks = 0, doubtC = -1, doubtR = -1, doubtH = -1;  // doubtC < 0 = no edge waiting for a check
 int visitedCells, repeatEntries, lastVisitC, lastVisitR;
 bool mazeHaveSample = false;
 uint32_t mazeSampleMs = 0;
@@ -589,6 +591,9 @@ void mazeInit() {
   lastVisitC = lastVisitR = -1;
   memset(checkedWalls, 0, sizeof(checkedWalls));
   memset(stalledEdges, 0, sizeof(stalledEdges));
+  memset(drivenEdges, 0, sizeof(drivenEdges));
+  memset(routeChecked, 0, sizeof(routeChecked));
+  routeChecks = 0; doubtC = -1;
   mazeHaveSample = false;
   rechecking = false;
   exploring = true;
@@ -629,6 +634,9 @@ void vote(int *e, bool wall) {
   if (st_(e) != b) mapDirty = true;
 }
 
+// 30 Dec (missed wall c6 r3 - c7 r3): a reading a little past a wall line is not proof of an opening (pose + sensor
+// error), so it gives no vote. Through a real opening a straight ray reads at least 22 cm further, a diagonal one less.
+static const float RAY_WALL = 0.02f, RAY_OPEN = 0.12f, RAY_OPEN_DIAG = 0.08f;
 void mazeRay(int n, bool fix) {
   float ox, oy, a; ray(n, ox, oy, a);
   float d = D[n], mx = rngMax(n);
@@ -636,6 +644,7 @@ void mazeRay(int n, bool fix) {
   if (SENS[n].sonar && (!nearCardinal(0.12f) || d > US_MAP_MAX)) return;
   if (!SENS[n].sonar && d > TOF_MAP_MAX) return;
   float L = d, ux = cosf(a), uy = sinf(a);
+  const float open = fminf(fabsf(ux), fabsf(uy)) < 0.35f ? RAY_OPEN : RAY_OPEN_DIAG;
   if (fabsf(ux) > 1e-3f) {
     for (int k = 0; k <= COLS; k++) {
       float t = (MX0 + k * CELL - ox) / ux;
@@ -643,7 +652,7 @@ void mazeRay(int n, bool fix) {
       float yy = oy + uy * t;
       int r = (int)floorf((yy - MY0) / CELL);
       if (r < 0 || r >= ROWS || fabsf(yy - MY0 - (r + 0.5f) * CELL) > 0.085f) continue;
-      if (t < L - 0.02f) vote(vt[k][r], false);
+      if (t < L - RAY_WALL) { if (t < L - open) vote(vt[k][r], false); }
       else {
         bool knownWall = vt[k][r][1] >= 3 && vt[k][r][1] > 2 * vt[k][r][0];
         vote(vt[k][r], true);
@@ -661,7 +670,7 @@ void mazeRay(int n, bool fix) {
       float xx = ox + ux * t;
       int c = (int)floorf((xx - MX0) / CELL);
       if (c < 0 || c >= COLS || fabsf(xx - MX0 - (c + 0.5f) * CELL) > 0.085f) continue;
-      if (t < L - 0.02f) vote(hz[c][k], false);
+      if (t < L - RAY_WALL) { if (t < L - open) vote(hz[c][k], false); }
       else {
         bool knownWall = hz[c][k][1] >= 3 && hz[c][k][1] > 2 * hz[c][k][0];
         vote(hz[c][k], true);
@@ -860,6 +869,14 @@ void sideAlign() {
   }
 }
 
+void markEdge(uint8_t (*bits)[ROWS], int c, int r, int h) {   // set bit h on both sides of the edge
+  bits[c][r] |= 1u << h;
+  if (inGrid(c + DC[h], r + DR[h])) bits[c + DC[h]][r + DR[h]] |= 1u << ((h + 2) % 4);
+}
+void markStep(uint8_t (*bits)[ROWS], int c, int r) {             // the edge between the last cell centre and (c, r)
+  for (int h = 0; h < 4; h++)
+    if (lastVisitC >= 0 && c == lastVisitC + DC[h] && r == lastVisitR + DR[h]) markEdge(bits, lastVisitC, lastVisitR, h);
+}
 void mazeSense() {
   if (py < 1.2f || (mazeHaveSample && mazeSampleMs == tele.ms)) return;
   mazeHaveSample = true;
@@ -878,6 +895,8 @@ void mazeSense() {
   if (inGrid(c, r) && (c != lastVisitC || r != lastVisitR)) {
     float cx, cy;
     centre(c, r, cx, cy);
+    // The axle is 3 cm or more past the shared edge: that edge is proven open.
+    if (fabsf(px - cx) < 0.085f && fabsf(py - cy) < 0.085f) markStep(drivenEdges, c, r);
     // Count centre arrivals so jitter at a shared edge does not count as backtracking.
     if (fabsf(px - cx) < 0.06f && fabsf(py - cy) < 0.06f) {
       if (mazeVisited[c][r]) repeatEntries++;
@@ -1156,13 +1175,88 @@ bool confirmOpening(int c, int r, int h, int clear, int blocked) {
   return true;
 }
 
+// Shortest route entrance -> exit (cells first, then turns), entering cell (0,0) heading +y. The clue counts come from
+// it. unknownToo: unknown edges may be used as well. Returns the exit state or -1.
+static int16_t mrCells[NST], mrTurns[NST], mrR[NST], mrL[NST], mrPrev[NST];
+int mazeRoute(bool unknownToo) {
+  static bool done[NST];
+  for (int i = 0; i < NST; i++) { mrCells[i] = 9999; mrTurns[i] = 0; mrPrev[i] = -1; done[i] = false; }
+  const int s0 = sid(0, 0, 0);
+  mrCells[s0] = mrR[s0] = mrL[s0] = 0;
+  while (true) {
+    int s = -1;
+    for (int i = 0; i < NST; i++) if (!done[i] && mrCells[i] < 9999 &&
+        (s < 0 || mrCells[i] < mrCells[s] || (mrCells[i] == mrCells[s] && mrTurns[i] < mrTurns[s]))) s = i;
+    if (s < 0) return -1;
+    done[s] = true;
+    const int h = s % 4, r = (s / 4) % ROWS, c = s / 4 / ROWS;
+    if (c == END_C && r == END_R) return s;
+    for (int h2 = 0; h2 < 4; h2++) {
+      const int e = edge(c, r, h2);
+      if (!(e == OPEN || (unknownToo && e == UNK)) || blockedPassage(c, r, h2) || h2 == (h + 2) % 4) continue;
+      const int nc = c + DC[h2], nr = r + DR[h2];
+      if (!inGrid(nc, nr)) continue;
+      const int q = sid(nc, nr, h2), cells = mrCells[s] + 1, turns = mrTurns[s] + (h2 != h);
+      if (!done[q] && (cells < mrCells[q] || (cells == mrCells[q] && turns < mrTurns[q]))) {
+        mrCells[q] = cells; mrTurns[q] = turns; mrPrev[q] = s;
+        mrR[q] = mrR[s] + (h2 == (h + 1) % 4); mrL[q] = mrL[s] + (h2 == (h + 3) % 4);
+      }
+    }
+  }
+}
+// 30 Dec: the right / left clues used an opening the robot never drove through (c6 r3 - c7 r3, really a wall). After
+// exploring, every such edge on the counted route is measured from the front before the robot leaves the maze.
+static const int ROUTE_CHECK_MAX = 6;
+bool findDoubt(int c0, int r0, int h0) {
+  doubtC = -1;
+  if (routeChecks >= ROUTE_CHECK_MAX) return false;
+  // Edges on the way out get proven by driving through them: no stop for those.
+  uint8_t ahead[COLS][ROWS] = {};
+  markStep(ahead, c0, r0);
+  if (plan(c0, r0, h0, endGoal, false, false))
+    for (int i = 1; i < pathN; i++) if (pathH[i] == pathH[i - 1]) markEdge(ahead, pathC[i - 1], pathR[i - 1], pathH[i]);
+  for (int s = mazeRoute(true); s >= 0 && mrPrev[s] >= 0; s = mrPrev[s]) {
+    const int h = s % 4, q = mrPrev[s], r = (q / 4) % ROWS, c = q / 4 / ROWS;
+    if ((drivenEdges[c][r] | routeChecked[c][r] | ahead[c][r]) & (1u << h)) continue;
+    doubtC = c; doubtR = r; doubtH = h;                      // the one nearest the exit first
+    return true;
+  }
+  return false;
+}
+bool doubtGoal(int c, int r, int h) {
+  return (c == doubtC && r == doubtR && h == doubtH) ||
+         (c == doubtC + DC[doubtH] && r == doubtR + DR[doubtH] && h == (doubtH + 2) % 4);
+}
+bool planRouteCheck(int c, int r, int h) {
+  for (int n = 0; n < ROUTE_CHECK_MAX; n++) {
+    if (doubtC < 0 && !findDoubt(c, r, h)) return false;
+    if (plan(c, r, h, doubtGoal, false, false)) return true;
+    markEdge(routeChecked, doubtC, doubtR, doubtH);          // cannot get there: keep the votes
+    doubtC = -1;
+  }
+  return false;
+}
+// The check only changes the map on clear evidence: 3 or more readings that all agree.
+void routeCheckResult(int clear, int blocked) {
+  int *e = edgeRef(doubtC, doubtR, doubtH);
+  const int was = st_(e), votesOpen = e[0], votesWall = e[1];
+  if (blocked >= 3 && !clear) { e[0] = 0; e[1] = 20; }
+  else if (clear >= 3 && !blocked) { e[0] = 20; e[1] = 0; }
+  markEdge(routeChecked, doubtC, doubtR, doubtH);
+  mapDirty = true; routeChecks++;
+  logf_("route check c%d r%d h%d: clear %d blocked %d, was %s (votes open %d wall %d) -> %s", doubtC + 1, doubtR + 1, doubtH, clear, blocked,
+        was == WALL ? "wall" : was == OPEN ? "open" : "unknown", votesOpen, votesWall, st_(e) == WALL ? "wall" : st_(e) == OPEN ? "open" : "unknown");
+  doubtC = -1;
+}
 void rescanBoundary(int c, int r, int h) {
   int clear = 0, blocked = 0;
   float cx, cy;
   centre(c, r, cx, cy);
   float boundary = CELL / 2 + (cx - px) * DC[h] + (cy - py) * DR[h];
   // Exit recovery only. Use the current sample immediately, then at most six more frames.
-  for (int i = 0; i <= 6; i++) {
+  // A route check may take up to 0.5 s: it needs three readings that agree.
+  const int frames = doubtC >= 0 ? 25 : 6;
+  for (int i = 0; i <= frames; i++) {
     if (i) step();
     if (fabsf(wrapA(yaw - HANG[h])) > 0.08f || fabsf(gyroZ()) > 0.15f) continue;
     for (int n : {TOF_FRONT, US_FRONT}) {
@@ -1172,8 +1266,9 @@ void rescanBoundary(int c, int r, int h) {
       if (distance <= boundary + 0.035f) blocked++;
       else if (distance > boundary + 0.08f && d <= TOF_MAP_MAX) clear++;
     }
-    if (blocked || clear >= 3) break;
+    if (doubtC >= 0 ? (blocked >= 3 || clear >= 3) : (blocked || clear >= 3)) break;
   }
+  if (doubtC >= 0) { routeCheckResult(clear, blocked); return; }
   bool opened = confirmOpening(c, r, h, clear, blocked);
   logf_("rescan c%d r%d h%d: clear %d blocked %d -> %s", c+1, r+1, h, clear, blocked, opened ? "open" : "keep wall");
 }
@@ -1226,6 +1321,7 @@ bool nextPlan(int c, int r, int h) {
     exploring = false;
     showMajority();
   }
+  if (planRouteCheck(c, r, h)) { rechecking = true; return true; }
   if (plan(c, r, h, endGoal, false, false)) return true;
   if (plan(c, r, h, endGoal, true, false)) return true;
   endBonus();
@@ -2690,7 +2786,10 @@ bool go(P2 t, float vMax = S3_V) {
     }
     k[n++] = q;
   }
-  for (int i = 1; i < n; i++)
+  // 30 Dec: after the pickup the robot stood a few mm past the junction and turned back to its exact point first.
+  int first = 1;
+  while (first < n - 1 && hypotf(nodes[k[first]].x - px, nodes[k[first]].y - py) < 0.02f) first++;
+  for (int i = first; i < n; i++)
     if (!driveLine(nodes[k[i]].x, nodes[k[i]].y, vMax)) return false;
   return true;
 }
@@ -2698,32 +2797,9 @@ bool go(P2 t, float vMax = S3_V) {
 // ---- clues
 bool mazeClues(int &nb, int &ng, int &R, int &L, int *steps = nullptr) {
   tileTotals(nb, ng);
-  // Dijkstra on (cells, turns) lexicographic, entering cell (0,0) heading +y
-  static int bc[NST], bt[NST], bR[NST], bL[NST]; static bool done[NST];
-  for (int i = 0; i < NST; i++) { bc[i] = 1 << 20; bt[i] = 0; done[i] = false; }
-  int s0 = sid(0, 0, 0); bc[s0] = 0; bt[s0] = 0; bR[s0] = bL[s0] = 0;
-  int res = -1;
-  while (true) {
-    int s = -1;
-    for (int i = 0; i < NST; i++) if (!done[i] && bc[i] < (1 << 20) &&
-        (s < 0 || bc[i] < bc[s] || (bc[i] == bc[s] && bt[i] < bt[s]))) s = i;
-    if (s < 0) break;
-    done[s] = true;
-    int h = s % 4, r = (s / 4) % ROWS, c = s / 4 / ROWS;
-    if (c == END_C && r == END_R) { res = s; break; }
-    for (int h2 = 0; h2 < 4; h2++) {
-      if (edge(c, r, h2) != OPEN || blockedPassage(c, r, h2) || h2 == (h + 2) % 4) continue;
-      int nc = c + DC[h2], nr = r + DR[h2];
-      if (!inGrid(nc, nr)) continue;
-      int t = sid(nc, nr, h2), cells = bc[s] + 1, turns = bt[s] + (h2 != h);
-      if (!done[t] && (cells < bc[t] || (cells == bc[t] && turns < bt[t]))) {
-        bc[t] = cells; bt[t] = turns;
-        bR[t] = bR[s] + (h2 == (h + 1) % 4); bL[t] = bL[s] + (h2 == (h + 3) % 4);
-      }
-    }
-  }
-  R = res >= 0 ? bR[res] : 0; L = res >= 0 ? bL[res] : 0;
-  if (steps) *steps = res >= 0 ? bc[res] : -1;
+  const int res = mazeRoute(false);
+  R = res >= 0 ? mrR[res] : 0; L = res >= 0 ? mrL[res] : 0;
+  if (steps) *steps = res >= 0 ? mrCells[res] : -1;
   return res >= 0;
 }
 
@@ -2758,6 +2834,7 @@ int winningCell(int clan, int line[3]) {
 }
 
 // ---- v4.3 claw: servoL = grip, servoR = lift
+static const uint8_t LIFT_GRIP_CLEAR = 11;       // the grip may pass 30 deg only with the lift at this angle or higher
 void gripSet(bool closed, float sec = 0.5f) {
   out.servoL = closed ? GRIP_CLOSED : GRIP_OPEN;
   waitS(sec);
@@ -2772,8 +2849,7 @@ bool pickPiece(int clan) {
   if (!go(COLLECT_JUNC) || !driveLine(cp.x, cp.y - sgn * 0.135f, 0.10f) ||
       !turnTo(wrapA(atan2f(-sgn, 0)), 0.01f)) return false;
   const uint8_t pickupLowOpen = 30;
-  const uint8_t liftGripClearance = 11;
-  if (LIFT_UP >= liftGripClearance) {
+  if (LIFT_UP >= LIFT_GRIP_CLEAR) {
     liftSet(true, 0.5f);
     out.servoL = GRIP_LIMIT;
     waitS(0.5f);
@@ -2799,12 +2875,20 @@ bool placePiece(int pos) {
       !driveLine(c.x + POCKET_OFF, c.y, 0.05f, true, false)) return false;
   liftSet(false, 0.6f);                          // set it down, then let go
   gripSet(false, 0.5f);
+  // 30 Dec (team): open the jaws more at the release. 30 deg is the limit with the lift down, so once the piece stands
+  // free raise the lift and open to the 50 deg limit before driving away (same order as the pickup).
+  if (LIFT_UP >= LIFT_GRIP_CLEAR) {
+    liftSet(true, 0.6f);
+    out.servoL = GRIP_LIMIT;
+    waitS(0.6f);
+  }
   carrying = false;
   logf_("[S3] piece released in position %d at (%.2f, %.2f)", pos, c.x, c.y);
   ledSet(LED_WHITE, 1200, true);
   beep(2);
   if (!driveLine(ax, c.y, 0.08f, false, false)) return false;
-  gripSet(true, 0.4f);
+  gripSet(true, 0.5f);                           // close before lowering: the jaws may not pass 30 deg with the lift down
+  liftSet(false, 0.3f);
   return true;
 }
 

@@ -4,7 +4,7 @@
 
 Wi-Fi: the robot and the PC both use `SLT-Fiber-2.4G_0af8` (not the 5G name). Page: http://guardianbot-brain.local, or the IP on the OLED (192.168.1.32 on 29 Dec; it can change). A battery reading of exactly 11.79 V means "11.79 V or more": it is the top of the Mega's scale.
 
-First robot run, 30 December: Section 1 (K1 + K2) finished in 49.0 s, opening entered on the second try. First maze run (K2 + K3): exit in 212.8 s. No blue or green tiles were placed; the red pad was missed because the white calibration was missing. First Section 3 run (R4, K1 + K3): END reached in 72.0 s, but only 64 % of the drive steps were on the tape. R5 steers on the tape: 98 % of the drive steps, END in 73.0 s. After a run the log line "line following: N of M drive steps on the tape" should be about 90 % or more.
+First robot run, 30 December: Section 1 (K1 + K2) finished in 49.0 s, opening entered on the second try. First maze run (K2 + K3): exit in 212.8 s. No blue or green tiles were placed; the red pad was missed because the white calibration was missing. First Section 3 run (R4, K1 + K3): END reached in 72.0 s, but only 64 % of the drive steps were on the tape. R5 steers on the tape: 98 % of the drive steps, END in 73.0 s. R6 opens the claw to 50 deg at the release (lift raised first) and, after exploring the maze, may drive back once or more to measure an opening on the counted route from the front ("route check" in the log): that is not a fault. After a run the log line "line following: N of M drive steps on the tape" should be about 90 % or more.
 
 **Before every maze run:** do K3 on white paper, then open http://guardianbot-brain.local/api/col. `white` must be about 85 / 80 / 99. If it shows 300 / 300 / 300, the robot has no white calibration and reads every tile as floor.
 
@@ -12,7 +12,7 @@ Section 3 alone (R4): open `http://guardianbot-brain.local/api/clues?b=2&g=3&r=5
 
 New Section 1 map: the opening is 24 cm wide and starts 4.8 cm from the left wall (x 5.4 to 29.4 cm). The maze moved left with it. Before the first run, measure the left wall piece. The exit tape stays at x 221 cm. First test: K1 + K2 (field only), then K2 + K3 (maze only).
 
-The [build status](http://guardianbot-brain.local/api/build) should show `G9-live-1230-r5`, `liveMaps=true`, `floorOnly=true`, `S1_STUCK_CHECK=0` and `MAZE_UNREAD_RESCAN=0`. Refresh the [live maze](http://guardianbot-brain.local/#maze) with Ctrl+F5 if the previous page is still open. The obstacle map refreshes at intervals of at least four seconds while idle. Allow 20 seconds to check multiple updates.
+The [build status](http://guardianbot-brain.local/api/build) should show `G9-live-1230-r6`, `liveMaps=true`, `floorOnly=true`, `S1_STUCK_CHECK=0` and `MAZE_UNREAD_RESCAN=0`. Refresh the [live maze](http://guardianbot-brain.local/#maze) with Ctrl+F5 if the previous page is still open. The obstacle map refreshes at intervals of at least four seconds while idle. Allow 20 seconds to check multiple updates.
 
 For the uncoloured practice maze, start at the entrance using K2 + K3. Record distinct cells, repeat entries and elapsed time. Compare all 36 cells and the walls at H2–H3 and I3–I4 with the physical layout. A dashed red edge means travel was blocked but the wall is unconfirmed. It does not count as an opening for turn clues. Ignore tile counts for this layout.
 
