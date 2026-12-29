@@ -8,9 +8,11 @@ First robot run, 30 December: Section 1 (K1 + K2) finished in 49.0 s, opening en
 
 **Before every maze run:** do K3 on white paper, then open http://guardianbot-brain.local/api/col. `white` must be about 85 / 80 / 99. If it shows 300 / 300 / 300, the robot has no white calibration and reads every tile as floor.
 
+Section 3 alone (R4): open `http://guardianbot-brain.local/api/clues?b=2&g=3&r=5&l=4` with your own numbers (blue, green, right, left; 1-9, all different) while the robot is idle. Put the board pieces to match: blue on the b and r positions, green on the g and l positions. Put the robot in the exit cell facing the exit, then press K1 + K3.
+
 New Section 1 map: the opening is 24 cm wide and starts 4.8 cm from the left wall (x 5.4 to 29.4 cm). The maze moved left with it. Before the first run, measure the left wall piece. The exit tape stays at x 221 cm. First test: K1 + K2 (field only), then K2 + K3 (maze only).
 
-The [build status](http://guardianbot-brain.local/api/build) should show `G9-live-1229-r3`, `liveMaps=true`, `floorOnly=true`, `S1_STUCK_CHECK=0` and `MAZE_UNREAD_RESCAN=0`. Refresh the [live maze](http://guardianbot-brain.local/#maze) with Ctrl+F5 if the previous page is still open. The obstacle map refreshes at intervals of at least four seconds while idle. Allow 20 seconds to check multiple updates.
+The [build status](http://guardianbot-brain.local/api/build) should show `G9-live-1230-r4`, `liveMaps=true`, `floorOnly=true`, `S1_STUCK_CHECK=0` and `MAZE_UNREAD_RESCAN=0`. Refresh the [live maze](http://guardianbot-brain.local/#maze) with Ctrl+F5 if the previous page is still open. The obstacle map refreshes at intervals of at least four seconds while idle. Allow 20 seconds to check multiple updates.
 
 For the uncoloured practice maze, start at the entrance using K2 + K3. Record distinct cells, repeat entries and elapsed time. Compare all 36 cells and the walls at H2–H3 and I3–I4 with the physical layout. A dashed red edge means travel was blocked but the wall is unconfirmed. It does not count as an opening for turn clues. Ignore tile counts for this layout.
 

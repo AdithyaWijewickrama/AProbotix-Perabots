@@ -1,5 +1,12 @@
 # GuardianBot v4.6 – hardware test log
 
+## 30 Dec 2026 - brain G9-live-1230-r4: clues can be set by hand for Section 3 practice (uploaded over Wi-Fi)
+
+- New page in the Wi-Fi builds only: `/api/clues` shows the saved clues, `/api/clues?b=2&g=3&r=5&l=4` saves new ones. Idle only, same rule as a maze result (1-9, all different). It never starts the robot; K1+K3 does. Driving code and keys unchanged.
+- Checks: host compile of all four sketches, three offline regression variants, and a test with clues 2/3/5/4 (accepted, robot plays green, winning position 8). Blue 2, green 3 with right 3, left 2 is refused, because the numbers repeat.
+- Uploaded the ESP32 application by Wi-Fi (espota, 192.168.1.32), SHA-256 f1534e7a53a0916576bf017aa67cd88fadd988b44238557038e649761149456f. Robot reports r4, 897 CPR, braking 0.50, Mega link up. Mega not touched.
+- Saved on the robot: blue 2, green 3 (assumed by the team for this test), right 5, left 4 (real maze). Before that the robot had no saved clues at all. White calibration still 300 / 300 / 300 (K3 not done).
+
 ## 30 Dec 2026 - first maze run of G9-live-1229-r3: exit reached in 212.8 s, red pad missed (white calibration missing)
 
 - K2+K3 from the opening, started by the team. Files: `runs/2026-12-30-g9r3-maze1/` (`maze1.log` starts with the lines of the Section 1 run before it).
@@ -8,7 +15,8 @@
 - **Team: no blue or green tiles were placed for this run, only the red pad.** So blue 0 / green 0 is correct and there were no false tiles; the miss is the red pad. With white 300 the red rule (r > 65) needs a raw red count above 76, and good white paper itself gives only about 85. Whether red is seen with a good calibration is not tested yet.
 - Correction to the 29 Dec entry: the white calibration can be read, on `/api/col` (`white`).
 - **Fix (team): K3 with white paper under the robot, then check `/api/col`.** No code change needed. There are no colour clues from this run, so Section 3 (K1+K3) cannot use it: the brain needs blue, green, right and left all at least 1 and all different.
-- The walls differ from the 12 Dec runs: the robot drove from c5 r1 to c4 r1, which was a wall then. Right 3 / left 2 is not checked against the real maze yet.
+- The walls differ from the 12 Dec runs: the robot drove from c5 r1 to c4 r1, which was a wall then. **Right 3 / left 2 was WRONG.** The team reports a wall between c6 r3 and c7 r3; the robot mapped it as open and counted a 13-step route through it. With that wall the same map gives right 5, left 4, 17 steps, which the team confirmed on the real maze (also the 12 Dec run 4 result).
+- Why the wall was missed: not proven. The wall rule and its limits are the same as in the 12 Dec build (`ebf6954`). A side reading about 2 cm longer than the distance to the wall line counts as open, and near c6 r3 the robot was about 26 mm off the cell centre. To check: a gap or loose fit in that panel. Not fixed yet.
 - A second idle "link lost - waiting for the Mega" at 320.6 s, before the run; it came back by itself. None during the run. Lowest free memory 8,076 B, no restart.
 
 ## 30 Dec 2026 - first run of G9-live-1229-r3 on the new map: Section 1 done in 49.0 s

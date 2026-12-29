@@ -22,6 +22,8 @@ static uint32_t wlogSeq = 0;
 // v4.6t (team 10 Dec): LIGHT web page during runs - the page and the logger read only new log lines (?since=seq),
 // Use bounded paths and a map snapshot during runs. webPollMaxUs = slowest page request in this run (us).
 static std::atomic<uint32_t> webPollMaxUs{0};
+bool saveClues(int nb, int ng, int R, int L);       // defined in the sketch, Section 3
+bool loadClues(int &nb, int &ng, int &R, int &L);
 static std::atomic<bool> webServeRun{false}, webRunStop{false};
 static std::atomic<int> webOwner{0};  // 0 free, 1 control task, 2 HTTP task
 static bool webWorkerServing = false;
@@ -61,7 +63,7 @@ canvas{width:100%;background:#fafafa;border-radius:6px}
 <header><h1>GuardianBot brain</h1><span class="pill" id="st">-</span><span class="pill" id="link">-</span>
 <span class="pill" id="bat">-</span><button class="stop" id="stop">STOP</button></header>
 <nav class="row"><a href="#map" style="color:#9cf">Obstacle map</a> &nbsp; <a href="#maze" style="color:#9cf">Maze</a> &nbsp; <span id="updated">Connecting</span></nav>
-<div style="padding:0 12px 12px">G9 LIVE R3 &nbsp;·&nbsp; K1 full course &nbsp;·&nbsp; K2 fast &nbsp;·&nbsp; K3 white calibration &nbsp;·&nbsp; K4 STOP<br>
+<div style="padding:0 12px 12px">G9 LIVE R4 &nbsp;·&nbsp; K1 full course &nbsp;·&nbsp; K2 fast &nbsp;·&nbsp; K3 white calibration &nbsp;·&nbsp; K4 STOP<br>
 Hold together, then release &nbsp; 1+2 field &nbsp;·&nbsp; 2+3 maze &nbsp;·&nbsp; 1+3 board &nbsp;·&nbsp; 1+2+3 self-check</div>
 <div class="grid">
  <div class="card" style="grid-column:1/-1"><h3>Section 1 map (top view, START bottom-right, exit top-left)</h3>
@@ -554,7 +556,7 @@ void webBegin() {
   });
   auto buildInfo = []() {
     char info[192];
-    snprintf(info,sizeof(info),"{\"build\":\"G9-live-1229-r3\",\"S1_STUCK_CHECK\":%d,\"MAZE_UNREAD_RESCAN\":%d,\"liveMaps\":%s,\"floorOnly\":%s}",
+    snprintf(info,sizeof(info),"{\"build\":\"G9-live-1230-r4\",\"S1_STUCK_CHECK\":%d,\"MAZE_UNREAD_RESCAN\":%d,\"liveMaps\":%s,\"floorOnly\":%s}",
              S1_STUCK_CHECK, MAZE_UNREAD_RESCAN, webTaskReady ? "true":"false",
              (!CAM_TILES && !MAZE_CAMERA_ONLY) ? "true":"false");
     bweb.send(200,"application/json",info);
@@ -626,6 +628,21 @@ void webBegin() {
       float m = 0; int nd = 0; bool on = lineReading(m, nd);
       n += snprintf(s + n, sizeof(s) - n, ",\"line\":[%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f],\"lineW\":%.0f,\"lineB\":%.0f,\"lineMmm\":%.1f,\"lineOn\":%d,\"lineN\":%d}",
                     GSV[0], GSV[1], GSV[2], GSV[3], GSV[4], GSV[5], GSV[6], GSV[7], GS_WHITE, GS_BLACK, on ? m * 1000 : 0.0f, on, nd); }
+    bweb.send(200, "application/json", s);
+  });
+  // 30 Dec 2026: Section 3 practice. /api/clues shows the saved clues; ?b=1&g=4&r=3&l=2 saves new ones (idle only).
+  // Same rule as the maze result (saveClues: all 1-9, all different). It never starts the robot: that is K1+K3.
+  webRoute("/api/clues", []() {
+    const bool any = bweb.hasArg("b") || bweb.hasArg("g") || bweb.hasArg("r") || bweb.hasArg("l");
+    if (any) {
+      const int b = bweb.arg("b").toInt(), g = bweb.arg("g").toInt(), r = bweb.arg("r").toInt(), l = bweb.arg("l").toInt();
+      if (!saveClues(b, g, r, l)) { bweb.send(400, "text/plain", "Not saved: blue, green, right, left must be 1-9 and all different."); return; }
+      logf_("practice clues set by hand: blue=%d green=%d right=%d left=%d", b, g, r, l);
+    }
+    int b = 0, g = 0, r = 0, l = 0;
+    const bool ok = loadClues(b, g, r, l);
+    char s[96];
+    snprintf(s, sizeof(s), "{\"valid\":%s,\"blue\":%d,\"green\":%d,\"right\":%d,\"left\":%d}", ok ? "true" : "false", b, g, r, l);
     bweb.send(200, "application/json", s);
   });
   webRoute("/api/stop", []() {
