@@ -13,7 +13,7 @@ uint32_t hostMillis = 0;
 static std::deque<uint8_t> incoming;
 static double tx, ty, th, wl, wr, encL_, encR_, longK, longMm, noiseMm;
 static bool wallAt[COLS][ROWS][4], allLong;
-static int crossed;
+static int crossed, turn;
 static std::mt19937 rng;
 int hostSerialAvailable() { return incoming.size(); }
 int hostSerialRead() { int b = incoming.front(); incoming.pop_front(); return b; }
@@ -44,7 +44,7 @@ size_t hostSerialWrite(const uint8_t *f, size_t n) {
   s.encL = lround(encL_); s.encR = lround(encR_); s.gz = w; s.yaw = wrapA(th - HP_F);
   std::normal_distribution<double> g(0, noiseMm);
   s.us[1] = 2500; s.us[0] = 2500;
-  static int turn = 0; turn++;
+  turn++;
   const bool tof = turn % 2 == 0, us = turn % 3 == 0;      // new conversions, not every 20 ms packet
   uint16_t tag = RANGE_TAG;
   for (int i = 0; i < N_SENS; i++) {
@@ -84,7 +84,7 @@ int main(int argc, char **) {
   for (int k = 0; k < 4; k++) for (int seed = 1; seed <= 3; seed++) {
     rng.seed(seed); longK = K[k][0]; longMm = K[k][1]; noiseMm = K[k][2];
     mazeInit(); centre(0, 0, px, py); tx = px; ty = py; th = HP_F; yaw = yawOff = HP_F; firstStep = true;
-    encL_ = encR_ = wl = wr = lastL = lastR = 0; crossed = 0; tSim = 0; incoming.clear();
+    encL_ = encR_ = wl = wr = lastL = lastR = 0; crossed = turn = 0; tSim = 0; incoming.clear();
     const bool ok = runMaze();
     int nb, ng, R, L, steps, falseOpen = 0, falseWall = 0; mazeClues(nb, ng, R, L, &steps);
     for (int c = 0; c < COLS; c++) for (int r = 0; r < ROWS; r++) for (int h = 0; h < 2; h++) if (inGrid(c + DC[h], r + DR[h])) {

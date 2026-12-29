@@ -1,5 +1,23 @@
 # GuardianBot v4.6 – hardware test log
 
+## 30 Dec 2026 - brain G9-live-1230-r7: no drive back to an opening that is already certain (uploaded, not run yet)
+
+- **Team: "when the robot visited all the cells why does this return to C4r3".** It was the r6 route check: the opening c4 r4 - c4 r3 lies on the counted route but was never driven through. It had 774 open votes against 2, so the check (about 64 s) was not needed.
+- **Change 1:** an opening with 200 or more open votes and at most 2 % wall votes is trusted and not checked (log: `route opening .. is sure`). Weaker ones are still checked.
+- **Change 2 (found in the longer PC test):** the check of a wall that blocks the way ignored readings over 80 cm, so a long corridor never counted as clear and the simulated robot gave up. Such readings count as clear now.
+- **Change 3 (same test):** an opening the robot drove through stays open; later readings cannot turn it into a wall.
+- PC test, 46 different simulated maze runs: right 5, left 4, 17 steps in all. In 2 runs at the largest, unrealistic sensor error the simulated robot also crossed a wall line (r6: 2 as well). With exact sensors the maze takes 164 s in simulation (r6: 224 s).
+- Also passed: three offline regression variants, Section 3 tape test, host compile, simulator brain compile, both ESP32 builds.
+- Uploaded the ESP32 application by Wi-Fi (192.168.1.32), SHA-256 38a3bc578978b6853159b96c0b05a1b209076b7f3679bbb26b5eb0cdc7eccc7e. Robot reports r7, 897 CPR, braking 0.50, Mega link up, clues 2/3/5/4 kept. Mega not touched.
+
+
+## 30 Dec 2026 - full run (K1) and a Section 3 run on G9-live-1230-r6; BROWN-OUT again
+
+- **Full run**, files `runs/2026-12-30-g9r6-full1/`: Section 1 done in 52.3 s (17 legs, opening centred on try 2, 7 mm off). One position error on the way: a wall fix moved x by -135 mm at the exit corner, the exit check found the robot lost and corrected it. The recording ends about 81 s into the run, in the maze: the S3 restarted, reason "power on / RST button". Whether someone pressed RST is not reported.
+- In the maze it read GREEN at c1 r1 and c1 r2. White calibration was still the default (K3 not done). Whether green tiles were there is not reported.
+- **Section 3 run (K1+K3)** after it, not recorded live, log saved from the robot before the upload: `runs/2026-12-30-g9r6-after-reset/`. MISSION COMPLETE in 73.8 s, 1171 of 1263 drive steps on the tape (93 %). One tape search on the first leg, tape found 11 mm beside the believed line. The 180 deg turn-back after the pickup is gone. First run with the 50 deg release; the team said "i ran everything and it was good" before the full run, the release itself is not described.
+- **Before that Section 3 run the S3 had restarted from a BROWN-OUT (supply dipped).** Known open error E1; 13 saved logs show it. The battery reading is no help here: 11.79 V is the top of its scale.
+
 ## 30 Dec 2026 - maze run 2 (G9-live-1230-r6, K2+K3): right 5, left 4, 17 steps = the real maze
 
 - Files: `runs/2026-12-30-g9r6-maze2/`. Exit reached in 248.9 s, all 36 cells visited, 34 repeat entries, no timeout.

@@ -1,0 +1,106 @@
+[   0.0] Lift startup angle: 5 deg
+[   0.0] calibration: acceleration 0.60 m/s^2, braking 0.50 m/s^2, turn spin-up 5.0 rad/s^2, turn speed 1.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 30/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.32 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] S3 start reason: power on / RST button (1)
+[   0.0] GuardianBot ready (maze colour: TCS floor sensor only)
+[  22.1] link lost - waiting for the Mega
+[   0.5] start heading: placed -2.6 deg off straight (east and south START walls)
+[   0.9] turn +3 deg [5.0/1.60 new]: peak 31 deg/s, past 0.7 deg, end -0.7 deg, 0.38 s
+[   0.9]   data age max 0 ms, skipped 0, peak PWM L -86 R 80
+[   1.0] start walls: right 61 mm, back 79 mm, front 853 mm, left 487 mm (sonar 320) -> x 2.312 y 0.157
+[   1.0] start pose 2.312 0.157
+[   1.0] S1 leg 1: at 2.31 0.16, turn to 180 deg, drive 42 mm (path 107 cells)
+[   3.3] turn +90 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end +0.2 deg, 2.32 s
+[   3.3]   data age max 0 ms, skipped 0, peak PWM L -98 R 100
+[   3.9] S1 leg 2: at 2.26 0.13, turn to 135 deg, drive 74 mm (path 109 cells)
+[   5.6] turn -51 deg [5.0/1.60 new]: peak 82 deg/s, past 0.0 deg, end -0.1 deg, 1.72 s
+[   5.6]   data age max 0 ms, skipped 1, peak PWM L 92 R -90
+[   6.4] S1 leg 3: at 2.21 0.19, turn to 135 deg, drive 83 mm (path 105 cells)
+[   7.1] turn +4 deg [5.0/1.60 new]: peak 11 deg/s, past 0.0 deg, end +0.2 deg, 0.72 s
+[   7.1]   data age max 0 ms, skipped 0, peak PWM L -76 R 76
+[   8.0] S1 leg 4: at 2.15 0.25, turn to 135 deg, drive 663 mm (path 99 cells)
+[  11.1] S1 leg 5: at 1.67 0.71, turn to 90 deg, drive 76 mm (path 79 cells)
+[  12.9] turn -45 deg [5.0/1.60 new]: peak 86 deg/s, past 0.0 deg, end -0.2 deg, 1.78 s
+[  12.9]   data age max 0 ms, skipped 1, peak PWM L 96 R -94
+[  13.7] S1 leg 6: at 1.67 0.79, turn to 135 deg, drive 340 mm (path 77 cells)
+[  15.5] turn +45 deg [5.0/1.60 new]: peak 83 deg/s, past 0.4 deg, end -0.4 deg, 1.80 s
+[  15.5]   data age max 0 ms, skipped 1, peak PWM L -94 R 88
+[  16.4] S1 leg 7: at 1.60 0.86, turn to 135 deg, drive 255 mm (path 73 cells)
+[  16.7] turn -2 deg [5.0/1.60 new]: peak 20 deg/s, past 0.0 deg, end -0.3 deg, 0.30 s
+[  16.7]   data age max 0 ms, skipped 1, peak PWM L 62 R -60
+[  18.2] S1 leg 8: at 1.42 1.04, turn to 180 deg, drive 1190 mm (path 62 cells)
+[  19.9] turn +46 deg [5.0/1.60 new]: peak 84 deg/s, past 0.0 deg, end +0.1 deg, 1.74 s
+[  19.9]   data age max 0 ms, skipped 1, peak PWM L -94 R 94
+[  19.9] S1 leg 9: at 1.42 1.04, turn to -180 deg, drive 111 mm (path 63 cells)
+[  20.9] S1 leg 10: at 1.31 1.04, turn to -135 deg, drive 161 mm (path 57 cells)
+[  22.6] turn +45 deg [5.0/1.60 new]: peak 80 deg/s, past 0.3 deg, end -0.3 deg, 1.72 s
+[  22.6]   data age max 0 ms, skipped 0, peak PWM L -94 R 92
+[  23.7] S1 leg 11: at 1.20 0.92, turn to 135 deg, drive 109 mm (path 51 cells)
+[  25.9] turn -91 deg [5.0/1.60 new]: peak 99 deg/s, past 0.0 deg, end -0.5 deg, 2.14 s
+[  25.9]   data age max 0 ms, skipped 1, peak PWM L 100 R -96
+[  26.8] S1 leg 12: at 1.12 1.00, turn to 180 deg, drive 189 mm (path 47 cells)
+[  29.0] turn +46 deg [5.0/1.60 new]: peak 68 deg/s, past 1.0 deg, end -0.6 deg, 2.22 s
+[  29.0]   data age max 0 ms, skipped 0, peak PWM L -94 R 94
+[  30.3] S1 leg 13: at 0.93 0.99, turn to 135 deg, drive 70 mm (path 38 cells)
+[  32.1] turn -49 deg [5.0/1.60 new]: peak 91 deg/s, past 0.0 deg, end +0.0 deg, 1.74 s
+[  32.1]   data age max 0 ms, skipped 1, peak PWM L 106 R -102
+[  32.8] S1 leg 14: at 0.88 1.04, turn to 180 deg, drive 648 mm (path 35 cells)
+[  34.7] turn +46 deg [5.0/1.60 new]: peak 81 deg/s, past 0.3 deg, end -0.3 deg, 1.86 s
+[  34.7]   data age max 0 ms, skipped 0, peak PWM L -96 R 96
+[  37.3] S1 near-exit west-wall fix at 0.379 1.027: -135 mm
+[  37.3] S1 leg 15: at 0.24 1.03, turn to 135 deg, drive 111 mm (path 4 cells)
+[  39.1] turn -47 deg [5.0/1.60 new]: peak 82 deg/s, past 0.2 deg, end +0.2 deg, 1.82 s
+[  39.1]   data age max 0 ms, skipped 1, peak PWM L 96 R -94
+[  40.1] S1 exit check: ToF do NOT fit the walls at 0.185 1.106 (1 match, 0.29 m off) - lost; best fit 0.225 0.966 (4 m
+[  40.1] S1 leg 16: at 0.23 0.97, turn to 135 deg, drive 84 mm (path 7 cells)
+[  40.4] turn +1 deg [5.0/1.60 new]: peak 13 deg/s, past 0.0 deg, end +0.6 deg, 0.30 s
+[  40.4]   data age max 0 ms, skipped 2, peak PWM L -64 R 66
+[  41.2] S1 leg 17: at 0.16 1.03, turn to 90 deg, drive 84 mm (path 4 cells)
+[  42.2] S1 camera boxes: 353 frames, 1 agreed with the front ToF, 0 cells marked
+[  43.1] turn -46 deg [5.0/1.60 new]: peak 77 deg/s, past 0.0 deg, end -0.1 deg, 1.88 s
+[  43.1]   data age max 0 ms, skipped 0, peak PWM L 92 R -90
+[  44.6] turn +5 deg [5.0/1.60 new]: peak 22 deg/s, past 0.0 deg, end +0.4 deg, 0.56 s
+[  44.6]   data age max 0 ms, skipped 0, peak PWM L -64 R 64
+[  44.9] S1 opening: west wall puts x at 0.168 (odometry 0.171)
+[  47.8] turn +3 deg [5.0/1.60 new]: peak 11 deg/s, past 0.0 deg, end +0.4 deg, 0.84 s
+[  47.8]   data age max 0 ms, skipped 0, peak PWM L -72 R 104
+[  47.8] S1 opening try 1 not centred at 0.166 1.270 heading 89.6 (one wall -8 mm)
+[  47.8] turn +0 deg [5.0/1.60 new]: peak 2 deg/s, past 0.0 deg, end +0.4 deg, 0.02 s
+[  47.8]   data age max 0 ms, skipped 0, peak PWM L 0 R 10
+[  49.7] turn +0 deg [5.0/1.60 new]: peak 2 deg/s, past 0.0 deg, end +0.4 deg, 0.02 s
+[  49.7]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[  49.9] S1 opening: west wall puts x at 0.170 (odometry 0.167)
+[  52.3] turn +0 deg [5.0/1.60 new]: peak 1 deg/s, past 0.0 deg, end +0.4 deg, 0.02 s
+[  52.3]   data age max 0 ms, skipped 0, peak PWM L 110 R 120
+[  52.3] S1 opening centred: lateral +7 mm, heading 89.6 deg, y 1.274, try 2
+[  52.3] section 1 done t=52.3s
+[  52.3] turn +0 deg [5.0/1.60 new]: peak 0 deg/s, past 0.0 deg, end +0.2 deg, 0.02 s
+[  52.3]   data age max 0 ms, skipped 0, peak PWM L 50 R 60
+[  53.2] tile floor at c1 r1 (TCS)
+[  53.9] maze entrance: in c1 r1 at 0.189 1.455 (red pad NOT seen, 0 red readings)
+[  54.9] tile floor at c1 r2 (TCS)
+[  56.5] tile floor at c1 r3 (TCS)
+[  57.6] tile floor at c1 r4 (TCS)
+[  60.7] turn -90 deg [5.0/1.60 new]: peak 97 deg/s, past 0.0 deg, end +0.0 deg, 2.18 s
+[  60.7]   data age max 0 ms, skipped 0, peak PWM L 94 R -90
+[  61.9] tile floor at c2 r4 (TCS)
+[  65.8] turn -176 deg [5.0/1.60 new]: peak 111 deg/s, past 0.0 deg, end -0.5 deg, 3.10 s
+[  65.8]   data age max 0 ms, skipped 0, peak PWM L 96 R -90
+[  69.2] turn +89 deg [5.0/1.60 new]: peak 109 deg/s, past 0.1 deg, end -0.1 deg, 2.14 s
+[  69.2]   data age max 0 ms, skipped 0, peak PWM L -96 R 92
+[  72.4] tile GREEN at c1 r2 (TCS)
+[  73.3] tile GREEN at c1 r1 (TCS)
+[  76.4] turn +96 deg [5.0/1.60 new]: peak 100 deg/s, past 0.6 deg, end -0.6 deg, 2.20 s
+[  76.4]   data age max 0 ms, skipped 0, peak PWM L -102 R 104
+[  77.0] tile floor at c1 r1 (TCS)
+[   0.0] Lift startup angle: 5 deg
+[   0.0] calibration: acceleration 0.60 m/s^2, braking 0.50 m/s^2, turn spin-up 5.0 rad/s^2, turn speed 1.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 30/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.32 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] S3 start reason: power on / RST button (1)
+[   0.0] GuardianBot ready (maze colour: TCS floor sensor only)

@@ -896,7 +896,14 @@ void mazeSense() {
     float cx, cy;
     centre(c, r, cx, cy);
     // The axle is 3 cm or more past the shared edge: that edge is proven open.
-    if (fabsf(px - cx) < 0.085f && fabsf(py - cy) < 0.085f) markStep(drivenEdges, c, r);
+    if (fabsf(px - cx) < 0.085f && fabsf(py - cy) < 0.085f) {
+      markStep(drivenEdges, c, r);
+      // No later reading may turn it into a wall again (999 and more = fixed, like the border walls).
+      for (int h = 0; h < 4; h++) if (drivenEdges[c][r] & (1u << h)) {
+        int *e = edgeRef(c, r, h);
+        if (e[0] < 100000) { e[0] = 100000; e[1] = 0; mapDirty = true; }
+      }
+    }
     // Count centre arrivals so jitter at a shared edge does not count as backtracking.
     if (fabsf(px - cx) < 0.06f && fabsf(py - cy) < 0.06f) {
       if (mazeVisited[c][r]) repeatEntries++;
@@ -1207,6 +1214,9 @@ int mazeRoute(bool unknownToo) {
 // 30 Dec: the right / left clues used an opening the robot never drove through (c6 r3 - c7 r3, really a wall). After
 // exploring, every such edge on the counted route is measured from the front before the robot leaves the maze.
 static const int ROUTE_CHECK_MAX = 6;
+// 30 Dec (team: "visited all the cells, why does it return to c4 r3"): an opening seen this clearly needs no check.
+// Real opening c4 r4 - c4 r3: 774 open votes, 2 wall. False openings in maze_walls.cpp: at most 104 with no wall votes.
+static const int ROUTE_SURE_VOTES = 200;
 bool findDoubt(int c0, int r0, int h0) {
   doubtC = -1;
   if (routeChecks >= ROUTE_CHECK_MAX) return false;
@@ -1218,6 +1228,12 @@ bool findDoubt(int c0, int r0, int h0) {
   for (int s = mazeRoute(true); s >= 0 && mrPrev[s] >= 0; s = mrPrev[s]) {
     const int h = s % 4, q = mrPrev[s], r = (q / 4) % ROWS, c = q / 4 / ROWS;
     if ((drivenEdges[c][r] | routeChecked[c][r] | ahead[c][r]) & (1u << h)) continue;
+    const int *e = edgeRef(c, r, h);
+    if (e[0] >= ROUTE_SURE_VOTES && e[1] * 50 <= e[0]) {
+      markEdge(routeChecked, c, r, h);
+      logf_("route opening c%d r%d h%d is sure (votes open %d wall %d) - not checked", c + 1, r + 1, h, e[0], e[1]);
+      continue;
+    }
     doubtC = c; doubtR = r; doubtH = h;                      // the one nearest the exit first
     return true;
   }
@@ -1264,7 +1280,7 @@ void rescanBoundary(int c, int r, int h) {
       if (!rangeFresh[n] || d <= 0 || d >= rngMax(n)) continue;
       float distance = d + SENS[n].x;
       if (distance <= boundary + 0.035f) blocked++;
-      else if (distance > boundary + 0.08f && d <= TOF_MAP_MAX) clear++;
+      else if (distance > boundary + 0.08f) clear++;   // 30 Dec: also down a corridor longer than 80 cm
     }
     if (doubtC >= 0 ? (blocked >= 3 || clear >= 3) : (blocked || clear >= 3)) break;
   }
