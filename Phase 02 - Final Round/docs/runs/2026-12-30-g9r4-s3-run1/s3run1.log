@@ -1,0 +1,58 @@
+[   0.0] Lift startup angle: 5 deg
+[   0.0] calibration: acceleration 0.60 m/s^2, braking 0.50 m/s^2, turn spin-up 5.0 rad/s^2, turn speed 1.60 rad/s
+[   0.0] calibration: ENC_CPR 897  lens 0.90 rad  grip 30/0  lift 0/20
+[   0.0] TEST BUILD: on home Wi-Fi, page http://192.168.1.32 or http://guardianbot-brain.local (not for competition)
+[   0.0] TEST BUILD: direct Wi-Fi off (on home Wi-Fi)
+[   0.0] camera PID 0x76
+[   0.0] S3 start reason: software / upload (3)
+[   0.0] GuardianBot ready (maze colour: TCS floor sensor only)
+[   7.1] practice clues set by hand: blue=2 green=3 right=5 left=4
+[  33.4] link lost - waiting for the Mega
+[   0.0] ========== SECTION 3: BATTLE OF THE TWO GUARDIANS ==========
+[   0.0] [S3] restart - clues from flash: blue=2 green=3 right=5 left=4
+[   0.0] [S3] robot plays for the Green Keepers (cube)
+[   0.0] [S3] clue 1 -> position 2
+[   0.0] [S3] clue 2 -> position 3
+[   0.0] [S3] clue 3 -> position 5
+[   0.0] [S3] clue 4 -> position 4
+[   0.0] turn +0 deg [5.0/1.60 new]: peak 0 deg/s, past 0.0 deg, end +0.0 deg, 0.02 s
+[   0.0]   data age max 0 ms, skipped 0, peak PWM L 0 R 0
+[   3.4] turn +20 deg [5.0/1.60 new]: peak 40 deg/s, past 0.0 deg, end +1.2 deg, 1.12 s
+[   3.4]   data age max 0 ms, skipped 0, peak PWM L -78 R 76
+[   5.1] turn -39 deg [5.0/1.60 new]: peak 76 deg/s, past 0.0 deg, end -0.9 deg, 1.56 s
+[   5.1]   data age max 0 ms, skipped 0, peak PWM L 84 R -88
+[   6.3] turn +19 deg [5.0/1.60 new]: peak 35 deg/s, past 0.0 deg, end +0.9 deg, 1.14 s
+[   6.3]   data age max 0 ms, skipped 0, peak PWM L -70 R 72
+[   6.3] [S3] line sensors calibrated: white=2424 black=0
+[  12.7] [S3] the clues give the whole board - no board look, no inspection
+[  12.7] [S3] winning move: position 8 completes 8-3-4
+[  14.9] turn +92 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end +0.2 deg, 2.20 s
+[  14.9]   data age max 0 ms, skipped 0, peak PWM L -98 R 88
+[  18.8] turn +100 deg [5.0/1.60 new]: peak 99 deg/s, past 0.0 deg, end +0.1 deg, 2.28 s
+[  18.8]   data age max 0 ms, skipped 0, peak PWM L -94 R 86
+[  24.3] turn +170 deg [5.0/1.60 new]: peak 108 deg/s, past 0.1 deg, end -0.1 deg, 3.06 s
+[  24.3]   data age max 0 ms, skipped 0, peak PWM L -98 R 88
+[  28.8] [S3] picked GREEN piece
+[  33.9] turn +148 deg [5.0/1.60 new]: peak 102 deg/s, past 0.0 deg, end +0.3 deg, 2.84 s
+[  33.9]   data age max 0 ms, skipped 0, peak PWM L -94 R 90
+[  36.3] turn -63 deg [5.0/1.60 new]: peak 108 deg/s, past 0.1 deg, end +0.1 deg, 1.94 s
+[  36.3]   data age max 0 ms, skipped 0, peak PWM L 94 R -88
+[  40.9] turn -92 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end -0.0 deg, 2.22 s
+[  40.9]   data age max 0 ms, skipped 0, peak PWM L 94 R -94
+[  45.4] turn -88 deg [5.0/1.60 new]: peak 94 deg/s, past 0.5 deg, end +0.5 deg, 2.20 s
+[  45.4]   data age max 0 ms, skipped 0, peak PWM L 92 R -86
+[  46.0] turn +5 deg [5.0/1.60 new]: peak 13 deg/s, past 0.0 deg, end +0.3 deg, 0.62 s
+[  46.0]   data age max 0 ms, skipped 0, peak PWM L -70 R 66
+[  48.5] [S3] piece released in position 8 at (1.50, 3.35)
+[  49.0] turn -4 deg [5.0/1.60 new]: peak 15 deg/s, past 0.0 deg, end -0.1 deg, 0.48 s
+[  49.0]   data age max 0 ms, skipped 0, peak PWM L 62 R -64
+[  53.9] turn -91 deg [5.0/1.60 new]: peak 104 deg/s, past 0.2 deg, end +0.2 deg, 2.26 s
+[  53.9]   data age max 0 ms, skipped 0, peak PWM L 90 R -86
+[  57.4] turn -89 deg [5.0/1.60 new]: peak 103 deg/s, past 0.0 deg, end -0.0 deg, 2.20 s
+[  57.4]   data age max 0 ms, skipped 0, peak PWM L 92 R -90
+[  65.8] turn +96 deg [5.0/1.60 new]: peak 107 deg/s, past 0.0 deg, end +0.4 deg, 2.18 s
+[  65.8]   data age max 0 ms, skipped 0, peak PWM L -102 R 92
+[  69.7] turn -107 deg [5.0/1.60 new]: peak 111 deg/s, past 0.1 deg, end +0.1 deg, 2.50 s
+[  69.7]   data age max 0 ms, skipped 0, peak PWM L 98 R -92
+[  72.0] [S3] reached the END zone  t=72.0s (line following: 803 of 1247 drive steps on the tape)
+[  72.0] ==================== MISSION COMPLETE ====================

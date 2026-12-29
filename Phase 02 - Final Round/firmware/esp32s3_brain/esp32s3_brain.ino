@@ -2511,8 +2511,34 @@ bool carrying = false;
 // lat = m - LINE_X * sin(e) (array 67 mm ahead of the axle). A small integral removes the offset a gyro heading error
 // leaves with the 4*e term (2 deg -> ~1 cm). No line / crossing / reversing / follow=false: the map, as before.
 // Only on while lineFollowS3 is set (Section 3 sets it after the line calibration), so Section 1/2 drive as before.
+// 30 Dec 2026 (team: "it does not use the line arrays"): the leg used to aim from its start point to its end point.
+// Starting beside the tape (the maze exit is now 36 mm left of it) tilted that aim, and 4*e fought the tape: the robot
+// ran 12-15 mm beside it and lost it at the edge of the array. Now a tape leg aims along the TAPE, and the tape offset
+// becomes a heading offset (critically damped at every speed). Test: offline-tests/line_follow.cpp.
+static const float LF_K = 1.1f, LF_KMAX = 8.0f, LF_WANT = 0.30f;   // rad per m = LF_K / v (max LF_KMAX), limit rad
+// Tape not seen for 0.8 s on a tape leg: stop and look for it, turning up to 34 deg to each side, then correct the
+// position from it. Near the tape centre the steady offset also corrects the gyro heading (LF_YAW rad per m and s).
+static const float LF_YAW = 3.0f, LF_YAW_MAX = 0.10f;
 bool lineFollowS3 = false;
 uint32_t lfSteps = 0, lfAll = 0;                    // log: steps steered on the tape / all Section 3 drive steps
+bool findTape(const Seg &sg, float hd) {
+  const float look[4] = {-0.3f, -0.6f, 0.3f, 0.6f};
+  const float L = hypotf(sg.b.x - sg.a.x, sg.b.y - sg.a.y), nx = -(sg.b.y - sg.a.y) / L, ny = (sg.b.x - sg.a.x) / L;
+  bool found = false;
+  for (int k = 0; k < 4 && !found; k++) {
+    if (!turnTo(wrapA(hd + look[k]), 0.03f)) return false;
+    step();
+    float m; int nd;
+    if (!lineReading(m, nd) || nd < 1 || nd > N_GS - 3) continue;
+    const float c = cosf(yaw), s = sinf(yaw), sx = px + c * LINE_X - s * m, sy = py + s * LINE_X + c * m;
+    const float d = nx * (sx - sg.a.x) + ny * (sy - sg.a.y);    // where the seen tape lies beside the map line
+    if (fabsf(d) > 0.10f) continue;
+    px -= d * nx; py -= d * ny; found = true;
+    logf_("[S3] tape found again %+.0f mm beside the believed line", d * 1000);
+  }
+  if (!found) logf_("[S3] tape not found near %.2f %.2f - going on with the encoders", px, py);
+  return turnTo(wrapA(hd), 0.012f);
+}
 bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool follow = true, float stopTol = 0.004f) {
   crossDone = 0;
   float x0 = px, y0 = py, L = hypotf(tx - x0, ty - y0);
@@ -2520,10 +2546,18 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
   float ux = (tx - x0) / L, uy = (ty - y0) / L;
   int sg = follow ? segOf({x0, y0}, {tx, ty}) : -1;
   if (follow && sg < 0) sg = segOfFollow({x0, y0}, {tx, ty});
+  const bool onTape = lineFollowS3 && sg >= 0 && !reverse;
+  if (onTape) {                                       // aim along the tape, not from the start point to the end point
+    const Seg &S = LINES[sg];
+    const float dl = hypotf(S.b.x - S.a.x, S.b.y - S.a.y), dir = (S.b.x - S.a.x) * ux + (S.b.y - S.a.y) * uy < 0 ? -1.0f : 1.0f;
+    ux = dir * (S.b.x - S.a.x) / dl; uy = dir * (S.b.y - S.a.y) / dl;
+  }
   float hd = atan2f(uy, ux) + (reverse ? PI_F : 0);
   if (fabsf(wrapA(hd - yaw)) > 0.06f && !turnTo(wrapA(hd), 0.012f)) return false;
-  float lfI = 0, lfLast = 0;
+  float lfLast = 0;
   int lfLost = 99;                                    // steps since the tape was last seen
+  int lfDry = 0; bool lfSearched = false;             // steps without any tape under the array / one search per leg
+  float lfYaw = 0;                                    // heading correction learned from the tape in this leg
   bool arrived = false;
   for (int n = 0; n < 3000; n++) {
     step();
@@ -2531,26 +2565,36 @@ bool driveLine(float tx, float ty, float vMax = S3_V, bool reverse = false, bool
     float rem = (tx - px) * ux + (ty - py) * uy;
     if (rem < stopTol) { arrived = true; break; }
     float lat = -(tx - px) * uy + (ty - py) * ux, e = wrapA(hd - yaw);
-    float wi = 0;
-    if (lineFollowS3 && sg >= 0 && !reverse) {
+    if (onTape) {
       lfAll++;
       float m; int nd;
       if (fabsf(e) < 0.50f && lineReading(m, nd) && nd >= 1 && nd <= N_GS - 3) {   // 12 Dec: 0.35 -> 0.50 rad
         lat = m - LINE_X * sinf(e);
-        lfI = clampf(lfI + lat * STEP_S, -0.02f, 0.02f);
-        wi = 15.0f * lfI;
+        if (fabsf(lat) < 0.015f && fabsf(e) < 0.12f) {  // settled on the tape: a steady offset is a heading error
+          const float dy = clampf(-LF_YAW * lat * STEP_S, -LF_YAW_MAX - lfYaw, LF_YAW_MAX - lfYaw);
+          lfYaw += dy; yawOff += dy; yaw = wrapA(yaw + dy); e = wrapA(hd - yaw);
+        }
         lfSteps++;
         lfLast = lat; lfLost = 0;
       } else if (++lfLost * STEP_S < 0.25f && fabsf(e) < 0.50f) {
-        lat = lfLast; wi = 15.0f * lfI;                // brief loss (crossing, gap, dust): keep the tape offset
+        lat = lfLast;                                  // brief loss (crossing, gap, dust): keep the tape offset
         lfSteps++;
+      }
+      lfDry = lineReading(m, nd) ? 0 : lfDry + 1;
+      if (!lfSearched && lfDry * STEP_S > 0.8f && rem > 0.08f) {
+        lfSearched = true; lfDry = 0; lfLost = 99;
+        stopDrive();
+        if (!findTape(LINES[sg], hd)) return false;
+        continue;
       }
     }
     float acc = carrying ? CARRY_ACC : S3_ACC;       // Fix 4: gentle starts (no wheel spin), gentler with a piece
     // 12 Dec (team: Section 3 jumped at the start): speed up at <= 0.5 m/s^2 (was acc + 0.01 m/s a step ~ 1.7 m/s^2)
     const float up = fminf(acc, 0.3f) * STEP_S + 0.002f;   // 12 Dec: very slow start (~0.4 m/s^2)
     float v = fminf(fminf(carrying ? CARRY_V : vMax, sqrtf(2 * acc * rem) + 0.015f), fabsf(lastL + lastR) * 0.5f + up);
-    driveLR(reverse ? -v : v, clampf(4.0f * e + 12.0f * lat + wi, -1.5f, 1.5f));
+    const float steer = onTape ? 4.0f * (e + clampf(fminf(LF_KMAX, LF_K / fmaxf(v, 0.05f)) * lat, -LF_WANT, LF_WANT))
+                               : 4.0f * e + 12.0f * lat;
+    driveLR(reverse ? -v : v, clampf(steer, -1.5f, 1.5f));
   }
   stopDrive();
   if (!arrived) logf_("line drive timed out on way to %.2f %.2f", tx, ty);

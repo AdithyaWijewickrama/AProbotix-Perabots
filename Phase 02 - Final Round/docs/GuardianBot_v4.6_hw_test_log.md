@@ -1,5 +1,22 @@
 # GuardianBot v4.6 – hardware test log
 
+## 30 Dec 2026 - brain G9-live-1230-r5: Section 3 steers on the tape (built and tested on the PC, not on the robot yet)
+
+- **Team, after the first R4 Section 3 run: "it is not using its line arrays in Section 3".** The array was read (803 of 1247 drive steps, 64 %; 89-90 % on 10 Dec), but the steering from it was wrong.
+- **Cause 1:** a tape leg aimed from its start point to its end point, not along the tape. Since R3 the maze exit is 36 mm beside the tape, so that aim was tilted and pulled against the line sensors. In the run the robot stayed 12-15 mm beside the first tape for its whole length.
+- **Cause 2:** weak steering: about 33 cm of driving at 0.10 m/s to remove two thirds of an offset, so the tape could slip past the edge of the array (33 mm), and the leg then ran on the encoders.
+- **Change (`driveLine`, tape legs of Section 3 only):** aim along the tape; steer from the tape offset as a heading (1.1 / speed, max 8 rad/m, limit 0.30 rad); when settled on the tape, correct the gyro heading from it (max 0.10 rad per leg); when no tape is seen for 0.8 s, stop, look up to 34 deg to each side and correct the position (`findTape`, once per leg). Sections 1 and 2, the keys and the short reverse moves at the pieces are unchanged; the reverse moves and the cell approaches have no usable tape and stay on the encoders.
+- New PC test `offline-tests/line_follow.cpp` (in `run.sh`): the real brain code on a simulated tape, 54 cases (start offset 2 cm / 3 deg, unequal wheels, 15-25 mm tape, gyro scale error). Tape width and motor lag are assumed. Worst case old -> R5: on the tape 46 % -> 91 %, mean offset 38.8 -> 11.3 mm, piece release error 28 -> 24 mm, END error 103 -> 44 mm.
+- Also passed: three offline regression variants, host compile, simulator brain compile.
+
+
+## 30 Dec 2026 - first Section 3 run (G9-live-1230-r4, K1+K3): MISSION COMPLETE in 72.0 s
+
+- Clues set by hand: blue 2, green 3, right 5, left 4. Robot played green, winning position 8 (8-3-4). Files: `runs/2026-12-30-g9r4-s3-run1/`. No timeout and no stop. The brain has no sensor check that a piece is really held or placed, so "picked" and "released" in the log are commands, not proof; the team has not reported the piece result yet.
+- Line sensors calibrated white 2424, black 0. Line following 803 of 1247 steps: see R5 above.
+- **Correction: the "link lost - waiting for the Mega" line before each run is normal, not a loose wire.** The Mega stops answering for about 1.5 s while it re-measures the gyro at every start (`gyroCalibrate`, 300 x 5 ms), and the brain logs a gap over 0.2 s. The same line is in the logs of the 10 Dec runs.
+- Lowest free memory 9,904 B, no restart.
+
 ## 30 Dec 2026 - brain G9-live-1230-r4: clues can be set by hand for Section 3 practice (uploaded over Wi-Fi)
 
 - New page in the Wi-Fi builds only: `/api/clues` shows the saved clues, `/api/clues?b=2&g=3&r=5&l=4` saves new ones. Idle only, same rule as a maze result (1-9, all different). It never starts the robot; K1+K3 does. Driving code and keys unchanged.
