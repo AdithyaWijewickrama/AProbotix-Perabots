@@ -4,7 +4,7 @@
 
 - Files: `runs/2026-12-30-g9r6-maze2/`. Exit reached in 248.9 s, all 36 cells visited, 34 repeat entries, no timeout.
 - **c6 r3 - c7 r3 is now mapped as a wall, and the turn count matches the team's (right 5, left 4).** The r3 run had right 3, left 2. The edges east of c8 r1 and north and east of c8 r2, falsely open in the r3 run, are walls in this map too. Whether the c6 r3 - c7 r3 panel was moved between the runs is not reported.
-- The robot was stopped at a closed edge 2 times (c8 r2 east and west); 5 times in the r3 run. So those two still looked open for a short time.
+- The robot was stopped at a closed edge 2 times (c8 r2 east and west); 4 times in the r3 run. So those two still looked open for a short time.
 - Exploring took 184.5 s (r3 run: 212.4 s). **The route check then took about 64 s:** it drove back to c4 r4 to measure the opening to c4 r3, which already had 774 open votes against 2 (result: 3 clear, 0 blocked, open). FOUND, not fixed: the check should be skipped for an opening with evidence that strong.
 - Blue 0, green 0. Red pad not seen again (0 readings), white calibration still the default 300/300/300: K3 not done. Saved clues still 2/3/5/4.
 - Lowest free memory 10,688 B, no restart.
