@@ -2,6 +2,8 @@
 
 ## G9 Live R3 · 29 December 2026
 
+Wi-Fi: the robot and the PC both use `SLT-Fiber-2.4G_0af8` (not the 5G name). Page: http://guardianbot-brain.local, or the IP on the OLED (192.168.1.32 on 29 Dec; it can change). A battery reading of exactly 11.79 V means "11.79 V or more": it is the top of the Mega's scale.
+
 New Section 1 map: the opening is 24 cm wide and starts 4.8 cm from the left wall (x 5.4 to 29.4 cm). The maze moved left with it. Before the first run, measure the left wall piece. The exit tape stays at x 221 cm. First test: K1 + K2 (field only), then K2 + K3 (maze only).
 
 The [build status](http://192.168.1.34/api/build) should show `G9-live-1229-r3`, `liveMaps=true`, `floorOnly=true`, `S1_STUCK_CHECK=0` and `MAZE_UNREAD_RESCAN=0`. Refresh the [live maze](http://192.168.1.34/#maze) with Ctrl+F5 if the previous page is still open. The obstacle map refreshes at intervals of at least four seconds while idle. Allow 20 seconds to check multiple updates.
