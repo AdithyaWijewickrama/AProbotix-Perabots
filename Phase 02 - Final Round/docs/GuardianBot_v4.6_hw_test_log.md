@@ -1,6 +1,6 @@
 # GuardianBot v4.6 – hardware test log
 
-## 29 Dec 2026 - brain G9-live-1229-r3: new Section 1 map (flashed by USB, start-up not confirmed, not run)
+## 29 Dec 2026 - brain G9-live-1229-r3: new Section 1 map (flashed by USB, starts, not run)
 
 - Team map: opening 24 cm wide, 214 cm from its right edge to the right wall, left wall piece about 4.8 cm (was 9.5 cm). Field still 2.44 x 1.22 m, START and the 30 boxes as before.
 - Brain (`config.h`): opening x 0.054-0.294 (was 0.101-0.339), centre 0.174. The maze moved with it: `MX0` 0.049 (was 0.095), so c1 is at x 0.174 and c9 at 2.174. SIL / Webots keeps the old arena.
@@ -8,7 +8,9 @@
 - Section 3: the drive out of the maze follows the shifted corridor centre (x 2.174) to y 2.44, then the tape. The tape and board positions in the brain are unchanged. Team confirmed: the exit tape is still at x 2.21, so it is 36 mm right of the corridor centre and the robot joins it after the maze exit.
 - The boxes are not stored in the brain; it still finds them with the sensors. Key combinations unchanged.
 - Flashed `guardian_live` to the ESP32-S3 by USB (COM10, MAC 94:a9:90:30:aa:d8). Bootloader, partitions, boot selection and application written, all hashes verified; the calibration area (nvs 0x9000) was not written. Mega not connected, not flashed.
-- After the flash: no USB log output and no reply at 192.168.1.34. A watchdog reset from the PC moved the port to COM14, still silent. Same symptom as E10 (S3 silent after a USB flash until RST). Next: press RST, then check `/api/build`.
+- After the flash: no USB log output and no reply at 192.168.1.34. A watchdog reset from the PC moved the port to COM14, still silent. Same symptom as E10 (S3 silent after a USB flash until RST). After the team restarted the robot the OLED showed "1GO 2FAST 3CAL 4STOP", IP 192.168.4.1, BAT 11.79 V: the brain runs and the Mega link works. `/api/build` and the saved calibration are not checked yet.
+- ERROR (Claude): built with the main folder's `wifi_secrets.h` (SLT-Fiber-A8D6, not in range); the earlier builds used the Codex folder's file (SLTHOME2.4). So the robot uses its own Wi-Fi GuardianBot-brain, page http://192.168.4.1. Check the network name before each Wi-Fi build.
+- The Mega's bottom OLED line "1:GO 2:MAZE 3:S3 4:CAL" is an old label: the text matches the first build 52 (`9dedcdb`, same motor settings), flashed before the label was changed (`a3bc09e`). The top line is the right one: K3 = calibration, K4 = STOP.
 - PlatformIO builds passed: `guardian_live` (Wi-Fi) and `esp32s3_brain_floor_maze` (no Wi-Fi). PC checks passed: host compile, three offline regression variants, simulator brain compile, and a route search with all 30 boxes (3.20 m route, at least 144 mm from box or outer wall to the robot centre).
 
 ## 29 Dec 2026 - guardian-live-1223 merged into hwlog/left-vnh-short (code only, nothing flashed)
