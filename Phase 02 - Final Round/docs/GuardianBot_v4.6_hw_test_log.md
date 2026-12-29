@@ -1,6 +1,6 @@
 # GuardianBot v4.6 – hardware test log
 
-## 30 Dec 2026 - brain G9-live-1230-r5: Section 3 steers on the tape (built and tested on the PC, not on the robot yet)
+## 30 Dec 2026 - brain G9-live-1230-r5: Section 3 steers on the tape (uploaded over Wi-Fi, not run yet)
 
 - **Team, after the first R4 Section 3 run: "it is not using its line arrays in Section 3".** The array was read (803 of 1247 drive steps, 64 %; 89-90 % on 10 Dec), but the steering from it was wrong.
 - **Cause 1:** a tape leg aimed from its start point to its end point, not along the tape. Since R3 the maze exit is 36 mm beside the tape, so that aim was tilted and pulled against the line sensors. In the run the robot stayed 12-15 mm beside the first tape for its whole length.
@@ -8,6 +8,7 @@
 - **Change (`driveLine`, tape legs of Section 3 only):** aim along the tape; steer from the tape offset as a heading (1.1 / speed, max 8 rad/m, limit 0.30 rad); when settled on the tape, correct the gyro heading from it (max 0.10 rad per leg); when no tape is seen for 0.8 s, stop, look up to 34 deg to each side and correct the position (`findTape`, once per leg). Sections 1 and 2, the keys and the short reverse moves at the pieces are unchanged; the reverse moves and the cell approaches have no usable tape and stay on the encoders.
 - New PC test `offline-tests/line_follow.cpp` (in `run.sh`): the real brain code on a simulated tape, 54 cases (start offset 2 cm / 3 deg, unequal wheels, 15-25 mm tape, gyro scale error). Tape width and motor lag are assumed. Worst case old -> R5: on the tape 46 % -> 91 %, mean offset 38.8 -> 11.3 mm, piece release error 28 -> 24 mm, END error 103 -> 44 mm.
 - Also passed: three offline regression variants, host compile, simulator brain compile.
+- Uploaded the ESP32 application by Wi-Fi (192.168.1.32), SHA-256 295b68f3289db3fd645d9d9c4dd0971c3faf6f9071399da2ee448232982a1d77. Robot reports r5, 897 CPR, braking 0.50, Mega link up, clues 2/3/5/4 kept. Mega not touched.
 
 
 ## 30 Dec 2026 - first Section 3 run (G9-live-1230-r4, K1+K3): MISSION COMPLETE in 72.0 s
