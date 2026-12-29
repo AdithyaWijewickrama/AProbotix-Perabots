@@ -1,6 +1,15 @@
 # GuardianBot v4.6 – hardware test log
 
-## 30 Dec 2026 - brain G9-live-1230-r6: wider release, missed-wall fix, no turn-back after the pickup (uploaded, not run yet)
+## 30 Dec 2026 - maze run 2 (G9-live-1230-r6, K2+K3): right 5, left 4, 17 steps = the real maze
+
+- Files: `runs/2026-12-30-g9r6-maze2/`. Exit reached in 248.9 s, all 36 cells visited, 34 repeat entries, no timeout.
+- **c6 r3 - c7 r3 is now mapped as a wall, and the turn count matches the team's (right 5, left 4).** The r3 run had right 3, left 2. The edges east of c8 r1 and north and east of c8 r2, falsely open in the r3 run, are walls in this map too. Whether the c6 r3 - c7 r3 panel was moved between the runs is not reported.
+- The robot was stopped at a closed edge 2 times (c8 r2 east and west); 5 times in the r3 run. So those two still looked open for a short time.
+- Exploring took 184.5 s (r3 run: 212.4 s). **The route check then took about 64 s:** it drove back to c4 r4 to measure the opening to c4 r3, which already had 774 open votes against 2 (result: 3 clear, 0 blocked, open). FOUND, not fixed: the check should be skipped for an opening with evidence that strong.
+- Blue 0, green 0. Red pad not seen again (0 readings), white calibration still the default 300/300/300: K3 not done. Saved clues still 2/3/5/4.
+- Lowest free memory 10,688 B, no restart.
+
+## 30 Dec 2026 - brain G9-live-1230-r6: wider release, missed-wall fix, no turn-back after the pickup (uploaded; maze run: next entry above; Section 3 not run yet)
 
 - **Team after the r5 Section 3 run: "okay thats good but release the grip more when releasing the box".** The grip opened to 30 deg, the limit with the lift down (9 Dec rule). Now `placePiece` sets the piece down, opens to 30, raises the lift to 20, opens to 50 (the grip limit), then drives away; it closes the grip before lowering the lift. About 1.5 s longer.
 - **Missed wall c6 r3 - c7 r3, likely cause found:** a reading only 2 cm past a wall line voted "open", so a sensor that reads a little long turns walls into openings. In the 30 Dec maze run three more edges were mapped open although the robot was stopped at them (c8 r1 east, c8 r2 north and east). The robot did not save its vote counts, so this is reproduced in simulation, not proven on the robot; a gap or loose panel at that wall is still possible.
