@@ -1,12 +1,13 @@
 # GuardianBot v4.6 – hardware test log
 
-## 30 Dec 2026 - first maze run of G9-live-1229-r3: exit reached in 212.8 s, no tiles read (white calibration missing)
+## 30 Dec 2026 - first maze run of G9-live-1229-r3: exit reached in 212.8 s, red pad missed (white calibration missing)
 
 - K2+K3 from the opening, started by the team. Files: `runs/2026-12-30-g9r3-maze1/` (`maze1.log` starts with the lines of the Section 1 run before it).
 - All 36 cells visited, 28 repeat entries, exit c9 r4 reached. Result: right 3, left 2, 13 steps, blue 0, green 0. The new entrance rule chose the gap wall (x 0.181) and not the arena wall (x 0.133).
 - **ERROR FOUND: no white calibration.** `/api/col` shows white 300 / 300 / 300, the code default (good white paper: about 85 / 80 / 99). With 300 the known blue tile, green tile and black floor values all come out as floor (checked with the colour rule on the PC), and the red pad was not seen (0 readings). The log has no white balance line since the last restart, so K3 was not used in this session. When the older saved value was lost is not known.
+- **Team: no blue or green tiles were placed for this run, only the red pad.** So blue 0 / green 0 is correct and there were no false tiles; the miss is the red pad. With white 300 the red rule (r > 65) needs a raw red count above 76, and good white paper itself gives only about 85. Whether red is seen with a good calibration is not tested yet.
 - Correction to the 29 Dec entry: the white calibration can be read, on `/api/col` (`white`).
-- **Fix (team): K3 with white paper under the robot, then check `/api/col`.** No code change needed. The colour clues of this run are not usable, so do not start Section 3 (K1+K3) from it.
+- **Fix (team): K3 with white paper under the robot, then check `/api/col`.** No code change needed. There are no colour clues from this run, so Section 3 (K1+K3) cannot use it: the brain needs blue, green, right and left all at least 1 and all different.
 - The walls differ from the 12 Dec runs: the robot drove from c5 r1 to c4 r1, which was a wall then. Right 3 / left 2 is not checked against the real maze yet.
 - A second idle "link lost - waiting for the Mega" at 320.6 s, before the run; it came back by itself. None during the run. Lowest free memory 8,076 B, no restart.
 
