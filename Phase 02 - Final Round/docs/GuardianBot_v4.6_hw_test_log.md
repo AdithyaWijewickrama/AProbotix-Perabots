@@ -1,5 +1,12 @@
 # GuardianBot v4.6 – hardware test log
 
+## 30 Dec 2026 - Section 3 run 4 (G9-live-1230-r7, K1+K3 right after the full run): MISSION COMPLETE in 76.0 s
+
+- Files: `runs/2026-12-30-g9r7-s3-run3/` (the log also holds the end of the full run). Saved clues 2/3/5/4, green, position 8. No timeout, no stop, no restart.
+- Line following 1149 of 1270 drive steps (90 %; r5 98 %, r6 93 %). **On the first leg after the maze exit the tape was missed, searched for and found 45 mm beside the believed line** (r6 run: 11 mm; r5: no search needed). So the believed position at the maze exit was about 4.5 cm off. Cost about 4 s. The start position in c9 r4 was not measured.
+- Whether the cube stood on position 8 after the 50 deg release is not reported.
+- White calibration after the run still 300/300/300.
+
 ## 30 Dec 2026 - full run 2 (G9-live-1230-r7, K1): Sections 1 and 2 right, Section 3 stopped at the clues
 
 - Files: `runs/2026-12-30-g9r7-full2/`. No restart during the run.
