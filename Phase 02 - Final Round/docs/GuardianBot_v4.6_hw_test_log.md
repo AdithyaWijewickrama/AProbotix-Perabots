@@ -1,5 +1,13 @@
 # GuardianBot v4.6 – hardware test log
 
+## 30 Dec 2026 - first run of G9-live-1229-r3 on the new map: Section 1 done in 49.0 s
+
+- K1+K2 from START, started by the team. Files: `runs/2026-12-30-g9r3-run1/` (log complete from t 0; the position track starts at 13 s). From the robot's own log; box touches were not reported.
+- 16 legs, 0 replans, 0 no-path spins. Start pose x 2.329 y 0.160, start heading 1.2 deg off. Turns ended within 0.7 deg. Opening centred on try 2: 9 mm off centre, heading 90.5 deg, y 1.272.
+- FOUND: opening approach 1 stopped at x 0.167 y 1.205 after about 1.2 s. The limit is 8 s, so it was a front sensor under its limit (front ToF or sonar < 50 mm, or a diagonal ToF <= 37 mm), not a timeout. The log does not say which one. The robot backed out and try 2 passed. No code changed.
+- FOUND: one "link lost - waiting for the Mega" at 23.0 s after start-up, before the run. It came back by itself; no link loss during the run.
+- Lowest free memory 9,616 B (15,048 B on the evening before). Slowest page request 2.0 s, but the page runs in its own task and the sensor data age stayed 0 ms in every turn.
+
 ## 29 Dec 2026 - brain G9-live-1229-r3: new Section 1 map (flashed by USB, starts, not run)
 
 - Team map: opening 24 cm wide, 214 cm from its right edge to the right wall, left wall piece about 4.8 cm (was 9.5 cm). Field still 2.44 x 1.22 m, START and the 30 boxes as before.
